@@ -86,12 +86,8 @@ const operatorRoles = [
     <main class="relative z-10 mx-auto w-full max-w-[1520px] px-4 pb-28 pt-8 sm:px-8 sm:pt-12 lg:px-14 lg:pb-16">
         <!-- Seamless Centered Header (No Box Wrapper) -->
         <div class="mx-auto max-w-2xl text-center">
-            <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">
-                Portal Akses GALAKSI 2027
-            </span>
-            <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">
-                Pilih Akun untuk Masuk
-            </h1>
+            <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]"> Portal Akses GALAKSI 2027 </span>
+            <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">Pilih Akun untuk Masuk</h1>
             <p class="mt-2 text-xs leading-relaxed text-[#546460] sm:text-sm">
                 Pilih kategori pengguna di bawah ini agar langsung diarahkan ke halaman login dan portal masing-masing.
             </p>
@@ -120,9 +116,7 @@ const operatorRoles = [
             <!-- Left Column: Visitors & Parents -->
             <div>
                 <div class="border-b border-[#E5EAE8] pb-3">
-                    <span class="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#007B69]">
-                        Pengunjung &amp; Keluarga
-                    </span>
+                    <span class="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#007B69]"> Pengunjung &amp; Keluarga </span>
                     <p class="mt-0.5 text-xs text-[#6E7C79]">Untuk pembeli e-Ticket umum, peserta bazar, dan wali murid SAANS.</p>
                 </div>
 
@@ -134,10 +128,7 @@ const operatorRoles = [
                         class="group flex items-center justify-between gap-4 py-5 transition"
                     >
                         <div class="flex min-w-0 items-start gap-4">
-                            <component
-                                :is="role.icon"
-                                class="mt-0.5 h-5 w-5 shrink-0 text-[#007B69] transition group-hover:scale-110"
-                            />
+                            <component :is="role.icon" class="mt-0.5 h-5 w-5 shrink-0 text-[#007B69] transition group-hover:scale-110" />
                             <div class="min-w-0">
                                 <div class="text-sm font-extrabold text-[#14201E] transition group-hover:text-[#007B69] sm:text-base">
                                     {{ role.title }}
@@ -148,7 +139,9 @@ const operatorRoles = [
                             </div>
                         </div>
 
-                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F3F6F5] text-[#5C6B68] transition group-hover:translate-x-0.5 group-hover:bg-[#007B69] group-hover:text-white">
+                        <span
+                            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F3F6F5] text-[#5C6B68] transition group-hover:translate-x-0.5 group-hover:bg-[#007B69] group-hover:text-white"
+                        >
                             <ChevronRight class="h-4 w-4" />
                         </span>
                     </Link>
@@ -163,9 +156,7 @@ const operatorRoles = [
             <!-- Right Column: Operators, Tenants & Panitia -->
             <div>
                 <div class="border-b border-[#E5EAE8] pb-3">
-                    <span class="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">
-                        Tim Pelaksana &amp; Tenant
-                    </span>
+                    <span class="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]"> Tim Pelaksana &amp; Tenant </span>
                     <p class="mt-0.5 text-xs text-[#6E7C79]">Khusus pengelola booth bazar, kurir runner, petugas gate, dan panitia.</p>
                 </div>
 
@@ -191,7 +182,9 @@ const operatorRoles = [
                             </div>
                         </div>
 
-                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F3F6F5] text-[#5C6B68] transition group-hover:translate-x-0.5 group-hover:bg-[#007B69] group-hover:text-white">
+                        <span
+                            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F3F6F5] text-[#5C6B68] transition group-hover:translate-x-0.5 group-hover:bg-[#007B69] group-hover:text-white"
+                        >
                             <ChevronRight class="h-4 w-4" />
                         </span>
                     </Link>

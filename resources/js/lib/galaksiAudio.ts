@@ -97,7 +97,8 @@ export async function subscribeToWebPush(vapidPublicKey?: string | null, portalT
 
         const json = subscription.toJSON();
         const encoding =
-            'supportedContentEncodings' in PushManager && Array.isArray((PushManager as unknown as { supportedContentEncodings?: string[] }).supportedContentEncodings)
+            'supportedContentEncodings' in PushManager &&
+            Array.isArray((PushManager as unknown as { supportedContentEncodings?: string[] }).supportedContentEncodings)
                 ? (PushManager as unknown as { supportedContentEncodings: string[] }).supportedContentEncodings[0]
                 : 'aes128gcm';
 

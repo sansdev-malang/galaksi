@@ -80,10 +80,7 @@ function submitAccount() {
     <main class="relative z-10 mx-auto max-w-lg px-4 pb-24 pt-6 sm:pt-10 lg:pb-16">
         <div class="rounded-3xl bg-white p-6 shadow-[0_24px_64px_rgba(16,42,35,0.09)] ring-1 ring-black/[0.06] sm:p-9">
             <div class="mb-4">
-                <Link
-                    href="/masuk"
-                    class="inline-flex items-center gap-1.5 text-xs font-bold text-[#60706D] transition hover:text-[#007B69]"
-                >
+                <Link href="/masuk" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#60706D] transition hover:text-[#007B69]">
                     <ArrowLeft class="h-3.5 w-3.5" />
                     <span>Pilih Peran Lain</span>
                 </Link>
@@ -96,9 +93,7 @@ function submitAccount() {
                 <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">
                     Portal Pengunjung &amp; Pembeli Umum
                 </span>
-                <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl">
-                    Masuk Akun &amp; e-Ticket Saya
-                </h1>
+                <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl">Masuk Akun &amp; e-Ticket Saya</h1>
                 <p class="mt-1.5 text-xs leading-relaxed text-[#546460]">
                     Cek e-Ticket QR dan pesanan Bazar F&amp;B Anda memakai kode tiket/HP, atau masuk dengan akun email terdaftar.
                 </p>
@@ -111,7 +106,7 @@ function submitAccount() {
                     @click="loginMode = 'ticket'"
                     :class="[
                         'cursor-pointer rounded-xl py-2 text-xs font-bold transition',
-                        loginMode === 'ticket' ? 'bg-white text-[#005E50] shadow-xs' : 'text-[#546460] hover:text-[#14201E]',
+                        loginMode === 'ticket' ? 'shadow-xs bg-white text-[#005E50]' : 'text-[#546460] hover:text-[#14201E]',
                     ]"
                 >
                     Kode e-Ticket / No. HP
@@ -121,7 +116,7 @@ function submitAccount() {
                     @click="loginMode = 'account'"
                     :class="[
                         'cursor-pointer rounded-xl py-2 text-xs font-bold transition',
-                        loginMode === 'account' ? 'bg-white text-[#005E50] shadow-xs' : 'text-[#546460] hover:text-[#14201E]',
+                        loginMode === 'account' ? 'shadow-xs bg-white text-[#005E50]' : 'text-[#546460] hover:text-[#14201E]',
                     ]"
                 >
                     Email &amp; Kata Sandi

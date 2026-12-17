@@ -4,7 +4,6 @@ import PublicLayout from '@/layouts/PublicLayout.vue';
 import { calculateQrisFee, formatPercentLabel, formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import {
-    Armchair,
     Calendar,
     Check,
     CheckCircle2,
@@ -273,17 +272,11 @@ const page = usePage<{
     };
 }>();
 
-const isVisitorLoggedIn = computed(() =>
-    Boolean(page.props.auth?.user || page.props.auth?.parentFamily || page.props.auth?.buyer),
-);
+const isVisitorLoggedIn = computed(() => Boolean(page.props.auth?.user || page.props.auth?.parentFamily || page.props.auth?.buyer));
 const isParentAuth = computed(() => Boolean(props.isParentLoggedIn || page.props.auth?.parentFamily));
 const isGeneralBuyerSession = computed(() => isVisitorLoggedIn.value && !isParentAuth.value);
-const visibleTiers = computed(() =>
-    isGeneralBuyerSession.value ? purchasableTiers.value.filter((t) => t.code !== 'VVIP') : purchasableTiers.value,
-);
-const selectedTier = computed(
-    () => visibleTiers.value.find((t) => t.code === selectedTierCode.value) ?? visibleTiers.value[0],
-);
+const visibleTiers = computed(() => (isGeneralBuyerSession.value ? purchasableTiers.value.filter((t) => t.code !== 'VVIP') : purchasableTiers.value));
+const selectedTier = computed(() => visibleTiers.value.find((t) => t.code === selectedTierCode.value) ?? visibleTiers.value[0]);
 
 const buyerName = ref(page.props.auth?.buyer?.name || page.props.auth?.parentFamily?.parent_name || page.props.auth?.user?.name || '');
 const buyerPhone = ref(page.props.auth?.buyer?.phone || page.props.auth?.user?.phone || '');
@@ -308,13 +301,9 @@ const vvipCheckoutForm = useForm({
 
 const isSubmittingOrder = computed(() => publicCheckoutForm.processing || vvipCheckoutForm.processing);
 
-const publicOrderTiers = computed(() =>
-    visibleTiers.value.filter((t) => t.isPublicPurchasable && t.code !== 'VVIP'),
-);
+const publicOrderTiers = computed(() => visibleTiers.value.filter((t) => t.isPublicPurchasable && t.code !== 'VVIP'));
 
-const totalTicketQty = computed(() =>
-    publicOrderTiers.value.reduce((sum, t) => sum + (tierQuantities.value[t.code] || 0), 0),
-);
+const totalTicketQty = computed(() => publicOrderTiers.value.reduce((sum, t) => sum + (tierQuantities.value[t.code] || 0), 0));
 
 const selectedLineItems = computed(() =>
     publicOrderTiers.value
@@ -376,13 +365,9 @@ const payableAmount = computed(() => totalAmount.value + qrisFeeAmount.value);
 
 const hasSearchQuery = computed(() => props.initialQuery.trim() !== '');
 
-const displayedTickets = computed<StaticDigitalTicket[]>(() =>
-    hasSearchQuery.value ? props.searchedTickets : props.myTickets,
-);
+const displayedTickets = computed<StaticDigitalTicket[]>(() => (hasSearchQuery.value ? props.searchedTickets : props.myTickets));
 
-const activeTicketCode = ref<string>(
-    (hasSearchQuery.value ? props.searchedTickets[0]?.code : props.myTickets[0]?.code) || '',
-);
+const activeTicketCode = ref<string>((hasSearchQuery.value ? props.searchedTickets[0]?.code : props.myTickets[0]?.code) || '');
 const lookupForm = useForm({
     query: props.initialQuery,
 });
@@ -558,803 +543,800 @@ function tierDotColor(color: string | null | undefined): string {
     <Head title="e-Ticket GALAKSI 2027 - SAANS" />
 
     <main class="relative z-10 mx-auto w-full max-w-[1520px] px-4 pb-28 pt-6 sm:px-8 sm:pt-8 lg:px-14 lg:pb-16">
-            <!-- Hero Intro & Mode Switcher -->
-            <div class="flex flex-col items-start justify-between gap-6 border-b border-[#EFECE4] pb-7 lg:flex-row lg:items-end">
-                <div>
-                    <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">
-                        Pusat e-Ticket Resmi
+        <!-- Hero Intro & Mode Switcher -->
+        <div class="flex flex-col items-start justify-between gap-6 border-b border-[#EFECE4] pb-7 lg:flex-row lg:items-end">
+            <div>
+                <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]"> Pusat e-Ticket Resmi </span>
+                <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">
+                    {{ eventMeta.headline }}
+                </h1>
+                <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-[#546460] sm:text-sm">
+                    <span class="inline-flex items-center gap-1.5">
+                        <Calendar class="h-3.5 w-3.5 text-[#007B69]" />
+                        {{ eventMeta.dateLabel }}
                     </span>
-                    <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">
-                        {{ eventMeta.headline }}
-                    </h1>
-                    <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-[#546460] sm:text-sm">
-                        <span class="inline-flex items-center gap-1.5">
-                            <Calendar class="h-3.5 w-3.5 text-[#007B69]" />
-                            {{ eventMeta.dateLabel }}
-                        </span>
-                        <span class="inline-flex items-center gap-1.5">
-                            <Clock class="h-3.5 w-3.5 text-[#007B69]" />
-                            {{ eventMeta.openGate }}
-                        </span>
-                        <span class="inline-flex items-center gap-1.5">
-                            <MapPin class="h-3.5 w-3.5 text-[#007B69]" />
-                            {{ eventMeta.venueName }}
-                        </span>
-                    </div>
-                </div>
-
-                <!-- Segmented Switcher -->
-                <div class="inline-flex w-full rounded-full bg-[#F2F5F4] p-1 ring-1 ring-black/[0.04] sm:w-auto">
-                    <button
-                        type="button"
-                        @click="activeTab = 'order'"
-                        :class="[
-                            'flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2 text-xs font-bold transition sm:flex-initial sm:text-[13px]',
-                            activeTab === 'order'
-                                ? 'bg-white text-[#005E50] shadow-[0_4px_14px_rgba(0,94,80,0.10)]'
-                                : 'text-[#5C6B68] hover:text-[#14201E]',
-                        ]"
-                    >
-                        <Ticket class="h-4 w-4" />
-                        <span>Pesan Tiket</span>
-                    </button>
-                    <button
-                        type="button"
-                        @click="activeTab = 'my'"
-                        :class="[
-                            'flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2 text-xs font-bold transition sm:flex-initial sm:text-[13px]',
-                            activeTab === 'my'
-                                ? 'bg-white text-[#005E50] shadow-[0_4px_14px_rgba(0,94,80,0.10)]'
-                                : 'text-[#5C6B68] hover:text-[#14201E]',
-                        ]"
-                    >
-                        <QrCode class="h-4 w-4" />
-                        <span>e-Ticket Saya</span>
-                    </button>
+                    <span class="inline-flex items-center gap-1.5">
+                        <Clock class="h-3.5 w-3.5 text-[#007B69]" />
+                        {{ eventMeta.openGate }}
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                        <MapPin class="h-3.5 w-3.5 text-[#007B69]" />
+                        {{ eventMeta.venueName }}
+                    </span>
                 </div>
             </div>
 
-            <!-- TAB 1: PESAN TIKET -->
-            <div v-if="activeTab === 'order'" class="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
-                <!-- Left Column: Tier Selection & Auditorium Zone Map -->
-                <div class="space-y-9 lg:col-span-7">
-                    <!-- Pilihan Kategori Kursi -->
-                    <div>
-                        <div class="mb-4 flex items-baseline justify-between">
-                            <h2 class="text-xs font-extrabold uppercase tracking-[0.15em] text-[#006858]">
-                                Pilih Kategori Kursi
-                            </h2>
-                            <span class="text-xs font-medium text-[#7D8A87]">Maks. 5 tiket per transaksi</span>
-                        </div>
+            <!-- Segmented Switcher -->
+            <div class="inline-flex w-full rounded-full bg-[#F2F5F4] p-1 ring-1 ring-black/[0.04] sm:w-auto">
+                <button
+                    type="button"
+                    @click="activeTab = 'order'"
+                    :class="[
+                        'flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2 text-xs font-bold transition sm:flex-initial sm:text-[13px]',
+                        activeTab === 'order'
+                            ? 'bg-white text-[#005E50] shadow-[0_4px_14px_rgba(0,94,80,0.10)]'
+                            : 'text-[#5C6B68] hover:text-[#14201E]',
+                    ]"
+                >
+                    <Ticket class="h-4 w-4" />
+                    <span>Pesan Tiket</span>
+                </button>
+                <button
+                    type="button"
+                    @click="activeTab = 'my'"
+                    :class="[
+                        'flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2 text-xs font-bold transition sm:flex-initial sm:text-[13px]',
+                        activeTab === 'my' ? 'bg-white text-[#005E50] shadow-[0_4px_14px_rgba(0,94,80,0.10)]' : 'text-[#5C6B68] hover:text-[#14201E]',
+                    ]"
+                >
+                    <QrCode class="h-4 w-4" />
+                    <span>e-Ticket Saya</span>
+                </button>
+            </div>
+        </div>
 
-                        <div class="divide-y divide-[#EEF1EF]">
-                            <button
-                                v-for="tier in visibleTiers"
-                                :key="tier.code"
-                                type="button"
-                                @click="selectTierFromCatalog(tier.code)"
-                                :class="[
-                                    'group flex w-full cursor-pointer items-start justify-between gap-4 rounded-2xl px-4 py-4 text-left transition sm:px-5',
-                                    selectedTierCode === tier.code
-                                        ? 'bg-[#F3FAF8] ring-1 ring-[#007B69]/30'
-                                        : 'hover:bg-[#FAFBF9]',
-                                ]"
-                            >
-                                <div class="flex min-w-0 items-start gap-3.5">
-                                    <span
-                                        :class="[
-                                            'mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition',
-                                            selectedTierCode === tier.code
-                                                ? 'border-[#007B69] bg-[#007B69] text-white'
-                                                : 'border-[#CBD4D1] bg-white',
-                                        ]"
-                                    >
-                                        <Check v-if="selectedTierCode === tier.code" class="h-3 w-3 stroke-[3]" />
-                                    </span>
-
-                                    <div class="min-w-0">
-                                        <div class="flex flex-wrap items-center gap-2">
-                                            <span :class="['h-2.5 w-2.5 shrink-0 rounded-full', tierDotColor(tier.wristbandColor)]" />
-                                            <span class="text-sm font-extrabold text-[#14201E] sm:text-base">
-                                                {{ tier.name }}
-                                            </span>
-                                            <Crown v-if="tier.code === 'VVIP'" class="h-3.5 w-3.5 text-[#D4A024]" />
-                                            <span
-                                                v-if="tier.code === 'VVIP'"
-                                                class="rounded-full bg-[#FCF2DC] px-2 py-0.5 text-[10px] font-extrabold text-[#9A6E14]"
-                                            >
-                                                Khusus Wali Murid
-                                            </span>
-                                            <span class="text-[11px] font-semibold text-[#7D8A87]">
-                                                · Sisa {{ tier.available }} kursi
-                                            </span>
-                                        </div>
-                                        <p class="mt-1 text-xs leading-relaxed text-[#546460]">
-                                            {{ tier.subtitle }}
-                                        </p>
-                                        <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-semibold text-[#006858]">
-                                            <span v-for="b in tier.benefits" :key="b" class="inline-flex items-center gap-1">
-                                                <CheckCircle2 class="h-3 w-3 shrink-0" />
-                                                {{ b }}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="shrink-0 text-right">
-                                    <div v-if="tier.code === 'VVIP'" class="text-sm font-extrabold tabular-nums text-[#9A6E14] sm:text-base">
-                                        Min. {{ formatRupiah(tier.minPrice ?? 500000) }}
-                                    </div>
-                                    <div v-else class="text-sm font-extrabold tabular-nums text-[#14201E] sm:text-base">
-                                        {{ formatRupiah(tier.price) }}
-                                    </div>
-                                    <div class="text-[11px] text-[#7D8A87]">
-                                        {{ tier.code === 'VVIP' ? 'paket 2 kursi · Wali Murid' : tier.code === 'FESTIVAL' ? 'Umum · 2 Gratis Wali Murid' : 'per kursi' }}
-                                    </div>
-                                </div>
-                            </button>
-                        </div>
-
-                        <!-- Wali Murid Subtle Info Strip (Only shown for guests or Wali Murid, hidden for logged-in Umum buyers) -->
-                        <div
-                            v-if="!isGeneralBuyerSession"
-                            class="mt-4 flex flex-col justify-between gap-3 rounded-2xl bg-[#FAF8F1] px-4 py-3.5 ring-1 ring-[#EAE3CE] sm:flex-row sm:items-center sm:px-5"
-                        >
-                            <div class="flex items-start gap-3">
-                                <KeyRound class="mt-0.5 h-4 w-4 shrink-0 text-[#9A6E14]" />
-                                <div class="text-xs leading-relaxed text-[#465552]">
-                                    <strong class="text-[#14201E]">Wali Murid SAANS?</strong> Otomatis mendapat 2 tiket Festival gratis, tarif khusus VIP 2 (Rp 75.000) &amp; VIP 1 (Rp 100.000), serta hak pesan Kursi VVIP melalui Login Wali Murid.
-                                </div>
-                            </div>
-                            <Link
-                                :href="isParentLoggedIn ? '/parent/dashboard' : '/parent/login'"
-                                class="inline-flex w-fit shrink-0 items-center rounded-full bg-[#064E3B] px-4 py-1.5 text-[11px] font-bold text-[#F2C24E] transition hover:brightness-110"
-                            >
-                                {{ isParentLoggedIn ? 'Buka Portal Wali Murid' : 'Login Wali Murid' }}
-                            </Link>
-                        </div>
+        <!-- TAB 1: PESAN TIKET -->
+        <div v-if="activeTab === 'order'" class="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
+            <!-- Left Column: Tier Selection & Auditorium Zone Map -->
+            <div class="space-y-9 lg:col-span-7">
+                <!-- Pilihan Kategori Kursi -->
+                <div>
+                    <div class="mb-4 flex items-baseline justify-between">
+                        <h2 class="text-xs font-extrabold uppercase tracking-[0.15em] text-[#006858]">Pilih Kategori Kursi</h2>
+                        <span class="text-xs font-medium text-[#7D8A87]">Maks. 5 tiket per transaksi</span>
                     </div>
 
-                    <!-- Peta Pilih 2 Kursi VVIP (Khusus saat kategori VVIP dipilih) -->
-                    <div v-if="selectedTierCode === 'VVIP'" class="rounded-3xl bg-[#FAFBF9] p-5 ring-1 ring-black/[0.04] sm:p-6">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                                <h2 class="text-xs font-extrabold uppercase tracking-[0.15em] text-[#006858]">
-                                    Pilih 2 Kursi VVIP (Preview Denah)
-                                </h2>
-                                <p class="mt-0.5 text-xs text-[#60706D]">
-                                    Klik 2 kursi pilihan Anda di baris terdepan panggung.
-                                </p>
+                    <div class="divide-y divide-[#EEF1EF]">
+                        <button
+                            v-for="tier in visibleTiers"
+                            :key="tier.code"
+                            type="button"
+                            @click="selectTierFromCatalog(tier.code)"
+                            :class="[
+                                'group flex w-full cursor-pointer items-start justify-between gap-4 rounded-2xl px-4 py-4 text-left transition sm:px-5',
+                                selectedTierCode === tier.code ? 'bg-[#F3FAF8] ring-1 ring-[#007B69]/30' : 'hover:bg-[#FAFBF9]',
+                            ]"
+                        >
+                            <div class="flex min-w-0 items-start gap-3.5">
+                                <span
+                                    :class="[
+                                        'mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition',
+                                        selectedTierCode === tier.code ? 'border-[#007B69] bg-[#007B69] text-white' : 'border-[#CBD4D1] bg-white',
+                                    ]"
+                                >
+                                    <Check v-if="selectedTierCode === tier.code" class="h-3 w-3 stroke-[3]" />
+                                </span>
+
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span :class="['h-2.5 w-2.5 shrink-0 rounded-full', tierDotColor(tier.wristbandColor)]" />
+                                        <span class="text-sm font-extrabold text-[#14201E] sm:text-base">
+                                            {{ tier.name }}
+                                        </span>
+                                        <Crown v-if="tier.code === 'VVIP'" class="h-3.5 w-3.5 text-[#D4A024]" />
+                                        <span
+                                            v-if="tier.code === 'VVIP'"
+                                            class="rounded-full bg-[#FCF2DC] px-2 py-0.5 text-[10px] font-extrabold text-[#9A6E14]"
+                                        >
+                                            Khusus Wali Murid
+                                        </span>
+                                        <span class="text-[11px] font-semibold text-[#7D8A87]"> · Sisa {{ tier.available }} kursi </span>
+                                    </div>
+                                    <p class="mt-1 text-xs leading-relaxed text-[#546460]">
+                                        {{ tier.subtitle }}
+                                    </p>
+                                    <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-semibold text-[#006858]">
+                                        <span v-for="b in tier.benefits" :key="b" class="inline-flex items-center gap-1">
+                                            <CheckCircle2 class="h-3 w-3 shrink-0" />
+                                            {{ b }}
+                                        </span>
+                                    </div>
+                                </div>
                             </div>
-                            <Link
-                                href="/parent/vvip"
-                                class="text-[11px] font-bold text-[#007B69] hover:underline"
-                            >
-                                Buka Seat Map Lengkap →
-                            </Link>
+
+                            <div class="shrink-0 text-right">
+                                <div v-if="tier.code === 'VVIP'" class="text-sm font-extrabold tabular-nums text-[#9A6E14] sm:text-base">
+                                    Min. {{ formatRupiah(tier.minPrice ?? 500000) }}
+                                </div>
+                                <div v-else class="text-sm font-extrabold tabular-nums text-[#14201E] sm:text-base">
+                                    {{ formatRupiah(tier.price) }}
+                                </div>
+                                <div class="text-[11px] text-[#7D8A87]">
+                                    {{
+                                        tier.code === 'VVIP'
+                                            ? 'paket 2 kursi · Wali Murid'
+                                            : tier.code === 'FESTIVAL'
+                                              ? 'Umum · 2 Gratis Wali Murid'
+                                              : 'per kursi'
+                                    }}
+                                </div>
+                            </div>
+                        </button>
+                    </div>
+
+                    <!-- Wali Murid Subtle Info Strip (Only shown for guests or Wali Murid, hidden for logged-in Umum buyers) -->
+                    <div
+                        v-if="!isGeneralBuyerSession"
+                        class="mt-4 flex flex-col justify-between gap-3 rounded-2xl bg-[#FAF8F1] px-4 py-3.5 ring-1 ring-[#EAE3CE] sm:flex-row sm:items-center sm:px-5"
+                    >
+                        <div class="flex items-start gap-3">
+                            <KeyRound class="mt-0.5 h-4 w-4 shrink-0 text-[#9A6E14]" />
+                            <div class="text-xs leading-relaxed text-[#465552]">
+                                <strong class="text-[#14201E]">Wali Murid SAANS?</strong> Otomatis mendapat 2 tiket Festival gratis, tarif khusus VIP
+                                2 (Rp 75.000) &amp; VIP 1 (Rp 100.000), serta hak pesan Kursi VVIP melalui Login Wali Murid.
+                            </div>
+                        </div>
+                        <Link
+                            :href="isParentLoggedIn ? '/parent/dashboard' : '/parent/login'"
+                            class="inline-flex w-fit shrink-0 items-center rounded-full bg-[#064E3B] px-4 py-1.5 text-[11px] font-bold text-[#F2C24E] transition hover:brightness-110"
+                        >
+                            {{ isParentLoggedIn ? 'Buka Portal Wali Murid' : 'Login Wali Murid' }}
+                        </Link>
+                    </div>
+                </div>
+
+                <!-- Peta Pilih 2 Kursi VVIP (Khusus saat kategori VVIP dipilih) -->
+                <div v-if="selectedTierCode === 'VVIP'" class="rounded-3xl bg-[#FAFBF9] p-5 ring-1 ring-black/[0.04] sm:p-6">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-xs font-extrabold uppercase tracking-[0.15em] text-[#006858]">Pilih 2 Kursi VVIP (Preview Denah)</h2>
+                            <p class="mt-0.5 text-xs text-[#60706D]">Klik 2 kursi pilihan Anda di baris terdepan panggung.</p>
+                        </div>
+                        <Link href="/parent/vvip" class="text-[11px] font-bold text-[#007B69] hover:underline"> Buka Seat Map Lengkap → </Link>
+                    </div>
+
+                    <div class="mt-5 space-y-2.5">
+                        <div
+                            class="shadow-xs mx-auto max-w-md rounded-b-2xl bg-gradient-to-b from-[#064E3B] to-[#007B69] py-2 text-center text-[11px] font-extrabold uppercase tracking-[0.28em] text-[#F2C24E]"
+                        >
+                            Panggung Utama GALAKSI 2027
                         </div>
 
-                        <div class="mt-5 space-y-2.5">
-                            <div class="mx-auto max-w-md rounded-b-2xl bg-gradient-to-b from-[#064E3B] to-[#007B69] py-2 text-center text-[11px] font-extrabold uppercase tracking-[0.28em] text-[#F2C24E] shadow-xs">
-                                Panggung Utama GALAKSI 2027
+                        <div class="pt-3">
+                            <div class="mx-auto grid max-w-md grid-cols-6 gap-2">
+                                <button
+                                    v-for="seat in sampleVvipSeats"
+                                    :key="seat"
+                                    type="button"
+                                    :disabled="takenStaticSeats.has(seat)"
+                                    @click="toggleVvipSeat(seat)"
+                                    :class="[
+                                        'flex h-10 cursor-pointer items-center justify-center rounded-xl text-xs font-extrabold transition',
+                                        takenStaticSeats.has(seat)
+                                            ? 'cursor-not-allowed bg-[#EAECEB] text-[#A2ADA9]'
+                                            : selectedVvipSeats.includes(seat)
+                                              ? 'bg-[#D4A024] text-[#14201E] shadow-sm ring-2 ring-[#B57710]'
+                                              : 'bg-white text-[#14201E] ring-1 ring-[#D7E2DE] hover:bg-[#FCF6E4] hover:ring-[#D4A024]',
+                                    ]"
+                                >
+                                    {{ seat }}
+                                </button>
                             </div>
-
-                            <div class="pt-3">
-                                <div class="mx-auto grid max-w-md grid-cols-6 gap-2">
-                                    <button
-                                        v-for="seat in sampleVvipSeats"
-                                        :key="seat"
-                                        type="button"
-                                        :disabled="takenStaticSeats.has(seat)"
-                                        @click="toggleVvipSeat(seat)"
-                                        :class="[
-                                            'flex h-10 cursor-pointer items-center justify-center rounded-xl text-xs font-extrabold transition',
-                                            takenStaticSeats.has(seat)
-                                                ? 'cursor-not-allowed bg-[#EAECEB] text-[#A2ADA9]'
-                                                : selectedVvipSeats.includes(seat)
-                                                  ? 'bg-[#D4A024] text-[#14201E] shadow-sm ring-2 ring-[#B57710]'
-                                                  : 'bg-white text-[#14201E] ring-1 ring-[#D7E2DE] hover:bg-[#FCF6E4] hover:ring-[#D4A024]',
-                                        ]"
-                                    >
-                                        {{ seat }}
-                                    </button>
-                                </div>
-                                <div class="mt-3 flex flex-wrap items-center justify-center gap-4 text-[11px] font-semibold text-[#60706D]">
-                                    <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-white ring-1 ring-[#D7E2DE]" /> Tersedia</span>
-                                    <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-[#D4A024]" /> Dipilih ({{ selectedVvipSeats.join(', ') || '-' }})</span>
-                                    <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-[#EAECEB]" /> Terisi</span>
-                                </div>
+                            <div class="mt-3 flex flex-wrap items-center justify-center gap-4 text-[11px] font-semibold text-[#60706D]">
+                                <span class="inline-flex items-center gap-1.5"
+                                    ><span class="h-3 w-3 rounded bg-white ring-1 ring-[#D7E2DE]" /> Tersedia</span
+                                >
+                                <span class="inline-flex items-center gap-1.5"
+                                    ><span class="h-3 w-3 rounded bg-[#D4A024]" /> Dipilih ({{ selectedVvipSeats.join(', ') || '-' }})</span
+                                >
+                                <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-[#EAECEB]" /> Terisi</span>
                             </div>
                         </div>
                     </div>
                 </div>
+            </div>
 
-                <!-- Right Column: Sticky Checkout Summary OR VVIP Parent-Only Gate -->
-                <div class="lg:col-span-5">
-                    <div
-                        v-if="selectedTier.code === 'VVIP'"
-                        class="rounded-3xl bg-white/95 p-6 shadow-[0_20px_56px_rgba(16,42,35,0.08)] ring-1 ring-black/[0.06] sm:p-7 lg:sticky lg:top-24"
-                    >
-                        <div class="flex items-center justify-between border-b border-[#F0EFEA] pb-4">
-                            <div>
-                                <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">
-                                    Khusus Wali Murid SAANS
-                                </span>
-                                <h3 class="mt-0.5 text-base font-extrabold text-[#14201E]">
-                                    {{ selectedTier.name }}
-                                </h3>
+            <!-- Right Column: Sticky Checkout Summary OR VVIP Parent-Only Gate -->
+            <div class="lg:col-span-5">
+                <div
+                    v-if="selectedTier.code === 'VVIP'"
+                    class="rounded-3xl bg-white/95 p-6 shadow-[0_20px_56px_rgba(16,42,35,0.08)] ring-1 ring-black/[0.06] sm:p-7 lg:sticky lg:top-24"
+                >
+                    <div class="flex items-center justify-between border-b border-[#F0EFEA] pb-4">
+                        <div>
+                            <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]"> Khusus Wali Murid SAANS </span>
+                            <h3 class="mt-0.5 text-base font-extrabold text-[#14201E]">
+                                {{ selectedTier.name }}
+                            </h3>
+                        </div>
+                        <span class="rounded-full bg-[#FCF2DC] px-3 py-1 text-[11px] font-bold text-[#9A6E14]">
+                            {{ wristbandLabel(selectedTier.wristbandColor) }}
+                        </span>
+                    </div>
+
+                    <div class="mt-5 space-y-4">
+                        <div class="rounded-2xl bg-[#FDF9EE] p-4 ring-1 ring-[#EFE2BD]">
+                            <div class="flex items-start gap-3">
+                                <Crown class="mt-0.5 h-5 w-5 shrink-0 text-[#B87D14]" />
+                                <div class="text-xs leading-relaxed text-[#4E4226]">
+                                    <p class="font-bold text-[#14201E]">Kursi VVIP hanya tersedia untuk Wali Murid SAANS.</p>
+                                    <p class="mt-1">
+                                        Pemilihan langsung 2 kursi VVIP (minimal {{ formatRupiah(selectedTier.minPrice ?? 500000) }}) dilakukan
+                                        melalui Cinema Seat Map setelah login menggunakan Nomor KK Wali Murid. Setiap tiket VVIP mendapatkan
+                                        <strong>Voucher Bazar Rp 25.000</strong>.
+                                    </p>
+                                </div>
                             </div>
-                            <span class="rounded-full bg-[#FCF2DC] px-3 py-1 text-[11px] font-bold text-[#9A6E14]">
-                                {{ wristbandLabel(selectedTier.wristbandColor) }}
-                            </span>
                         </div>
 
-                        <div class="mt-5 space-y-4">
-                            <div class="rounded-2xl bg-[#FDF9EE] p-4 ring-1 ring-[#EFE2BD]">
-                                <div class="flex items-start gap-3">
-                                    <Crown class="mt-0.5 h-5 w-5 shrink-0 text-[#B87D14]" />
-                                    <div class="text-xs leading-relaxed text-[#4E4226]">
-                                        <p class="font-bold text-[#14201E]">Kursi VVIP hanya tersedia untuk Wali Murid SAANS.</p>
-                                        <p class="mt-1">
-                                            Pemilihan langsung 2 kursi VVIP (minimal {{ formatRupiah(selectedTier.minPrice ?? 500000) }}) dilakukan melalui Cinema Seat Map setelah login menggunakan Nomor KK Wali Murid. Setiap tiket VVIP mendapatkan <strong>Voucher Bazar Rp 25.000</strong>.
-                                        </p>
-                                    </div>
+                        <div class="flex items-baseline justify-between border-t border-[#F0EFEA] pt-4 text-xs">
+                            <span class="font-medium text-[#60706D]">Sisa Kursi VVIP Auditorium</span>
+                            <span class="font-extrabold tabular-nums text-[#9A6E14]"
+                                >{{ selectedTier.available }} / {{ selectedTier.total }} kursi</span
+                            >
+                        </div>
+
+                        <Link
+                            :href="isParentLoggedIn ? '/parent/vvip' : '/parent/login'"
+                            class="flex w-full items-center justify-center gap-2 rounded-full bg-[#064E3B] px-6 py-3.5 text-sm font-extrabold text-[#F2C24E] shadow-[0_10px_24px_rgba(6,78,59,0.22)] transition hover:brightness-110"
+                        >
+                            <KeyRound class="h-4 w-4" />
+                            <span>{{ isParentLoggedIn ? 'Pilih 2 Kursi VVIP Sekarang →' : 'Login Wali Murid untuk Pesan VVIP →' }}</span>
+                        </Link>
+                    </div>
+                </div>
+
+                <form
+                    v-else
+                    @submit.prevent="submitRealOrder"
+                    class="rounded-3xl bg-white/95 p-6 shadow-[0_20px_56px_rgba(16,42,35,0.08)] ring-1 ring-black/[0.06] sm:p-7 lg:sticky lg:top-24"
+                >
+                    <div class="flex items-center justify-between border-b border-[#F0EFEA] pb-4">
+                        <div>
+                            <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]"> Ringkasan Pesanan </span>
+                            <h3 class="mt-0.5 text-base font-extrabold text-[#14201E]">Pilih Jumlah per Kelas</h3>
+                        </div>
+                        <span class="rounded-full bg-[#E6F4F1] px-3 py-1 text-[11px] font-extrabold tabular-nums text-[#006858]">
+                            {{ totalTicketQty }} / 5 Tiket
+                        </span>
+                    </div>
+
+                    <!-- Multi-tier Quantity Stepper (combine Festival + VIP 2 + VIP 1 up to 5 tickets) -->
+                    <div class="mt-4 space-y-2.5">
+                        <div
+                            v-for="tier in publicOrderTiers"
+                            :key="tier.code"
+                            :class="[
+                                'flex items-center justify-between gap-3 rounded-2xl p-3 ring-1 transition',
+                                (tierQuantities[tier.code] || 0) > 0 ? 'bg-[#F3FAF8] ring-[#007B69]/30' : 'bg-[#FAFBF9] ring-black/[0.05]',
+                            ]"
+                        >
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <span :class="['h-2 w-2 shrink-0 rounded-full', tierDotColor(tier.wristbandColor)]" />
+                                    <span class="truncate text-xs font-extrabold text-[#14201E]">{{ tier.name }}</span>
+                                </div>
+                                <div class="mt-0.5 text-[11px] font-semibold text-[#60706D]">
+                                    {{ formatRupiah(tier.price) }} · Sisa {{ tier.available }} kursi
                                 </div>
                             </div>
 
-                            <div class="flex items-baseline justify-between border-t border-[#F0EFEA] pt-4 text-xs">
-                                <span class="font-medium text-[#60706D]">Sisa Kursi VVIP Auditorium</span>
-                                <span class="font-extrabold tabular-nums text-[#9A6E14]">{{ selectedTier.available }} / {{ selectedTier.total }} kursi</span>
+                            <div class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white p-1 ring-1 ring-black/[0.06]">
+                                <button
+                                    type="button"
+                                    @click="adjustTierQty(tier.code, -1)"
+                                    :disabled="(tierQuantities[tier.code] || 0) <= 0"
+                                    class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-[#F3F5F4] text-[#14201E] transition hover:bg-[#007B69] hover:text-white disabled:opacity-35"
+                                >
+                                    <Minus class="h-3 w-3" />
+                                </button>
+                                <span class="w-6 text-center text-xs font-extrabold tabular-nums text-[#14201E]">
+                                    {{ tierQuantities[tier.code] || 0 }}
+                                </span>
+                                <button
+                                    type="button"
+                                    @click="adjustTierQty(tier.code, 1)"
+                                    :disabled="totalTicketQty >= 5 || (tierQuantities[tier.code] || 0) >= tier.available"
+                                    class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-[#F3F5F4] text-[#14201E] transition hover:bg-[#007B69] hover:text-white disabled:opacity-35"
+                                >
+                                    <Plus class="h-3 w-3" />
+                                </button>
                             </div>
-
-                            <Link
-                                :href="isParentLoggedIn ? '/parent/vvip' : '/parent/login'"
-                                class="flex w-full items-center justify-center gap-2 rounded-full bg-[#064E3B] px-6 py-3.5 text-sm font-extrabold text-[#F2C24E] shadow-[0_10px_24px_rgba(6,78,59,0.22)] transition hover:brightness-110"
-                            >
-                                <KeyRound class="h-4 w-4" />
-                                <span>{{ isParentLoggedIn ? 'Pilih 2 Kursi VVIP Sekarang →' : 'Login Wali Murid untuk Pesan VVIP →' }}</span>
-                            </Link>
                         </div>
                     </div>
 
-                    <form
-                        v-else
-                        @submit.prevent="submitRealOrder"
-                        class="rounded-3xl bg-white/95 p-6 shadow-[0_20px_56px_rgba(16,42,35,0.08)] ring-1 ring-black/[0.06] sm:p-7 lg:sticky lg:top-24"
-                    >
-                        <div class="flex items-center justify-between border-b border-[#F0EFEA] pb-4">
-                            <div>
-                                <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">
-                                    Ringkasan Pesanan
-                                </span>
-                                <h3 class="mt-0.5 text-base font-extrabold text-[#14201E]">
-                                    Pilih Jumlah per Kelas
-                                </h3>
-                            </div>
-                            <span class="rounded-full bg-[#E6F4F1] px-3 py-1 text-[11px] font-extrabold tabular-nums text-[#006858]">
-                                {{ totalTicketQty }} / 5 Tiket
-                            </span>
+                    <p class="mt-2.5 text-[11px] text-[#7D8A87]">
+                        Anda dapat menggabungkan beberapa kelas (mis. Festival + VIP 1 / VIP 2) hingga maksimal 5 tiket per transaksi.
+                    </p>
+
+                    <!-- Pemesan Form (hanya tampil setelah login; tamu memakai data akun saat login/daftar) -->
+                    <div v-if="isVisitorLoggedIn" class="mt-5 space-y-3 border-t border-[#F0EFEA] pt-5">
+                        <div>
+                            <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Nama Pemegang e-Ticket</label>
+                            <input
+                                v-model="buyerName"
+                                type="text"
+                                placeholder="Nama lengkap Anda"
+                                class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2.5 text-sm text-[#14201E] outline-none transition focus:border-[#007B69] focus:bg-white"
+                            />
                         </div>
-
-                        <!-- Multi-tier Quantity Stepper (combine Festival + VIP 2 + VIP 1 up to 5 tickets) -->
-                        <div class="mt-4 space-y-2.5">
-                            <div
-                                v-for="tier in publicOrderTiers"
-                                :key="tier.code"
-                                :class="[
-                                    'flex items-center justify-between gap-3 rounded-2xl p-3 transition ring-1',
-                                    (tierQuantities[tier.code] || 0) > 0
-                                        ? 'bg-[#F3FAF8] ring-[#007B69]/30'
-                                        : 'bg-[#FAFBF9] ring-black/[0.05]',
-                                ]"
-                            >
-                                <div class="min-w-0">
-                                    <div class="flex items-center gap-1.5">
-                                        <span :class="['h-2 w-2 shrink-0 rounded-full', tierDotColor(tier.wristbandColor)]" />
-                                        <span class="truncate text-xs font-extrabold text-[#14201E]">{{ tier.name }}</span>
-                                    </div>
-                                    <div class="mt-0.5 text-[11px] font-semibold text-[#60706D]">
-                                        {{ formatRupiah(tier.price) }} · Sisa {{ tier.available }} kursi
-                                    </div>
-                                </div>
-
-                                <div class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white p-1 ring-1 ring-black/[0.06]">
-                                    <button
-                                        type="button"
-                                        @click="adjustTierQty(tier.code, -1)"
-                                        :disabled="(tierQuantities[tier.code] || 0) <= 0"
-                                        class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-[#F3F5F4] text-[#14201E] transition hover:bg-[#007B69] hover:text-white disabled:opacity-35"
-                                    >
-                                        <Minus class="h-3 w-3" />
-                                    </button>
-                                    <span class="w-6 text-center text-xs font-extrabold tabular-nums text-[#14201E]">
-                                        {{ tierQuantities[tier.code] || 0 }}
-                                    </span>
-                                    <button
-                                        type="button"
-                                        @click="adjustTierQty(tier.code, 1)"
-                                        :disabled="totalTicketQty >= 5 || (tierQuantities[tier.code] || 0) >= tier.available"
-                                        class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-[#F3F5F4] text-[#14201E] transition hover:bg-[#007B69] hover:text-white disabled:opacity-35"
-                                    >
-                                        <Plus class="h-3 w-3" />
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <p class="mt-2.5 text-[11px] text-[#7D8A87]">
-                            Anda dapat menggabungkan beberapa kelas (mis. Festival + VIP 1 / VIP 2) hingga maksimal 5 tiket per transaksi.
-                        </p>
-
-                        <!-- Pemesan Form (hanya tampil setelah login; tamu memakai data akun saat login/daftar) -->
-                        <div v-if="isVisitorLoggedIn" class="mt-5 space-y-3 border-t border-[#F0EFEA] pt-5">
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
-                                <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Nama Pemegang e-Ticket</label>
+                                <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Nomor Telepon</label>
                                 <input
-                                    v-model="buyerName"
-                                    type="text"
-                                    placeholder="Nama lengkap Anda"
+                                    v-model="buyerPhone"
+                                    type="tel"
+                                    placeholder="0812xxxxxxxx"
                                     class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2.5 text-sm text-[#14201E] outline-none transition focus:border-[#007B69] focus:bg-white"
                                 />
                             </div>
-                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <div>
-                                    <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Nomor Telepon</label>
-                                    <input
-                                        v-model="buyerPhone"
-                                        type="tel"
-                                        placeholder="0812xxxxxxxx"
-                                        class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2.5 text-sm text-[#14201E] outline-none transition focus:border-[#007B69] focus:bg-white"
-                                    />
+                            <div>
+                                <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Email (Opsional)</label>
+                                <input
+                                    v-model="buyerEmail"
+                                    type="email"
+                                    placeholder="email@contoh.com"
+                                    class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2.5 text-sm text-[#14201E] outline-none transition focus:border-[#007B69] focus:bg-white"
+                                />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div v-if="isParentAuth" class="mt-4 rounded-2xl bg-[#EBF6F3] p-3.5 text-xs ring-1 ring-[#007B69]/20">
+                        <div class="font-extrabold text-[#005E50]">Akun Wali Murid SAANS Terdeteksi</div>
+                        <p class="mt-0.5 text-[#546460]">
+                            Anda punya hak <strong>2 tiket Festival gratis</strong> dan akses Kursi VVIP di Dashboard Wali Murid.
+                        </p>
+                        <Link
+                            href="/parent/dashboard"
+                            class="mt-2 inline-flex rounded-full bg-[#064E3B] px-3.5 py-1.5 text-[11px] font-bold text-[#F2C24E]"
+                        >
+                            Buka Dashboard Klaim &amp; VVIP →
+                        </Link>
+                    </div>
+
+                    <div
+                        v-if="formError"
+                        class="mt-4 flex items-center gap-2 rounded-xl bg-[#FFF7ED] px-3.5 py-2.5 text-xs font-semibold text-[#9A4D10] ring-1 ring-[#F4D9BA]"
+                    >
+                        <TriangleAlert class="h-4 w-4 shrink-0 text-[#D97706]" />
+                        <span>{{ formError }}</span>
+                    </div>
+
+                    <div class="mt-6 space-y-2 border-t border-[#F0EFEA] pt-5">
+                        <div v-if="qrisFeeAmount > 0" class="flex items-center justify-between text-xs text-[#60706D]">
+                            <span>Harga Tiket</span>
+                            <span class="font-semibold tabular-nums text-[#14201E]">{{ formatRupiah(totalAmount) }}</span>
+                        </div>
+                        <div v-if="qrisFeeAmount > 0" class="flex items-center justify-between text-xs text-[#60706D]">
+                            <span>Biaya Layanan QRIS ({{ formatPercentLabel(qrisFeePercent) }})</span>
+                            <span class="font-semibold tabular-nums text-[#14201E]">{{ formatRupiah(qrisFeeAmount) }}</span>
+                        </div>
+                        <div class="flex items-end justify-between pt-1">
+                            <div>
+                                <div class="text-xs font-medium text-[#60706D]">Total Pembayaran</div>
+                                <div class="mt-0.5 text-2xl font-extrabold tabular-nums text-[#005E50]">
+                                    {{ formatRupiah(payableAmount) }}
                                 </div>
-                                <div>
-                                    <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Email (Opsional)</label>
-                                    <input
-                                        v-model="buyerEmail"
-                                        type="email"
-                                        placeholder="email@contoh.com"
-                                        class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2.5 text-sm text-[#14201E] outline-none transition focus:border-[#007B69] focus:bg-white"
-                                    />
-                                </div>
                             </div>
+                            <span class="text-[11px] font-bold text-[#7D8A87]">QRIS Instan</span>
                         </div>
+                    </div>
 
-                        <div v-if="isParentAuth" class="mt-4 rounded-2xl bg-[#EBF6F3] p-3.5 text-xs ring-1 ring-[#007B69]/20">
-                            <div class="font-extrabold text-[#005E50]">Akun Wali Murid SAANS Terdeteksi</div>
-                            <p class="mt-0.5 text-[#546460]">
-                                Anda punya hak <strong>2 tiket Festival gratis</strong> dan akses Kursi VVIP di Dashboard Wali Murid.
-                            </p>
-                            <Link href="/parent/dashboard" class="mt-2 inline-flex rounded-full bg-[#064E3B] px-3.5 py-1.5 text-[11px] font-bold text-[#F2C24E]">
-                                Buka Dashboard Klaim &amp; VVIP →
-                            </Link>
-                        </div>
-
-                        <div v-if="formError" class="mt-4 flex items-center gap-2 rounded-xl bg-[#FFF7ED] px-3.5 py-2.5 text-xs font-semibold text-[#9A4D10] ring-1 ring-[#F4D9BA]">
-                            <TriangleAlert class="h-4 w-4 shrink-0 text-[#D97706]" />
-                            <span>{{ formError }}</span>
-                        </div>
-
-                        <div class="mt-6 space-y-2 border-t border-[#F0EFEA] pt-5">
-                            <div v-if="qrisFeeAmount > 0" class="flex items-center justify-between text-xs text-[#60706D]">
-                                <span>Harga Tiket</span>
-                                <span class="font-semibold tabular-nums text-[#14201E]">{{ formatRupiah(totalAmount) }}</span>
-                            </div>
-                            <div v-if="qrisFeeAmount > 0" class="flex items-center justify-between text-xs text-[#60706D]">
-                                <span>Biaya Layanan QRIS ({{ formatPercentLabel(qrisFeePercent) }})</span>
-                                <span class="font-semibold tabular-nums text-[#14201E]">{{ formatRupiah(qrisFeeAmount) }}</span>
-                            </div>
-                            <div class="flex items-end justify-between pt-1">
-                                <div>
-                                    <div class="text-xs font-medium text-[#60706D]">Total Pembayaran</div>
-                                    <div class="mt-0.5 text-2xl font-extrabold tabular-nums text-[#005E50]">
-                                        {{ formatRupiah(payableAmount) }}
-                                    </div>
-                                </div>
-                                <span class="text-[11px] font-bold text-[#7D8A87]">QRIS Instan</span>
-                            </div>
-                        </div>
-
+                    <button
+                        v-if="!isVisitorLoggedIn"
+                        type="button"
+                        @click="openGuestAuthModal"
+                        :disabled="!eventMeta.ticketSalesOpen || totalTicketQty < 1"
+                        class="mt-4 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#007B69] px-6 py-3.5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        <Sparkles class="h-4 w-4 text-[#F2C24E]" />
+                        <span>Lanjut ke Pembayaran →</span>
+                    </button>
+                    <div v-else class="mt-4 space-y-2.5">
                         <button
-                            v-if="!isVisitorLoggedIn"
-                            type="button"
-                            @click="openGuestAuthModal"
-                            :disabled="!eventMeta.ticketSalesOpen || totalTicketQty < 1"
-                            class="mt-4 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#007B69] px-6 py-3.5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] disabled:cursor-not-allowed disabled:opacity-50"
+                            type="submit"
+                            :disabled="!eventMeta.ticketSalesOpen || isSubmittingOrder || totalTicketQty < 1"
+                            class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#007B69] px-6 py-3.5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             <Sparkles class="h-4 w-4 text-[#F2C24E]" />
-                            <span>Lanjut ke Pembayaran →</span>
+                            <span>{{ isSubmittingOrder ? 'Menyiapkan QRIS...' : 'Lanjut ke Pembayaran QRIS' }}</span>
                         </button>
-                        <div v-else class="mt-4 space-y-2.5">
-                            <button
-                                type="submit"
-                                :disabled="!eventMeta.ticketSalesOpen || isSubmittingOrder || totalTicketQty < 1"
-                                class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#007B69] px-6 py-3.5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] disabled:cursor-not-allowed disabled:opacity-50"
-                            >
-                                <Sparkles class="h-4 w-4 text-[#F2C24E]" />
-                                <span>{{ isSubmittingOrder ? 'Menyiapkan QRIS...' : 'Lanjut ke Pembayaran QRIS' }}</span>
-                            </button>
-                            <button
-                                type="button"
-                                @click="saveToCart"
-                                :disabled="!eventMeta.ticketSalesOpen || isSubmittingOrder || totalTicketQty < 1"
-                                class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#FAF6EC] px-5 py-2.5 text-xs font-extrabold text-[#9A6E14] ring-1 ring-[#EAE0C8] transition hover:bg-[#F5ECD5] disabled:opacity-50"
-                            >
-                                <ShoppingBag class="h-3.5 w-3.5" />
-                                <span>Simpan ke Keranjang (Tahan Kuota 5 Menit)</span>
-                            </button>
-                        </div>
-                        <p class="mt-2.5 text-center text-[11px] text-[#7D8A87]">
-                            Setelah pembayaran lunas, QR e-Ticket resmi Anda langsung aktif.
-                        </p>
-                    </form>
-                </div>
+                        <button
+                            type="button"
+                            @click="saveToCart"
+                            :disabled="!eventMeta.ticketSalesOpen || isSubmittingOrder || totalTicketQty < 1"
+                            class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#FAF6EC] px-5 py-2.5 text-xs font-extrabold text-[#9A6E14] ring-1 ring-[#EAE0C8] transition hover:bg-[#F5ECD5] disabled:opacity-50"
+                        >
+                            <ShoppingBag class="h-3.5 w-3.5" />
+                            <span>Simpan ke Keranjang (Tahan Kuota 5 Menit)</span>
+                        </button>
+                    </div>
+                    <p class="mt-2.5 text-center text-[11px] text-[#7D8A87]">Setelah pembayaran lunas, QR e-Ticket resmi Anda langsung aktif.</p>
+                </form>
             </div>
+        </div>
 
-            <!-- TAB 2: E-TICKET SAYA (QR DIGITAL PASS) -->
-            <div v-else class="mt-8">
-                <div class="mx-auto max-w-3xl">
-                    <!-- Lookup Bar -->
-                    <form @submit.prevent="submitLookup" class="flex h-12 items-center gap-2 rounded-full border border-black/[0.08] bg-white pl-4 pr-1.5 shadow-[0_6px_22px_rgba(16,42,35,0.05)] focus-within:border-[#007B69]/40">
-                        <Search class="h-4 w-4 shrink-0 text-[#7A8885]" />
-                        <input
-                            v-model="lookupForm.query"
-                            type="text"
-                            @input="searchError = ''"
-                            placeholder="Cari e-Ticket Anda (kode GLK-XXXXXX atau No. HP)"
-                            class="h-full w-full border-0 bg-transparent p-0 text-xs font-medium text-[#14201E] placeholder-[#8E9A97] outline-none focus:ring-0 sm:text-sm"
-                        />
+        <!-- TAB 2: E-TICKET SAYA (QR DIGITAL PASS) -->
+        <div v-else class="mt-8">
+            <div class="mx-auto max-w-3xl">
+                <!-- Lookup Bar -->
+                <form
+                    @submit.prevent="submitLookup"
+                    class="flex h-12 items-center gap-2 rounded-full border border-black/[0.08] bg-white pl-4 pr-1.5 shadow-[0_6px_22px_rgba(16,42,35,0.05)] focus-within:border-[#007B69]/40"
+                >
+                    <Search class="h-4 w-4 shrink-0 text-[#7A8885]" />
+                    <input
+                        v-model="lookupForm.query"
+                        type="text"
+                        @input="searchError = ''"
+                        placeholder="Cari e-Ticket Anda (kode GLK-XXXXXX atau No. HP)"
+                        class="h-full w-full border-0 bg-transparent p-0 text-xs font-medium text-[#14201E] placeholder-[#8E9A97] outline-none focus:ring-0 sm:text-sm"
+                    />
+                    <button
+                        v-if="hasSearchQuery"
+                        type="button"
+                        @click="clearLookup"
+                        class="cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-bold text-[#60706D] hover:bg-[#F3F5F4]"
+                    >
+                        Reset
+                    </button>
+                    <button
+                        type="submit"
+                        class="flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#007B69] px-5 text-xs font-bold text-white transition hover:bg-[#006153]"
+                    >
+                        Cari
+                    </button>
+                </form>
+
+                <div v-if="searchError" class="mt-2.5 flex justify-center">
+                    <div
+                        class="inline-flex items-center gap-2 rounded-full bg-[#FFF7ED] py-1.5 pl-3.5 pr-2 text-xs font-semibold text-[#9A4D10] ring-1 ring-[#F4D9BA]"
+                    >
+                        <TriangleAlert class="h-3.5 w-3.5 text-[#D97706]" />
+                        <span>{{ searchError }}</span>
+                        <button type="button" @click="searchError = ''" class="cursor-pointer rounded-full p-0.5 hover:bg-[#FDE6CC]">
+                            <X class="h-3 w-3" />
+                        </button>
+                    </div>
+                </div>
+
+                <div
+                    v-if="justIssuedMessage"
+                    class="mt-4 flex items-center justify-between gap-2 rounded-2xl bg-[#E6F4F1] px-4 py-3 text-xs font-bold text-[#005E50]"
+                >
+                    <span class="inline-flex items-center gap-2">
+                        <CheckCircle2 class="h-4 w-4 text-[#007B69]" />
+                        {{ justIssuedMessage }}
+                    </span>
+                    <button type="button" @click="justIssuedMessage = ''" class="cursor-pointer rounded-full p-1 hover:bg-black/5">
+                        <X class="h-3.5 w-3.5" />
+                    </button>
+                </div>
+
+                <!-- Real Ticket Selector -->
+                <div v-if="displayedTickets.length > 0" class="mt-5 flex flex-wrap items-center justify-center gap-2">
+                    <span class="text-[11px] font-bold text-[#7D8A87]"> Tiket Anda ({{ displayedTickets.length }}): </span>
+                    <button
+                        v-for="(t, idx) in displayedTickets"
+                        :key="t.code"
+                        type="button"
+                        @click="
+                            activeTicketCode = t.code;
+                            justIssuedMessage = '';
+                        "
+                        :class="[
+                            'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-bold transition',
+                            currentTicket?.code === t.code
+                                ? 'shadow-xs bg-[#064E3B] text-[#F2C24E]'
+                                : 'bg-[#F3F5F4] text-[#3F514E] hover:bg-[#E8ECEB]',
+                        ]"
+                    >
+                        <span :class="['h-2 w-2 rounded-full', tierDotColor(t.wristbandColor)]" />
+                        <span>
+                            <template v-if="displayedTickets.length > 1">#{{ idx + 1 }} · </template>
+                            {{ t.code }} · {{ t.tierCode }}
+                        </span>
+                    </button>
+                </div>
+
+                <!-- Empty state when no search result / no active tickets -->
+                <div
+                    v-if="!currentTicket"
+                    class="mt-6 rounded-3xl bg-white p-8 text-center shadow-[0_14px_40px_rgba(16,42,35,0.06)] ring-1 ring-black/[0.06]"
+                >
+                    <Ticket class="mx-auto h-10 w-10 text-[#9AA6A3]" />
+                    <div class="mt-2.5 text-base font-extrabold text-[#14201E]">
+                        {{
+                            hasSearchQuery
+                                ? 'e-Ticket Tidak Ditemukan'
+                                : isVisitorLoggedIn
+                                  ? 'Belum Ada e-Ticket Aktif di Akun Anda'
+                                  : 'Masukkan Kode Tiket atau No. HP di Atas'
+                        }}
+                    </div>
+                    <p class="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[#546460]">
+                        <template v-if="hasSearchQuery">
+                            Tidak ditemukan e-Ticket untuk kata kunci <strong>{{ initialQuery }}</strong
+                            >. Periksa kembali kode tiket atau nomor HP Anda.
+                        </template>
+                        <template v-else-if="!isVisitorLoggedIn">
+                            Cari e-Ticket Anda langsung tanpa perlu login menggunakan kode tiket (mis.
+                            <span class="font-mono font-bold">GLK-...</span>) atau nomor HP pemesan.
+                        </template>
+                        <template v-else-if="activeCartCount > 0">
+                            Anda memiliki <strong>{{ activeCartCount }} keranjang tiket</strong> yang menunggu checkout di Home Portal.
+                        </template>
+                        <template v-else>
+                            Pesan tiket Festival, VIP 2, atau VIP 1 di tab Pesan Tiket agar QR Gate Pass muncul otomatis di sini.
+                        </template>
+                    </p>
+                    <div class="mt-4 flex flex-wrap justify-center gap-2.5">
                         <button
                             v-if="hasSearchQuery"
                             type="button"
                             @click="clearLookup"
-                            class="cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-bold text-[#60706D] hover:bg-[#F3F5F4]"
+                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#F3F5F4] px-5 py-2.5 text-xs font-bold text-[#2E3C39] transition hover:bg-[#E7ECEA]"
                         >
-                            Reset
+                            Reset Pencarian
                         </button>
-                        <button
-                            type="submit"
-                            class="flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#007B69] px-5 text-xs font-bold text-white transition hover:bg-[#006153]"
+                        <Link
+                            v-else-if="isVisitorLoggedIn && activeCartCount > 0 && portalUrl"
+                            :href="portalUrl"
+                            class="shadow-xs inline-flex items-center gap-1.5 rounded-full bg-[#064E3B] px-5 py-2.5 text-xs font-extrabold text-[#F2C24E]"
                         >
-                            Cari
-                        </button>
-                    </form>
-
-                    <div v-if="searchError" class="mt-2.5 flex justify-center">
-                        <div class="inline-flex items-center gap-2 rounded-full bg-[#FFF7ED] py-1.5 pl-3.5 pr-2 text-xs font-semibold text-[#9A4D10] ring-1 ring-[#F4D9BA]">
-                            <TriangleAlert class="h-3.5 w-3.5 text-[#D97706]" />
-                            <span>{{ searchError }}</span>
-                            <button type="button" @click="searchError = ''" class="cursor-pointer rounded-full p-0.5 hover:bg-[#FDE6CC]">
-                                <X class="h-3 w-3" />
-                            </button>
-                        </div>
-                    </div>
-
-                    <div v-if="justIssuedMessage" class="mt-4 flex items-center justify-between gap-2 rounded-2xl bg-[#E6F4F1] px-4 py-3 text-xs font-bold text-[#005E50]">
-                        <span class="inline-flex items-center gap-2">
-                            <CheckCircle2 class="h-4 w-4 text-[#007B69]" />
-                            {{ justIssuedMessage }}
-                        </span>
-                        <button type="button" @click="justIssuedMessage = ''" class="cursor-pointer rounded-full p-1 hover:bg-black/5">
-                            <X class="h-3.5 w-3.5" />
-                        </button>
-                    </div>
-
-                    <!-- Real Ticket Selector -->
-                    <div v-if="displayedTickets.length > 0" class="mt-5 flex flex-wrap items-center justify-center gap-2">
-                        <span class="text-[11px] font-bold text-[#7D8A87]">
-                            Tiket Anda ({{ displayedTickets.length }}):
-                        </span>
+                            <ShoppingBag class="h-3.5 w-3.5" />
+                            <span>Buka Keranjang di Portal →</span>
+                        </Link>
                         <button
-                            v-for="(t, idx) in displayedTickets"
-                            :key="t.code"
                             type="button"
-                            @click="activeTicketCode = t.code; justIssuedMessage = ''"
-                            :class="[
-                                'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-bold transition',
-                                currentTicket?.code === t.code
-                                    ? 'bg-[#064E3B] text-[#F2C24E] shadow-xs'
-                                    : 'bg-[#F3F5F4] text-[#3F514E] hover:bg-[#E8ECEB]',
-                            ]"
+                            @click="activeTab = 'order'"
+                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#007B69] px-5 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#006153]"
                         >
-                            <span :class="['h-2 w-2 rounded-full', tierDotColor(t.wristbandColor)]" />
-                            <span>
-                                <template v-if="displayedTickets.length > 1">#{{ idx + 1 }} · </template>
-                                {{ t.code }} · {{ t.tierCode }}
-                            </span>
+                            <Ticket class="h-3.5 w-3.5 text-[#F2C24E]" />
+                            <span>Pesan Tiket Sekarang</span>
                         </button>
                     </div>
-
-                    <!-- Empty state when no search result / no active tickets -->
-                    <div
-                        v-if="!currentTicket"
-                        class="mt-6 rounded-3xl bg-white p-8 text-center shadow-[0_14px_40px_rgba(16,42,35,0.06)] ring-1 ring-black/[0.06]"
-                    >
-                        <Ticket class="mx-auto h-10 w-10 text-[#9AA6A3]" />
-                        <div class="mt-2.5 text-base font-extrabold text-[#14201E]">
-                            {{
-                                hasSearchQuery
-                                    ? 'e-Ticket Tidak Ditemukan'
-                                    : isVisitorLoggedIn
-                                      ? 'Belum Ada e-Ticket Aktif di Akun Anda'
-                                      : 'Masukkan Kode Tiket atau No. HP di Atas'
-                            }}
-                        </div>
-                        <p class="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[#546460]">
-                            <template v-if="hasSearchQuery">
-                                Tidak ditemukan e-Ticket untuk kata kunci <strong>{{ initialQuery }}</strong>. Periksa kembali kode tiket atau nomor HP Anda.
-                            </template>
-                            <template v-else-if="!isVisitorLoggedIn">
-                                Cari e-Ticket Anda langsung tanpa perlu login menggunakan kode tiket (mis. <span class="font-mono font-bold">GLK-...</span>) atau nomor HP pemesan.
-                            </template>
-                            <template v-else-if="activeCartCount > 0">
-                                Anda memiliki <strong>{{ activeCartCount }} keranjang tiket</strong> yang menunggu checkout di Home Portal.
-                            </template>
-                            <template v-else>
-                                Pesan tiket Festival, VIP 2, atau VIP 1 di tab Pesan Tiket agar QR Gate Pass muncul otomatis di sini.
-                            </template>
-                        </p>
-                        <div class="mt-4 flex flex-wrap justify-center gap-2.5">
-                            <button
-                                v-if="hasSearchQuery"
-                                type="button"
-                                @click="clearLookup"
-                                class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#F3F5F4] px-5 py-2.5 text-xs font-bold text-[#2E3C39] transition hover:bg-[#E7ECEA]"
-                            >
-                                Reset Pencarian
-                            </button>
-                            <Link
-                                v-else-if="isVisitorLoggedIn && activeCartCount > 0 && portalUrl"
-                                :href="portalUrl"
-                                class="inline-flex items-center gap-1.5 rounded-full bg-[#064E3B] px-5 py-2.5 text-xs font-extrabold text-[#F2C24E] shadow-xs"
-                            >
-                                <ShoppingBag class="h-3.5 w-3.5" />
-                                <span>Buka Keranjang di Portal →</span>
-                            </Link>
-                            <button
-                                type="button"
-                                @click="activeTab = 'order'"
-                                class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#007B69] px-5 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#006153]"
-                            >
-                                <Ticket class="h-3.5 w-3.5 text-[#F2C24E]" />
-                                <span>Pesan Tiket Sekarang</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Refined Boarding-Pass Style Digital Ticket -->
-                    <DigitalTicketPass
-                        v-if="currentTicket"
-                        class="mt-6"
-                        :ticket-code="currentTicket.code"
-                        :qr-token="currentTicket.qrToken"
-                        :holder-name="currentTicket.holderName"
-                        :tier-code="currentTicket.tierCode"
-                        :tier-name="currentTicket.tierName"
-                        :wristband-color="currentTicket.wristbandColor"
-                        :seat-label="currentTicket.seatLabel"
-                        :gate-label="currentTicket.gateLabel"
-                        :status="currentTicket.status"
-                        :checked-in-at="currentTicket.checkedInAt"
-                        :paid-amount="currentTicket.paidAmount"
-                        :purchased-at="currentTicket.issuedAt"
-                        :event-name="eventMeta.name"
-                        :event-date-label="eventMeta.dateLabel"
-                        :open-gate-label="eventMeta.openGate"
-                        :venue-name="eventMeta.venueName"
-                        :show-vvip-voucher-note="currentTicket.tierCode === 'VVIP'"
-                    >
-                        <template #footer-links>
-                            <Link v-if="portalUrl" :href="portalUrl" class="font-extrabold text-[#9A6E14] transition hover:underline">
-                                Kelola di Home Portal →
-                            </Link>
-                            <Link href="/bazar" class="font-extrabold text-[#007B69] transition hover:text-[#005E50] hover:underline">
-                                Pesan Bazar Kuliner →
-                            </Link>
-                        </template>
-                    </DigitalTicketPass>
                 </div>
+
+                <!-- Refined Boarding-Pass Style Digital Ticket -->
+                <DigitalTicketPass
+                    v-if="currentTicket"
+                    class="mt-6"
+                    :ticket-code="currentTicket.code"
+                    :qr-token="currentTicket.qrToken"
+                    :holder-name="currentTicket.holderName"
+                    :tier-code="currentTicket.tierCode"
+                    :tier-name="currentTicket.tierName"
+                    :wristband-color="currentTicket.wristbandColor"
+                    :seat-label="currentTicket.seatLabel"
+                    :gate-label="currentTicket.gateLabel"
+                    :status="currentTicket.status"
+                    :checked-in-at="currentTicket.checkedInAt"
+                    :paid-amount="currentTicket.paidAmount"
+                    :purchased-at="currentTicket.issuedAt"
+                    :event-name="eventMeta.name"
+                    :event-date-label="eventMeta.dateLabel"
+                    :open-gate-label="eventMeta.openGate"
+                    :venue-name="eventMeta.venueName"
+                    :show-vvip-voucher-note="currentTicket.tierCode === 'VVIP'"
+                >
+                    <template #footer-links>
+                        <Link v-if="portalUrl" :href="portalUrl" class="font-extrabold text-[#9A6E14] transition hover:underline">
+                            Kelola di Home Portal →
+                        </Link>
+                        <Link href="/bazar" class="font-extrabold text-[#007B69] transition hover:text-[#005E50] hover:underline">
+                            Pesan Bazar Kuliner →
+                        </Link>
+                    </template>
+                </DigitalTicketPass>
             </div>
-        </main>
+        </div>
+    </main>
 
-        <!-- Guest Login / Register Popup Modal before QRIS Checkout -->
-        <div
-            v-if="showAuthModal"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
-            @click.self="showAuthModal = false"
-        >
-            <div class="w-full max-w-md overflow-hidden rounded-3xl bg-white p-6 text-[#14201E] shadow-2xl sm:p-7">
-                <div class="flex items-start justify-between gap-3">
-                    <div>
-                        <span class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">
-                            Konfirmasi Akun Pembeli
-                        </span>
-                        <h3 class="mt-0.5 text-lg font-extrabold text-[#14201E]">
-                            Masuk atau Daftar Terlebih Dahulu
-                        </h3>
+    <!-- Guest Login / Register Popup Modal before QRIS Checkout -->
+    <div
+        v-if="showAuthModal"
+        class="backdrop-blur-xs fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        @click.self="showAuthModal = false"
+    >
+        <div class="w-full max-w-md overflow-hidden rounded-3xl bg-white p-6 text-[#14201E] shadow-2xl sm:p-7">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]"> Konfirmasi Akun Pembeli </span>
+                    <h3 class="mt-0.5 text-lg font-extrabold text-[#14201E]">Masuk atau Daftar Terlebih Dahulu</h3>
+                </div>
+                <button type="button" @click="showAuthModal = false" class="cursor-pointer rounded-full p-1 text-[#6E7C79] hover:bg-[#F3F5F4]">
+                    <X class="h-5 w-5" />
+                </button>
+            </div>
+
+            <!-- Summary of Selected Tickets to Hold -->
+            <div class="mt-3 rounded-2xl bg-[#EBF6F3] px-4 py-3 text-xs ring-1 ring-[#007B69]/15">
+                <div class="space-y-1 font-extrabold text-[#005E50]">
+                    <div v-for="item in selectedLineItems" :key="item.tier.code" class="flex items-center justify-between">
+                        <span>{{ item.qty }}× {{ item.tier.name }}</span>
+                        <span class="tabular-nums">{{ formatRupiah(item.subtotal) }}</span>
                     </div>
-                    <button
-                        type="button"
-                        @click="showAuthModal = false"
-                        class="cursor-pointer rounded-full p-1 text-[#6E7C79] hover:bg-[#F3F5F4]"
-                    >
-                        <X class="h-5 w-5" />
-                    </button>
+                    <div class="flex items-center justify-between border-t border-[#007B69]/15 pt-1 text-[11px]">
+                        <span>Total (termasuk biaya QRIS)</span>
+                        <span class="tabular-nums">{{ formatRupiah(payableAmount) }}</span>
+                    </div>
+                </div>
+                <p class="mt-1.5 text-[11px] leading-relaxed text-[#45615B]">
+                    Setelah login/daftar, pilihan ini masuk <strong>Keranjang Home Portal</strong> Anda dan kuota kursi ditahan selama
+                    <strong>5 menit</strong> sebelum bayar QRIS.
+                </p>
+            </div>
+
+            <!-- Login / Register Switcher -->
+            <div class="mt-4 grid grid-cols-2 rounded-full bg-[#F2F5F4] p-1 text-xs font-bold">
+                <button
+                    type="button"
+                    @click="authModalTab = 'login'"
+                    :class="[
+                        'flex cursor-pointer items-center justify-center gap-1.5 rounded-full py-2 transition',
+                        authModalTab === 'login' ? 'shadow-xs bg-white text-[#005E50]' : 'text-[#5C6B68]',
+                    ]"
+                >
+                    <KeyRound class="h-3.5 w-3.5" />
+                    <span>Sudah Punya Akun</span>
+                </button>
+                <button
+                    type="button"
+                    @click="authModalTab = 'register'"
+                    :class="[
+                        'flex cursor-pointer items-center justify-center gap-1.5 rounded-full py-2 transition',
+                        authModalTab === 'register' ? 'shadow-xs bg-white text-[#005E50]' : 'text-[#5C6B68]',
+                    ]"
+                >
+                    <UserPlus class="h-3.5 w-3.5" />
+                    <span>Daftar Akun Baru</span>
+                </button>
+            </div>
+
+            <!-- Tab 1: Login -->
+            <form v-if="authModalTab === 'login'" @submit.prevent="submitModalLogin" class="mt-4 space-y-3">
+                <div v-if="demoBuyerAccounts && demoBuyerAccounts.length > 0" class="rounded-2xl bg-[#FAF6EC] p-3 ring-1 ring-[#EAE0C8]">
+                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#9A6E14]">Akun Demo Pengunjung (1x Klik)</div>
+                    <div class="mt-1.5 flex flex-wrap gap-1.5">
+                        <button
+                            v-for="acc in demoBuyerAccounts"
+                            :key="acc.email"
+                            type="button"
+                            @click="
+                                modalLoginForm.email = acc.email;
+                                modalLoginForm.password = 'password';
+                            "
+                            class="cursor-pointer rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#14201E] ring-1 ring-black/[0.08] hover:border-[#007B69]"
+                        >
+                            {{ acc.name }}
+                        </button>
+                    </div>
                 </div>
 
-                <!-- Summary of Selected Tickets to Hold -->
-                <div class="mt-3 rounded-2xl bg-[#EBF6F3] px-4 py-3 text-xs ring-1 ring-[#007B69]/15">
-                    <div class="space-y-1 font-extrabold text-[#005E50]">
-                        <div v-for="item in selectedLineItems" :key="item.tier.code" class="flex items-center justify-between">
-                            <span>{{ item.qty }}× {{ item.tier.name }}</span>
-                            <span class="tabular-nums">{{ formatRupiah(item.subtotal) }}</span>
-                        </div>
-                        <div class="flex items-center justify-between border-t border-[#007B69]/15 pt-1 text-[11px]">
-                            <span>Total (termasuk biaya QRIS)</span>
-                            <span class="tabular-nums">{{ formatRupiah(payableAmount) }}</span>
-                        </div>
-                    </div>
-                    <p class="mt-1.5 text-[11px] leading-relaxed text-[#45615B]">
-                        Setelah login/daftar, pilihan ini masuk <strong>Keranjang Home Portal</strong> Anda dan kuota kursi ditahan selama <strong>5 menit</strong> sebelum bayar QRIS.
+                <div>
+                    <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Email</label>
+                    <input
+                        v-model="modalLoginForm.email"
+                        type="email"
+                        required
+                        placeholder="email@contoh.com"
+                        class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2.5 text-sm outline-none focus:border-[#007B69] focus:bg-white"
+                    />
+                    <p v-if="modalLoginForm.errors.email" class="mt-1 text-xs font-semibold text-rose-600">
+                        {{ modalLoginForm.errors.email }}
                     </p>
                 </div>
-
-                <!-- Login / Register Switcher -->
-                <div class="mt-4 grid grid-cols-2 rounded-full bg-[#F2F5F4] p-1 text-xs font-bold">
-                    <button
-                        type="button"
-                        @click="authModalTab = 'login'"
-                        :class="[
-                            'flex cursor-pointer items-center justify-center gap-1.5 rounded-full py-2 transition',
-                            authModalTab === 'login' ? 'bg-white text-[#005E50] shadow-xs' : 'text-[#5C6B68]',
-                        ]"
-                    >
-                        <KeyRound class="h-3.5 w-3.5" />
-                        <span>Sudah Punya Akun</span>
-                    </button>
-                    <button
-                        type="button"
-                        @click="authModalTab = 'register'"
-                        :class="[
-                            'flex cursor-pointer items-center justify-center gap-1.5 rounded-full py-2 transition',
-                            authModalTab === 'register' ? 'bg-white text-[#005E50] shadow-xs' : 'text-[#5C6B68]',
-                        ]"
-                    >
-                        <UserPlus class="h-3.5 w-3.5" />
-                        <span>Daftar Akun Baru</span>
-                    </button>
+                <div>
+                    <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Kata Sandi</label>
+                    <input
+                        v-model="modalLoginForm.password"
+                        type="password"
+                        required
+                        placeholder="••••••••"
+                        class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2.5 text-sm outline-none focus:border-[#007B69] focus:bg-white"
+                    />
                 </div>
+                <button
+                    type="submit"
+                    :disabled="modalLoginForm.processing"
+                    class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#007B69] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#006153] disabled:opacity-50"
+                >
+                    <LoaderCircle v-if="modalLoginForm.processing" class="h-4 w-4 animate-spin" />
+                    <span>{{ modalLoginForm.processing ? 'Memproses Login...' : 'Login Sekarang' }}</span>
+                </button>
+            </form>
 
-                <!-- Tab 1: Login -->
-                <form v-if="authModalTab === 'login'" @submit.prevent="submitModalLogin" class="mt-4 space-y-3">
-                    <div v-if="demoBuyerAccounts && demoBuyerAccounts.length > 0" class="rounded-2xl bg-[#FAF6EC] p-3 ring-1 ring-[#EAE0C8]">
-                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#9A6E14]">Akun Demo Pengunjung (1x Klik)</div>
-                        <div class="mt-1.5 flex flex-wrap gap-1.5">
-                            <button
-                                v-for="acc in demoBuyerAccounts"
-                                :key="acc.email"
-                                type="button"
-                                @click="modalLoginForm.email = acc.email; modalLoginForm.password = 'password'"
-                                class="cursor-pointer rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#14201E] ring-1 ring-black/[0.08] hover:border-[#007B69]"
-                            >
-                                {{ acc.name }}
-                            </button>
-                        </div>
+            <!-- Tab 2: Register -->
+            <form v-else @submit.prevent="submitModalRegister" class="mt-4 space-y-2.5">
+                <div>
+                    <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Nama Lengkap</label>
+                    <input
+                        v-model="modalRegisterForm.name"
+                        type="text"
+                        required
+                        placeholder="Nama lengkap Anda"
+                        class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2 text-sm outline-none focus:border-[#007B69] focus:bg-white"
+                    />
+                    <p v-if="modalRegisterForm.errors.name" class="mt-1 text-xs font-semibold text-rose-600">
+                        {{ modalRegisterForm.errors.name }}
+                    </p>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="mb-1 block text-xs font-bold text-[#2E3C39]">No. HP / WA</label>
+                        <input
+                            v-model="modalRegisterForm.phone"
+                            type="tel"
+                            required
+                            placeholder="0812xxxxxxxx"
+                            class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3 py-2 text-sm outline-none focus:border-[#007B69] focus:bg-white"
+                        />
                     </div>
-
                     <div>
                         <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Email</label>
                         <input
-                            v-model="modalLoginForm.email"
+                            v-model="modalRegisterForm.email"
                             type="email"
                             required
                             placeholder="email@contoh.com"
-                            class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2.5 text-sm outline-none focus:border-[#007B69] focus:bg-white"
+                            class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3 py-2 text-sm outline-none focus:border-[#007B69] focus:bg-white"
                         />
-                        <p v-if="modalLoginForm.errors.email" class="mt-1 text-xs font-semibold text-rose-600">
-                            {{ modalLoginForm.errors.email }}
-                        </p>
                     </div>
+                </div>
+                <p v-if="modalRegisterForm.errors.email" class="text-xs font-semibold text-rose-600">
+                    {{ modalRegisterForm.errors.email }}
+                </p>
+                <div class="grid grid-cols-2 gap-2.5">
                     <div>
                         <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Kata Sandi</label>
                         <input
-                            v-model="modalLoginForm.password"
+                            v-model="modalRegisterForm.password"
                             type="password"
                             required
-                            placeholder="••••••••"
-                            class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2.5 text-sm outline-none focus:border-[#007B69] focus:bg-white"
+                            placeholder="Min. 8 karakter"
+                            class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3 py-2 text-sm outline-none focus:border-[#007B69] focus:bg-white"
                         />
                     </div>
-                    <button
-                        type="submit"
-                        :disabled="modalLoginForm.processing"
-                        class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#007B69] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#006153] disabled:opacity-50"
-                    >
-                        <LoaderCircle v-if="modalLoginForm.processing" class="h-4 w-4 animate-spin" />
-                        <span>{{ modalLoginForm.processing ? 'Memproses Login...' : 'Login Sekarang' }}</span>
-                    </button>
-                </form>
-
-                <!-- Tab 2: Register -->
-                <form v-else @submit.prevent="submitModalRegister" class="mt-4 space-y-2.5">
                     <div>
-                        <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Nama Lengkap</label>
+                        <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Ulangi Sandi</label>
                         <input
-                            v-model="modalRegisterForm.name"
-                            type="text"
+                            v-model="modalRegisterForm.password_confirmation"
+                            type="password"
                             required
-                            placeholder="Nama lengkap Anda"
-                            class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2 text-sm outline-none focus:border-[#007B69] focus:bg-white"
+                            placeholder="Konfirmasi"
+                            class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3 py-2 text-sm outline-none focus:border-[#007B69] focus:bg-white"
                         />
-                        <p v-if="modalRegisterForm.errors.name" class="mt-1 text-xs font-semibold text-rose-600">
-                            {{ modalRegisterForm.errors.name }}
-                        </p>
                     </div>
-                    <div class="grid grid-cols-2 gap-2.5">
-                        <div>
-                            <label class="mb-1 block text-xs font-bold text-[#2E3C39]">No. HP / WA</label>
-                            <input
-                                v-model="modalRegisterForm.phone"
-                                type="tel"
-                                required
-                                placeholder="0812xxxxxxxx"
-                                class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3 py-2 text-sm outline-none focus:border-[#007B69] focus:bg-white"
-                            />
-                        </div>
-                        <div>
-                            <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Email</label>
-                            <input
-                                v-model="modalRegisterForm.email"
-                                type="email"
-                                required
-                                placeholder="email@contoh.com"
-                                class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3 py-2 text-sm outline-none focus:border-[#007B69] focus:bg-white"
-                            />
-                        </div>
-                    </div>
-                    <p v-if="modalRegisterForm.errors.email" class="text-xs font-semibold text-rose-600">
-                        {{ modalRegisterForm.errors.email }}
-                    </p>
-                    <div class="grid grid-cols-2 gap-2.5">
-                        <div>
-                            <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Kata Sandi</label>
-                            <input
-                                v-model="modalRegisterForm.password"
-                                type="password"
-                                required
-                                placeholder="Min. 8 karakter"
-                                class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3 py-2 text-sm outline-none focus:border-[#007B69] focus:bg-white"
-                            />
-                        </div>
-                        <div>
-                            <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Ulangi Sandi</label>
-                            <input
-                                v-model="modalRegisterForm.password_confirmation"
-                                type="password"
-                                required
-                                placeholder="Konfirmasi"
-                                class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3 py-2 text-sm outline-none focus:border-[#007B69] focus:bg-white"
-                            />
-                        </div>
-                    </div>
-                    <p v-if="modalRegisterForm.errors.password" class="text-xs font-semibold text-rose-600">
-                        {{ modalRegisterForm.errors.password }}
-                    </p>
-                    <button
-                        type="submit"
-                        :disabled="modalRegisterForm.processing"
-                        class="mt-1 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#064E3B] px-5 py-3 text-sm font-extrabold text-[#F2C24E] shadow-sm transition hover:brightness-110 disabled:opacity-50"
-                    >
-                        <LoaderCircle v-if="modalRegisterForm.processing" class="h-4 w-4 animate-spin" />
-                        <span>{{ modalRegisterForm.processing ? 'Mendaftarkan Akun...' : 'Daftar Sekarang' }}</span>
-                    </button>
-                </form>
-
-                <div class="mt-4 border-t border-[#F0EFEA] pt-3 text-center text-[11px] text-[#60706D]">
-                    Wali Murid SAANS?
-                    <Link href="/parent/login" class="font-extrabold text-[#007B69] hover:underline">
-                        Login Wali Murid →
-                    </Link>
                 </div>
+                <p v-if="modalRegisterForm.errors.password" class="text-xs font-semibold text-rose-600">
+                    {{ modalRegisterForm.errors.password }}
+                </p>
+                <button
+                    type="submit"
+                    :disabled="modalRegisterForm.processing"
+                    class="mt-1 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#064E3B] px-5 py-3 text-sm font-extrabold text-[#F2C24E] shadow-sm transition hover:brightness-110 disabled:opacity-50"
+                >
+                    <LoaderCircle v-if="modalRegisterForm.processing" class="h-4 w-4 animate-spin" />
+                    <span>{{ modalRegisterForm.processing ? 'Mendaftarkan Akun...' : 'Daftar Sekarang' }}</span>
+                </button>
+            </form>
+
+            <div class="mt-4 border-t border-[#F0EFEA] pt-3 text-center text-[11px] text-[#60706D]">
+                Wali Murid SAANS?
+                <Link href="/parent/login" class="font-extrabold text-[#007B69] hover:underline"> Login Wali Murid → </Link>
             </div>
         </div>
+    </div>
 </template>

@@ -75,9 +75,7 @@ const props = withDefaults(defineProps<Props>(), {
     feeSettings: () => ({ qris_fee_percent: 0.7, fb_runner_fee: 2000 }),
 });
 
-const slotSelections = ref<Array<'FESTIVAL' | 'VIP2' | 'VIP1'>>(
-    Array.from({ length: Math.min(2, props.family.remaining_quota) }, () => 'FESTIVAL'),
-);
+const slotSelections = ref<Array<'FESTIVAL' | 'VIP2' | 'VIP1'>>(Array.from({ length: Math.min(2, props.family.remaining_quota) }, () => 'FESTIVAL'));
 
 const slotPriceMap = computed(() => {
     const map: Record<string, number> = {};
@@ -85,9 +83,7 @@ const slotPriceMap = computed(() => {
     return map;
 });
 
-const totalUpgradeCost = computed(() =>
-    slotSelections.value.reduce((acc, code) => acc + (slotPriceMap.value[code] || 0), 0),
-);
+const totalUpgradeCost = computed(() => slotSelections.value.reduce((acc, code) => acc + (slotPriceMap.value[code] || 0), 0));
 const qrisFeePercent = computed(() => Number(props.feeSettings?.qris_fee_percent ?? 0.7));
 const slotQrisFee = computed(() => (totalUpgradeCost.value > 0 ? calculateQrisFee(totalUpgradeCost.value, qrisFeePercent.value) : 0));
 const slotPayableTotal = computed(() => totalUpgradeCost.value + slotQrisFee.value);
@@ -157,14 +153,14 @@ function gateLabelForTier(code: string): string {
                 </div>
             </div>
 
-            <div class="flex flex-wrap shrink-0 items-center gap-3">
-                <div class="rounded-2xl bg-white px-4 py-2.5 text-center shadow-2xs ring-1 ring-black/[0.06]">
+            <div class="flex shrink-0 flex-wrap items-center gap-3">
+                <div class="shadow-2xs rounded-2xl bg-white px-4 py-2.5 text-center ring-1 ring-black/[0.06]">
                     <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#9A6E14]">Kuota Tiket Gratis</div>
                     <div class="mt-0.5 text-xl font-extrabold tabular-nums text-[#005E50]">
                         {{ family.remaining_quota }} <span class="text-xs font-semibold text-[#7D8A87]">/ {{ family.max_free_tickets }}</span>
                     </div>
                 </div>
-                <div class="rounded-2xl bg-white px-4 py-2.5 text-center shadow-2xs ring-1 ring-black/[0.06]">
+                <div class="shadow-2xs rounded-2xl bg-white px-4 py-2.5 text-center ring-1 ring-black/[0.06]">
                     <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#60706D]">Kursi VVIP Tersisa</div>
                     <div class="mt-0.5 text-xl font-extrabold tabular-nums text-[#9A6E14]">
                         {{ vvipSummary.available_seats }} <span class="text-xs font-semibold text-[#7D8A87]">kursi</span>
@@ -176,7 +172,7 @@ function gateLabelForTier(code: string): string {
         <!-- Pending Claim Payment Notice -->
         <div
             v-if="pendingOrderPaymentCode"
-            class="flex flex-col justify-between gap-4 rounded-3xl bg-[#FFFBF0] p-5 shadow-xs ring-1 ring-[#EAD8A6] sm:flex-row sm:items-center"
+            class="shadow-xs flex flex-col justify-between gap-4 rounded-3xl bg-[#FFFBF0] p-5 ring-1 ring-[#EAD8A6] sm:flex-row sm:items-center"
         >
             <div class="flex items-start gap-3">
                 <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#FBF0D1] text-[#9A6E14]">
@@ -191,7 +187,7 @@ function gateLabelForTier(code: string): string {
             </div>
             <Link
                 :href="`/payments/${pendingOrderPaymentCode}`"
-                class="inline-flex shrink-0 items-center justify-center rounded-full bg-[#064E3B] px-5 py-2.5 text-xs font-extrabold text-[#F2C24E] shadow-xs transition hover:brightness-110"
+                class="shadow-xs inline-flex shrink-0 items-center justify-center rounded-full bg-[#064E3B] px-5 py-2.5 text-xs font-extrabold text-[#F2C24E] transition hover:brightness-110"
             >
                 Lanjut Bayar QRIS →
             </Link>
@@ -200,23 +196,25 @@ function gateLabelForTier(code: string): string {
         <!-- 2 Main Actions: Klaim Hak Keluarga & War Ticket VVIP -->
         <div class="grid items-start gap-6 lg:grid-cols-12">
             <!-- 1. Klaim 2 Tiket Festival / Pilih VIP -->
-            <div class="rounded-3xl bg-white p-6 shadow-[0_14px_40px_rgba(16,42,35,0.05)] ring-1 ring-black/[0.06] lg:col-span-7 sm:p-7">
+            <div class="rounded-3xl bg-white p-6 shadow-[0_14px_40px_rgba(16,42,35,0.05)] ring-1 ring-black/[0.06] sm:p-7 lg:col-span-7">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <span class="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#007B69]">Hak Wali Murid SAANS</span>
-                        <h2 class="mt-0.5 text-lg font-extrabold text-[#14201E] sm:text-xl">
-                            Klaim Tiket Festival Gratis atau Pilih VIP
-                        </h2>
+                        <h2 class="mt-0.5 text-lg font-extrabold text-[#14201E] sm:text-xl">Klaim Tiket Festival Gratis atau Pilih VIP</h2>
                     </div>
                     <span class="rounded-full bg-[#EBF6F3] px-3 py-1 text-[11px] font-extrabold text-[#005E50]">
                         Jatah {{ family.max_free_tickets }} Tiket/KK
                     </span>
                 </div>
                 <p class="mt-1.5 text-xs leading-relaxed text-[#546460]">
-                    Setiap keluarga mendapat 2 tiket Festival gratis (Rp 0), atau bisa langsung memilih kelas VIP 2 / VIP 1 dengan tarif khusus wali murid.
+                    Setiap keluarga mendapat 2 tiket Festival gratis (Rp 0), atau bisa langsung memilih kelas VIP 2 / VIP 1 dengan tarif khusus wali
+                    murid.
                 </p>
 
-                <div v-if="family.remaining_quota === 0" class="mt-5 rounded-2xl bg-[#EBF6F3] p-4 text-xs font-bold text-[#005E50] ring-1 ring-[#007B69]/15">
+                <div
+                    v-if="family.remaining_quota === 0"
+                    class="mt-5 rounded-2xl bg-[#EBF6F3] p-4 text-xs font-bold text-[#005E50] ring-1 ring-[#007B69]/15"
+                >
                     Seluruh hak {{ family.max_free_tickets }} tiket keluarga Anda sudah diklaim. QR Code tiket tampil pada daftar di bawah.
                 </div>
 
@@ -227,9 +225,7 @@ function gateLabelForTier(code: string): string {
                         class="space-y-2.5 rounded-2xl bg-[#FAFBF9] p-4 ring-1 ring-black/[0.05]"
                     >
                         <div class="flex items-center justify-between">
-                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#9A6E14]">
-                                Pilihan Tiket #{{ idx + 1 }}
-                            </span>
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#9A6E14]"> Pilihan Tiket #{{ idx + 1 }} </span>
                             <span class="text-[11px] font-bold text-[#007B69]">
                                 {{ slotOptions.find((o) => o.code === slotVal)?.name }}
                             </span>
@@ -243,9 +239,9 @@ function gateLabelForTier(code: string): string {
                                 :disabled="opt.available_quota < 1"
                                 @click="slotSelections[idx] = opt.code"
                                 :class="[
-                                    'flex cursor-pointer flex-col justify-between rounded-xl p-3 text-left transition ring-1 disabled:cursor-not-allowed disabled:opacity-45',
+                                    'flex cursor-pointer flex-col justify-between rounded-xl p-3 text-left ring-1 transition disabled:cursor-not-allowed disabled:opacity-45',
                                     slotSelections[idx] === opt.code
-                                        ? 'bg-white ring-2 ring-[#007B69] shadow-xs'
+                                        ? 'shadow-xs bg-white ring-2 ring-[#007B69]'
                                         : 'bg-white/70 ring-black/[0.06] hover:bg-white',
                                 ]"
                             >
@@ -254,16 +250,19 @@ function gateLabelForTier(code: string): string {
                                     <span
                                         :class="[
                                             'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border',
-                                            slotSelections[idx] === opt.code
-                                                ? 'border-[#007B69] bg-[#007B69] text-white'
-                                                : 'border-[#CBD4D1]',
+                                            slotSelections[idx] === opt.code ? 'border-[#007B69] bg-[#007B69] text-white' : 'border-[#CBD4D1]',
                                         ]"
                                     >
                                         <Check v-if="slotSelections[idx] === opt.code" class="h-2.5 w-2.5 stroke-[3]" />
                                     </span>
                                 </div>
                                 <div class="mt-2">
-                                    <div :class="['text-xs font-extrabold tabular-nums', opt.upgrade_price === 0 ? 'text-[#007B69]' : 'text-[#9A6E14]']">
+                                    <div
+                                        :class="[
+                                            'text-xs font-extrabold tabular-nums',
+                                            opt.upgrade_price === 0 ? 'text-[#007B69]' : 'text-[#9A6E14]',
+                                        ]"
+                                    >
                                         {{ opt.upgrade_price === 0 ? 'GRATIS (Rp 0)' : formatRupiah(opt.upgrade_price) }}
                                     </div>
                                     <div class="text-[10px] font-medium text-[#7D8A87]">Sisa {{ opt.available_quota }} kursi</div>
@@ -278,7 +277,9 @@ function gateLabelForTier(code: string): string {
                         <div>
                             <div class="text-[11px] font-medium text-[#60706D]">
                                 Total Biaya
-                                <span v-if="slotQrisFee > 0">(termasuk QRIS {{ formatPercentLabel(qrisFeePercent) }} {{ formatRupiah(slotQrisFee) }})</span>
+                                <span v-if="slotQrisFee > 0"
+                                    >(termasuk QRIS {{ formatPercentLabel(qrisFeePercent) }} {{ formatRupiah(slotQrisFee) }})</span
+                                >
                             </div>
                             <div class="text-xl font-extrabold tabular-nums text-[#005E50]">
                                 {{ slotPayableTotal === 0 ? 'GRATIS (Rp 0)' : formatRupiah(slotPayableTotal) }}
@@ -289,7 +290,13 @@ function gateLabelForTier(code: string): string {
                             :disabled="redeemForm.processing"
                             class="cursor-pointer rounded-full bg-[#007B69] px-6 py-3 text-xs font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] disabled:opacity-50"
                         >
-                            {{ redeemForm.processing ? 'Memproses...' : slotPayableTotal === 0 ? 'Klaim Tiket Gratis Sekarang →' : 'Lanjut Bayar QRIS →' }}
+                            {{
+                                redeemForm.processing
+                                    ? 'Memproses...'
+                                    : slotPayableTotal === 0
+                                      ? 'Klaim Tiket Gratis Sekarang →'
+                                      : 'Lanjut Bayar QRIS →'
+                            }}
                         </button>
                     </div>
                 </form>
@@ -299,18 +306,19 @@ function gateLabelForTier(code: string): string {
             <div class="space-y-5 lg:col-span-5">
                 <div class="rounded-3xl bg-white p-6 shadow-[0_14px_40px_rgba(16,42,35,0.05)] ring-1 ring-[#EAE0C8] sm:p-7">
                     <div class="flex items-start justify-between gap-3">
-                        <span class="inline-flex items-center gap-1.5 rounded-full bg-[#FCF2DC] px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#9A6E14]">
+                        <span
+                            class="inline-flex items-center gap-1.5 rounded-full bg-[#FCF2DC] px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#9A6E14]"
+                        >
                             <Crown class="h-3.5 w-3.5 text-[#D4A024]" /> Eksklusif Wali Murid
                         </span>
-                        <span class="text-xs font-extrabold tabular-nums text-[#005E50]">
-                            Tersisa {{ vvipSummary.available_seats }} kursi
-                        </span>
+                        <span class="text-xs font-extrabold tabular-nums text-[#005E50]"> Tersisa {{ vvipSummary.available_seats }} kursi </span>
                     </div>
 
                     <h2 class="mt-3 text-lg font-extrabold text-[#14201E] sm:text-xl">Jalur Suporter VVIP Auditorium</h2>
                     <p class="mt-1.5 text-xs leading-relaxed text-[#546460]">
                         Pilih langsung <strong>2 kursi VVIP</strong> tepat di baris terdepan panggung lewat Cinema Seat Map mulai
-                        <strong class="text-[#9A6E14]">{{ formatRupiah(vvipSummary.min_price) }}</strong>.
+                        <strong class="text-[#9A6E14]">{{ formatRupiah(vvipSummary.min_price) }}</strong
+                        >.
                     </p>
 
                     <div class="mt-4 space-y-2 rounded-2xl bg-[#FDF9EE] p-4 text-xs ring-1 ring-[#EFE2BD]">
@@ -338,7 +346,10 @@ function gateLabelForTier(code: string): string {
                 </div>
 
                 <!-- Ringkasan Voucher Bazar (bila ada) -->
-                <div v-if="bazarVouchers && bazarVouchers.length > 0" class="rounded-3xl bg-white p-5 shadow-[0_12px_32px_rgba(16,42,35,0.04)] ring-1 ring-black/[0.06] sm:p-6">
+                <div
+                    v-if="bazarVouchers && bazarVouchers.length > 0"
+                    class="rounded-3xl bg-white p-5 shadow-[0_12px_32px_rgba(16,42,35,0.04)] ring-1 ring-black/[0.06] sm:p-6"
+                >
                     <div class="flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2">
                             <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-[#FAF3DF] text-[#9A6E14]">
@@ -390,91 +401,94 @@ function gateLabelForTier(code: string): string {
                 </Link>
             </div>
 
-                <div v-if="tickets.length === 0" class="rounded-2xl border border-dashed border-[#DCE3E0] bg-[#FAFBF9] py-10 text-center text-xs text-[#6E7C79]">
-                    <Ticket class="mx-auto mb-2 h-8 w-8 text-[#A3AEAB]" />
-                    Belum ada tiket yang diterbitkan untuk akun keluarga ini.
-                </div>
-
-                <div v-else class="grid gap-6 xl:grid-cols-2">
-                    <DigitalTicketPass
-                        v-for="t in tickets"
-                        :key="t.id"
-                        :ticket-code="t.ticket_code"
-                        :qr-token="t.qr_token"
-                        :holder-name="t.holder_name"
-                        :tier-code="t.current_tier.code"
-                        :tier-name="t.current_tier.name"
-                        :wristband-color="t.current_tier.wristband_color"
-                        :seat-label="t.seat_code ? `Kursi Auditorium ${t.seat_code}` : t.current_tier.name"
-                        :gate-label="gateLabelForTier(t.current_tier.code)"
-                        :status="t.status"
-                        :checked-in-at="t.checked_in_at"
-                        :paid-amount="t.total_paid_amount"
-                        :purchased-at="t.purchased_at"
-                    >
-                        <template #callout>
-                            <div
-                                v-if="t.bazar_voucher"
-                                class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#FDF9EE] px-4 py-2.5 text-xs ring-1 ring-[#EFE2BD]"
-                            >
-                                <div>
-                                    <span class="font-bold text-[#9A6E14]">Voucher Bazar:</span>
-                                    <span class="ml-1.5 font-mono font-extrabold text-[#064E3B]">{{ t.bazar_voucher.code }}</span>
-                                    <span class="ml-1 font-bold text-[#14201E]">· {{ formatRupiah(t.bazar_voucher.amount) }}</span>
-                                </div>
-                                <Link
-                                    v-if="t.bazar_voucher.status === 'active'"
-                                    :href="`/bazar?voucher=${encodeURIComponent(t.bazar_voucher.code)}`"
-                                    class="rounded-full bg-[#064E3B] px-3 py-1 text-[11px] font-extrabold text-[#F2C24E]"
-                                >
-                                    Pakai →
-                                </Link>
-                                <span v-else class="text-[11px] font-semibold text-[#7D8A87]">
-                                    {{ t.bazar_voucher.status === 'used' ? 'Terpakai' : 'Diproses' }}
-                                </span>
-                            </div>
-                        </template>
-
-                        <template #actions>
-                            <div v-if="t.pending_upgrade_payment_code || t.upgrade_targets.length > 0" class="mt-5">
-                                <Link
-                                    v-if="t.pending_upgrade_payment_code"
-                                    :href="`/payments/${t.pending_upgrade_payment_code}`"
-                                    class="flex w-full items-center justify-center rounded-full bg-[#064E3B] px-4 py-2.5 text-xs font-extrabold text-[#F2C24E]"
-                                >
-                                    Lanjutkan Pembayaran Upgrade →
-                                </Link>
-                                <button
-                                    v-else-if="t.upgrade_targets.length > 0"
-                                    type="button"
-                                    @click="openUpgradeModal(t)"
-                                    class="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#FAF6EC] px-4 py-2.5 text-xs font-extrabold text-[#9A6E14] ring-1 ring-[#EAE0C8] transition hover:bg-[#F5ECD5]"
-                                >
-                                    <ArrowUpCircle class="h-3.5 w-3.5" />
-                                    <span>Ganti ke Kelas Lebih Tinggi</span>
-                                </button>
-                            </div>
-                        </template>
-
-                        <template #footer-links>
-                            <Link href="/bazar" class="font-extrabold text-[#007B69] hover:underline">
-                                Pesan Bazar Kuliner →
-                            </Link>
-                        </template>
-                    </DigitalTicketPass>
-                </div>
+            <div
+                v-if="tickets.length === 0"
+                class="rounded-2xl border border-dashed border-[#DCE3E0] bg-[#FAFBF9] py-10 text-center text-xs text-[#6E7C79]"
+            >
+                <Ticket class="mx-auto mb-2 h-8 w-8 text-[#A3AEAB]" />
+                Belum ada tiket yang diterbitkan untuk akun keluarga ini.
             </div>
+
+            <div v-else class="grid gap-6 xl:grid-cols-2">
+                <DigitalTicketPass
+                    v-for="t in tickets"
+                    :key="t.id"
+                    :ticket-code="t.ticket_code"
+                    :qr-token="t.qr_token"
+                    :holder-name="t.holder_name"
+                    :tier-code="t.current_tier.code"
+                    :tier-name="t.current_tier.name"
+                    :wristband-color="t.current_tier.wristband_color"
+                    :seat-label="t.seat_code ? `Kursi Auditorium ${t.seat_code}` : t.current_tier.name"
+                    :gate-label="gateLabelForTier(t.current_tier.code)"
+                    :status="t.status"
+                    :checked-in-at="t.checked_in_at"
+                    :paid-amount="t.total_paid_amount"
+                    :purchased-at="t.purchased_at"
+                >
+                    <template #callout>
+                        <div
+                            v-if="t.bazar_voucher"
+                            class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#FDF9EE] px-4 py-2.5 text-xs ring-1 ring-[#EFE2BD]"
+                        >
+                            <div>
+                                <span class="font-bold text-[#9A6E14]">Voucher Bazar:</span>
+                                <span class="ml-1.5 font-mono font-extrabold text-[#064E3B]">{{ t.bazar_voucher.code }}</span>
+                                <span class="ml-1 font-bold text-[#14201E]">· {{ formatRupiah(t.bazar_voucher.amount) }}</span>
+                            </div>
+                            <Link
+                                v-if="t.bazar_voucher.status === 'active'"
+                                :href="`/bazar?voucher=${encodeURIComponent(t.bazar_voucher.code)}`"
+                                class="rounded-full bg-[#064E3B] px-3 py-1 text-[11px] font-extrabold text-[#F2C24E]"
+                            >
+                                Pakai →
+                            </Link>
+                            <span v-else class="text-[11px] font-semibold text-[#7D8A87]">
+                                {{ t.bazar_voucher.status === 'used' ? 'Terpakai' : 'Diproses' }}
+                            </span>
+                        </div>
+                    </template>
+
+                    <template #actions>
+                        <div v-if="t.pending_upgrade_payment_code || t.upgrade_targets.length > 0" class="mt-5">
+                            <Link
+                                v-if="t.pending_upgrade_payment_code"
+                                :href="`/payments/${t.pending_upgrade_payment_code}`"
+                                class="flex w-full items-center justify-center rounded-full bg-[#064E3B] px-4 py-2.5 text-xs font-extrabold text-[#F2C24E]"
+                            >
+                                Lanjutkan Pembayaran Upgrade →
+                            </Link>
+                            <button
+                                v-else-if="t.upgrade_targets.length > 0"
+                                type="button"
+                                @click="openUpgradeModal(t)"
+                                class="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#FAF6EC] px-4 py-2.5 text-xs font-extrabold text-[#9A6E14] ring-1 ring-[#EAE0C8] transition hover:bg-[#F5ECD5]"
+                            >
+                                <ArrowUpCircle class="h-3.5 w-3.5" />
+                                <span>Ganti ke Kelas Lebih Tinggi</span>
+                            </button>
+                        </div>
+                    </template>
+
+                    <template #footer-links>
+                        <Link href="/bazar" class="font-extrabold text-[#007B69] hover:underline"> Pesan Bazar Kuliner → </Link>
+                    </template>
+                </DigitalTicketPass>
+            </div>
+        </div>
         <!-- Light Modal: Ganti Kelas -->
         <div
             v-if="upgradingTicket"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
+            class="backdrop-blur-xs fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
             @click.self="upgradingTicket = null"
         >
             <div class="w-full max-w-md rounded-3xl bg-white p-6 text-[#14201E] shadow-2xl">
                 <div class="flex items-start justify-between">
                     <div>
                         <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">Pindah Kelas Tiket</span>
-                        <h3 class="mt-0.5 text-lg font-extrabold text-[#14201E]">{{ upgradingTicket.ticket_code }} ({{ upgradingTicket.current_tier.name }})</h3>
+                        <h3 class="mt-0.5 text-lg font-extrabold text-[#14201E]">
+                            {{ upgradingTicket.ticket_code }} ({{ upgradingTicket.current_tier.name }})
+                        </h3>
                     </div>
                     <button type="button" @click="upgradingTicket = null" class="cursor-pointer rounded-full p-1 text-[#6E7C79] hover:bg-[#F3F5F4]">
                         <X class="h-5 w-5" />
@@ -489,7 +503,7 @@ function gateLabelForTier(code: string): string {
                         :disabled="target.available_quota < 1"
                         @click="selectTarget(target)"
                         :class="[
-                            'flex w-full cursor-pointer items-center justify-between rounded-2xl p-3.5 text-left transition ring-1',
+                            'flex w-full cursor-pointer items-center justify-between rounded-2xl p-3.5 text-left ring-1 transition',
                             selectedTarget?.to_tier_id === target.to_tier_id
                                 ? 'bg-[#EBF6F3] ring-2 ring-[#007B69]'
                                 : 'bg-[#FAFBF9] ring-black/[0.06] hover:bg-[#F3FAF8]',
@@ -507,7 +521,9 @@ function gateLabelForTier(code: string): string {
 
                 <form v-if="selectedTarget" @submit.prevent="submitUpgrade" class="mt-4 space-y-3">
                     <div v-if="selectedTarget.is_donation" class="rounded-2xl bg-[#FAF8F1] p-3.5 ring-1 ring-[#EAE3CE]">
-                        <label class="mb-1 block text-xs font-bold text-[#9A6E14]">Nominal Pilihan VVIP (Min. {{ formatRupiah(selectedTarget.min_total) }})</label>
+                        <label class="mb-1 block text-xs font-bold text-[#9A6E14]"
+                            >Nominal Pilihan VVIP (Min. {{ formatRupiah(selectedTarget.min_total) }})</label
+                        >
                         <input
                             v-model.number="upgradeForm.custom_amount"
                             type="number"
@@ -516,7 +532,11 @@ function gateLabelForTier(code: string): string {
                             class="w-full rounded-xl border border-[#DCE3E0] bg-white px-3 py-2 text-sm font-extrabold tabular-nums text-[#14201E] outline-none focus:border-[#007B69]"
                         />
                     </div>
-                    <button type="submit" :disabled="upgradeForm.processing" class="w-full cursor-pointer rounded-full bg-[#007B69] px-4 py-3 text-sm font-extrabold text-white transition hover:bg-[#006153] disabled:opacity-50">
+                    <button
+                        type="submit"
+                        :disabled="upgradeForm.processing"
+                        class="w-full cursor-pointer rounded-full bg-[#007B69] px-4 py-3 text-sm font-extrabold text-white transition hover:bg-[#006153] disabled:opacity-50"
+                    >
                         {{ upgradeForm.processing ? 'Menyiapkan QRIS...' : 'Lanjut Bayar Sekarang' }}
                     </button>
                 </form>

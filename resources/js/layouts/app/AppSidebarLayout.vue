@@ -35,7 +35,10 @@ watch(flashError, (val) => {
         <AppSidebar />
         <AppContent variant="sidebar">
             <AppSidebarHeader :breadcrumbs="breadcrumbs" />
-            <div v-if="(flashSuccess && dismissedSuccess !== flashSuccess) || (flashError && dismissedError !== flashError)" class="w-full space-y-2 px-4 pt-4 sm:px-6">
+            <div
+                v-if="(flashSuccess && dismissedSuccess !== flashSuccess) || (flashError && dismissedError !== flashError)"
+                class="w-full space-y-2 px-4 pt-4 sm:px-6"
+            >
                 <div
                     v-if="flashSuccess && dismissedSuccess !== flashSuccess"
                     class="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs font-bold text-emerald-800 dark:text-emerald-200"

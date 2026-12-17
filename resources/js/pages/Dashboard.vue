@@ -5,14 +5,12 @@ import { type BreadcrumbItem } from '@/types';
 import { Head, Link } from '@inertiajs/vue3';
 import {
     Award,
-    Bike,
     Coins,
     Crown,
     ExternalLink,
     FileText,
     LayoutDashboard,
     ScanLine,
-    Settings,
     Sliders,
     Sparkles,
     Store,
@@ -92,11 +90,13 @@ function tierBarClass(color: string | null): string {
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="w-full space-y-5 p-4 sm:p-6">
             <!-- Executive Welcome Header -->
-            <div class="relative overflow-hidden rounded-3xl border bg-card p-6 shadow-xs sm:p-7">
+            <div class="shadow-xs relative overflow-hidden rounded-3xl border bg-card p-6 sm:p-7">
                 <div class="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-amber-400/10 blur-3xl" />
                 <div class="relative flex flex-wrap items-center justify-between gap-4">
                     <div>
-                        <div class="inline-flex items-center gap-1.5 rounded-full bg-[#FDF6E4] px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14] ring-1 ring-[#EFE2BD]">
+                        <div
+                            class="inline-flex items-center gap-1.5 rounded-full bg-[#FDF6E4] px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14] ring-1 ring-[#EFE2BD]"
+                        >
                             <Sparkles class="h-3.5 w-3.5" />
                             <span>Dashboard {{ role === 'super_admin' ? 'Super Admin' : 'Admin Panitia' }}</span>
                         </div>
@@ -109,7 +109,9 @@ function tierBarClass(color: string | null): string {
                             <span
                                 :class="[
                                     'rounded-full px-2.5 py-0.5 text-[11px] font-bold',
-                                    event?.ticket_sales_open ? 'bg-sky-50 text-sky-700 ring-1 ring-sky-200' : 'bg-rose-50 text-rose-700 ring-1 ring-rose-200',
+                                    event?.ticket_sales_open
+                                        ? 'bg-sky-50 text-sky-700 ring-1 ring-sky-200'
+                                        : 'bg-rose-50 text-rose-700 ring-1 ring-rose-200',
                                 ]"
                             >
                                 Tiket: {{ event?.ticket_sales_open ? 'Buka' : 'Tutup' }}
@@ -117,7 +119,9 @@ function tierBarClass(color: string | null): string {
                             <span
                                 :class="[
                                     'rounded-full px-2.5 py-0.5 text-[11px] font-bold',
-                                    event?.fb_sales_open ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200' : 'bg-rose-50 text-rose-700 ring-1 ring-rose-200',
+                                    event?.fb_sales_open
+                                        ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200'
+                                        : 'bg-rose-50 text-rose-700 ring-1 ring-rose-200',
                                 ]"
                             >
                                 Bazar F&amp;B: {{ event?.fb_sales_open ? 'Buka' : 'Tutup' }}
@@ -128,7 +132,7 @@ function tierBarClass(color: string | null): string {
                     <div class="flex flex-wrap items-center gap-2">
                         <Link
                             href="/admin"
-                            class="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-extrabold text-primary-foreground shadow-xs transition hover:brightness-110"
+                            class="shadow-xs inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-extrabold text-primary-foreground transition hover:brightness-110"
                         >
                             <LayoutDashboard class="h-3.5 w-3.5 text-amber-300" />
                             <span>Monitor Live Order</span>
@@ -147,7 +151,7 @@ function tierBarClass(color: string | null): string {
 
             <!-- Primary KPI Grid -->
             <div class="grid grid-cols-2 gap-3 lg:grid-cols-6">
-                <div class="rounded-2xl border bg-card p-4 shadow-xs">
+                <div class="shadow-xs rounded-2xl border bg-card p-4">
                     <div class="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
                         <Ticket class="h-3.5 w-3.5 text-primary" /> Tiket Terisi
                     </div>
@@ -155,7 +159,7 @@ function tierBarClass(color: string | null): string {
                     <div class="text-[11px] text-muted-foreground">Check-in: {{ summary?.tickets_checked_in ?? 0 }}</div>
                 </div>
 
-                <div class="rounded-2xl border bg-card p-4 shadow-xs">
+                <div class="shadow-xs rounded-2xl border bg-card p-4">
                     <div class="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
                         <Crown class="h-3.5 w-3.5 text-amber-500" /> Kursi VVIP Sisa
                     </div>
@@ -165,14 +169,14 @@ function tierBarClass(color: string | null): string {
                     </div>
                 </div>
 
-                <div class="rounded-2xl border bg-card p-4 shadow-xs">
+                <div class="shadow-xs rounded-2xl border bg-card p-4">
                     <div class="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
                         <Coins class="h-3.5 w-3.5 text-emerald-600" /> Pemasukan Tiket
                     </div>
                     <div class="mt-1 text-lg font-black text-primary">{{ formatRupiah(summary?.ticket_revenue ?? 0) }}</div>
                 </div>
 
-                <div class="rounded-2xl border bg-card p-4 shadow-xs">
+                <div class="shadow-xs rounded-2xl border bg-card p-4">
                     <div class="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
                         <UtensilsCrossed class="h-3.5 w-3.5 text-cyan-600" /> Order F&amp;B Aktif
                     </div>
@@ -180,17 +184,15 @@ function tierBarClass(color: string | null): string {
                     <div class="text-[11px] text-muted-foreground">Omzet: {{ formatRupiah(summary?.fb_gross ?? 0) }}</div>
                 </div>
 
-                <div class="rounded-2xl border bg-card p-4 shadow-xs">
+                <div class="shadow-xs rounded-2xl border bg-card p-4">
                     <div class="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
                         <Store class="h-3.5 w-3.5 text-primary" /> Tenant Bazar
                     </div>
                     <div class="mt-1 text-2xl font-black">{{ summary?.active_tenants ?? 0 }}</div>
-                    <div class="text-[11px] font-semibold text-amber-600">
-                        Menunggu Verifikasi: {{ summary?.pending_tenants ?? 0 }}
-                    </div>
+                    <div class="text-[11px] font-semibold text-amber-600">Menunggu Verifikasi: {{ summary?.pending_tenants ?? 0 }}</div>
                 </div>
 
-                <div class="rounded-2xl border bg-card p-4 shadow-xs">
+                <div class="shadow-xs rounded-2xl border bg-card p-4">
                     <div class="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
                         <Award class="h-3.5 w-3.5 text-amber-500" /> Sponsor &amp; Mitra
                     </div>
@@ -201,7 +203,7 @@ function tierBarClass(color: string | null): string {
 
             <!-- Middle Grid: Quota Progress + Integration Health -->
             <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
-                <div class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs lg:col-span-7">
+                <div class="shadow-xs space-y-4 rounded-2xl border bg-card p-5 lg:col-span-7">
                     <div class="flex items-center justify-between">
                         <h2 class="text-sm font-black">Status Kuota &amp; Check-in per Kelas</h2>
                         <Link href="/admin?tab=eticket" class="text-xs font-bold text-primary hover:underline">Kelola Kelas →</Link>
@@ -219,7 +221,9 @@ function tierBarClass(color: string | null): string {
                             <div class="h-2 w-full overflow-hidden rounded-full bg-muted">
                                 <div
                                     :class="['h-full rounded-full transition-all', tierBarClass(t.wristband_color)]"
-                                    :style="{ width: `${Math.min(100, t.quota > 0 ? Math.round(((t.sold_count + t.reserved_count) / t.quota) * 100) : 0)}%` }"
+                                    :style="{
+                                        width: `${Math.min(100, t.quota > 0 ? Math.round(((t.sold_count + t.reserved_count) / t.quota) * 100) : 0)}%`,
+                                    }"
                                 />
                             </div>
                         </div>
@@ -229,7 +233,7 @@ function tierBarClass(color: string | null): string {
                     </div>
                 </div>
 
-                <div class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs lg:col-span-5">
+                <div class="shadow-xs space-y-4 rounded-2xl border bg-card p-5 lg:col-span-5">
                     <div class="flex items-center justify-between">
                         <h2 class="text-sm font-black">Status Integrasi &amp; Operasional</h2>
                         <Link href="/admin?tab=integrations" class="text-xs font-bold text-primary hover:underline">Ubah di Panel .env →</Link>
@@ -263,7 +267,10 @@ function tierBarClass(color: string | null): string {
 
             <!-- Quick Shortcuts -->
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Link href="/admin?tab=landing" class="flex items-start gap-3 rounded-2xl border bg-card p-4 shadow-xs transition hover:border-primary">
+                <Link
+                    href="/admin?tab=landing"
+                    class="shadow-xs flex items-start gap-3 rounded-2xl border bg-card p-4 transition hover:border-primary"
+                >
                     <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
                         <FileText class="h-5 w-5" />
                     </div>
@@ -273,7 +280,7 @@ function tierBarClass(color: string | null): string {
                     </div>
                 </Link>
 
-                <Link href="/gate" class="flex items-start gap-3 rounded-2xl border bg-card p-4 shadow-xs transition hover:border-primary">
+                <Link href="/gate" class="shadow-xs flex items-start gap-3 rounded-2xl border bg-card p-4 transition hover:border-primary">
                     <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600">
                         <ScanLine class="h-5 w-5" />
                     </div>
@@ -283,7 +290,10 @@ function tierBarClass(color: string | null): string {
                     </div>
                 </Link>
 
-                <Link href="/admin?tab=families" class="flex items-start gap-3 rounded-2xl border bg-card p-4 shadow-xs transition hover:border-primary">
+                <Link
+                    href="/admin?tab=families"
+                    class="shadow-xs flex items-start gap-3 rounded-2xl border bg-card p-4 transition hover:border-primary"
+                >
                     <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600">
                         <Users class="h-5 w-5" />
                     </div>
@@ -293,7 +303,10 @@ function tierBarClass(color: string | null): string {
                     </div>
                 </Link>
 
-                <Link href="/admin?tab=integrations" class="flex items-start gap-3 rounded-2xl border bg-card p-4 shadow-xs transition hover:border-primary">
+                <Link
+                    href="/admin?tab=integrations"
+                    class="shadow-xs flex items-start gap-3 rounded-2xl border bg-card p-4 transition hover:border-primary"
+                >
                     <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600">
                         <Sliders class="h-5 w-5" />
                     </div>

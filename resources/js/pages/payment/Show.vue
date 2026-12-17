@@ -108,9 +108,7 @@ function checkWinpayStatus() {
 
     <div class="relative min-h-screen w-full overflow-x-clip bg-white text-[#14201E] selection:bg-[#007B69]/15 selection:text-[#005E50]">
         <!-- Continuous Soft Atmospheric Top Glow -->
-        <div
-            class="pointer-events-none absolute inset-x-0 top-0 h-[540px] bg-gradient-to-b from-[#EAF5F2] via-[#FBF7EE]/85 to-white"
-        />
+        <div class="pointer-events-none absolute inset-x-0 top-0 h-[540px] bg-gradient-to-b from-[#EAF5F2] via-[#FBF7EE]/85 to-white" />
         <div
             class="pointer-events-none absolute -top-24 left-1/4 h-[340px] w-[480px] rounded-full bg-[radial-gradient(closest-side,rgba(212,160,36,0.14),transparent_75%)]"
         />
@@ -119,7 +117,7 @@ function checkWinpayStatus() {
         <header class="relative z-10 mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-4 py-5 sm:px-6">
             <Link
                 :href="portalUrl"
-                class="inline-flex items-center gap-1.5 rounded-full bg-white/85 px-4 py-1.5 text-xs font-bold text-[#2E3C39] shadow-2xs ring-1 ring-black/[0.05] transition hover:bg-white hover:text-[#007B69]"
+                class="shadow-2xs inline-flex items-center gap-1.5 rounded-full bg-white/85 px-4 py-1.5 text-xs font-bold text-[#2E3C39] ring-1 ring-black/[0.05] transition hover:bg-white hover:text-[#007B69]"
             >
                 <ArrowLeft class="h-3.5 w-3.5" />
                 <span>Kembali</span>
@@ -143,9 +141,7 @@ function checkWinpayStatus() {
                 <div class="bg-gradient-to-r from-[#045245] to-[#007B69] px-6 py-5 text-white">
                     <div class="flex items-start justify-between gap-3">
                         <div>
-                            <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#F2C24E]">
-                                Pembayaran QRIS WINPAY
-                            </div>
+                            <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#F2C24E]">Pembayaran QRIS WINPAY</div>
                             <h1 class="mt-0.5 text-lg font-extrabold leading-snug sm:text-xl">
                                 {{ summary.title }}
                             </h1>
@@ -153,9 +149,7 @@ function checkWinpayStatus() {
                         <span
                             :class="[
                                 'shrink-0 rounded-full px-3 py-1 text-[11px] font-extrabold uppercase',
-                                payment.status === 'paid'
-                                    ? 'bg-white text-[#006858]'
-                                    : 'bg-[#F2C24E] text-[#14201E]',
+                                payment.status === 'paid' ? 'bg-white text-[#006858]' : 'bg-[#F2C24E] text-[#14201E]',
                             ]"
                         >
                             {{ payment.status === 'paid' ? 'Lunas' : 'Menunggu' }}
@@ -180,9 +174,13 @@ function checkWinpayStatus() {
                     </div>
 
                     <div v-else class="flex flex-col items-center text-center">
-                        <div class="mb-4 inline-flex items-center gap-1.5 rounded-full bg-[#FAF6EC] px-3.5 py-1 text-xs font-bold text-[#9A6E14] ring-1 ring-[#EAE0C8]">
+                        <div
+                            class="mb-4 inline-flex items-center gap-1.5 rounded-full bg-[#FAF6EC] px-3.5 py-1 text-xs font-bold text-[#9A6E14] ring-1 ring-[#EAE0C8]"
+                        >
                             <Clock class="h-3.5 w-3.5 text-[#D4A024]" />
-                            <span>Batas waktu pembayaran: <strong class="tabular-nums">{{ remainingTime }}</strong></span>
+                            <span
+                                >Batas waktu pembayaran: <strong class="tabular-nums">{{ remainingTime }}</strong></span
+                            >
                         </div>
 
                         <QrCodeCanvas v-if="payment.qr_string" :value="payment.qr_string" :size="205" :with-logo="false" />
@@ -192,7 +190,10 @@ function checkWinpayStatus() {
                         >
                             <img :src="payment.payment_url" alt="QRIS WINPAY" class="h-52 w-52 rounded-lg object-contain" />
                         </div>
-                        <div v-else class="flex h-48 w-48 items-center justify-center rounded-2xl border border-dashed border-[#D3DCD9] bg-[#FAFBF9] text-xs font-medium text-[#7D8A87]">
+                        <div
+                            v-else
+                            class="flex h-48 w-48 items-center justify-center rounded-2xl border border-dashed border-[#D3DCD9] bg-[#FAFBF9] text-xs font-medium text-[#7D8A87]"
+                        >
                             <QrCode class="mr-1.5 h-4 w-4" /> Menunggu QR WINPAY
                         </div>
 

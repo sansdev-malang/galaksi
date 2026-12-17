@@ -23,14 +23,7 @@ const props = withDefaults(defineProps<Props>(), {
 const dataUrl = ref<string>('');
 const showZoomModal = ref(false);
 
-function drawRoundedRectPath(
-    ctx: CanvasRenderingContext2D,
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    r: number,
-) {
+function drawRoundedRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
     ctx.beginPath();
     ctx.moveTo(x + r, y);
     ctx.lineTo(x + w - r, y);
@@ -106,13 +99,7 @@ async function renderQr() {
                 ctx.stroke();
                 ctx.restore();
 
-                ctx.drawImage(
-                    logoImg,
-                    badgeX + logoPad,
-                    badgeY + logoPad,
-                    badgeSize - logoPad * 2,
-                    badgeSize - logoPad * 2,
-                );
+                ctx.drawImage(logoImg, badgeX + logoPad, badgeY + logoPad, badgeSize - logoPad * 2, badgeSize - logoPad * 2);
             } catch {
                 // Keep plain high-contrast QR if logo asset fails to load
             }
@@ -173,18 +160,13 @@ watch(() => [props.value, props.withLogo, props.downloadLabel], renderQr);
             :title="zoomable ? 'Klik untuk perbesar QR agar mudah discan' : undefined"
             :class="[
                 'group relative inline-flex items-center justify-center rounded-2xl bg-white p-2.5 shadow-[0_8px_24px_rgba(16,42,35,0.08)] ring-1 ring-[#E6EAE7] transition',
-                zoomable ? 'cursor-zoom-in hover:ring-[#007B69]/45 hover:shadow-[0_12px_28px_rgba(0,94,80,0.12)]' : '',
+                zoomable ? 'cursor-zoom-in hover:shadow-[0_12px_28px_rgba(0,94,80,0.12)] hover:ring-[#007B69]/45' : '',
             ]"
         >
-            <img
-                :src="dataUrl"
-                :alt="value"
-                :style="{ width: `${size}px`, height: 'auto' }"
-                class="block rounded-lg"
-            />
+            <img :src="dataUrl" :alt="value" :style="{ width: `${size}px`, height: 'auto' }" class="block rounded-lg" />
             <span
                 v-if="zoomable"
-                class="pointer-events-none absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-white/90 text-[#005E50] opacity-0 shadow-xs ring-1 ring-black/[0.06] transition group-hover:opacity-100"
+                class="shadow-xs pointer-events-none absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-white/90 text-[#005E50] opacity-0 ring-1 ring-black/[0.06] transition group-hover:opacity-100"
             >
                 <Maximize2 class="h-3 w-3" />
             </span>
@@ -202,7 +184,7 @@ watch(() => [props.value, props.withLogo, props.downloadLabel], renderQr);
             v-if="downloadFileName && dataUrl"
             type="button"
             @click="downloadQr"
-            class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[11px] font-extrabold text-[#005E50] shadow-2xs ring-1 ring-[#D7E2DE] transition hover:bg-[#007B69] hover:text-white hover:ring-[#007B69]"
+            class="shadow-2xs inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[11px] font-extrabold text-[#005E50] ring-1 ring-[#D7E2DE] transition hover:bg-[#007B69] hover:text-white hover:ring-[#007B69]"
         >
             <Download class="h-3.5 w-3.5" />
             <span>Unduh QR</span>
@@ -212,7 +194,7 @@ watch(() => [props.value, props.withLogo, props.downloadLabel], renderQr);
         <Teleport to="body">
             <div
                 v-if="showZoomModal && dataUrl"
-                class="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+                class="backdrop-blur-xs fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4"
                 @click.self="showZoomModal = false"
             >
                 <div class="relative w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl">
@@ -225,19 +207,13 @@ watch(() => [props.value, props.withLogo, props.downloadLabel], renderQr);
                         <X class="h-4 w-4" />
                     </button>
 
-                    <div class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">
-                        Mode Scan Gate
-                    </div>
+                    <div class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">Mode Scan Gate</div>
                     <h4 class="mt-0.5 text-base font-extrabold text-[#14201E]">
                         {{ downloadLabel || 'Arahkan ke Scanner' }}
                     </h4>
 
                     <div class="mt-4 flex justify-center">
-                        <img
-                            :src="dataUrl"
-                            :alt="value"
-                            class="w-full max-w-[300px] rounded-2xl border border-[#EFECE4] bg-white"
-                        />
+                        <img :src="dataUrl" :alt="value" class="w-full max-w-[300px] rounded-2xl border border-[#EFECE4] bg-white" />
                     </div>
 
                     <p class="mt-3 text-xs leading-relaxed text-[#60706D]">

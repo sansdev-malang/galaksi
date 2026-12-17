@@ -13,9 +13,7 @@ defineProps<Props>();
 <template>
     <SidebarGroup :class="`px-2.5 py-1 group-data-[collapsible=icon]:hidden ${$props.class || ''}`">
         <SidebarGroupContent>
-            <div class="mb-1.5 px-1 text-[10px] font-extrabold uppercase tracking-[0.15em] text-muted-foreground">
-                Lihat Halaman Publik
-            </div>
+            <div class="mb-1.5 px-1 text-[10px] font-extrabold uppercase tracking-[0.15em] text-muted-foreground">Lihat Halaman Publik</div>
             <div class="grid grid-cols-2 gap-1.5">
                 <a
                     v-for="item in items"

@@ -9,7 +9,6 @@ import {
     Award,
     Bike,
     Camera,
-    CheckCircle2,
     Crown,
     KeyRound,
     MapPin,
@@ -169,7 +168,15 @@ interface Props {
         is_open: boolean;
         is_active: boolean;
         operator_email: string | null;
-        menu_items: Array<{ id: number; name: string; description?: string | null; image_path?: string | null; price: number; stock_qty: number | null; is_available: boolean }>;
+        menu_items: Array<{
+            id: number;
+            name: string;
+            description?: string | null;
+            image_path?: string | null;
+            price: number;
+            stock_qty: number | null;
+            is_available: boolean;
+        }>;
     }>;
     runners: Array<{
         id: number;
@@ -460,7 +467,14 @@ function createMenuItem(tenantId: number) {
         },
     });
 }
-function saveMenuItem(m: { id: number; name: string; price: number; stock_qty: number | null; description?: string | null; image_path?: string | null }) {
+function saveMenuItem(m: {
+    id: number;
+    name: string;
+    price: number;
+    stock_qty: number | null;
+    description?: string | null;
+    image_path?: string | null;
+}) {
     router.post(
         `/admin/menu-items/${m.id}/update`,
         {
@@ -786,7 +800,11 @@ const activeWinpayPublicKey = computed({
 });
 
 const activeWinpayPrivateKeyConfigured = computed(() =>
-    Boolean(isWinpayProduction.value ? props.envSettings.winpay_production_private_key_configured : props.envSettings.winpay_sandbox_private_key_configured),
+    Boolean(
+        isWinpayProduction.value
+            ? props.envSettings.winpay_production_private_key_configured
+            : props.envSettings.winpay_sandbox_private_key_configured,
+    ),
 );
 
 function setWinpayEnv(mode: 'sandbox' | 'production') {
@@ -918,14 +936,17 @@ function sendWaTest() {
 <template>
     <Head :title="`${activeSectionLabel} — Admin Panel GALAKSI`" />
 
-    <AppLayout :breadcrumbs="[{ title: 'Admin Panel', href: '/admin' }, { title: activeSectionLabel, href: `/admin?tab=${activeSection}` }]">
+    <AppLayout
+        :breadcrumbs="[
+            { title: 'Admin Panel', href: '/admin' },
+            { title: activeSectionLabel, href: `/admin?tab=${activeSection}` },
+        ]"
+    >
         <div class="w-full space-y-5 p-4 sm:p-6">
             <!-- Section Header Banner -->
-            <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card px-5 py-4 shadow-xs">
+            <div class="shadow-xs flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card px-5 py-4">
                 <div>
-                    <div class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">
-                        Admin GALAKSI 2027
-                    </div>
+                    <div class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">Admin GALAKSI 2027</div>
                     <h1 class="mt-0.5 text-lg font-black tracking-tight text-foreground sm:text-xl">
                         {{ activeSectionLabel }}
                     </h1>
@@ -972,34 +993,40 @@ function sendWaTest() {
             <!-- SECTION 1: OVERVIEW & LIVE ORDER BOARD -->
             <div v-if="activeSection === 'overview'" class="space-y-5">
                 <div class="grid grid-cols-2 gap-3 lg:grid-cols-6">
-                    <div class="rounded-2xl border bg-card p-4 shadow-xs">
-                        <div class="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground"><Ticket class="h-3.5 w-3.5" /> Tiket Terisi</div>
+                    <div class="shadow-xs rounded-2xl border bg-card p-4">
+                        <div class="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+                            <Ticket class="h-3.5 w-3.5" /> Tiket Terisi
+                        </div>
                         <div class="mt-1 text-xl font-black">{{ stats.tickets_sold }}</div>
                         <div class="text-[10px] text-muted-foreground">Check-in: {{ stats.tickets_checked_in }}</div>
                     </div>
-                    <div class="rounded-2xl border bg-card p-4 shadow-xs">
-                        <div class="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground"><Crown class="h-3.5 w-3.5 text-amber-500" /> Pemasukan VVIP</div>
+                    <div class="shadow-xs rounded-2xl border bg-card p-4">
+                        <div class="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+                            <Crown class="h-3.5 w-3.5 text-amber-500" /> Pemasukan VVIP
+                        </div>
                         <div class="mt-1 text-base font-black text-amber-600 dark:text-amber-300">{{ formatRupiah(stats.vvip_donation_total) }}</div>
                     </div>
-                    <div class="rounded-2xl border bg-card p-4 shadow-xs">
+                    <div class="shadow-xs rounded-2xl border bg-card p-4">
                         <div class="text-[11px] font-semibold text-muted-foreground">Total Tiket + Upgrade</div>
                         <div class="mt-1 text-base font-black text-primary">{{ formatRupiah(stats.ticket_revenue) }}</div>
                     </div>
-                    <div class="rounded-2xl border bg-card p-4 shadow-xs">
-                        <div class="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground"><UtensilsCrossed class="h-3.5 w-3.5" /> Order F&amp;B Aktif</div>
+                    <div class="shadow-xs rounded-2xl border bg-card p-4">
+                        <div class="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+                            <UtensilsCrossed class="h-3.5 w-3.5" /> Order F&amp;B Aktif
+                        </div>
                         <div class="mt-1 text-xl font-black text-cyan-600 dark:text-cyan-400">{{ stats.fb_orders_active }}</div>
                     </div>
-                    <div class="rounded-2xl border bg-card p-4 shadow-xs">
+                    <div class="shadow-xs rounded-2xl border bg-card p-4">
                         <div class="text-[11px] font-semibold text-muted-foreground">Omzet Kotor F&amp;B</div>
                         <div class="mt-1 text-base font-black">{{ formatRupiah(stats.fb_gross) }}</div>
                     </div>
-                    <div class="rounded-2xl border bg-card p-4 shadow-xs">
+                    <div class="shadow-xs rounded-2xl border bg-card p-4">
                         <div class="text-[11px] font-semibold text-muted-foreground">Komisi Panitia ({{ event.fb_commission_percent }}%)</div>
                         <div class="mt-1 text-base font-black text-emerald-600 dark:text-emerald-400">{{ formatRupiah(stats.fb_commission) }}</div>
                     </div>
                 </div>
 
-                <div class="rounded-2xl border bg-card p-5 shadow-xs">
+                <div class="shadow-xs rounded-2xl border bg-card p-5">
                     <div class="mb-3 flex items-center justify-between">
                         <h2 class="text-sm font-black">Monitor Live Order Bazar F&amp;B</h2>
                         <span class="text-[11px] text-muted-foreground">Tanda peringatan muncul jika order menunggu > 5 menit</span>
@@ -1021,7 +1048,9 @@ function sendWaTest() {
                                 <tr v-for="o in liveFoodOrders" :key="o.id">
                                     <td class="py-2.5 pr-3 font-mono font-bold">
                                         {{ o.order_number }}
-                                        <span class="block text-[10px] font-normal text-muted-foreground">{{ o.paid_at }} • {{ o.items_count }} item</span>
+                                        <span class="block text-[10px] font-normal text-muted-foreground"
+                                            >{{ o.paid_at }} • {{ o.items_count }} item</span
+                                        >
                                     </td>
                                     <td class="py-2.5 pr-3 font-semibold">{{ o.tenant_name }}</td>
                                     <td class="py-2.5 pr-3">{{ o.hub_name }}</td>
@@ -1052,11 +1081,13 @@ function sendWaTest() {
             <!-- SECTION 1B: SISA KURSI PER KELAS & TRANSAKSI TIKET -->
             <div v-else-if="activeSection === 'ticket-sales'" class="space-y-6">
                 <!-- Sisa Kursi per Kelas Tiket -->
-                <div class="space-y-3 rounded-2xl border bg-card p-5 shadow-xs">
+                <div class="shadow-xs space-y-3 rounded-2xl border bg-card p-5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <h2 class="text-sm font-black">Sisa Kursi &amp; Ketersediaan Masing-Masing Kelas Tiket</h2>
-                            <p class="text-[11px] text-muted-foreground">Total kuota, terjual lunas, di-hold checkout, check-in gate, dan sisa kursi siap beli.</p>
+                            <p class="text-[11px] text-muted-foreground">
+                                Total kuota, terjual lunas, di-hold checkout, check-in gate, dan sisa kursi siap beli.
+                            </p>
                         </div>
                         <span class="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
                             Total Pemasukan Tiket + Upgrade: {{ formatRupiah(stats.ticket_revenue) }}
@@ -1067,7 +1098,9 @@ function sendWaTest() {
                         <div v-for="t in tiers" :key="t.id" class="space-y-2 rounded-xl border bg-muted/20 p-4">
                             <div class="flex items-center justify-between">
                                 <span class="text-xs font-black">{{ t.name }}</span>
-                                <span class="rounded-full bg-background px-2 py-0.5 font-mono text-[10px] font-bold text-muted-foreground">{{ t.code }}</span>
+                                <span class="rounded-full bg-background px-2 py-0.5 font-mono text-[10px] font-bold text-muted-foreground">{{
+                                    t.code
+                                }}</span>
                             </div>
                             <div class="flex items-baseline justify-between">
                                 <div>
@@ -1075,15 +1108,24 @@ function sendWaTest() {
                                     <div class="text-2xl font-black text-primary">{{ t.available_quota }}</div>
                                 </div>
                                 <div class="text-right text-[11px] text-muted-foreground">
-                                    <div>Kuota: <strong class="text-foreground">{{ t.quota }}</strong></div>
-                                    <div>Terjual: <strong class="text-emerald-600">{{ t.sold_count }}</strong> · Hold: <strong class="text-amber-600">{{ t.reserved_count }}</strong></div>
-                                    <div>Check-in: <strong class="text-foreground">{{ t.checked_in_count }}</strong></div>
+                                    <div>
+                                        Kuota: <strong class="text-foreground">{{ t.quota }}</strong>
+                                    </div>
+                                    <div>
+                                        Terjual: <strong class="text-emerald-600">{{ t.sold_count }}</strong> · Hold:
+                                        <strong class="text-amber-600">{{ t.reserved_count }}</strong>
+                                    </div>
+                                    <div>
+                                        Check-in: <strong class="text-foreground">{{ t.checked_in_count }}</strong>
+                                    </div>
                                 </div>
                             </div>
                             <div class="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                                 <div
                                     class="h-full rounded-full bg-primary transition-all"
-                                    :style="{ width: `${Math.min(100, t.quota > 0 ? Math.round(((t.sold_count + t.reserved_count) / t.quota) * 100) : 0)}%` }"
+                                    :style="{
+                                        width: `${Math.min(100, t.quota > 0 ? Math.round(((t.sold_count + t.reserved_count) / t.quota) * 100) : 0)}%`,
+                                    }"
                                 />
                             </div>
                         </div>
@@ -1091,7 +1133,7 @@ function sendWaTest() {
                 </div>
 
                 <!-- Transaksi Tiket, Daftar e-Ticket, Upgrade & Denah VVIP -->
-                <div class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                <div class="shadow-xs space-y-4 rounded-2xl border bg-card p-5">
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div class="flex flex-wrap gap-1.5">
                             <button
@@ -1106,7 +1148,9 @@ function sendWaTest() {
                                 @click="ticketSalesTab = sub.id"
                                 :class="[
                                     'cursor-pointer rounded-xl px-3.5 py-2 text-xs font-extrabold transition',
-                                    ticketSalesTab === sub.id ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground',
+                                    ticketSalesTab === sub.id
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'bg-muted text-muted-foreground hover:text-foreground',
                                 ]"
                             >
                                 {{ sub.label }}
@@ -1235,7 +1279,9 @@ function sendWaTest() {
                                         </div>
                                     </td>
                                     <td class="py-2.5 pr-3 font-mono font-bold text-amber-600">{{ tk.seat_code || '-' }}</td>
-                                    <td class="py-2.5 pr-3 font-bold">{{ tk.total_paid_amount === 0 ? 'Gratis' : formatRupiah(tk.total_paid_amount) }}</td>
+                                    <td class="py-2.5 pr-3 font-bold">
+                                        {{ tk.total_paid_amount === 0 ? 'Gratis' : formatRupiah(tk.total_paid_amount) }}
+                                    </td>
                                     <td class="py-2.5">
                                         <span
                                             :class="[
@@ -1247,7 +1293,13 @@ function sendWaTest() {
                                                       : 'bg-amber-500/15 text-amber-700',
                                             ]"
                                         >
-                                            {{ tk.status === 'checked_in' ? `Check-in (${tk.checked_in_at})` : tk.status === 'active' ? 'Aktif' : tk.status }}
+                                            {{
+                                                tk.status === 'checked_in'
+                                                    ? `Check-in (${tk.checked_in_at})`
+                                                    : tk.status === 'active'
+                                                      ? 'Aktif'
+                                                      : tk.status
+                                            }}
                                         </span>
                                     </td>
                                 </tr>
@@ -1304,11 +1356,21 @@ function sendWaTest() {
                     <!-- Sub 4: Status Semua Kursi VVIP Auditorium -->
                     <div v-else class="space-y-3">
                         <div class="flex flex-wrap items-center gap-3 text-xs font-semibold">
-                            <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-emerald-500/20 ring-1 ring-emerald-500" /> Tersedia ({{ vvipSeatStats.available }})</span>
-                            <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-amber-500/25 ring-1 ring-amber-500" /> Sedang Hold Checkout ({{ vvipSeatStats.held }})</span>
-                            <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-rose-500/20 ring-1 ring-rose-500" /> Terjual ({{ vvipSeatStats.sold }})</span>
+                            <span class="inline-flex items-center gap-1.5"
+                                ><span class="h-3 w-3 rounded bg-emerald-500/20 ring-1 ring-emerald-500" /> Tersedia ({{
+                                    vvipSeatStats.available
+                                }})</span
+                            >
+                            <span class="inline-flex items-center gap-1.5"
+                                ><span class="h-3 w-3 rounded bg-amber-500/25 ring-1 ring-amber-500" /> Sedang Hold Checkout ({{
+                                    vvipSeatStats.held
+                                }})</span
+                            >
+                            <span class="inline-flex items-center gap-1.5"
+                                ><span class="h-3 w-3 rounded bg-rose-500/20 ring-1 ring-rose-500" /> Terjual ({{ vvipSeatStats.sold }})</span
+                            >
                         </div>
-                        <div class="grid grid-cols-4 gap-2 sm:grid-cols-8 lg:grid-cols-13">
+                        <div class="lg:grid-cols-13 grid grid-cols-4 gap-2 sm:grid-cols-8">
                             <div
                                 v-for="seat in vvipSeats"
                                 :key="seat.id"
@@ -1334,7 +1396,7 @@ function sendWaTest() {
             <div v-else-if="activeSection === 'eticket'" class="space-y-6">
                 <!-- Ringkasan Sisa Kursi Cepat -->
                 <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                    <div v-for="t in tiers" :key="t.id" class="rounded-2xl border bg-card p-4 shadow-xs">
+                    <div v-for="t in tiers" :key="t.id" class="shadow-xs rounded-2xl border bg-card p-4">
                         <div class="flex items-center justify-between text-xs font-bold">
                             <span>{{ t.name }}</span>
                             <span class="font-mono text-[10px] text-muted-foreground">{{ t.code }}</span>
@@ -1345,10 +1407,14 @@ function sendWaTest() {
                         </div>
                     </div>
                 </div>
-                <form @submit.prevent="saveEvent" class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                <form @submit.prevent="saveEvent" class="shadow-xs space-y-4 rounded-2xl border bg-card p-5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <h2 class="text-sm font-black">Status Penjualan Tiket &amp; Batas Waktu Bayar</h2>
-                        <button type="submit" :disabled="eventForm.processing" class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground">
+                        <button
+                            type="submit"
+                            :disabled="eventForm.processing"
+                            class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground"
+                        >
                             Simpan Status Tiket
                         </button>
                     </div>
@@ -1360,17 +1426,26 @@ function sendWaTest() {
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">Batas Bayar QRIS Tiket (Menit)</label>
-                            <input v-model.number="eventForm.payment_expiry_minutes" type="number" min="5" max="120" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                            <input
+                                v-model.number="eventForm.payment_expiry_minutes"
+                                type="number"
+                                min="5"
+                                max="120"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                            />
                         </div>
                         <div class="flex items-center gap-2 rounded-xl border bg-muted/30 px-4 py-2.5 text-xs font-bold">
                             <Crown class="h-4 w-4 text-amber-500" />
-                            <span>Seat Map VVIP: Tersedia {{ vvipSeatStats.available }} · Hold {{ vvipSeatStats.held }} · Terjual {{ vvipSeatStats.sold }}</span>
+                            <span
+                                >Seat Map VVIP: Tersedia {{ vvipSeatStats.available }} · Hold {{ vvipSeatStats.held }} · Terjual
+                                {{ vvipSeatStats.sold }}</span
+                            >
                         </div>
                     </div>
                 </form>
 
                 <!-- Ticket Tiers -->
-                <div class="rounded-2xl border bg-card p-5 shadow-xs">
+                <div class="shadow-xs rounded-2xl border bg-card p-5">
                     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                         <h2 class="text-sm font-black">Pengaturan Kelas Tiket, Harga KK/Publik &amp; Kuota</h2>
                     </div>
@@ -1378,29 +1453,53 @@ function sendWaTest() {
                         <div v-for="t in tierEdits" :key="t.id" class="grid grid-cols-2 items-end gap-3 rounded-xl border p-3.5 md:grid-cols-8">
                             <div class="col-span-2 md:col-span-1">
                                 <div class="text-[10px] font-bold uppercase text-muted-foreground">Tier {{ t.code }}</div>
-                                <input v-model="t.name" type="text" class="mt-1 w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold" />
+                                <input
+                                    v-model="t.name"
+                                    type="text"
+                                    class="mt-1 w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold"
+                                />
                             </div>
                             <template v-if="t.pricing_type === 'fixed'">
                                 <div>
                                     <label class="text-[10px] font-bold text-muted-foreground">Harga Dasar</label>
-                                    <input v-model.number="t.price" type="number" class="mt-1 w-full rounded-lg border bg-background px-2 py-1.5 text-xs font-bold" />
+                                    <input
+                                        v-model.number="t.price"
+                                        type="number"
+                                        class="mt-1 w-full rounded-lg border bg-background px-2 py-1.5 text-xs font-bold"
+                                    />
                                 </div>
                                 <div>
                                     <label class="text-[10px] font-bold text-amber-600 dark:text-amber-300">Harga Upgrade KK</label>
-                                    <input v-model.number="t.kk_upgrade_price" type="number" class="mt-1 w-full rounded-lg border bg-background px-2 py-1.5 text-xs font-bold" />
+                                    <input
+                                        v-model.number="t.kk_upgrade_price"
+                                        type="number"
+                                        class="mt-1 w-full rounded-lg border bg-background px-2 py-1.5 text-xs font-bold"
+                                    />
                                 </div>
                                 <div>
                                     <label class="text-[10px] font-bold text-cyan-600 dark:text-cyan-300">Harga Umum</label>
-                                    <input v-model.number="t.public_price" type="number" class="mt-1 w-full rounded-lg border bg-background px-2 py-1.5 text-xs font-bold" />
+                                    <input
+                                        v-model.number="t.public_price"
+                                        type="number"
+                                        class="mt-1 w-full rounded-lg border bg-background px-2 py-1.5 text-xs font-bold"
+                                    />
                                 </div>
                             </template>
                             <div v-else class="col-span-2 md:col-span-3">
                                 <label class="text-[10px] font-bold text-amber-500">Nominal Min. VVIP (2 Kursi Seat Map)</label>
-                                <input v-model.number="t.min_price" type="number" class="mt-1 w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold" />
+                                <input
+                                    v-model.number="t.min_price"
+                                    type="number"
+                                    class="mt-1 w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold"
+                                />
                             </div>
                             <div>
                                 <label class="text-[10px] font-bold text-muted-foreground">Kuota (Terisi: {{ t.sold_count }})</label>
-                                <input v-model.number="t.quota" type="number" class="mt-1 w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold" />
+                                <input
+                                    v-model.number="t.quota"
+                                    type="number"
+                                    class="mt-1 w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold"
+                                />
                             </div>
                             <div>
                                 <label class="text-[10px] font-bold text-muted-foreground">Hub Rekomendasi</label>
@@ -1409,11 +1508,19 @@ function sendWaTest() {
                                 </select>
                             </div>
                             <div class="flex flex-col gap-1 text-[10px] font-semibold">
-                                <label class="flex items-center gap-1.5"><input v-model="t.is_public_purchasable" type="checkbox" /> Dijual ke Umum</label>
-                                <label class="flex items-center gap-1.5"><input v-model="t.allow_checkin_upgrade" type="checkbox" /> Upgrade pasca check-in</label>
+                                <label class="flex items-center gap-1.5"
+                                    ><input v-model="t.is_public_purchasable" type="checkbox" /> Dijual ke Umum</label
+                                >
+                                <label class="flex items-center gap-1.5"
+                                    ><input v-model="t.allow_checkin_upgrade" type="checkbox" /> Upgrade pasca check-in</label
+                                >
                                 <label class="flex items-center gap-1.5"><input v-model="t.is_active" type="checkbox" /> Aktif</label>
                             </div>
-                            <button type="button" @click="saveTier(t)" class="cursor-pointer rounded-xl bg-primary px-3 py-2 text-xs font-black text-primary-foreground">
+                            <button
+                                type="button"
+                                @click="saveTier(t)"
+                                class="cursor-pointer rounded-xl bg-primary px-3 py-2 text-xs font-black text-primary-foreground"
+                            >
                                 Simpan
                             </button>
                         </div>
@@ -1421,29 +1528,39 @@ function sendWaTest() {
                 </div>
 
                 <!-- Upgrade Rules -->
-                <div class="rounded-2xl border bg-card p-5 shadow-xs">
+                <div class="shadow-xs rounded-2xl border bg-card p-5">
                     <h2 class="mb-3 text-sm font-black">Aturan Biaya Upgrade Kelas (Selisih Harga / Fee / Flat)</h2>
                     <div class="space-y-2.5">
                         <div v-for="r in ruleEdits" :key="r.id" class="grid grid-cols-2 items-center gap-3 rounded-xl border p-3 md:grid-cols-6">
-                            <div class="col-span-2 text-xs font-extrabold md:col-span-1">
-                                {{ r.from_name }} → {{ r.to_name }}
-                            </div>
+                            <div class="col-span-2 text-xs font-extrabold md:col-span-1">{{ r.from_name }} → {{ r.to_name }}</div>
                             <select v-model="r.calculation_mode" class="rounded-lg border bg-background px-2.5 py-1.5 text-xs font-semibold">
                                 <option value="diff_plus_fee">Selisih Harga + Fee</option>
                                 <option value="fixed_amount">Tarif Upgrade Flat</option>
                             </select>
                             <div>
                                 <label class="text-[10px] text-muted-foreground">Biaya Tambahan (upgrade_fee)</label>
-                                <input v-model.number="r.upgrade_fee" type="number" class="w-full rounded-lg border bg-background px-2.5 py-1 text-xs font-bold" />
+                                <input
+                                    v-model.number="r.upgrade_fee"
+                                    type="number"
+                                    class="w-full rounded-lg border bg-background px-2.5 py-1 text-xs font-bold"
+                                />
                             </div>
                             <div>
                                 <label class="text-[10px] text-muted-foreground">Nominal Flat (Jika Mode Flat)</label>
-                                <input v-model.number="r.fixed_upgrade_price" type="number" class="w-full rounded-lg border bg-background px-2.5 py-1 text-xs font-bold" />
+                                <input
+                                    v-model.number="r.fixed_upgrade_price"
+                                    type="number"
+                                    class="w-full rounded-lg border bg-background px-2.5 py-1 text-xs font-bold"
+                                />
                             </div>
                             <label class="flex items-center gap-1.5 text-xs font-semibold">
                                 <input v-model="r.is_active" type="checkbox" /> Aktif
                             </label>
-                            <button type="button" @click="saveRule(r)" class="cursor-pointer rounded-xl bg-primary px-3 py-2 text-xs font-black text-primary-foreground">
+                            <button
+                                type="button"
+                                @click="saveRule(r)"
+                                class="cursor-pointer rounded-xl bg-primary px-3 py-2 text-xs font-black text-primary-foreground"
+                            >
                                 Simpan Rule
                             </button>
                         </div>
@@ -1451,21 +1568,34 @@ function sendWaTest() {
                 </div>
 
                 <!-- Konten Halaman & Catatan Kursi /e-ticket -->
-                <div class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                <div class="shadow-xs space-y-4 rounded-2xl border bg-card p-5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <h2 class="text-sm font-black">Konten Halaman e-Ticket (`/e-ticket`) &amp; Catatan Posisi Kursi</h2>
-                        <button type="button" @click="saveCms" :disabled="cmsForm.processing" class="cursor-pointer rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white">
+                        <button
+                            type="button"
+                            @click="saveCms"
+                            :disabled="cmsForm.processing"
+                            class="cursor-pointer rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white"
+                        >
                             {{ cmsForm.processing ? 'Menyimpan...' : 'Simpan Konten e-Ticket' }}
                         </button>
                     </div>
                     <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                         <div>
                             <label class="mb-1 block text-xs font-bold">Judul Utama Halaman `/e-ticket`</label>
-                            <input v-model="cmsForm.eticket_headline" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                            <input
+                                v-model="cmsForm.eticket_headline"
+                                type="text"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                            />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">Subjudul Halaman `/e-ticket`</label>
-                            <input v-model="cmsForm.eticket_subheadline" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                            <input
+                                v-model="cmsForm.eticket_subheadline"
+                                type="text"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
                         </div>
                     </div>
                     <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -1479,21 +1609,55 @@ function sendWaTest() {
 
             <!-- SECTION 2B: FAMILIES (KK WALI MURID) -->
             <div v-else-if="activeSection === 'families'" class="space-y-6">
-                <form @submit.prevent="createFamily" class="space-y-3 rounded-2xl border bg-card p-5 shadow-xs">
-                    <h2 class="flex items-center gap-2 text-sm font-black"><Plus class="h-4 w-4 text-primary" /> Tambah / Perbarui Data KK Wali Murid</h2>
+                <form @submit.prevent="createFamily" class="shadow-xs space-y-3 rounded-2xl border bg-card p-5">
+                    <h2 class="flex items-center gap-2 text-sm font-black">
+                        <Plus class="h-4 w-4 text-primary" /> Tambah / Perbarui Data KK Wali Murid
+                    </h2>
                     <div class="grid grid-cols-1 gap-3 md:grid-cols-6">
-                        <input v-model="familyForm.kk_number" type="text" required placeholder="Nomor KK (Cth: KK-SALEH05)" class="rounded-xl border bg-background px-3 py-2 text-xs font-mono" />
-                        <input v-model="familyForm.access_code" type="text" required placeholder="Kode Akses (Cth: SALEH26)" class="rounded-xl border bg-background px-3 py-2 text-xs font-mono" />
-                        <input v-model="familyForm.parent_name" type="text" required placeholder="Nama Orang Tua / Wali" class="rounded-xl border bg-background px-3 py-2 text-xs" />
-                        <input v-model="familyForm.phone" type="text" placeholder="No. WA" class="rounded-xl border bg-background px-3 py-2 text-xs" />
-                        <input v-model="familyForm.children_note" type="text" placeholder="Nama Anak / Unit" class="rounded-xl border bg-background px-3 py-2 text-xs" />
-                        <button type="submit" :disabled="familyForm.processing" class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground">
+                        <input
+                            v-model="familyForm.kk_number"
+                            type="text"
+                            required
+                            placeholder="Nomor KK (Cth: KK-SALEH05)"
+                            class="rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                        />
+                        <input
+                            v-model="familyForm.access_code"
+                            type="text"
+                            required
+                            placeholder="Kode Akses (Cth: SALEH26)"
+                            class="rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                        />
+                        <input
+                            v-model="familyForm.parent_name"
+                            type="text"
+                            required
+                            placeholder="Nama Orang Tua / Wali"
+                            class="rounded-xl border bg-background px-3 py-2 text-xs"
+                        />
+                        <input
+                            v-model="familyForm.phone"
+                            type="text"
+                            placeholder="No. WA"
+                            class="rounded-xl border bg-background px-3 py-2 text-xs"
+                        />
+                        <input
+                            v-model="familyForm.children_note"
+                            type="text"
+                            placeholder="Nama Anak / Unit"
+                            class="rounded-xl border bg-background px-3 py-2 text-xs"
+                        />
+                        <button
+                            type="submit"
+                            :disabled="familyForm.processing"
+                            class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground"
+                        >
                             + Simpan KK
                         </button>
                     </div>
                 </form>
 
-                <div class="rounded-2xl border bg-card p-5 shadow-xs">
+                <div class="shadow-xs rounded-2xl border bg-card p-5">
                     <h2 class="mb-3 text-sm font-black">Daftar KK Wali Murid ({{ families.length }})</h2>
                     <div class="overflow-x-auto">
                         <table class="w-full text-left text-xs">
@@ -1516,9 +1680,7 @@ function sendWaTest() {
                                     <td class="py-2.5 pr-3 text-muted-foreground">
                                         {{ fam.children.map((c) => `${c.name} (${c.unit})`).join(', ') || '-' }}
                                     </td>
-                                    <td class="py-2.5 font-bold">
-                                        {{ fam.claimed_count }} / {{ fam.max_free_tickets }} terpakai
-                                    </td>
+                                    <td class="py-2.5 font-bold">{{ fam.claimed_count }} / {{ fam.max_free_tickets }} terpakai</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -1528,22 +1690,57 @@ function sendWaTest() {
 
             <!-- SECTION 3: INFO BOOTH & BAZAR (TENANT, MENU, & KONTEN /info-booth) -->
             <div v-else-if="activeSection === 'bazar'" class="space-y-6">
-                <form @submit.prevent="createTenant" class="space-y-3 rounded-2xl border bg-card p-5 shadow-xs">
-                    <h2 class="flex items-center gap-2 text-sm font-black"><Plus class="h-4 w-4 text-primary" /> Daftarkan Tenant Bazar F&amp;B Baru</h2>
+                <form @submit.prevent="createTenant" class="shadow-xs space-y-3 rounded-2xl border bg-card p-5">
+                    <h2 class="flex items-center gap-2 text-sm font-black">
+                        <Plus class="h-4 w-4 text-primary" /> Daftarkan Tenant Bazar F&amp;B Baru
+                    </h2>
                     <div class="grid grid-cols-1 gap-3 md:grid-cols-6">
-                        <input v-model="tenantForm.name" type="text" required placeholder="Nama Tenant / Usaha" class="rounded-xl border bg-background px-3 py-2 text-xs" />
-                        <input v-model="tenantForm.booth_number" type="text" required placeholder="No. Booth (Cth: C-02)" class="rounded-xl border bg-background px-3 py-2 text-xs" />
-                        <input v-model="tenantForm.category" type="text" placeholder="Kategori" class="rounded-xl border bg-background px-3 py-2 text-xs" />
-                        <input v-model="tenantForm.operator_name" type="text" required placeholder="Nama Kasir" class="rounded-xl border bg-background px-3 py-2 text-xs" />
-                        <input v-model="tenantForm.operator_email" type="email" required placeholder="Email Login Kasir" class="rounded-xl border bg-background px-3 py-2 text-xs" />
-                        <button type="submit" :disabled="tenantForm.processing" class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground">
+                        <input
+                            v-model="tenantForm.name"
+                            type="text"
+                            required
+                            placeholder="Nama Tenant / Usaha"
+                            class="rounded-xl border bg-background px-3 py-2 text-xs"
+                        />
+                        <input
+                            v-model="tenantForm.booth_number"
+                            type="text"
+                            required
+                            placeholder="No. Booth (Cth: C-02)"
+                            class="rounded-xl border bg-background px-3 py-2 text-xs"
+                        />
+                        <input
+                            v-model="tenantForm.category"
+                            type="text"
+                            placeholder="Kategori"
+                            class="rounded-xl border bg-background px-3 py-2 text-xs"
+                        />
+                        <input
+                            v-model="tenantForm.operator_name"
+                            type="text"
+                            required
+                            placeholder="Nama Kasir"
+                            class="rounded-xl border bg-background px-3 py-2 text-xs"
+                        />
+                        <input
+                            v-model="tenantForm.operator_email"
+                            type="email"
+                            required
+                            placeholder="Email Login Kasir"
+                            class="rounded-xl border bg-background px-3 py-2 text-xs"
+                        />
+                        <button
+                            type="submit"
+                            :disabled="tenantForm.processing"
+                            class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground"
+                        >
                             + Tambah Tenant
                         </button>
                     </div>
                 </form>
 
                 <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                    <div v-for="t in tenants" :key="t.id" class="space-y-3 rounded-2xl border bg-card p-5 shadow-xs">
+                    <div v-for="t in tenants" :key="t.id" class="shadow-xs space-y-3 rounded-2xl border bg-card p-5">
                         <div class="flex items-start justify-between">
                             <div>
                                 <h3 class="text-sm font-black">{{ t.name }} ({{ t.booth_number }})</h3>
@@ -1574,24 +1771,48 @@ function sendWaTest() {
                         </div>
 
                         <div class="space-y-2 rounded-xl border bg-muted/20 p-3">
-                            <div v-for="m in t.menu_items" :key="m.id" class="flex flex-wrap items-center gap-2 border-b pb-2 text-xs last:border-b-0 last:pb-0">
+                            <div
+                                v-for="m in t.menu_items"
+                                :key="m.id"
+                                class="flex flex-wrap items-center gap-2 border-b pb-2 text-xs last:border-b-0 last:pb-0"
+                            >
                                 <img
                                     v-if="m.image_path"
                                     :src="m.image_path"
                                     :alt="m.name"
                                     class="h-8 w-8 rounded-lg object-cover ring-1 ring-black/10"
                                 />
-                                <input v-model="m.name" type="text" class="min-w-[120px] flex-1 rounded-lg border bg-background px-2 py-1 text-xs font-bold" />
-                                <input v-model.number="m.price" type="number" step="500" class="w-24 rounded-lg border bg-background px-2 py-1 text-xs font-bold" />
-                                <input v-model="m.image_path" type="text" placeholder="URL foto menu" class="w-36 rounded-lg border bg-background px-2 py-1 text-[11px]" />
-                                <label class="inline-flex cursor-pointer items-center gap-1 rounded-lg border bg-background px-2 py-1 text-[10px] font-bold hover:bg-muted">
+                                <input
+                                    v-model="m.name"
+                                    type="text"
+                                    class="min-w-[120px] flex-1 rounded-lg border bg-background px-2 py-1 text-xs font-bold"
+                                />
+                                <input
+                                    v-model.number="m.price"
+                                    type="number"
+                                    step="500"
+                                    class="w-24 rounded-lg border bg-background px-2 py-1 text-xs font-bold"
+                                />
+                                <input
+                                    v-model="m.image_path"
+                                    type="text"
+                                    placeholder="URL foto menu"
+                                    class="w-36 rounded-lg border bg-background px-2 py-1 text-[11px]"
+                                />
+                                <label
+                                    class="inline-flex cursor-pointer items-center gap-1 rounded-lg border bg-background px-2 py-1 text-[10px] font-bold hover:bg-muted"
+                                >
                                     <Upload class="h-3 w-3" />
                                     <span>{{ uploadingField === `menu-${m.id}` ? '...' : 'Foto' }}</span>
                                     <input
                                         type="file"
                                         accept="image/*"
                                         class="hidden"
-                                        @change="uploadMediaFile($event, 'menus', `menu-${m.id}`, (url) => { m.image_path = url; })"
+                                        @change="
+                                            uploadMediaFile($event, 'menus', `menu-${m.id}`, (url) => {
+                                                m.image_path = url;
+                                            })
+                                        "
                                     />
                                 </label>
                                 <button
@@ -1604,7 +1825,10 @@ function sendWaTest() {
                                 <button
                                     type="button"
                                     @click="toggleMenuItem(m.id)"
-                                    :class="['cursor-pointer rounded-lg px-2 py-1 text-[10px] font-bold', m.is_available ? 'bg-emerald-500/15 text-emerald-600' : 'bg-rose-500/15 text-rose-500']"
+                                    :class="[
+                                        'cursor-pointer rounded-lg px-2 py-1 text-[10px] font-bold',
+                                        m.is_available ? 'bg-emerald-500/15 text-emerald-600' : 'bg-rose-500/15 text-rose-500',
+                                    ]"
                                 >
                                     {{ m.is_available ? 'Tersedia' : 'Habis' }}
                                 </button>
@@ -1613,18 +1837,49 @@ function sendWaTest() {
 
                         <!-- Quick Add Menu -->
                         <form @submit.prevent="createMenuItem(t.id)" class="flex flex-wrap items-center gap-2">
-                            <input v-model="ensureMenuForm(t.id).name" type="text" required placeholder="Nama menu baru" class="min-w-[130px] flex-1 rounded-xl border bg-background px-3 py-1.5 text-xs" />
-                            <input v-model.number="ensureMenuForm(t.id).price" type="number" min="500" step="500" required placeholder="Harga" class="w-24 rounded-xl border bg-background px-3 py-1.5 text-xs font-bold" />
-                            <input v-model.number="ensureMenuForm(t.id).stock_qty" type="number" min="0" placeholder="Stok" class="w-16 rounded-xl border bg-background px-2.5 py-1.5 text-xs" />
-                            <input v-model="ensureMenuForm(t.id).image_path" type="text" placeholder="URL foto (opsional)" class="w-36 rounded-xl border bg-background px-2.5 py-1.5 text-xs" />
-                            <label class="inline-flex cursor-pointer items-center gap-1 rounded-xl border bg-background px-2.5 py-1.5 text-[11px] font-bold hover:bg-muted">
+                            <input
+                                v-model="ensureMenuForm(t.id).name"
+                                type="text"
+                                required
+                                placeholder="Nama menu baru"
+                                class="min-w-[130px] flex-1 rounded-xl border bg-background px-3 py-1.5 text-xs"
+                            />
+                            <input
+                                v-model.number="ensureMenuForm(t.id).price"
+                                type="number"
+                                min="500"
+                                step="500"
+                                required
+                                placeholder="Harga"
+                                class="w-24 rounded-xl border bg-background px-3 py-1.5 text-xs font-bold"
+                            />
+                            <input
+                                v-model.number="ensureMenuForm(t.id).stock_qty"
+                                type="number"
+                                min="0"
+                                placeholder="Stok"
+                                class="w-16 rounded-xl border bg-background px-2.5 py-1.5 text-xs"
+                            />
+                            <input
+                                v-model="ensureMenuForm(t.id).image_path"
+                                type="text"
+                                placeholder="URL foto (opsional)"
+                                class="w-36 rounded-xl border bg-background px-2.5 py-1.5 text-xs"
+                            />
+                            <label
+                                class="inline-flex cursor-pointer items-center gap-1 rounded-xl border bg-background px-2.5 py-1.5 text-[11px] font-bold hover:bg-muted"
+                            >
                                 <Upload class="h-3 w-3" />
                                 <span>{{ uploadingField === `new-menu-${t.id}` ? '...' : 'Upload' }}</span>
                                 <input
                                     type="file"
                                     accept="image/*"
                                     class="hidden"
-                                    @change="uploadMediaFile($event, 'menus', `new-menu-${t.id}`, (url) => { ensureMenuForm(t.id).image_path = url; })"
+                                    @change="
+                                        uploadMediaFile($event, 'menus', `new-menu-${t.id}`, (url) => {
+                                            ensureMenuForm(t.id).image_path = url;
+                                        })
+                                    "
                                 />
                             </label>
                             <button type="submit" class="cursor-pointer rounded-xl bg-primary px-3 py-1.5 text-xs font-black text-primary-foreground">
@@ -1635,10 +1890,15 @@ function sendWaTest() {
                 </div>
 
                 <!-- Konten Halaman Info Booth & Denah Zona -->
-                <div class="space-y-5 rounded-2xl border bg-card p-5 shadow-xs">
+                <div class="shadow-xs space-y-5 rounded-2xl border bg-card p-5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <h2 class="text-sm font-black">Konten Seksi Bazar, Halaman `/info-booth` &amp; Denah Zona</h2>
-                        <button type="button" @click="saveCms" :disabled="cmsForm.processing" class="cursor-pointer rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white">
+                        <button
+                            type="button"
+                            @click="saveCms"
+                            :disabled="cmsForm.processing"
+                            class="cursor-pointer rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white"
+                        >
                             {{ cmsForm.processing ? 'Menyimpan...' : 'Simpan Konten Info Booth' }}
                         </button>
                     </div>
@@ -1650,7 +1910,11 @@ function sendWaTest() {
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">Judul Bazar di Beranda</label>
-                            <input v-model="cmsForm.bazar_heading" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                            <input
+                                v-model="cmsForm.bazar_heading"
+                                type="text"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                            />
                         </div>
                         <div class="md:col-span-2">
                             <label class="mb-1 block text-xs font-bold">Subjudul Bazar di Beranda</label>
@@ -1658,27 +1922,58 @@ function sendWaTest() {
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">Headline Halaman `/info-booth`</label>
-                            <input v-model="cmsForm.infobooth_headline" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                            <input
+                                v-model="cmsForm.infobooth_headline"
+                                type="text"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                            />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">Deskripsi Halaman `/info-booth`</label>
-                            <input v-model="cmsForm.infobooth_subheadline" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                            <input
+                                v-model="cmsForm.infobooth_subheadline"
+                                type="text"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
                         </div>
                     </div>
 
                     <div class="space-y-3 border-t pt-4">
                         <div class="flex items-center justify-between">
                             <h3 class="text-xs font-black uppercase tracking-wider text-muted-foreground">Denah Zona Booth (`/info-booth`)</h3>
-                            <button type="button" @click="addBazarZone" class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">
+                            <button
+                                type="button"
+                                @click="addBazarZone"
+                                class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary"
+                            >
                                 <Plus class="h-3.5 w-3.5" /> Zona
                             </button>
                         </div>
                         <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
                             <div v-for="(z, idx) in cmsForm.bazar_zones" :key="idx" class="flex items-center gap-2 rounded-xl border p-3">
-                                <input v-model="z.code" type="text" placeholder="Zona A" class="w-24 rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold" />
-                                <input v-model="z.title" type="text" placeholder="Kategori Zona" class="flex-1 rounded-lg border bg-background px-2.5 py-1.5 text-xs" />
-                                <input v-model="z.booths" type="text" placeholder="A-01 s/d A-06" class="w-28 rounded-lg border bg-background px-2.5 py-1.5 text-xs" />
-                                <button type="button" @click="removeBazarZone(idx)" class="cursor-pointer rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10">
+                                <input
+                                    v-model="z.code"
+                                    type="text"
+                                    placeholder="Zona A"
+                                    class="w-24 rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold"
+                                />
+                                <input
+                                    v-model="z.title"
+                                    type="text"
+                                    placeholder="Kategori Zona"
+                                    class="flex-1 rounded-lg border bg-background px-2.5 py-1.5 text-xs"
+                                />
+                                <input
+                                    v-model="z.booths"
+                                    type="text"
+                                    placeholder="A-01 s/d A-06"
+                                    class="w-28 rounded-lg border bg-background px-2.5 py-1.5 text-xs"
+                                />
+                                <button
+                                    type="button"
+                                    @click="removeBazarZone(idx)"
+                                    class="cursor-pointer rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10"
+                                >
                                     <Trash2 class="h-3.5 w-3.5" />
                                 </button>
                             </div>
@@ -1689,10 +1984,14 @@ function sendWaTest() {
 
             <!-- SECTION 4: HUB, RUNNER, BIAYA & KOMISI F&B -->
             <div v-else-if="activeSection === 'logistics'" class="space-y-6">
-                <form @submit.prevent="saveEvent" class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                <form @submit.prevent="saveEvent" class="shadow-xs space-y-4 rounded-2xl border bg-card p-5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <h2 class="text-sm font-black">Pengaturan Bazar F&amp;B, Biaya Runner, Biaya QRIS &amp; Auto-Complete Hub</h2>
-                        <button type="submit" :disabled="eventForm.processing" class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground">
+                        <button
+                            type="submit"
+                            :disabled="eventForm.processing"
+                            class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground"
+                        >
                             {{ eventForm.processing ? 'Menyimpan...' : 'Simpan Pengaturan Bazar' }}
                         </button>
                     </div>
@@ -1704,31 +2003,72 @@ function sendWaTest() {
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">Biaya Runner Bazar (Rp / Transaksi)</label>
-                            <input v-model.number="eventForm.fb_runner_fee" type="number" step="500" min="0" max="500000" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                            <input
+                                v-model.number="eventForm.fb_runner_fee"
+                                type="number"
+                                step="500"
+                                min="0"
+                                max="500000"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                            />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">Biaya Layanan QRIS (%)</label>
-                            <input v-model.number="eventForm.qris_fee_percent" type="number" step="0.05" min="0" max="20" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                            <input
+                                v-model.number="eventForm.qris_fee_percent"
+                                type="number"
+                                step="0.05"
+                                min="0"
+                                max="20"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                            />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">Komisi F&amp;B Seragam (%)</label>
-                            <input v-model.number="eventForm.fb_commission_percent" type="number" step="0.5" min="0" max="100" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                            <input
+                                v-model.number="eventForm.fb_commission_percent"
+                                type="number"
+                                step="0.5"
+                                min="0"
+                                max="100"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                            />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">Auto-Complete Order di Hub (Menit)</label>
-                            <input v-model.number="eventForm.auto_complete_hub_minutes" type="number" min="5" max="240" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                            <input
+                                v-model.number="eventForm.auto_complete_hub_minutes"
+                                type="number"
+                                min="5"
+                                max="240"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                            />
                         </div>
                     </div>
                 </form>
 
                 <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
                     <!-- Hubs -->
-                    <div class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                    <div class="shadow-xs space-y-4 rounded-2xl border bg-card p-5">
                         <h2 class="flex items-center gap-2 text-sm font-black"><MapPin class="h-4 w-4 text-primary" /> Titik Hub Pengantaran</h2>
                         <form @submit.prevent="createHub" class="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                            <input v-model="hubForm.code" type="text" required placeholder="Kode (HUB-TIMUR)" class="rounded-xl border bg-background px-3 py-2 text-xs" />
-                            <input v-model="hubForm.name" type="text" required placeholder="Nama Hub" class="rounded-xl border bg-background px-3 py-2 text-xs" />
-                            <button type="submit" class="cursor-pointer rounded-xl bg-primary px-3 py-2 text-xs font-black text-primary-foreground">+ Tambah Hub</button>
+                            <input
+                                v-model="hubForm.code"
+                                type="text"
+                                required
+                                placeholder="Kode (HUB-TIMUR)"
+                                class="rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
+                            <input
+                                v-model="hubForm.name"
+                                type="text"
+                                required
+                                placeholder="Nama Hub"
+                                class="rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
+                            <button type="submit" class="cursor-pointer rounded-xl bg-primary px-3 py-2 text-xs font-black text-primary-foreground">
+                                + Tambah Hub
+                            </button>
                         </form>
                         <div class="divide-y">
                             <div v-for="h in hubs" :key="h.id" class="flex items-center justify-between py-2.5 text-xs">
@@ -1739,7 +2079,10 @@ function sendWaTest() {
                                 <button
                                     type="button"
                                     @click="toggleHub(h.id)"
-                                    :class="['cursor-pointer rounded-lg px-2.5 py-1 text-[10px] font-bold', h.is_active ? 'bg-emerald-500/15 text-emerald-600' : 'bg-muted text-muted-foreground']"
+                                    :class="[
+                                        'cursor-pointer rounded-lg px-2.5 py-1 text-[10px] font-bold',
+                                        h.is_active ? 'bg-emerald-500/15 text-emerald-600' : 'bg-muted text-muted-foreground',
+                                    ]"
                                 >
                                     {{ h.is_active ? 'Aktif' : 'Nonaktif' }}
                                 </button>
@@ -1748,21 +2091,47 @@ function sendWaTest() {
                     </div>
 
                     <!-- Runners -->
-                    <div class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
-                        <h2 class="flex items-center gap-2 text-sm font-black"><Bike class="h-4 w-4 text-amber-500" /> Daftar Runner (Kurir Event)</h2>
+                    <div class="shadow-xs space-y-4 rounded-2xl border bg-card p-5">
+                        <h2 class="flex items-center gap-2 text-sm font-black">
+                            <Bike class="h-4 w-4 text-amber-500" /> Daftar Runner (Kurir Event)
+                        </h2>
                         <form @submit.prevent="createRunner" class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                            <input v-model="runnerForm.name" type="text" required placeholder="Nama Runner" class="rounded-xl border bg-background px-3 py-2 text-xs" />
-                            <input v-model="runnerForm.phone" type="text" required placeholder="No. WA" class="rounded-xl border bg-background px-3 py-2 text-xs" />
-                            <input v-model="runnerForm.email" type="email" required placeholder="Email Login Runner" class="rounded-xl border bg-background px-3 py-2 text-xs" />
-                            <button type="submit" class="cursor-pointer rounded-xl bg-primary px-3 py-2 text-xs font-black text-primary-foreground">+ Tambah Runner</button>
+                            <input
+                                v-model="runnerForm.name"
+                                type="text"
+                                required
+                                placeholder="Nama Runner"
+                                class="rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
+                            <input
+                                v-model="runnerForm.phone"
+                                type="text"
+                                required
+                                placeholder="No. WA"
+                                class="rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
+                            <input
+                                v-model="runnerForm.email"
+                                type="email"
+                                required
+                                placeholder="Email Login Runner"
+                                class="rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
+                            <button type="submit" class="cursor-pointer rounded-xl bg-primary px-3 py-2 text-xs font-black text-primary-foreground">
+                                + Tambah Runner
+                            </button>
                         </form>
                         <div class="divide-y">
                             <div v-for="r in runners" :key="r.id" class="flex items-center justify-between py-2.5 text-xs">
                                 <div>
                                     <div class="font-bold">{{ r.name }} ({{ r.code }})</div>
-                                    <div class="text-[11px] text-muted-foreground">{{ r.email }} • {{ r.phone }} • {{ r.completed_deliveries_count }} pengantaran</div>
+                                    <div class="text-[11px] text-muted-foreground">
+                                        {{ r.email }} • {{ r.phone }} • {{ r.completed_deliveries_count }} pengantaran
+                                    </div>
                                 </div>
-                                <span class="rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-bold uppercase text-primary">{{ r.availability_status }}</span>
+                                <span class="rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-bold uppercase text-primary">{{
+                                    r.availability_status
+                                }}</span>
                             </div>
                         </div>
                     </div>
@@ -1771,10 +2140,14 @@ function sendWaTest() {
 
             <!-- SECTION 4A: BERANDA, JADWAL ACARA, RUNDOWN & VENUE -->
             <div v-else-if="activeSection === 'landing'" class="space-y-6">
-                <form @submit.prevent="saveEvent" class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                <form @submit.prevent="saveEvent" class="shadow-xs space-y-4 rounded-2xl border bg-card p-5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <h2 class="text-sm font-black">Identitas Acara, Jadwal Countdown &amp; Venue Utama</h2>
-                        <button type="submit" :disabled="eventForm.processing" class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground">
+                        <button
+                            type="submit"
+                            :disabled="eventForm.processing"
+                            class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground"
+                        >
                             Simpan Info Event
                         </button>
                     </div>
@@ -1789,11 +2162,19 @@ function sendWaTest() {
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">Waktu Mulai (Countdown)</label>
-                            <input v-model="eventForm.start_at" type="datetime-local" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                            <input
+                                v-model="eventForm.start_at"
+                                type="datetime-local"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">Waktu Selesai</label>
-                            <input v-model="eventForm.end_at" type="datetime-local" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                            <input
+                                v-model="eventForm.end_at"
+                                type="datetime-local"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">Nama Lokasi / Venue</label>
@@ -1807,62 +2188,117 @@ function sendWaTest() {
                 </form>
 
                 <div class="space-y-5">
-                    <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-card px-5 py-3.5 shadow-xs">
+                    <div class="shadow-xs flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-card px-5 py-3.5">
                         <span class="text-sm font-black">Konten Visual Beranda (Header, Promo Cards, Rundown &amp; Panduan)</span>
                         <button
                             type="button"
                             @click="saveCms"
                             :disabled="cmsForm.processing"
-                            class="cursor-pointer rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white shadow-xs hover:bg-emerald-500 disabled:opacity-50"
+                            class="shadow-xs cursor-pointer rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white hover:bg-emerald-500 disabled:opacity-50"
                         >
                             {{ cmsForm.processing ? 'Menyimpan...' : 'Simpan Konten Beranda' }}
                         </button>
                     </div>
 
-                    <div class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                    <div class="shadow-xs space-y-4 rounded-2xl border bg-card p-5">
                         <h3 class="text-sm font-black">Identitas Header, Tanggal &amp; Dialog Wali Murid</h3>
                         <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
                             <div>
                                 <label class="mb-1 block text-xs font-bold">Nama Lembaga / Sub-brand Header</label>
-                                <input v-model="cmsForm.organizer_name" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                                <input
+                                    v-model="cmsForm.organizer_name"
+                                    type="text"
+                                    class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                                />
                             </div>
                             <div>
                                 <label class="mb-1 block text-xs font-bold">Teks Tanggal Acara</label>
-                                <input v-model="cmsForm.event_date_label" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                                <input
+                                    v-model="cmsForm.event_date_label"
+                                    type="text"
+                                    class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                                />
                             </div>
                             <div>
                                 <label class="mb-1 block text-xs font-bold">Label Jam Open Gate</label>
-                                <input v-model="cmsForm.open_gate_label" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                                <input
+                                    v-model="cmsForm.open_gate_label"
+                                    type="text"
+                                    class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                                />
                             </div>
                             <div>
                                 <label class="mb-1 block text-xs font-bold">Judul Dialog Wali Murid</label>
-                                <input v-model="cmsForm.parent_dialog_title" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                                <input
+                                    v-model="cmsForm.parent_dialog_title"
+                                    type="text"
+                                    class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                                />
                             </div>
                             <div>
                                 <label class="mb-1 block text-xs font-bold">Isi Pesan Dialog Wali Murid</label>
-                                <input v-model="cmsForm.parent_dialog_body" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                                <input
+                                    v-model="cmsForm.parent_dialog_body"
+                                    type="text"
+                                    class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                                />
                             </div>
                             <div>
                                 <label class="mb-1 block text-xs font-bold">Teks Tombol Dialog</label>
-                                <input v-model="cmsForm.parent_dialog_button" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                                <input
+                                    v-model="cmsForm.parent_dialog_button"
+                                    type="text"
+                                    class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                                />
                             </div>
                         </div>
                     </div>
 
-                    <div class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                    <div class="shadow-xs space-y-4 rounded-2xl border bg-card p-5">
                         <h3 class="text-sm font-black">3 Kartu Sorotan Utama (Hero Image Cards)</h3>
                         <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
                             <div v-for="(card, idx) in cmsForm.promo_cards" :key="idx" class="space-y-2.5 rounded-xl border p-3.5">
                                 <div class="text-[11px] font-extrabold uppercase text-primary">Kartu #{{ idx + 1 }}</div>
-                                <input v-model="card.title" type="text" placeholder="Judul kartu" class="w-full rounded-lg border bg-background px-3 py-1.5 text-xs font-bold" />
-                                <input v-model="card.subtitle" type="text" placeholder="Subjudul" class="w-full rounded-lg border bg-background px-3 py-1.5 text-xs" />
-                                <input v-model="card.href" type="text" placeholder="Link tujuan (/e-ticket)" class="w-full rounded-lg border bg-background px-3 py-1.5 font-mono text-xs" />
+                                <input
+                                    v-model="card.title"
+                                    type="text"
+                                    placeholder="Judul kartu"
+                                    class="w-full rounded-lg border bg-background px-3 py-1.5 text-xs font-bold"
+                                />
+                                <input
+                                    v-model="card.subtitle"
+                                    type="text"
+                                    placeholder="Subjudul"
+                                    class="w-full rounded-lg border bg-background px-3 py-1.5 text-xs"
+                                />
+                                <input
+                                    v-model="card.href"
+                                    type="text"
+                                    placeholder="Link tujuan (/e-ticket)"
+                                    class="w-full rounded-lg border bg-background px-3 py-1.5 font-mono text-xs"
+                                />
                                 <div class="flex items-center gap-2">
-                                    <input v-model="card.image" type="text" placeholder="Path / URL gambar" class="min-w-0 flex-1 rounded-lg border bg-background px-2.5 py-1.5 text-[11px]" />
-                                    <label class="inline-flex cursor-pointer items-center gap-1 rounded-lg border bg-background px-2.5 py-1.5 text-[11px] font-bold hover:bg-muted">
+                                    <input
+                                        v-model="card.image"
+                                        type="text"
+                                        placeholder="Path / URL gambar"
+                                        class="min-w-0 flex-1 rounded-lg border bg-background px-2.5 py-1.5 text-[11px]"
+                                    />
+                                    <label
+                                        class="inline-flex cursor-pointer items-center gap-1 rounded-lg border bg-background px-2.5 py-1.5 text-[11px] font-bold hover:bg-muted"
+                                    >
                                         <Upload class="h-3 w-3" />
                                         <span>{{ uploadingField === `promo-${idx}` ? '...' : 'Upload' }}</span>
-                                        <input type="file" accept="image/*" class="hidden" @change="uploadMediaFile($event, 'cms', `promo-${idx}`, (url) => { card.image = url; })" />
+                                        <input
+                                            type="file"
+                                            accept="image/*"
+                                            class="hidden"
+                                            @change="
+                                                uploadMediaFile($event, 'cms', `promo-${idx}`, (url) => {
+                                                    card.image = url;
+                                                })
+                                            "
+                                        />
                                     </label>
                                 </div>
                             </div>
@@ -1870,26 +2306,49 @@ function sendWaTest() {
                     </div>
 
                     <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                        <div class="space-y-3 rounded-2xl border bg-card p-5 shadow-xs">
+                        <div class="shadow-xs space-y-3 rounded-2xl border bg-card p-5">
                             <div class="flex items-center justify-between">
                                 <h3 class="text-sm font-black">Rangkaian Acara (Rundown Timeline)</h3>
-                                <button type="button" @click="addRundownItem" class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">
+                                <button
+                                    type="button"
+                                    @click="addRundownItem"
+                                    class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary"
+                                >
                                     <Plus class="h-3.5 w-3.5" /> Sesi
                                 </button>
                             </div>
                             <div v-for="(item, idx) in cmsForm.rundown_items" :key="idx" class="space-y-2 rounded-xl border p-3">
                                 <div class="flex items-center gap-2">
-                                    <input v-model="item.time" type="text" placeholder="07.30 WIB" class="w-28 rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold" />
-                                    <input v-model="item.title" type="text" placeholder="Judul Sesi" class="flex-1 rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold" />
-                                    <button type="button" @click="removeRundownItem(idx)" class="cursor-pointer rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10">
+                                    <input
+                                        v-model="item.time"
+                                        type="text"
+                                        placeholder="07.30 WIB"
+                                        class="w-28 rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold"
+                                    />
+                                    <input
+                                        v-model="item.title"
+                                        type="text"
+                                        placeholder="Judul Sesi"
+                                        class="flex-1 rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold"
+                                    />
+                                    <button
+                                        type="button"
+                                        @click="removeRundownItem(idx)"
+                                        class="cursor-pointer rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10"
+                                    >
                                         <Trash2 class="h-3.5 w-3.5" />
                                     </button>
                                 </div>
-                                <input v-model="item.desc" type="text" placeholder="Deskripsi singkat" class="w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs" />
+                                <input
+                                    v-model="item.desc"
+                                    type="text"
+                                    placeholder="Deskripsi singkat"
+                                    class="w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs"
+                                />
                             </div>
                         </div>
 
-                        <div class="space-y-3 rounded-2xl border bg-card p-5 shadow-xs">
+                        <div class="shadow-xs space-y-3 rounded-2xl border bg-card p-5">
                             <h3 class="text-sm font-black">Panduan Venue (3 Kolom Bawah)</h3>
                             <div v-for="(g, idx) in cmsForm.venue_guides" :key="idx" class="space-y-2 rounded-xl border p-3">
                                 <input v-model="g.title" type="text" class="w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold" />
@@ -1903,15 +2362,23 @@ function sendWaTest() {
             <!-- SECTION 4B-2: LIPUTAN, FOTO & VIDEO (/liputan) -->
             <div v-else-if="activeSection === 'coverages'" class="space-y-6">
                 <!-- Tambah Item Liputan Baru -->
-                <form @submit.prevent="createCoverage" class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                <form @submit.prevent="createCoverage" class="shadow-xs space-y-4 rounded-2xl border bg-card p-5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <h2 class="flex items-center gap-2 text-sm font-black"><Camera class="h-4 w-4 text-primary" /> Tambah Foto, Video atau Berita Liputan</h2>
+                        <h2 class="flex items-center gap-2 text-sm font-black">
+                            <Camera class="h-4 w-4 text-primary" /> Tambah Foto, Video atau Berita Liputan
+                        </h2>
                         <a href="/liputan" target="_blank" class="text-xs font-bold text-primary hover:underline">Lihat Halaman Liputan →</a>
                     </div>
                     <div class="grid grid-cols-1 gap-3 md:grid-cols-6">
                         <div class="md:col-span-3">
                             <label class="mb-1 block text-xs font-bold">Judul Liputan / Momen</label>
-                            <input v-model="coverageForm.title" type="text" required placeholder="Contoh: Aftermovie Pentas Talenta GALAKSI 2027" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                            <input
+                                v-model="coverageForm.title"
+                                type="text"
+                                required
+                                placeholder="Contoh: Aftermovie Pentas Talenta GALAKSI 2027"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                            />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">Tipe Media</label>
@@ -1923,21 +2390,49 @@ function sendWaTest() {
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">Kategori</label>
-                            <input v-model="coverageForm.category" type="text" placeholder="Pentas Seni / Bazar" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                            <input
+                                v-model="coverageForm.category"
+                                type="text"
+                                placeholder="Pentas Seni / Bazar"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">Label Waktu / Edisi</label>
-                            <input v-model="coverageForm.published_label" type="text" placeholder="Sorotan Utama" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                            <input
+                                v-model="coverageForm.published_label"
+                                type="text"
+                                placeholder="Sorotan Utama"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
                         </div>
 
                         <div class="md:col-span-3">
                             <label class="mb-1 block text-xs font-bold">URL Media (Upload Foto/Video MP4 atau Link YouTube)</label>
                             <div class="flex gap-1.5">
-                                <input v-model="coverageForm.media_url" type="text" placeholder="https://youtube.com/... atau upload" class="min-w-0 flex-1 rounded-xl border bg-background px-3 py-2 text-xs" />
-                                <label class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border bg-background px-2.5 py-2 text-[11px] font-bold hover:bg-muted">
+                                <input
+                                    v-model="coverageForm.media_url"
+                                    type="text"
+                                    placeholder="https://youtube.com/... atau upload"
+                                    class="min-w-0 flex-1 rounded-xl border bg-background px-3 py-2 text-xs"
+                                />
+                                <label
+                                    class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border bg-background px-2.5 py-2 text-[11px] font-bold hover:bg-muted"
+                                >
                                     <Upload class="h-3.5 w-3.5" />
                                     <span>{{ uploadingField === 'new-cov-media' ? '...' : 'Upload' }}</span>
-                                    <input type="file" accept="image/*,video/mp4,video/webm,video/quicktime" class="hidden" @change="uploadMediaFile($event, 'coverages', 'new-cov-media', (url) => { coverageForm.media_url = url; if (coverageForm.media_type === 'photo' && !coverageForm.thumbnail_url) coverageForm.thumbnail_url = url; })" />
+                                    <input
+                                        type="file"
+                                        accept="image/*,video/mp4,video/webm,video/quicktime"
+                                        class="hidden"
+                                        @change="
+                                            uploadMediaFile($event, 'coverages', 'new-cov-media', (url) => {
+                                                coverageForm.media_url = url;
+                                                if (coverageForm.media_type === 'photo' && !coverageForm.thumbnail_url)
+                                                    coverageForm.thumbnail_url = url;
+                                            })
+                                        "
+                                    />
                                 </label>
                             </div>
                         </div>
@@ -1945,18 +2440,39 @@ function sendWaTest() {
                         <div class="md:col-span-3">
                             <label class="mb-1 block text-xs font-bold">Thumbnail / Cover Gambar (Opsional untuk Video)</label>
                             <div class="flex gap-1.5">
-                                <input v-model="coverageForm.thumbnail_url" type="text" placeholder="/images/galaksi/..." class="min-w-0 flex-1 rounded-xl border bg-background px-3 py-2 text-xs" />
-                                <label class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border bg-background px-2.5 py-2 text-[11px] font-bold hover:bg-muted">
+                                <input
+                                    v-model="coverageForm.thumbnail_url"
+                                    type="text"
+                                    placeholder="/images/galaksi/..."
+                                    class="min-w-0 flex-1 rounded-xl border bg-background px-3 py-2 text-xs"
+                                />
+                                <label
+                                    class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border bg-background px-2.5 py-2 text-[11px] font-bold hover:bg-muted"
+                                >
                                     <Upload class="h-3.5 w-3.5" />
                                     <span>{{ uploadingField === 'new-cov-thumb' ? '...' : 'Cover' }}</span>
-                                    <input type="file" accept="image/*" class="hidden" @change="uploadMediaFile($event, 'coverages', 'new-cov-thumb', (url) => { coverageForm.thumbnail_url = url; })" />
+                                    <input
+                                        type="file"
+                                        accept="image/*"
+                                        class="hidden"
+                                        @change="
+                                            uploadMediaFile($event, 'coverages', 'new-cov-thumb', (url) => {
+                                                coverageForm.thumbnail_url = url;
+                                            })
+                                        "
+                                    />
                                 </label>
                             </div>
                         </div>
 
                         <div class="md:col-span-4">
                             <label class="mb-1 block text-xs font-bold">Ringkasan / Cerita Liputan</label>
-                            <textarea v-model="coverageForm.summary" rows="2" placeholder="Ceritakan momen atau rilis kegiatan..." class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                            <textarea
+                                v-model="coverageForm.summary"
+                                rows="2"
+                                placeholder="Ceritakan momen atau rilis kegiatan..."
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
                         </div>
 
                         <div class="flex flex-col justify-between gap-2 md:col-span-2">
@@ -1964,9 +2480,19 @@ function sendWaTest() {
                                 <label class="flex cursor-pointer items-center gap-1.5 text-xs font-bold">
                                     <input v-model="coverageForm.is_featured" type="checkbox" class="rounded" /> Jadikan Sorotan Utama
                                 </label>
-                                <input v-model.number="coverageForm.sort_order" type="number" min="1" title="Urutan" class="w-16 rounded-xl border bg-background px-2 py-1.5 text-center text-xs font-bold" />
+                                <input
+                                    v-model.number="coverageForm.sort_order"
+                                    type="number"
+                                    min="1"
+                                    title="Urutan"
+                                    class="w-16 rounded-xl border bg-background px-2 py-1.5 text-center text-xs font-bold"
+                                />
                             </div>
-                            <button type="submit" :disabled="coverageForm.processing" class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground">
+                            <button
+                                type="submit"
+                                :disabled="coverageForm.processing"
+                                class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground"
+                            >
                                 + Publikasikan Liputan
                             </button>
                         </div>
@@ -1974,14 +2500,22 @@ function sendWaTest() {
                 </form>
 
                 <!-- Daftar Item Liputan -->
-                <div class="space-y-3 rounded-2xl border bg-card p-5 shadow-xs">
+                <div class="shadow-xs space-y-3 rounded-2xl border bg-card p-5">
                     <h2 class="text-sm font-black">Daftar Publikasi Liputan ({{ coverageEdits.length }})</h2>
                     <div class="space-y-3">
                         <div v-for="cv in coverageEdits" :key="cv.id" class="space-y-2.5 rounded-xl border p-3.5">
                             <div class="grid grid-cols-1 items-center gap-2.5 md:grid-cols-12">
                                 <div class="flex items-center gap-2.5 md:col-span-4">
-                                    <img :src="cv.thumbnail_url || cv.media_url || '/images/galaksi/promo-festival.jpg'" :alt="cv.title" class="h-11 w-16 shrink-0 rounded-lg border object-cover" />
-                                    <input v-model="cv.title" type="text" class="min-w-0 flex-1 rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold" />
+                                    <img
+                                        :src="cv.thumbnail_url || cv.media_url || '/images/galaksi/promo-festival.jpg'"
+                                        :alt="cv.title"
+                                        class="h-11 w-16 shrink-0 rounded-lg border object-cover"
+                                    />
+                                    <input
+                                        v-model="cv.title"
+                                        type="text"
+                                        class="min-w-0 flex-1 rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold"
+                                    />
                                 </div>
                                 <div class="md:col-span-2">
                                     <select v-model="cv.media_type" class="w-full rounded-lg border bg-background px-2 py-1.5 text-xs font-bold">
@@ -1991,28 +2525,74 @@ function sendWaTest() {
                                     </select>
                                 </div>
                                 <div class="md:col-span-2">
-                                    <input v-model="cv.category" type="text" placeholder="Kategori" class="w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs" />
+                                    <input
+                                        v-model="cv.category"
+                                        type="text"
+                                        placeholder="Kategori"
+                                        class="w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs"
+                                    />
                                 </div>
                                 <div class="flex items-center gap-1.5 md:col-span-2">
-                                    <input v-model="cv.media_url" type="text" placeholder="URL Media" class="min-w-0 flex-1 rounded-lg border bg-background px-2 py-1.5 text-[11px]" />
-                                    <label class="inline-flex cursor-pointer items-center rounded-lg border bg-background px-2 py-1.5 text-[10px] font-bold hover:bg-muted">
+                                    <input
+                                        v-model="cv.media_url"
+                                        type="text"
+                                        placeholder="URL Media"
+                                        class="min-w-0 flex-1 rounded-lg border bg-background px-2 py-1.5 text-[11px]"
+                                    />
+                                    <label
+                                        class="inline-flex cursor-pointer items-center rounded-lg border bg-background px-2 py-1.5 text-[10px] font-bold hover:bg-muted"
+                                    >
                                         <Upload class="h-3 w-3" />
-                                        <input type="file" accept="image/*,video/mp4,video/webm,video/quicktime" class="hidden" @change="uploadMediaFile($event, 'coverages', `cv-${cv.id}`, (url) => { cv.media_url = url; if (cv.media_type === 'photo') cv.thumbnail_url = url; })" />
+                                        <input
+                                            type="file"
+                                            accept="image/*,video/mp4,video/webm,video/quicktime"
+                                            class="hidden"
+                                            @change="
+                                                uploadMediaFile($event, 'coverages', `cv-${cv.id}`, (url) => {
+                                                    cv.media_url = url;
+                                                    if (cv.media_type === 'photo') cv.thumbnail_url = url;
+                                                })
+                                            "
+                                        />
                                     </label>
                                 </div>
                                 <div class="flex items-center justify-end gap-1.5 md:col-span-2">
-                                    <input v-model.number="cv.sort_order" type="number" min="1" title="Urutan" class="w-12 rounded-lg border bg-background px-1.5 py-1.5 text-center text-xs font-bold" />
-                                    <button type="button" @click="saveCoverageRow(cv)" class="cursor-pointer rounded-lg bg-primary px-2.5 py-1.5 text-[11px] font-bold text-primary-foreground">
+                                    <input
+                                        v-model.number="cv.sort_order"
+                                        type="number"
+                                        min="1"
+                                        title="Urutan"
+                                        class="w-12 rounded-lg border bg-background px-1.5 py-1.5 text-center text-xs font-bold"
+                                    />
+                                    <button
+                                        type="button"
+                                        @click="saveCoverageRow(cv)"
+                                        class="cursor-pointer rounded-lg bg-primary px-2.5 py-1.5 text-[11px] font-bold text-primary-foreground"
+                                    >
                                         Simpan
                                     </button>
-                                    <button type="button" @click="deleteCoverageRow(cv.id, cv.title)" class="cursor-pointer rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10">
+                                    <button
+                                        type="button"
+                                        @click="deleteCoverageRow(cv.id, cv.title)"
+                                        class="cursor-pointer rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10"
+                                    >
                                         <Trash2 class="h-3.5 w-3.5" />
                                     </button>
                                 </div>
                             </div>
                             <div class="grid grid-cols-1 items-center gap-2.5 md:grid-cols-12">
-                                <input v-model="cv.summary" type="text" placeholder="Ringkasan..." class="rounded-lg border bg-background px-2.5 py-1.5 text-xs md:col-span-6" />
-                                <input v-model="cv.published_label" type="text" placeholder="Label waktu/edisi" class="rounded-lg border bg-background px-2.5 py-1.5 text-xs md:col-span-2" />
+                                <input
+                                    v-model="cv.summary"
+                                    type="text"
+                                    placeholder="Ringkasan..."
+                                    class="rounded-lg border bg-background px-2.5 py-1.5 text-xs md:col-span-6"
+                                />
+                                <input
+                                    v-model="cv.published_label"
+                                    type="text"
+                                    placeholder="Label waktu/edisi"
+                                    class="rounded-lg border bg-background px-2.5 py-1.5 text-xs md:col-span-2"
+                                />
                                 <div class="flex items-center gap-4 md:col-span-4">
                                     <label class="flex cursor-pointer items-center gap-1.5 text-[11px] font-bold">
                                         <input v-model="cv.is_featured" type="checkbox" /> Sorotan Utama
@@ -2027,10 +2607,15 @@ function sendWaTest() {
                 </div>
 
                 <!-- Live Streaming & Akun Sosial Media + Teks Header Halaman Liputan -->
-                <div class="space-y-5 rounded-2xl border bg-card p-5 shadow-xs">
+                <div class="shadow-xs space-y-5 rounded-2xl border bg-card p-5">
                     <div class="flex items-center justify-between">
                         <h2 class="text-sm font-black">Live Streaming, Akun Sosmed &amp; Teks Halaman Liputan (`/liputan`)</h2>
-                        <button type="button" @click="saveCms" :disabled="cmsForm.processing" class="cursor-pointer rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-black text-white">
+                        <button
+                            type="button"
+                            @click="saveCms"
+                            :disabled="cmsForm.processing"
+                            class="cursor-pointer rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-black text-white"
+                        >
                             Simpan Pengaturan Liputan
                         </button>
                     </div>
@@ -2047,15 +2632,30 @@ function sendWaTest() {
                         <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
                             <div>
                                 <label class="mb-1 block text-[11px] font-bold">Judul Siaran Langsung</label>
-                                <input v-model="cmsForm.livestream_title" type="text" placeholder="Siaran Langsung GALAKSI 2027" class="w-full rounded-lg border bg-background px-3 py-2 text-xs font-bold" />
+                                <input
+                                    v-model="cmsForm.livestream_title"
+                                    type="text"
+                                    placeholder="Siaran Langsung GALAKSI 2027"
+                                    class="w-full rounded-lg border bg-background px-3 py-2 text-xs font-bold"
+                                />
                             </div>
                             <div>
                                 <label class="mb-1 block text-[11px] font-bold">Jadwal / Keterangan Status</label>
-                                <input v-model="cmsForm.livestream_status" type="text" placeholder="Sabtu, 16 Januari 2027 · 07.30 WIB" class="w-full rounded-lg border bg-background px-3 py-2 text-xs" />
+                                <input
+                                    v-model="cmsForm.livestream_status"
+                                    type="text"
+                                    placeholder="Sabtu, 16 Januari 2027 · 07.30 WIB"
+                                    class="w-full rounded-lg border bg-background px-3 py-2 text-xs"
+                                />
                             </div>
                             <div>
                                 <label class="mb-1 block text-[11px] font-bold">Link URL Live Streaming (YouTube Live / Kanal)</label>
-                                <input v-model="cmsForm.livestream_url" type="url" placeholder="https://youtube.com/live/..." class="w-full rounded-lg border bg-background px-3 py-2 text-xs" />
+                                <input
+                                    v-model="cmsForm.livestream_url"
+                                    type="url"
+                                    placeholder="https://youtube.com/live/..."
+                                    class="w-full rounded-lg border bg-background px-3 py-2 text-xs"
+                                />
                             </div>
                         </div>
                     </div>
@@ -2064,15 +2664,38 @@ function sendWaTest() {
                     <div class="space-y-3 rounded-xl border p-4">
                         <div class="flex items-center justify-between">
                             <span class="text-xs font-black">Akun-Akun Sosial Media Resmi</span>
-                            <button type="button" @click="addSocialLink" class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">
+                            <button
+                                type="button"
+                                @click="addSocialLink"
+                                class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary"
+                            >
                                 <Plus class="h-3 w-3" /> Tambah Sosmed
                             </button>
                         </div>
                         <div v-for="(soc, idx) in cmsForm.social_links" :key="idx" class="grid grid-cols-1 items-center gap-2 md:grid-cols-12">
-                            <input v-model="soc.platform" type="text" placeholder="Platform (Instagram/YouTube/TikTok)" class="rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold md:col-span-3" />
-                            <input v-model="soc.label" type="text" placeholder="@username / Nama Kanal" class="rounded-lg border bg-background px-2.5 py-1.5 text-xs md:col-span-4" />
-                            <input v-model="soc.url" type="url" placeholder="https://..." class="rounded-lg border bg-background px-2.5 py-1.5 text-xs md:col-span-4" />
-                            <button type="button" @click="removeSocialLink(idx)" class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-rose-500 hover:bg-rose-500/10 md:col-span-1">
+                            <input
+                                v-model="soc.platform"
+                                type="text"
+                                placeholder="Platform (Instagram/YouTube/TikTok)"
+                                class="rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold md:col-span-3"
+                            />
+                            <input
+                                v-model="soc.label"
+                                type="text"
+                                placeholder="@username / Nama Kanal"
+                                class="rounded-lg border bg-background px-2.5 py-1.5 text-xs md:col-span-4"
+                            />
+                            <input
+                                v-model="soc.url"
+                                type="url"
+                                placeholder="https://..."
+                                class="rounded-lg border bg-background px-2.5 py-1.5 text-xs md:col-span-4"
+                            />
+                            <button
+                                type="button"
+                                @click="removeSocialLink(idx)"
+                                class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-rose-500 hover:bg-rose-500/10 md:col-span-1"
+                            >
                                 <Trash2 class="h-3.5 w-3.5" />
                             </button>
                         </div>
@@ -2080,9 +2703,24 @@ function sendWaTest() {
 
                     <!-- Teks Header -->
                     <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-                        <input v-model="cmsForm.liputan_eyebrow" type="text" placeholder="Eyebrow" class="rounded-xl border bg-background px-3 py-2 text-xs" />
-                        <input v-model="cmsForm.liputan_headline" type="text" placeholder="Headline Liputan" class="rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
-                        <textarea v-model="cmsForm.liputan_subheadline" rows="2" placeholder="Subheadline Liputan" class="rounded-xl border bg-background px-3 py-2 text-xs md:col-span-2" />
+                        <input
+                            v-model="cmsForm.liputan_eyebrow"
+                            type="text"
+                            placeholder="Eyebrow"
+                            class="rounded-xl border bg-background px-3 py-2 text-xs"
+                        />
+                        <input
+                            v-model="cmsForm.liputan_headline"
+                            type="text"
+                            placeholder="Headline Liputan"
+                            class="rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                        />
+                        <textarea
+                            v-model="cmsForm.liputan_subheadline"
+                            rows="2"
+                            placeholder="Subheadline Liputan"
+                            class="rounded-xl border bg-background px-3 py-2 text-xs md:col-span-2"
+                        />
                     </div>
                 </div>
             </div>
@@ -2090,37 +2728,77 @@ function sendWaTest() {
             <!-- SECTION 4B: SPONSOR & MITRA (LOGOS CRUD, PAGE COPY, & INQUIRIES) -->
             <div v-else-if="activeSection === 'sponsors'" class="space-y-6">
                 <!-- Tambah Sponsor Logo -->
-                <form @submit.prevent="createSponsor" class="space-y-3 rounded-2xl border bg-card p-5 shadow-xs">
+                <form @submit.prevent="createSponsor" class="shadow-xs space-y-3 rounded-2xl border bg-card p-5">
                     <h2 class="flex items-center gap-2 text-sm font-black"><Plus class="h-4 w-4 text-primary" /> Tambah Logo Sponsor / Mitra Baru</h2>
                     <div class="grid grid-cols-1 gap-3 md:grid-cols-6">
-                        <input v-model="sponsorForm.name" type="text" required placeholder="Nama Brand / Sponsor" class="rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                        <input
+                            v-model="sponsorForm.name"
+                            type="text"
+                            required
+                            placeholder="Nama Brand / Sponsor"
+                            class="rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                        />
                         <select v-model="sponsorForm.tier_type" class="rounded-xl border bg-background px-3 py-2 text-xs font-bold">
                             <option value="main">Sponsor Utama</option>
                             <option value="partner">Collaboration Partner</option>
                         </select>
-                        <input v-model="sponsorForm.role_label" type="text" placeholder="Peran (mis. Sponsor Utama)" class="rounded-xl border bg-background px-3 py-2 text-xs" />
+                        <input
+                            v-model="sponsorForm.role_label"
+                            type="text"
+                            placeholder="Peran (mis. Sponsor Utama)"
+                            class="rounded-xl border bg-background px-3 py-2 text-xs"
+                        />
                         <div class="flex items-center gap-1.5 md:col-span-2">
-                            <input v-model="sponsorForm.image_path" type="text" required placeholder="/images/... atau upload" class="min-w-0 flex-1 rounded-xl border bg-background px-3 py-2 text-xs" />
-                            <label class="inline-flex cursor-pointer items-center gap-1 rounded-xl border bg-background px-3 py-2 text-xs font-bold hover:bg-muted">
+                            <input
+                                v-model="sponsorForm.image_path"
+                                type="text"
+                                required
+                                placeholder="/images/... atau upload"
+                                class="min-w-0 flex-1 rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
+                            <label
+                                class="inline-flex cursor-pointer items-center gap-1 rounded-xl border bg-background px-3 py-2 text-xs font-bold hover:bg-muted"
+                            >
                                 <Upload class="h-3.5 w-3.5" />
                                 <span>{{ uploadingField === 'new-sponsor' ? '...' : 'Upload' }}</span>
-                                <input type="file" accept="image/*" class="hidden" @change="uploadMediaFile($event, 'sponsors', 'new-sponsor', (url) => { sponsorForm.image_path = url; })" />
+                                <input
+                                    type="file"
+                                    accept="image/*"
+                                    class="hidden"
+                                    @change="
+                                        uploadMediaFile($event, 'sponsors', 'new-sponsor', (url) => {
+                                            sponsorForm.image_path = url;
+                                        })
+                                    "
+                                />
                             </label>
                         </div>
-                        <button type="submit" :disabled="sponsorForm.processing" class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground">
+                        <button
+                            type="submit"
+                            :disabled="sponsorForm.processing"
+                            class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground"
+                        >
                             + Tambah Sponsor
                         </button>
                     </div>
                 </form>
 
                 <!-- Daftar Sponsor Logo Aktif -->
-                <div class="space-y-3 rounded-2xl border bg-card p-5 shadow-xs">
+                <div class="shadow-xs space-y-3 rounded-2xl border bg-card p-5">
                     <h2 class="text-sm font-black">Daftar Logo Sponsor &amp; Partner ({{ sponsorEdits.length }})</h2>
                     <div class="space-y-2.5">
-                        <div v-for="sp in sponsorEdits" :key="sp.id" class="grid grid-cols-1 items-center gap-2.5 rounded-xl border p-3 md:grid-cols-12">
+                        <div
+                            v-for="sp in sponsorEdits"
+                            :key="sp.id"
+                            class="grid grid-cols-1 items-center gap-2.5 rounded-xl border p-3 md:grid-cols-12"
+                        >
                             <div class="flex items-center gap-2 md:col-span-3">
                                 <img :src="sp.image_path" :alt="sp.name" class="h-10 w-12 shrink-0 rounded-lg border bg-white object-contain p-1" />
-                                <input v-model="sp.name" type="text" class="min-w-0 flex-1 rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold" />
+                                <input
+                                    v-model="sp.name"
+                                    type="text"
+                                    class="min-w-0 flex-1 rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold"
+                                />
                             </div>
                             <div class="md:col-span-2">
                                 <select v-model="sp.tier_type" class="w-full rounded-lg border bg-background px-2 py-1.5 text-xs font-bold">
@@ -2129,24 +2807,57 @@ function sendWaTest() {
                                 </select>
                             </div>
                             <div class="md:col-span-2">
-                                <input v-model="sp.role_label" type="text" placeholder="Label Peran" class="w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs" />
+                                <input
+                                    v-model="sp.role_label"
+                                    type="text"
+                                    placeholder="Label Peran"
+                                    class="w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs"
+                                />
                             </div>
                             <div class="flex items-center gap-1.5 md:col-span-3">
-                                <input v-model="sp.image_path" type="text" class="min-w-0 flex-1 rounded-lg border bg-background px-2 py-1.5 text-[11px]" />
-                                <label class="inline-flex cursor-pointer items-center rounded-lg border bg-background px-2 py-1.5 text-[10px] font-bold hover:bg-muted">
+                                <input
+                                    v-model="sp.image_path"
+                                    type="text"
+                                    class="min-w-0 flex-1 rounded-lg border bg-background px-2 py-1.5 text-[11px]"
+                                />
+                                <label
+                                    class="inline-flex cursor-pointer items-center rounded-lg border bg-background px-2 py-1.5 text-[10px] font-bold hover:bg-muted"
+                                >
                                     <Upload class="h-3 w-3" />
-                                    <input type="file" accept="image/*" class="hidden" @change="uploadMediaFile($event, 'sponsors', `sp-${sp.id}`, (url) => { sp.image_path = url; })" />
+                                    <input
+                                        type="file"
+                                        accept="image/*"
+                                        class="hidden"
+                                        @change="
+                                            uploadMediaFile($event, 'sponsors', `sp-${sp.id}`, (url) => {
+                                                sp.image_path = url;
+                                            })
+                                        "
+                                    />
                                 </label>
-                                <input v-model.number="sp.sort_order" type="number" min="1" class="w-12 rounded-lg border bg-background px-1.5 py-1.5 text-center text-xs font-bold" />
+                                <input
+                                    v-model.number="sp.sort_order"
+                                    type="number"
+                                    min="1"
+                                    class="w-12 rounded-lg border bg-background px-1.5 py-1.5 text-center text-xs font-bold"
+                                />
                             </div>
                             <div class="flex items-center justify-end gap-1.5 md:col-span-2">
                                 <label class="flex cursor-pointer items-center gap-1 text-[11px] font-bold">
                                     <input v-model="sp.is_active" type="checkbox" /> Aktif
                                 </label>
-                                <button type="button" @click="saveSponsorRow(sp)" class="cursor-pointer rounded-lg bg-primary px-2.5 py-1.5 text-[11px] font-bold text-primary-foreground">
+                                <button
+                                    type="button"
+                                    @click="saveSponsorRow(sp)"
+                                    class="cursor-pointer rounded-lg bg-primary px-2.5 py-1.5 text-[11px] font-bold text-primary-foreground"
+                                >
                                     Simpan
                                 </button>
-                                <button type="button" @click="deleteSponsorRow(sp.id, sp.name)" class="cursor-pointer rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10">
+                                <button
+                                    type="button"
+                                    @click="deleteSponsorRow(sp.id, sp.name)"
+                                    class="cursor-pointer rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10"
+                                >
                                     <Trash2 class="h-3.5 w-3.5" />
                                 </button>
                             </div>
@@ -2155,17 +2866,36 @@ function sendWaTest() {
                 </div>
 
                 <!-- Teks Halaman Sponsor -->
-                <div class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                <div class="shadow-xs space-y-4 rounded-2xl border bg-card p-5">
                     <div class="flex items-center justify-between">
                         <h2 class="text-sm font-black">Konten Halaman Sponsor (`/sponsor`)</h2>
-                        <button type="button" @click="saveCms" :disabled="cmsForm.processing" class="cursor-pointer rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-black text-white">
+                        <button
+                            type="button"
+                            @click="saveCms"
+                            :disabled="cmsForm.processing"
+                            class="cursor-pointer rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-black text-white"
+                        >
                             Simpan Teks Sponsor
                         </button>
                     </div>
                     <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-                        <input v-model="cmsForm.sponsor_hero_eyebrow" type="text" placeholder="Eyebrow" class="rounded-xl border bg-background px-3 py-2 text-xs" />
-                        <input v-model="cmsForm.sponsor_hero_title" type="text" placeholder="Headline Halaman Sponsor" class="rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
-                        <textarea v-model="cmsForm.sponsor_hero_desc" rows="2" class="rounded-xl border bg-background px-3 py-2 text-xs md:col-span-2" />
+                        <input
+                            v-model="cmsForm.sponsor_hero_eyebrow"
+                            type="text"
+                            placeholder="Eyebrow"
+                            class="rounded-xl border bg-background px-3 py-2 text-xs"
+                        />
+                        <input
+                            v-model="cmsForm.sponsor_hero_title"
+                            type="text"
+                            placeholder="Headline Halaman Sponsor"
+                            class="rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                        />
+                        <textarea
+                            v-model="cmsForm.sponsor_hero_desc"
+                            rows="2"
+                            class="rounded-xl border bg-background px-3 py-2 text-xs md:col-span-2"
+                        />
                     </div>
                     <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
                         <div v-for="(imp, idx) in cmsForm.sponsor_impacts" :key="idx" class="space-y-2 rounded-xl border p-3">
@@ -2176,7 +2906,7 @@ function sendWaTest() {
                 </div>
 
                 <!-- Tabel Pengajuan Sponsor Masuk -->
-                <div class="rounded-2xl border bg-card p-5 shadow-xs">
+                <div class="shadow-xs rounded-2xl border bg-card p-5">
                     <div class="mb-3 flex items-center justify-between">
                         <h2 class="flex items-center gap-2 text-sm font-black">
                             <Award class="h-4 w-4 text-amber-500" /> Pengajuan Sponsor &amp; Kemitraan ({{ sponsorInquiries.length }})
@@ -2218,7 +2948,9 @@ function sendWaTest() {
                                     </td>
                                 </tr>
                                 <tr v-if="sponsorInquiries.length === 0">
-                                    <td colspan="6" class="py-6 text-center text-muted-foreground">Belum ada pengajuan sponsor masuk dari halaman publik.</td>
+                                    <td colspan="6" class="py-6 text-center text-muted-foreground">
+                                        Belum ada pengajuan sponsor masuk dari halaman publik.
+                                    </td>
                                 </tr>
                             </tbody>
                         </table>
@@ -2228,22 +2960,32 @@ function sendWaTest() {
 
             <!-- SECTION 4C: INTEGRASI & KONFIGURASI .ENV (PER-SECTION SAVE) -->
             <div v-else-if="activeSection === 'integrations'" class="space-y-6">
-                <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card px-5 py-3.5 shadow-xs">
+                <div class="shadow-xs flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card px-5 py-3.5">
                     <div>
                         <div class="text-xs font-black">Mode Sinkronisasi Server</div>
-                        <div class="text-[11px] text-muted-foreground">Setiap blok integrasi di bawah menyimpan secara terpisah dengan tombol Simpannya masing-masing.</div>
+                        <div class="text-[11px] text-muted-foreground">
+                            Setiap blok integrasi di bawah menyimpan secara terpisah dengan tombol Simpannya masing-masing.
+                        </div>
                     </div>
-                    <label class="flex cursor-pointer items-center gap-2 rounded-xl border bg-muted/30 px-3 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                    <label
+                        class="flex cursor-pointer items-center gap-2 rounded-xl border bg-muted/30 px-3 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-300"
+                    >
                         <input v-model="syncEnvFile" type="checkbox" class="rounded" />
                         <span>Sinkronkan juga ke file `.env` server</span>
                     </label>
                 </div>
 
                 <!-- 1. App & Domain -->
-                <form @submit.prevent="saveAppEnv" class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                <form @submit.prevent="saveAppEnv" class="shadow-xs space-y-4 rounded-2xl border bg-card p-5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <h2 class="flex items-center gap-2 text-sm font-black"><Sliders class="h-4 w-4 text-primary" /> Konfigurasi Aplikasi &amp; Domain (`.env`)</h2>
-                        <button type="submit" :disabled="appEnvForm.processing" class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground shadow-xs">
+                        <h2 class="flex items-center gap-2 text-sm font-black">
+                            <Sliders class="h-4 w-4 text-primary" /> Konfigurasi Aplikasi &amp; Domain (`.env`)
+                        </h2>
+                        <button
+                            type="submit"
+                            :disabled="appEnvForm.processing"
+                            class="shadow-xs inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground"
+                        >
                             <Save class="h-3.5 w-3.5" />
                             <span>{{ appEnvForm.processing ? 'Menyimpan...' : 'Simpan Aplikasi & Domain' }}</span>
                         </button>
@@ -2251,11 +2993,19 @@ function sendWaTest() {
                     <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
                         <div>
                             <label class="mb-1 block text-xs font-bold">APP_NAME</label>
-                            <input v-model="appEnvForm.app_name" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                            <input
+                                v-model="appEnvForm.app_name"
+                                type="text"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                            />
                         </div>
                         <div class="md:col-span-2">
                             <label class="mb-1 block text-xs font-bold">APP_URL</label>
-                            <input v-model="appEnvForm.app_url" type="url" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                            <input
+                                v-model="appEnvForm.app_url"
+                                type="url"
+                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                            />
                         </div>
                         <div class="flex items-center gap-4 pt-5">
                             <select v-model="appEnvForm.app_locale" class="rounded-xl border bg-background px-3 py-2 text-xs font-bold">
@@ -2270,22 +3020,29 @@ function sendWaTest() {
                 </form>
 
                 <!-- 2. WINPAY SNAP API (Asymmetric RSA-SHA256) -->
-                <form @submit.prevent="saveWinpayEnv" class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                <form @submit.prevent="saveWinpayEnv" class="shadow-xs space-y-4 rounded-2xl border bg-card p-5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <h3 class="text-sm font-black">Payment Gateway QRIS (WINPAY SNAP API)</h3>
                             <p class="text-[11px] text-muted-foreground">
-                                Sesuai standar <code class="font-mono">docs.winpay.id/category/snap-api</code> — Asymmetric Without Get Token (RSA-SHA256). Kredensial Sandbox &amp; Production tersimpan terpisah.
+                                Sesuai standar <code class="font-mono">docs.winpay.id/category/snap-api</code> — Asymmetric Without Get Token
+                                (RSA-SHA256). Kredensial Sandbox &amp; Production tersimpan terpisah.
                             </p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <span
                                 :class="[
                                     'rounded-full px-3 py-1 text-[11px] font-bold',
-                                    winpayEnvForm.payment_driver === 'winpay' ? 'bg-emerald-500/15 text-emerald-700' : 'bg-amber-500/15 text-amber-700',
+                                    winpayEnvForm.payment_driver === 'winpay'
+                                        ? 'bg-emerald-500/15 text-emerald-700'
+                                        : 'bg-amber-500/15 text-amber-700',
                                 ]"
                             >
-                                {{ winpayEnvForm.payment_driver === 'winpay' ? `WINPAY Aktif (${isWinpayProduction ? 'Production' : 'Sandbox'})` : 'Mode Simulasi Lokal (manual_sim)' }}
+                                {{
+                                    winpayEnvForm.payment_driver === 'winpay'
+                                        ? `WINPAY Aktif (${isWinpayProduction ? 'Production' : 'Sandbox'})`
+                                        : 'Mode Simulasi Lokal (manual_sim)'
+                                }}
                             </span>
                             <button
                                 type="button"
@@ -2296,7 +3053,11 @@ function sendWaTest() {
                                 <ShieldCheck class="h-3.5 w-3.5 text-emerald-600" />
                                 <span>{{ testingWinpay ? 'Menguji...' : 'Uji Signature RSA' }}</span>
                             </button>
-                            <button type="submit" :disabled="winpayEnvForm.processing" class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground shadow-xs">
+                            <button
+                                type="submit"
+                                :disabled="winpayEnvForm.processing"
+                                class="shadow-xs inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground"
+                            >
                                 <Save class="h-3.5 w-3.5" />
                                 <span>{{ winpayEnvForm.processing ? 'Menyimpan...' : 'Simpan Payment WINPAY' }}</span>
                             </button>
@@ -2313,7 +3074,7 @@ function sendWaTest() {
                                 :class="[
                                     'cursor-pointer rounded-lg px-3 py-1.5 text-xs font-extrabold transition',
                                     !isWinpayProduction
-                                        ? 'bg-amber-500 text-slate-950 shadow-xs'
+                                        ? 'shadow-xs bg-amber-500 text-slate-950'
                                         : 'border bg-background text-muted-foreground hover:text-foreground',
                                 ]"
                             >
@@ -2325,7 +3086,7 @@ function sendWaTest() {
                                 :class="[
                                     'cursor-pointer rounded-lg px-3 py-1.5 text-xs font-extrabold transition',
                                     isWinpayProduction
-                                        ? 'bg-emerald-600 text-white shadow-xs'
+                                        ? 'shadow-xs bg-emerald-600 text-white'
                                         : 'border bg-background text-muted-foreground hover:text-foreground',
                                 ]"
                             >
@@ -2358,39 +3119,78 @@ function sendWaTest() {
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">Biaya Layanan QRIS (%)</label>
-                            <input v-model.number="winpayEnvForm.qris_fee_percent" type="number" step="0.05" min="0" max="20" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                            <input
+                                v-model.number="winpayEnvForm.qris_fee_percent"
+                                type="number"
+                                step="0.05"
+                                min="0"
+                                max="20"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                            />
                         </div>
                         <div>
-                            <label class="mb-1 block text-xs font-bold">
-                                Merchant ID ({{ isWinpayProduction ? 'Production' : 'Sandbox' }})
-                            </label>
-                            <input v-model="activeWinpayMerchantId" type="text" placeholder="Contoh: 123456" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                            <label class="mb-1 block text-xs font-bold"> Merchant ID ({{ isWinpayProduction ? 'Production' : 'Sandbox' }}) </label>
+                            <input
+                                v-model="activeWinpayMerchantId"
+                                type="text"
+                                placeholder="Contoh: 123456"
+                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                            />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">
                                 Partner ID / X-PARTNER-ID ({{ isWinpayProduction ? 'Production' : 'Sandbox' }})
                             </label>
-                            <input v-model="activeWinpayPartnerId" type="text" placeholder="Client Key UUID dari WINPAY" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                            <input
+                                v-model="activeWinpayPartnerId"
+                                type="text"
+                                placeholder="Client Key UUID dari WINPAY"
+                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                            />
                         </div>
                         <div class="md:col-span-2">
                             <label class="mb-1 block text-xs font-bold">Base URL ({{ isWinpayProduction ? 'Production' : 'Sandbox' }})</label>
-                            <input v-model="activeWinpayBaseUrl" type="text" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                            <input
+                                v-model="activeWinpayBaseUrl"
+                                type="text"
+                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                            />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">CHANNEL-ID</label>
-                            <input v-model="winpayEnvForm.winpay_channel_id" type="text" placeholder="WEB" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                            <input
+                                v-model="winpayEnvForm.winpay_channel_id"
+                                type="text"
+                                placeholder="WEB"
+                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                            />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">Terminal ID (Opsional)</label>
-                            <input v-model="winpayEnvForm.winpay_terminal_id" type="text" placeholder="Mis. A01" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                            <input
+                                v-model="winpayEnvForm.winpay_terminal_id"
+                                type="text"
+                                placeholder="Mis. A01"
+                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                            />
                         </div>
                         <div class="md:col-span-2">
                             <label class="mb-1 block text-xs font-bold">Sub Merchant ID (Opsional)</label>
-                            <input v-model="winpayEnvForm.winpay_sub_merchant_id" type="text" placeholder="Kosongkan jika tidak menggunakan aggregator" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                            <input
+                                v-model="winpayEnvForm.winpay_sub_merchant_id"
+                                type="text"
+                                placeholder="Kosongkan jika tidak menggunakan aggregator"
+                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                            />
                         </div>
                         <div class="md:col-span-2">
                             <label class="mb-1 block text-xs font-bold">Path File `.pem` Private Key (Opsional)</label>
-                            <input v-model="winpayEnvForm.winpay_private_key_path" type="text" placeholder="storage/app/winpay_private.pem" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                            <input
+                                v-model="winpayEnvForm.winpay_private_key_path"
+                                type="text"
+                                placeholder="storage/app/winpay_private.pem"
+                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                            />
                         </div>
                     </div>
 
@@ -2419,12 +3219,23 @@ function sendWaTest() {
                             />
                             <div v-if="generatedMerchantPublicKey" class="space-y-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">
                                 <div class="flex items-center justify-between">
-                                    <span class="text-[11px] font-extrabold text-emerald-700">Public Key Merchant Anda (Daftarkan di Dashboard WINPAY):</span>
-                                    <button type="button" @click="copyText(generatedMerchantPublicKey)" class="cursor-pointer rounded bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                                    <span class="text-[11px] font-extrabold text-emerald-700"
+                                        >Public Key Merchant Anda (Daftarkan di Dashboard WINPAY):</span
+                                    >
+                                    <button
+                                        type="button"
+                                        @click="copyText(generatedMerchantPublicKey)"
+                                        class="cursor-pointer rounded bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white"
+                                    >
                                         Salin Public Key
                                     </button>
                                 </div>
-                                <textarea readonly :value="generatedMerchantPublicKey" rows="3" class="w-full rounded-lg border bg-background px-2.5 py-1.5 font-mono text-[10px]" />
+                                <textarea
+                                    readonly
+                                    :value="generatedMerchantPublicKey"
+                                    rows="3"
+                                    class="w-full rounded-lg border bg-background px-2.5 py-1.5 font-mono text-[10px]"
+                                />
                             </div>
                         </div>
 
@@ -2449,17 +3260,23 @@ function sendWaTest() {
                                 class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-[11px]"
                             />
                             <p class="text-[11px] leading-relaxed text-muted-foreground">
-                                Mendukung callback di <code class="font-mono">/webhooks/winpay</code> dan <code class="font-mono">/v1.0/qr/qr-mpm-notify</code> (<code class="font-mono">SHA256withRSA</code>), serta query status <code class="font-mono">/v1.0/qr/qr-mpm-query</code>.
+                                Mendukung callback di <code class="font-mono">/webhooks/winpay</code> dan
+                                <code class="font-mono">/v1.0/qr/qr-mpm-notify</code> (<code class="font-mono">SHA256withRSA</code>), serta query
+                                status <code class="font-mono">/v1.0/qr/qr-mpm-query</code>.
                             </p>
                         </div>
                     </div>
                 </form>
 
                 <!-- 3. Fonnte WhatsApp -->
-                <form @submit.prevent="saveWaEnv" class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                <form @submit.prevent="saveWaEnv" class="shadow-xs space-y-4 rounded-2xl border bg-card p-5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <h3 class="text-sm font-black">Notifikasi WhatsApp (Fonnte)</h3>
-                        <button type="submit" :disabled="waEnvForm.processing" class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground shadow-xs">
+                        <button
+                            type="submit"
+                            :disabled="waEnvForm.processing"
+                            class="shadow-xs inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground"
+                        >
                             <Save class="h-3.5 w-3.5" />
                             <span>{{ waEnvForm.processing ? 'Menyimpan...' : 'Simpan WhatsApp' }}</span>
                         </button>
@@ -2475,22 +3292,39 @@ function sendWaTest() {
                         <div>
                             <label class="mb-1 block text-xs font-bold">
                                 FONNTE_TOKEN
-                                <span v-if="envSettings.fonnte_token_configured" class="text-[10px] text-emerald-600">(Tersimpan {{ envSettings.fonnte_token_preview }})</span>
+                                <span v-if="envSettings.fonnte_token_configured" class="text-[10px] text-emerald-600"
+                                    >(Tersimpan {{ envSettings.fonnte_token_preview }})</span
+                                >
                             </label>
-                            <input v-model="waEnvForm.fonnte_token" type="password" placeholder="Isi token API Fonnte" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                            <input
+                                v-model="waEnvForm.fonnte_token"
+                                type="password"
+                                placeholder="Isi token API Fonnte"
+                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                            />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">FONNTE_ENDPOINT</label>
-                            <input v-model="waEnvForm.fonnte_endpoint" type="url" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                            <input
+                                v-model="waEnvForm.fonnte_endpoint"
+                                type="url"
+                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                            />
                         </div>
                     </div>
                 </form>
 
                 <!-- 4. Reverb & Web Push VAPID -->
-                <form @submit.prevent="saveRealtimeEnv" class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                <form @submit.prevent="saveRealtimeEnv" class="shadow-xs space-y-4 rounded-2xl border bg-card p-5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <h3 class="flex items-center gap-2 text-sm font-black"><KeyRound class="h-4 w-4 text-amber-500" /> Real-Time Laravel Reverb &amp; Web Push PWA (VAPID)</h3>
-                        <button type="submit" :disabled="realtimeEnvForm.processing" class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground shadow-xs">
+                        <h3 class="flex items-center gap-2 text-sm font-black">
+                            <KeyRound class="h-4 w-4 text-amber-500" /> Real-Time Laravel Reverb &amp; Web Push PWA (VAPID)
+                        </h3>
+                        <button
+                            type="submit"
+                            :disabled="realtimeEnvForm.processing"
+                            class="shadow-xs inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground"
+                        >
                             <Save class="h-3.5 w-3.5" />
                             <span>{{ realtimeEnvForm.processing ? 'Menyimpan...' : 'Simpan Realtime & Push' }}</span>
                         </button>
@@ -2498,7 +3332,10 @@ function sendWaTest() {
                     <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
                         <div>
                             <label class="mb-1 block text-xs font-bold">BROADCAST_CONNECTION</label>
-                            <select v-model="realtimeEnvForm.broadcast_connection" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold">
+                            <select
+                                v-model="realtimeEnvForm.broadcast_connection"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                            >
                                 <option value="reverb">reverb</option>
                                 <option value="log">log</option>
                                 <option value="null">null</option>
@@ -2506,61 +3343,112 @@ function sendWaTest() {
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">REVERB_APP_ID</label>
-                            <input v-model="realtimeEnvForm.reverb_app_id" type="text" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                            <input
+                                v-model="realtimeEnvForm.reverb_app_id"
+                                type="text"
+                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                            />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">REVERB_APP_KEY</label>
-                            <input v-model="realtimeEnvForm.reverb_app_key" type="text" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                            <input
+                                v-model="realtimeEnvForm.reverb_app_key"
+                                type="text"
+                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                            />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">
                                 REVERB_APP_SECRET
-                                <span v-if="envSettings.reverb_app_secret_configured" class="text-[10px] text-emerald-600">({{ envSettings.reverb_app_secret_preview }})</span>
+                                <span v-if="envSettings.reverb_app_secret_configured" class="text-[10px] text-emerald-600"
+                                    >({{ envSettings.reverb_app_secret_preview }})</span
+                                >
                             </label>
-                            <input v-model="realtimeEnvForm.reverb_app_secret" type="password" placeholder="Kosongkan agar tetap sama" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                            <input
+                                v-model="realtimeEnvForm.reverb_app_secret"
+                                type="password"
+                                placeholder="Kosongkan agar tetap sama"
+                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                            />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">REVERB_HOST</label>
-                            <input v-model="realtimeEnvForm.reverb_host" type="text" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                            <input
+                                v-model="realtimeEnvForm.reverb_host"
+                                type="text"
+                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                            />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">REVERB_PORT</label>
-                            <input v-model.number="realtimeEnvForm.reverb_port" type="number" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                            <input
+                                v-model.number="realtimeEnvForm.reverb_port"
+                                type="number"
+                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                            />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">REVERB_SCHEME</label>
-                            <select v-model="realtimeEnvForm.reverb_scheme" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold">
+                            <select
+                                v-model="realtimeEnvForm.reverb_scheme"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                            >
                                 <option value="http">http</option>
                                 <option value="https">https</option>
                             </select>
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">VAPID_SUBJECT</label>
-                            <input v-model="realtimeEnvForm.vapid_subject" type="text" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                            <input
+                                v-model="realtimeEnvForm.vapid_subject"
+                                type="text"
+                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                            />
                         </div>
                         <div class="md:col-span-2">
                             <label class="mb-1 block text-xs font-bold">VAPID_PUBLIC_KEY</label>
-                            <input v-model="realtimeEnvForm.vapid_public_key" type="text" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                            <input
+                                v-model="realtimeEnvForm.vapid_public_key"
+                                type="text"
+                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                            />
                         </div>
                         <div class="md:col-span-2">
                             <label class="mb-1 block text-xs font-bold">
                                 VAPID_PRIVATE_KEY
-                                <span v-if="envSettings.vapid_private_key_configured" class="text-[10px] text-emerald-600">(Tersimpan {{ envSettings.vapid_private_key_preview }})</span>
+                                <span v-if="envSettings.vapid_private_key_configured" class="text-[10px] text-emerald-600"
+                                    >(Tersimpan {{ envSettings.vapid_private_key_preview }})</span
+                                >
                             </label>
-                            <input v-model="realtimeEnvForm.vapid_private_key" type="password" placeholder="Kosongkan agar tetap sama" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                            <input
+                                v-model="realtimeEnvForm.vapid_private_key"
+                                type="password"
+                                placeholder="Kosongkan agar tetap sama"
+                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                            />
                         </div>
                     </div>
                 </form>
 
                 <!-- Quick Test WhatsApp -->
-                <form @submit.prevent="sendWaTest" class="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-5 shadow-xs">
+                <form @submit.prevent="sendWaTest" class="shadow-xs flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-5">
                     <div class="min-w-[180px]">
                         <div class="text-xs font-black">Uji Kirim Pesan WhatsApp (Fonnte)</div>
                         <div class="text-[11px] text-muted-foreground">Menguji driver WhatsApp aktif saat ini.</div>
                     </div>
-                    <input v-model="waTestForm.phone" type="text" required placeholder="No. WA Tujuan (0812...)" class="w-48 rounded-xl border bg-background px-3 py-2 text-xs" />
+                    <input
+                        v-model="waTestForm.phone"
+                        type="text"
+                        required
+                        placeholder="No. WA Tujuan (0812...)"
+                        class="w-48 rounded-xl border bg-background px-3 py-2 text-xs"
+                    />
                     <input v-model="waTestForm.message" type="text" class="min-w-[200px] flex-1 rounded-xl border bg-background px-3 py-2 text-xs" />
-                    <button type="submit" :disabled="waTestForm.processing" class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white">
+                    <button
+                        type="submit"
+                        :disabled="waTestForm.processing"
+                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white"
+                    >
                         <Send class="h-3.5 w-3.5" />
                         <span>Kirim Tes WA</span>
                     </button>
@@ -2570,52 +3458,56 @@ function sendWaTest() {
             <!-- SECTION 5: FINANCE & TENANT SETTLEMENT -->
             <div v-else class="space-y-4">
                 <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                    <div class="rounded-2xl border bg-card p-4 shadow-xs">
+                    <div class="shadow-xs rounded-2xl border bg-card p-4">
                         <div class="text-[11px] font-semibold text-muted-foreground">Omzet Menu Bazar (Bruto)</div>
                         <div class="mt-1 text-lg font-black tabular-nums">{{ formatRupiah(stats.fb_gross) }}</div>
                     </div>
-                    <div class="rounded-2xl border bg-card p-4 shadow-xs">
+                    <div class="shadow-xs rounded-2xl border bg-card p-4">
                         <div class="text-[11px] font-semibold text-muted-foreground">Komisi Panitia ({{ event.fb_commission_percent }}%)</div>
-                        <div class="mt-1 text-lg font-black text-emerald-600 tabular-nums">{{ formatRupiah(stats.fb_commission) }}</div>
+                        <div class="mt-1 text-lg font-black tabular-nums text-emerald-600">{{ formatRupiah(stats.fb_commission) }}</div>
                     </div>
-                    <div class="rounded-2xl border bg-card p-4 shadow-xs">
+                    <div class="shadow-xs rounded-2xl border bg-card p-4">
                         <div class="text-[11px] font-semibold text-muted-foreground">Total Biaya Runner Bazar</div>
-                        <div class="mt-1 text-lg font-black text-amber-600 tabular-nums">{{ formatRupiah(stats.runner_fee_total) }}</div>
+                        <div class="mt-1 text-lg font-black tabular-nums text-amber-600">{{ formatRupiah(stats.runner_fee_total) }}</div>
                     </div>
-                    <div class="rounded-2xl border bg-card p-4 shadow-xs">
+                    <div class="shadow-xs rounded-2xl border bg-card p-4">
                         <div class="text-[11px] font-semibold text-muted-foreground">Total Biaya Layanan QRIS ({{ event.qris_fee_percent }}%)</div>
-                        <div class="mt-1 text-lg font-black text-slate-700 tabular-nums dark:text-slate-200">{{ formatRupiah(stats.qris_fee_total) }}</div>
+                        <div class="mt-1 text-lg font-black tabular-nums text-slate-700 dark:text-slate-200">
+                            {{ formatRupiah(stats.qris_fee_total) }}
+                        </div>
                     </div>
                 </div>
-                <div class="rounded-2xl border bg-card p-5 shadow-xs">
-                    <h2 class="mb-3 text-sm font-black">Rekap Keuangan &amp; Settlement Tenant (Komisi Seragam {{ event.fb_commission_percent }}%)</h2>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-xs">
-                        <thead>
-                            <tr class="border-b text-[11px] uppercase text-muted-foreground">
-                                <th class="pb-2 pr-3">Tenant</th>
-                                <th class="pb-2 pr-3">Booth</th>
-                                <th class="pb-2 pr-3">Total Order</th>
-                                <th class="pb-2 pr-3">Omzet Kotor</th>
-                                <th class="pb-2 pr-3">Komisi Panitia</th>
-                                <th class="pb-2">Hak Bersih Tenant</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y">
-                            <tr v-for="row in tenantSettlement" :key="row.tenant_id">
-                                <td class="py-2.5 pr-3 font-bold">{{ row.tenant_name }}</td>
-                                <td class="py-2.5 pr-3">{{ row.booth_number }}</td>
-                                <td class="py-2.5 pr-3">{{ row.total_orders }}</td>
-                                <td class="py-2.5 pr-3">{{ formatRupiah(row.gross) }}</td>
-                                <td class="py-2.5 pr-3 text-emerald-600 dark:text-emerald-400">{{ formatRupiah(row.commission) }}</td>
-                                <td class="py-2.5 font-black text-primary">{{ formatRupiah(row.net_payout) }}</td>
-                            </tr>
-                            <tr v-if="tenantSettlement.length === 0">
-                                <td colspan="6" class="py-6 text-center text-muted-foreground">Belum ada transaksi F&amp;B terbayar.</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                <div class="shadow-xs rounded-2xl border bg-card p-5">
+                    <h2 class="mb-3 text-sm font-black">
+                        Rekap Keuangan &amp; Settlement Tenant (Komisi Seragam {{ event.fb_commission_percent }}%)
+                    </h2>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead>
+                                <tr class="border-b text-[11px] uppercase text-muted-foreground">
+                                    <th class="pb-2 pr-3">Tenant</th>
+                                    <th class="pb-2 pr-3">Booth</th>
+                                    <th class="pb-2 pr-3">Total Order</th>
+                                    <th class="pb-2 pr-3">Omzet Kotor</th>
+                                    <th class="pb-2 pr-3">Komisi Panitia</th>
+                                    <th class="pb-2">Hak Bersih Tenant</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y">
+                                <tr v-for="row in tenantSettlement" :key="row.tenant_id">
+                                    <td class="py-2.5 pr-3 font-bold">{{ row.tenant_name }}</td>
+                                    <td class="py-2.5 pr-3">{{ row.booth_number }}</td>
+                                    <td class="py-2.5 pr-3">{{ row.total_orders }}</td>
+                                    <td class="py-2.5 pr-3">{{ formatRupiah(row.gross) }}</td>
+                                    <td class="py-2.5 pr-3 text-emerald-600 dark:text-emerald-400">{{ formatRupiah(row.commission) }}</td>
+                                    <td class="py-2.5 font-black text-primary">{{ formatRupiah(row.net_payout) }}</td>
+                                </tr>
+                                <tr v-if="tenantSettlement.length === 0">
+                                    <td colspan="6" class="py-6 text-center text-muted-foreground">Belum ada transaksi F&amp;B terbayar.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </div>

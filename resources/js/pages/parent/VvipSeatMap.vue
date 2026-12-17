@@ -2,7 +2,7 @@
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { calculateQrisFee, formatPercentLabel, formatRupiah } from '@/lib/galaksiFormat';
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ArrowLeft, Armchair, Crown, Lock, Sparkles, X } from 'lucide-vue-next';
+import { Armchair, ArrowLeft, Crown, Lock, Sparkles, X } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 
 defineOptions({ layout: PublicLayout });
@@ -106,60 +106,82 @@ function submitHold() {
         <div class="flex flex-wrap items-center justify-between gap-3">
             <Link
                 href="/parent/dashboard"
-                class="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#2E3C39] shadow-2xs ring-1 ring-black/[0.06] transition hover:text-[#007B69]"
+                class="shadow-2xs inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#2E3C39] ring-1 ring-black/[0.06] transition hover:text-[#007B69]"
             >
                 <ArrowLeft class="h-3.5 w-3.5" />
                 <span>Kembali ke Portal Wali Murid</span>
             </Link>
 
-            <div class="inline-flex items-center gap-2 rounded-full bg-[#FAF6EC] px-4 py-2 text-xs font-extrabold text-[#9A6E14] ring-1 ring-[#EAE0C8]">
+            <div
+                class="inline-flex items-center gap-2 rounded-full bg-[#FAF6EC] px-4 py-2 text-xs font-extrabold text-[#9A6E14] ring-1 ring-[#EAE0C8]"
+            >
                 <Crown class="h-3.5 w-3.5 text-[#D4A024]" />
                 <span>{{ totalSeatsCount.available }} / {{ totalSeatsCount.total }} Kursi VVIP Tersedia</span>
             </div>
         </div>
 
         <!-- Editorial Heading & Legend Card -->
-        <div class="flex flex-col justify-between gap-5 rounded-3xl bg-white p-6 shadow-[0_14px_40px_rgba(16,42,35,0.05)] ring-1 ring-black/[0.06] lg:flex-row lg:items-center sm:p-7">
+        <div
+            class="flex flex-col justify-between gap-5 rounded-3xl bg-white p-6 shadow-[0_14px_40px_rgba(16,42,35,0.05)] ring-1 ring-black/[0.06] sm:p-7 lg:flex-row lg:items-center"
+        >
             <div>
                 <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">
                     Pemilihan Kursi Auditorium · Graha Cakrawala UM
                 </span>
-                <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl">
-                    Cinema Seat Map Kursi VVIP
-                </h1>
+                <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl">Cinema Seat Map Kursi VVIP</h1>
                 <p class="mt-1.5 max-w-2xl text-xs leading-relaxed text-[#546460] sm:text-sm">
-                    Pilih tepat <strong class="text-[#005E50]">2 kursi VVIP</strong> untuk <strong class="text-[#14201E]">{{ family.parent_name }}</strong>. Sudah termasuk <strong class="text-[#9A6E14]">2× Voucher Bazar Rp 25.000</strong>. Kursi terkunci selama 10 menit saat proses pembayaran QRIS.
+                    Pilih tepat <strong class="text-[#005E50]">2 kursi VVIP</strong> untuk
+                    <strong class="text-[#14201E]">{{ family.parent_name }}</strong
+                    >. Sudah termasuk <strong class="text-[#9A6E14]">2× Voucher Bazar Rp 25.000</strong>. Kursi terkunci selama 10 menit saat proses
+                    pembayaran QRIS.
                 </p>
             </div>
 
             <!-- Legend + Wing Filter -->
             <div class="flex flex-col items-start gap-3 lg:items-end">
                 <div class="flex flex-wrap items-center gap-3 text-[11px] font-bold text-[#3F514E]">
-                    <span class="inline-flex items-center gap-1.5"><span class="h-4 w-4 rounded-md border border-[#CBE5DC] bg-white shadow-2xs" /> Tersedia</span>
-                    <span class="inline-flex items-center gap-1.5"><span class="h-4 w-4 rounded-md border border-[#B57710] bg-[#D4A024]" /> Dipilih (2)</span>
-                    <span class="inline-flex items-center gap-1.5"><span class="h-4 w-4 rounded-md border border-[#F3D8A4] bg-[#FEF3C7]" /> Dikunci 10m</span>
-                    <span class="inline-flex items-center gap-1.5"><span class="h-4 w-4 rounded-md border border-[#E2E7E5] bg-[#F1F3F2]" /> Terjual</span>
+                    <span class="inline-flex items-center gap-1.5"
+                        ><span class="shadow-2xs h-4 w-4 rounded-md border border-[#CBE5DC] bg-white" /> Tersedia</span
+                    >
+                    <span class="inline-flex items-center gap-1.5"
+                        ><span class="h-4 w-4 rounded-md border border-[#B57710] bg-[#D4A024]" /> Dipilih (2)</span
+                    >
+                    <span class="inline-flex items-center gap-1.5"
+                        ><span class="h-4 w-4 rounded-md border border-[#F3D8A4] bg-[#FEF3C7]" /> Dikunci 10m</span
+                    >
+                    <span class="inline-flex items-center gap-1.5"
+                        ><span class="h-4 w-4 rounded-md border border-[#E2E7E5] bg-[#F1F3F2]" /> Terjual</span
+                    >
                 </div>
 
                 <div class="inline-flex rounded-full bg-[#F2F5F4] p-1 text-xs font-bold ring-1 ring-black/[0.04]">
                     <button
                         type="button"
                         @click="wingFilter = 'ALL'"
-                        :class="['cursor-pointer rounded-full px-3.5 py-1.5 transition', wingFilter === 'ALL' ? 'bg-white text-[#005E50] shadow-xs' : 'text-[#5C6B68]']"
+                        :class="[
+                            'cursor-pointer rounded-full px-3.5 py-1.5 transition',
+                            wingFilter === 'ALL' ? 'shadow-xs bg-white text-[#005E50]' : 'text-[#5C6B68]',
+                        ]"
                     >
                         Semua Sayap
                     </button>
                     <button
                         type="button"
                         @click="wingFilter = 'LEFT'"
-                        :class="['cursor-pointer rounded-full px-3.5 py-1.5 transition', wingFilter === 'LEFT' ? 'bg-white text-[#005E50] shadow-xs' : 'text-[#5C6B68]']"
+                        :class="[
+                            'cursor-pointer rounded-full px-3.5 py-1.5 transition',
+                            wingFilter === 'LEFT' ? 'shadow-xs bg-white text-[#005E50]' : 'text-[#5C6B68]',
+                        ]"
                     >
                         Sayap Kiri
                     </button>
                     <button
                         type="button"
                         @click="wingFilter = 'RIGHT'"
-                        :class="['cursor-pointer rounded-full px-3.5 py-1.5 transition', wingFilter === 'RIGHT' ? 'bg-white text-[#005E50] shadow-xs' : 'text-[#5C6B68]']"
+                        :class="[
+                            'cursor-pointer rounded-full px-3.5 py-1.5 transition',
+                            wingFilter === 'RIGHT' ? 'shadow-xs bg-white text-[#005E50]' : 'text-[#5C6B68]',
+                        ]"
                     >
                         Sayap Kanan
                     </button>
@@ -169,7 +191,7 @@ function submitHold() {
 
         <div
             v-if="pendingPaymentCode"
-            class="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-[#FFFBF0] p-5 text-xs shadow-xs ring-1 ring-[#EAD8A6]"
+            class="shadow-xs flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-[#FFFBF0] p-5 text-xs ring-1 ring-[#EAD8A6]"
         >
             <span class="font-bold text-[#9A6E14]">Anda sudah memiliki 2 kursi VVIP yang sedang dikunci menunggu pembayaran QRIS.</span>
             <Link :href="`/payments/${pendingPaymentCode}`" class="rounded-full bg-[#064E3B] px-5 py-2.5 font-extrabold text-[#F2C24E]">
@@ -179,7 +201,9 @@ function submitHold() {
 
         <!-- Stage Arc Banner -->
         <div class="mx-auto max-w-3xl text-center">
-            <div class="rounded-b-[2rem] bg-gradient-to-b from-[#064E3B] to-[#007B69] px-6 py-3.5 text-xs font-extrabold uppercase tracking-[0.28em] text-[#F2C24E] shadow-md">
+            <div
+                class="rounded-b-[2rem] bg-gradient-to-b from-[#064E3B] to-[#007B69] px-6 py-3.5 text-xs font-extrabold uppercase tracking-[0.28em] text-[#F2C24E] shadow-md"
+            >
                 PANGGUNG UTAMA TEATER MUSIKAL GALAKSI 2027
             </div>
             <div class="mt-2 text-[11px] font-semibold text-[#7D8A87]">
@@ -208,7 +232,9 @@ function submitHold() {
             <div class="overflow-x-auto pb-1">
                 <div class="min-w-[820px] space-y-3">
                     <div v-for="(sides, rowLabel) in rows" :key="`L-${rowLabel}`" class="flex items-center gap-3">
-                        <div class="w-16 shrink-0 rounded-xl bg-[#FAF6EC] py-2 text-center text-xs font-extrabold uppercase tracking-wider text-[#9A6E14] ring-1 ring-[#EAE0C8]">
+                        <div
+                            class="w-16 shrink-0 rounded-xl bg-[#FAF6EC] py-2 text-center text-xs font-extrabold uppercase tracking-wider text-[#9A6E14] ring-1 ring-[#EAE0C8]"
+                        >
                             Baris {{ rowLabel }}
                         </div>
 
@@ -221,7 +247,7 @@ function submitHold() {
                                 :title="`${seat.seat_code} (${seat.status === 'AVAILABLE' ? 'Tersedia' : seat.status === 'HELD' ? 'Dikunci' : 'Terjual'})`"
                                 @click="toggleSeat(seat)"
                                 :class="[
-                                    'relative flex h-9 flex-1 items-center justify-center rounded-t-xl rounded-b-md border text-[11px] font-extrabold tabular-nums transition',
+                                    'relative flex h-9 flex-1 items-center justify-center rounded-b-md rounded-t-xl border text-[11px] font-extrabold tabular-nums transition',
                                     seatButtonClass(seat),
                                 ]"
                             >
@@ -230,9 +256,7 @@ function submitHold() {
                             </button>
                         </div>
 
-                        <div class="w-16 shrink-0 text-right text-[10px] font-extrabold uppercase tracking-wider text-[#7D8A87]">
-                            Lorong →
-                        </div>
+                        <div class="w-16 shrink-0 text-right text-[10px] font-extrabold uppercase tracking-wider text-[#7D8A87]">Lorong →</div>
                     </div>
                 </div>
             </div>
@@ -259,9 +283,7 @@ function submitHold() {
             <div class="overflow-x-auto pb-1">
                 <div class="min-w-[820px] space-y-3">
                     <div v-for="(sides, rowLabel) in rows" :key="`R-${rowLabel}`" class="flex items-center gap-3">
-                        <div class="w-16 shrink-0 text-left text-[10px] font-extrabold uppercase tracking-wider text-[#7D8A87]">
-                            ← Lorong
-                        </div>
+                        <div class="w-16 shrink-0 text-left text-[10px] font-extrabold uppercase tracking-wider text-[#7D8A87]">← Lorong</div>
 
                         <div class="flex flex-1 items-center justify-between gap-1">
                             <button
@@ -272,7 +294,7 @@ function submitHold() {
                                 :title="`${seat.seat_code} (${seat.status === 'AVAILABLE' ? 'Tersedia' : seat.status === 'HELD' ? 'Dikunci' : 'Terjual'})`"
                                 @click="toggleSeat(seat)"
                                 :class="[
-                                    'relative flex h-9 flex-1 items-center justify-center rounded-t-xl rounded-b-md border text-[11px] font-extrabold tabular-nums transition',
+                                    'relative flex h-9 flex-1 items-center justify-center rounded-b-md rounded-t-xl border text-[11px] font-extrabold tabular-nums transition',
                                     seatButtonClass(seat),
                                 ]"
                             >
@@ -281,7 +303,9 @@ function submitHold() {
                             </button>
                         </div>
 
-                        <div class="w-16 shrink-0 rounded-xl bg-[#FAF6EC] py-2 text-center text-xs font-extrabold uppercase tracking-wider text-[#9A6E14] ring-1 ring-[#EAE0C8]">
+                        <div
+                            class="w-16 shrink-0 rounded-xl bg-[#FAF6EC] py-2 text-center text-xs font-extrabold uppercase tracking-wider text-[#9A6E14] ring-1 ring-[#EAE0C8]"
+                        >
                             Baris {{ rowLabel }}
                         </div>
                     </div>
@@ -294,10 +318,11 @@ function submitHold() {
             <div class="grid items-center gap-6 lg:grid-cols-12">
                 <!-- Selected Seats Preview -->
                 <div class="lg:col-span-4">
-                    <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#7D8A87]">
-                        Kursi VVIP Dipilih (Wajib 2 Kursi)
-                    </div>
-                    <div v-if="selectedSeats.length === 0" class="mt-2 rounded-2xl bg-[#FAFBF9] px-4 py-3 text-xs font-medium text-[#8E9A97] ring-1 ring-black/[0.05]">
+                    <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#7D8A87]">Kursi VVIP Dipilih (Wajib 2 Kursi)</div>
+                    <div
+                        v-if="selectedSeats.length === 0"
+                        class="mt-2 rounded-2xl bg-[#FAFBF9] px-4 py-3 text-xs font-medium text-[#8E9A97] ring-1 ring-black/[0.05]"
+                    >
                         Klik 2 kursi tersedia pada peta di atas...
                     </div>
                     <div v-else class="mt-2 flex flex-wrap gap-2">
@@ -364,7 +389,9 @@ function submitHold() {
                 <div class="lg:col-span-3">
                     <button
                         type="submit"
-                        :disabled="Boolean(pendingPaymentCode) || selectedSeats.length !== 2 || form.donation_amount < vvipTier.min_price || form.processing"
+                        :disabled="
+                            Boolean(pendingPaymentCode) || selectedSeats.length !== 2 || form.donation_amount < vvipTier.min_price || form.processing
+                        "
                         class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#064E3B] px-5 py-3.5 text-xs font-extrabold text-[#F2C24E] shadow-[0_10px_24px_rgba(6,78,59,0.22)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
                     >
                         <Lock class="h-4 w-4" />

@@ -2,16 +2,7 @@
 import SocialBrandIcon from '@/components/SocialBrandIcon.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { Head } from '@inertiajs/vue3';
-import {
-    Camera,
-    ChevronLeft,
-    ChevronRight,
-    ExternalLink,
-    Play,
-    Radio,
-    Tv,
-    X,
-} from 'lucide-vue-next';
+import { Camera, ChevronLeft, ChevronRight, ExternalLink, Play, Radio, Tv, X } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 defineOptions({ layout: PublicLayout });
@@ -100,14 +91,10 @@ const featuredItem = computed(() => {
 });
 
 const visualItems = computed(() =>
-    filteredItems.value.filter(
-        (i) => i.id !== featuredItem.value?.id && (i.media_type === 'photo' || i.media_type === 'video'),
-    ),
+    filteredItems.value.filter((i) => i.id !== featuredItem.value?.id && (i.media_type === 'photo' || i.media_type === 'video')),
 );
 
-const articleItems = computed(() =>
-    filteredItems.value.filter((i) => i.id !== featuredItem.value?.id && i.media_type === 'article'),
-);
+const articleItems = computed(() => filteredItems.value.filter((i) => i.id !== featuredItem.value?.id && i.media_type === 'article'));
 
 function resolvePoster(item: CoverageItem): string {
     if (item.thumbnail_url) return item.thumbnail_url;
@@ -151,9 +138,7 @@ onBeforeUnmount(() => {
 
 // Lightbox / Reader Modal
 const activeModalIndex = ref<number | null>(null);
-const modalItem = computed(() =>
-    activeModalIndex.value !== null ? filteredItems.value[activeModalIndex.value] ?? null : null,
-);
+const modalItem = computed(() => (activeModalIndex.value !== null ? (filteredItems.value[activeModalIndex.value] ?? null) : null));
 
 function openModal(item: CoverageItem) {
     const idx = filteredItems.value.findIndex((i) => i.id === item.id);
@@ -166,8 +151,7 @@ function closeModal() {
 
 function prevModal() {
     if (activeModalIndex.value === null || filteredItems.value.length === 0) return;
-    activeModalIndex.value =
-        (activeModalIndex.value - 1 + filteredItems.value.length) % filteredItems.value.length;
+    activeModalIndex.value = (activeModalIndex.value - 1 + filteredItems.value.length) % filteredItems.value.length;
 }
 
 function nextModal() {
@@ -203,27 +187,28 @@ function typeLabel(type: CoverageItem['media_type']): string {
                     {{ cms?.liputan_headline || 'Liputan Momen & Karya GALAKSI' }}
                 </h1>
                 <p class="mt-2 max-w-2xl text-xs leading-relaxed text-[#546460] sm:text-sm">
-                    {{ cms?.liputan_subheadline || 'Kumpulan foto, video highlight, serta catatan publikasi perjalanan Gelaran Aktualisasi Talenta, Seni dan Prestasi Sekolah Alam Anak Saleh.' }}
+                    {{
+                        cms?.liputan_subheadline ||
+                        'Kumpulan foto, video highlight, serta catatan publikasi perjalanan Gelaran Aktualisasi Talenta, Seni dan Prestasi Sekolah Alam Anak Saleh.'
+                    }}
                 </p>
             </div>
 
             <!-- Type Tabs -->
             <div class="flex flex-wrap items-center gap-1.5 rounded-2xl bg-[#F3F5F4] p-1">
                 <button
-                    v-for="tab in ([
+                    v-for="tab in [
                         { key: 'all', label: 'Semua' },
                         { key: 'photo', label: 'Foto' },
                         { key: 'video', label: 'Video' },
                         { key: 'article', label: 'Berita & Liputan' },
-                    ] as const)"
+                    ] as const"
                     :key="tab.key"
                     type="button"
                     @click="activeType = tab.key"
                     :class="[
                         'cursor-pointer rounded-xl px-3.5 py-2 text-xs font-bold transition',
-                        activeType === tab.key
-                            ? 'bg-white text-[#005E50] shadow-xs'
-                            : 'text-[#4D5E5A] hover:text-[#14201E]',
+                        activeType === tab.key ? 'shadow-xs bg-white text-[#005E50]' : 'text-[#4D5E5A] hover:text-[#14201E]',
                     ]"
                 >
                     {{ tab.label }}
@@ -278,7 +263,9 @@ function typeLabel(type: CoverageItem['media_type']): string {
                                 <span>{{ livestream.isLive ? 'LIVE STREAMING SEKARANG' : 'Siaran Langsung Resmi' }}</span>
                             </span>
 
-                            <div class="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold text-white/90 backdrop-blur-sm">
+                            <div
+                                class="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold text-white/90 backdrop-blur-sm"
+                            >
                                 <SocialBrandIcon platform="YouTube" size-class="h-3.5 w-3.5" />
                                 <span>YouTube Live</span>
                             </div>
@@ -324,15 +311,9 @@ function typeLabel(type: CoverageItem['media_type']): string {
 
             <!-- Official Social Media Channels (Seamless Hairline List with Real Brand Logos) -->
             <div class="lg:col-span-5">
-                <div class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">
-                    Kanal Informasi Resmi
-                </div>
-                <h2 class="mt-1 text-base font-extrabold text-[#14201E] sm:text-lg">
-                    Akun Sosial Media SAANS &amp; GALAKSI
-                </h2>
-                <p class="mt-1 text-xs text-[#60706D]">
-                    Ikuti update siaran langsung, foto panggung, dan rilis resmi panitia.
-                </p>
+                <div class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">Kanal Informasi Resmi</div>
+                <h2 class="mt-1 text-base font-extrabold text-[#14201E] sm:text-lg">Akun Sosial Media SAANS &amp; GALAKSI</h2>
+                <p class="mt-1 text-xs text-[#60706D]">Ikuti update siaran langsung, foto panggung, dan rilis resmi panitia.</p>
 
                 <div class="mt-4 divide-y divide-[#EFECE4]">
                     <a
@@ -369,9 +350,7 @@ function typeLabel(type: CoverageItem['media_type']): string {
                 @click="activeCategory = cat"
                 :class="[
                     'shrink-0 cursor-pointer rounded-full px-4 py-1.5 text-xs font-bold transition',
-                    activeCategory === cat
-                        ? 'bg-[#007B69] text-white shadow-xs'
-                        : 'bg-[#F3F5F4] text-[#3F514E] hover:bg-[#E7ECEA]',
+                    activeCategory === cat ? 'shadow-xs bg-[#007B69] text-white' : 'bg-[#F3F5F4] text-[#3F514E] hover:bg-[#E7ECEA]',
                 ]"
             >
                 {{ cat }}
@@ -420,10 +399,7 @@ function typeLabel(type: CoverageItem['media_type']): string {
                         @click="openModal(featuredItem)"
                         class="group relative block aspect-[16/10] w-full cursor-pointer overflow-hidden rounded-3xl bg-[#EEF3F1] text-left shadow-[0_20px_50px_rgba(16,42,35,0.08)]"
                     >
-                        <div
-                            v-if="!loadedImgs[`feat-${featuredItem.id}`]"
-                            class="absolute inset-0 animate-pulse bg-[#EEF3F1]"
-                        />
+                        <div v-if="!loadedImgs[`feat-${featuredItem.id}`]" class="absolute inset-0 animate-pulse bg-[#EEF3F1]" />
                         <img
                             :src="resolvePoster(featuredItem)"
                             :alt="featuredItem.title"
@@ -446,7 +422,10 @@ function typeLabel(type: CoverageItem['media_type']): string {
                 <div class="lg:col-span-5">
                     <div class="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">
                         <Sparkles class="h-3.5 w-3.5 text-[#D4A024]" />
-                        <span>{{ featuredItem.published_label || 'Sorotan Utama' }} · {{ featuredItem.category || typeLabel(featuredItem.media_type) }}</span>
+                        <span
+                            >{{ featuredItem.published_label || 'Sorotan Utama' }} ·
+                            {{ featuredItem.category || typeLabel(featuredItem.media_type) }}</span
+                        >
                     </div>
                     <h2 class="mt-2 text-xl font-extrabold tracking-tight text-[#14201E] sm:text-2xl lg:text-[26px]">
                         {{ featuredItem.title }}
@@ -484,10 +463,7 @@ function typeLabel(type: CoverageItem['media_type']): string {
                         class="group flex cursor-pointer flex-col text-left"
                     >
                         <div class="relative aspect-[16/10] w-full overflow-hidden rounded-2xl bg-[#EEF3F1]">
-                            <div
-                                v-if="!loadedImgs[`vis-${item.id}`]"
-                                class="absolute inset-0 animate-pulse bg-[#EEF3F1]"
-                            />
+                            <div v-if="!loadedImgs[`vis-${item.id}`]" class="absolute inset-0 animate-pulse bg-[#EEF3F1]" />
                             <img
                                 :src="resolvePoster(item)"
                                 :alt="item.title"
@@ -573,11 +549,7 @@ function typeLabel(type: CoverageItem['media_type']): string {
     </main>
 
     <!-- Lightbox & Reader Modal -->
-    <div
-        v-if="modalItem"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-        @click.self="closeModal"
-    >
+    <div v-if="modalItem" class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm" @click.self="closeModal">
         <div class="relative w-full max-w-4xl overflow-hidden rounded-3xl bg-white shadow-2xl">
             <button
                 type="button"
@@ -590,10 +562,7 @@ function typeLabel(type: CoverageItem['media_type']): string {
 
             <!-- Media Display -->
             <div class="bg-[#14201E]">
-                <div
-                    v-if="modalItem.media_type === 'video' && extractYoutubeId(modalItem.media_url)"
-                    class="aspect-video w-full"
-                >
+                <div v-if="modalItem.media_type === 'video' && extractYoutubeId(modalItem.media_url)" class="aspect-video w-full">
                     <iframe
                         :src="`https://www.youtube.com/embed/${extractYoutubeId(modalItem.media_url)}?autoplay=1&rel=0`"
                         :title="modalItem.title"
@@ -602,24 +571,11 @@ function typeLabel(type: CoverageItem['media_type']): string {
                         allowfullscreen
                     />
                 </div>
-                <div
-                    v-else-if="modalItem.media_type === 'video' && isVideoFile(modalItem.media_url)"
-                    class="aspect-video w-full"
-                >
-                    <video
-                        :src="modalItem.media_url || ''"
-                        controls
-                        autoplay
-                        playsinline
-                        class="h-full w-full object-contain"
-                    />
+                <div v-else-if="modalItem.media_type === 'video' && isVideoFile(modalItem.media_url)" class="aspect-video w-full">
+                    <video :src="modalItem.media_url || ''" controls autoplay playsinline class="h-full w-full object-contain" />
                 </div>
                 <div v-else class="flex max-h-[65vh] items-center justify-center bg-[#14201E]">
-                    <img
-                        :src="resolvePoster(modalItem)"
-                        :alt="modalItem.title"
-                        class="max-h-[65vh] w-auto max-w-full object-contain"
-                    />
+                    <img :src="resolvePoster(modalItem)" :alt="modalItem.title" class="max-h-[65vh] w-auto max-w-full object-contain" />
                 </div>
             </div>
 

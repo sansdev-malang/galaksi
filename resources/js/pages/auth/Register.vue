@@ -29,12 +29,8 @@ const submit = () => {
                 <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#E3F4F0] text-[#007B69]">
                     <UserPlus class="h-6 w-6" />
                 </div>
-                <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">
-                    Registrasi Akun Baru
-                </span>
-                <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl">
-                    Buat Akun GALAKSI
-                </h1>
+                <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]"> Registrasi Akun Baru </span>
+                <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl">Buat Akun GALAKSI</h1>
                 <p class="mt-1.5 text-xs leading-relaxed text-[#546460]">
                     Daftarkan akun baru atau lanjutkan ke pendaftaran Tenant Booth Bazar jika ingin membuka lapak usaha.
                 </p>

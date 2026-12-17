@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import SocialBrandIcon from '@/components/SocialBrandIcon.vue';
+import { playAlertChime, showBrowserNotification, subscribeToWebPush } from '@/lib/galaksiAudio';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import {
     Bell,
@@ -18,7 +19,7 @@ import {
     UserRound,
     UtensilsCrossed,
 } from 'lucide-vue-next';
-import { playAlertChime, showBrowserNotification, subscribeToWebPush } from '@/lib/galaksiAudio';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 const notifEnabled = ref(typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted');
 const notifBusy = ref(false);
@@ -57,10 +58,7 @@ async function activateNavbarNotif() {
             return;
         }
 
-        showBrowserNotification(
-            'Notifikasi GALAKSI Aktif',
-            'Anda akan langsung mendapat kabar & bunyi alarm saat pesanan atau tiket diperbarui.',
-        );
+        showBrowserNotification('Notifikasi GALAKSI Aktif', 'Anda akan langsung mendapat kabar & bunyi alarm saat pesanan atau tiket diperbarui.');
 
         pushNotifToast(
             'success',
@@ -72,7 +70,6 @@ async function activateNavbarNotif() {
         notifBusy.value = false;
     }
 }
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 const page = usePage<{
     flash?: { success?: string | null; error?: string | null };
@@ -188,11 +185,9 @@ const activePath = computed(() => {
     return normalizePath(page.url || '/');
 });
 
-const isLoginPage = computed(() =>
-    activePath.value === '/masuk' ||
-    activePath.value === '/login' ||
-    activePath.value === '/parent/login' ||
-    activePath.value === '/buyer/login',
+const isLoginPage = computed(
+    () =>
+        activePath.value === '/masuk' || activePath.value === '/login' || activePath.value === '/parent/login' || activePath.value === '/buyer/login',
 );
 
 const authSession = computed(() => {
@@ -203,7 +198,7 @@ const authSession = computed(() => {
             buyer?: { id: number; name: string; phone: string; portal_token: string } | null;
         };
     };
-    const staffUser = props.auth?.user as ({ id: number; name: string; email?: string; role?: string; role_label?: string } | null);
+    const staffUser = props.auth?.user as { id: number; name: string; email?: string; role?: string; role_label?: string } | null;
     const parentFamily = props.auth?.parentFamily ?? null;
     const buyer = props.auth?.buyer ?? null;
 
@@ -298,9 +293,6 @@ const eventMeta = computed(() => {
 });
 
 const homeHref = computed(() => (authSession.value.loggedIn ? authSession.value.portalHref : '/'));
-const isAtPortal = computed(
-    () => authSession.value.loggedIn && activePath.value === normalizePath(authSession.value.portalHref),
-);
 
 const navItems = computed(() => [
     { label: 'Home', href: homeHref.value },
@@ -343,9 +335,7 @@ const routeVariant = computed<'home' | 'eticket' | 'bazar' | 'infobooth' | 'lipu
 <template>
     <div class="relative min-h-screen w-full overflow-x-clip bg-white text-[#14201E] selection:bg-[#007B69]/15 selection:text-[#005E50]">
         <!-- Continuous Soft Atmospheric Top Glow -->
-        <div
-            class="pointer-events-none absolute inset-x-0 top-0 h-[680px] bg-gradient-to-b from-[#EAF5F2] via-[#FBF7EE]/85 to-white"
-        />
+        <div class="pointer-events-none absolute inset-x-0 top-0 h-[680px] bg-gradient-to-b from-[#EAF5F2] via-[#FBF7EE]/85 to-white" />
         <div
             class="pointer-events-none absolute -top-24 left-1/4 h-[360px] w-[500px] rounded-full bg-[radial-gradient(closest-side,rgba(212,160,36,0.15),transparent_75%)]"
         />
@@ -365,7 +355,7 @@ const routeVariant = computed<'home' | 'eticket' | 'bazar' | 'infobooth' | 'lipu
                     <img src="/images/logo-galaksi.png" alt="Logo GALAKSI" class="h-9 w-9 shrink-0 object-contain sm:h-10 sm:w-10" />
                     <div class="min-w-0">
                         <div class="truncate text-base font-extrabold tracking-tight text-[#005E50] sm:text-lg">{{ eventMeta.name }}</div>
-                        <div class="hidden text-[10px] font-bold tracking-[0.14em] text-[#9A701B] uppercase sm:block">
+                        <div class="hidden text-[10px] font-bold uppercase tracking-[0.14em] text-[#9A701B] sm:block">
                             {{ eventMeta.organizerName }}
                         </div>
                     </div>
@@ -395,7 +385,7 @@ const routeVariant = computed<'home' | 'eticket' | 'bazar' | 'infobooth' | 'lipu
                         target="_blank"
                         rel="noopener noreferrer"
                         title="Buka lokasi di Google Maps"
-                        class="inline-flex max-w-[145px] items-center gap-1.5 rounded-full bg-white/75 px-3 py-1.5 text-[11px] font-bold text-[#243532] shadow-2xs backdrop-blur-sm transition hover:bg-white hover:text-[#007B69] sm:max-w-none sm:px-3.5"
+                        class="shadow-2xs inline-flex max-w-[145px] items-center gap-1.5 rounded-full bg-white/75 px-3 py-1.5 text-[11px] font-bold text-[#243532] backdrop-blur-sm transition hover:bg-white hover:text-[#007B69] sm:max-w-none sm:px-3.5"
                     >
                         <MapPin class="h-3.5 w-3.5 shrink-0 text-[#007B69]" />
                         <span class="truncate">{{ eventMeta.venueName }}</span>
@@ -406,7 +396,7 @@ const routeVariant = computed<'home' | 'eticket' | 'bazar' | 'infobooth' | 'lipu
                         :disabled="notifBusy"
                         @click="activateNavbarNotif"
                         :title="notifEnabled ? 'Klik untuk uji notifikasi & alarm suara' : 'Aktifkan notifikasi pesanan & tiket'"
-                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold shadow-2xs backdrop-blur-sm transition active:scale-95 disabled:opacity-70 sm:px-3.5"
+                        class="shadow-2xs inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold backdrop-blur-sm transition active:scale-95 disabled:opacity-70 sm:px-3.5"
                         :class="
                             notifEnabled
                                 ? 'bg-[#E6F4F0] text-[#006153] ring-1 ring-[#007B69]/25 hover:bg-[#D7EFE8]'
@@ -423,7 +413,7 @@ const routeVariant = computed<'home' | 'eticket' | 'bazar' | 'infobooth' | 'lipu
                         <button
                             type="button"
                             @click.stop="showAccountMenu = !showAccountMenu"
-                            class="inline-flex max-w-[190px] cursor-pointer items-center gap-1.5 rounded-full bg-[#064E3B] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#053D2F]"
+                            class="shadow-xs inline-flex max-w-[190px] cursor-pointer items-center gap-1.5 rounded-full bg-[#064E3B] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#053D2F]"
                         >
                             <UserRound class="h-3.5 w-3.5 shrink-0 text-[#F2C24E]" />
                             <span class="truncate">{{ authSession.name }}</span>
@@ -464,7 +454,7 @@ const routeVariant = computed<'home' | 'eticket' | 'bazar' | 'infobooth' | 'lipu
                         v-else-if="isLoginPage"
                         href="/register"
                         prefetch
-                        class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#007B69] px-5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#006153]"
+                        class="shadow-xs inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#007B69] px-5 py-1.5 text-xs font-bold text-white transition hover:bg-[#006153]"
                     >
                         <span>Register</span>
                     </Link>
@@ -474,7 +464,7 @@ const routeVariant = computed<'home' | 'eticket' | 'bazar' | 'infobooth' | 'lipu
                         v-else
                         href="/masuk"
                         prefetch
-                        class="inline-flex shrink-0 rounded-full bg-[#007B69] px-5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#006153]"
+                        class="shadow-xs inline-flex shrink-0 rounded-full bg-[#007B69] px-5 py-1.5 text-xs font-bold text-white transition hover:bg-[#006153]"
                     >
                         Login
                     </Link>
@@ -508,7 +498,6 @@ const routeVariant = computed<'home' | 'eticket' | 'bazar' | 'infobooth' | 'lipu
 
         <!-- Content Area Only: Shows Tailored Skeleton During Navigation -->
         <div class="relative z-10 min-h-[calc(100vh-140px)] w-full">
-
             <main
                 v-if="isNavigating"
                 aria-busy="true"

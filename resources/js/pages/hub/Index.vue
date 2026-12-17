@@ -131,7 +131,7 @@ function submitHandover() {
     <AppLayout :breadcrumbs="[{ title: 'Portal Hub Bazar', href: '/hub' }]">
         <div class="w-full space-y-5 p-4 sm:p-6">
             <!-- Header Card -->
-            <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 shadow-xs">
+            <div class="shadow-xs flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4">
                 <div class="flex items-center gap-3">
                     <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600">
                         <MapPin class="h-5 w-5" />
@@ -148,7 +148,9 @@ function submitHandover() {
                     <span
                         :class="[
                             'inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-[11px] font-bold',
-                            wsStatus === 'connected' ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700' : 'border-border bg-muted text-muted-foreground',
+                            wsStatus === 'connected'
+                                ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700'
+                                : 'border-border bg-muted text-muted-foreground',
                         ]"
                     >
                         <span :class="['h-2 w-2 rounded-full', wsStatus === 'connected' ? 'bg-emerald-500' : 'bg-amber-400']" />
@@ -168,17 +170,17 @@ function submitHandover() {
 
             <!-- KPI Strip -->
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div class="rounded-2xl border bg-card p-4 shadow-xs">
+                <div class="shadow-xs rounded-2xl border bg-card p-4">
                     <div class="text-[11px] font-semibold text-muted-foreground">Siap Diambil Pembeli di Hub</div>
-                    <div class="mt-1 text-2xl font-black text-emerald-600 tabular-nums">{{ readyForPickup.length }}</div>
+                    <div class="mt-1 text-2xl font-black tabular-nums text-emerald-600">{{ readyForPickup.length }}</div>
                 </div>
-                <div class="rounded-2xl border bg-card p-4 shadow-xs">
+                <div class="shadow-xs rounded-2xl border bg-card p-4">
                     <div class="text-[11px] font-semibold text-muted-foreground">Sedang Diantar Runner ke Hub</div>
-                    <div class="mt-1 text-2xl font-black text-amber-600 tabular-nums">{{ incomingFromRunners.length }}</div>
+                    <div class="mt-1 text-2xl font-black tabular-nums text-amber-600">{{ incomingFromRunners.length }}</div>
                 </div>
-                <div class="rounded-2xl border bg-card p-4 shadow-xs">
+                <div class="shadow-xs rounded-2xl border bg-card p-4">
                     <div class="text-[11px] font-semibold text-muted-foreground">Selesai Diserahkan Hari Ini</div>
-                    <div class="mt-1 text-2xl font-black text-foreground tabular-nums">{{ completedOrders.length }}</div>
+                    <div class="mt-1 text-2xl font-black tabular-nums text-foreground">{{ completedOrders.length }}</div>
                 </div>
             </div>
 
@@ -190,29 +192,33 @@ function submitHandover() {
                         @click="activeTab = 'ready'"
                         :class="[
                             'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold transition',
-                            activeTab === 'ready' ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground',
+                            activeTab === 'ready' ? 'shadow-xs bg-background text-foreground' : 'text-muted-foreground',
                         ]"
                     >
                         <span>Siap Serah Terima</span>
-                        <span v-if="readyForPickup.length > 0" class="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] text-white">{{ readyForPickup.length }}</span>
+                        <span v-if="readyForPickup.length > 0" class="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] text-white">{{
+                            readyForPickup.length
+                        }}</span>
                     </button>
                     <button
                         type="button"
                         @click="activeTab = 'incoming'"
                         :class="[
                             'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold transition',
-                            activeTab === 'incoming' ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground',
+                            activeTab === 'incoming' ? 'shadow-xs bg-background text-foreground' : 'text-muted-foreground',
                         ]"
                     >
                         <span>OTW dari Tenant</span>
-                        <span v-if="incomingFromRunners.length > 0" class="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] text-slate-950">{{ incomingFromRunners.length }}</span>
+                        <span v-if="incomingFromRunners.length > 0" class="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] text-slate-950">{{
+                            incomingFromRunners.length
+                        }}</span>
                     </button>
                     <button
                         type="button"
                         @click="activeTab = 'completed'"
                         :class="[
                             'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold transition',
-                            activeTab === 'completed' ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground',
+                            activeTab === 'completed' ? 'shadow-xs bg-background text-foreground' : 'text-muted-foreground',
                         ]"
                     >
                         <span>Riwayat Selesai</span>
@@ -235,7 +241,7 @@ function submitHandover() {
                 <div v-if="filteredReady.length === 0" class="rounded-2xl border border-dashed p-10 text-center text-xs text-muted-foreground">
                     Belum ada pesanan yang menunggu diambil di meja Hub saat ini.
                 </div>
-                <div v-for="o in filteredReady" :key="o.id" class="rounded-2xl border-2 border-emerald-500/40 bg-card p-5 shadow-xs">
+                <div v-for="o in filteredReady" :key="o.id" class="shadow-xs rounded-2xl border-2 border-emerald-500/40 bg-card p-5">
                     <div class="flex flex-wrap items-start justify-between gap-3 border-b pb-3">
                         <div>
                             <div class="flex items-center gap-2">
@@ -246,7 +252,11 @@ function submitHandover() {
                             </div>
                             <div class="mt-1 flex flex-wrap items-center gap-3 text-xs font-bold">
                                 <span>Pemesan: {{ o.buyer_name }}</span>
-                                <a v-if="o.buyer_phone" :href="`tel:${o.buyer_phone}`" class="inline-flex items-center gap-1 text-primary hover:underline">
+                                <a
+                                    v-if="o.buyer_phone"
+                                    :href="`tel:${o.buyer_phone}`"
+                                    class="inline-flex items-center gap-1 text-primary hover:underline"
+                                >
                                     <Phone class="h-3 w-3" /> {{ o.buyer_phone }}
                                 </a>
                             </div>
@@ -265,9 +275,7 @@ function submitHandover() {
                     </div>
 
                     <div class="my-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <div class="font-bold">
-                            Item: {{ o.items.map((i) => `${i.qty}x ${i.name}`).join(', ') }}
-                        </div>
+                        <div class="font-bold">Item: {{ o.items.map((i) => `${i.qty}x ${i.name}`).join(', ') }}</div>
                         <div class="text-[11px] text-muted-foreground">
                             Runner: <strong>{{ o.runner_name || '-' }}</strong>
                             <span v-if="o.auto_complete_at"> • Auto-selesai {{ o.auto_complete_at }}</span>
@@ -277,7 +285,7 @@ function submitHandover() {
                     <button
                         type="button"
                         @click="openHandoverModal(o)"
-                        class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-xs font-black text-white shadow-xs transition hover:bg-emerald-500 sm:text-sm"
+                        class="shadow-xs flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-xs font-black text-white transition hover:bg-emerald-500 sm:text-sm"
                     >
                         <CheckCircle2 class="h-4 w-4" />
                         <span>Verifikasi PIN &amp; Serahkan ke Pembeli</span>
@@ -290,7 +298,11 @@ function submitHandover() {
                 <div v-if="filteredIncoming.length === 0" class="rounded-2xl border border-dashed p-10 text-center text-xs text-muted-foreground">
                     Tidak ada pesanan dalam perjalanan dari tenant ke Hub saat ini.
                 </div>
-                <div v-for="o in filteredIncoming" :key="o.id" class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 text-xs shadow-xs">
+                <div
+                    v-for="o in filteredIncoming"
+                    :key="o.id"
+                    class="shadow-xs flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 text-xs"
+                >
                     <div class="space-y-1">
                         <div class="flex items-center gap-2">
                             <span class="font-mono font-black text-primary">{{ o.order_number }}</span>
@@ -300,8 +312,12 @@ function submitHandover() {
                         <div class="font-semibold">{{ o.items.map((i) => `${i.qty}x ${i.name}`).join(', ') }}</div>
                         <div class="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                             <span class="inline-flex items-center gap-1"><Store class="h-3 w-3" /> {{ o.tenant_name }} ({{ o.booth_number }})</span>
-                            <span>• Pembeli: <strong>{{ o.buyer_name }}</strong></span>
-                            <span v-if="o.runner_name" class="inline-flex items-center gap-1 text-emerald-700"><Truck class="h-3 w-3" /> {{ o.runner_name }}</span>
+                            <span
+                                >• Pembeli: <strong>{{ o.buyer_name }}</strong></span
+                            >
+                            <span v-if="o.runner_name" class="inline-flex items-center gap-1 text-emerald-700"
+                                ><Truck class="h-3 w-3" /> {{ o.runner_name }}</span
+                            >
                         </div>
                     </div>
                     <div class="inline-flex items-center gap-1 rounded-xl bg-muted px-3 py-1.5 text-[11px] font-bold text-muted-foreground">
@@ -315,7 +331,11 @@ function submitHandover() {
                 <div v-if="filteredCompleted.length === 0" class="rounded-2xl border border-dashed p-10 text-center text-xs text-muted-foreground">
                     Belum ada riwayat serah terima pesanan di Hub.
                 </div>
-                <div v-for="o in filteredCompleted" :key="o.id" class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 text-xs">
+                <div
+                    v-for="o in filteredCompleted"
+                    :key="o.id"
+                    class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 text-xs"
+                >
                     <div>
                         <div class="font-mono font-black">{{ o.order_number }} · {{ o.buyer_name }}</div>
                         <div class="text-muted-foreground">
@@ -330,7 +350,11 @@ function submitHandover() {
         </div>
 
         <!-- PIN Handover Verification Modal -->
-        <div v-if="handoverTarget" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs" @click.self="handoverTarget = null">
+        <div
+            v-if="handoverTarget"
+            class="backdrop-blur-xs fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+            @click.self="handoverTarget = null"
+        >
             <div class="w-full max-w-sm rounded-2xl border bg-card p-5 shadow-xl">
                 <div class="flex items-center justify-between">
                     <div>

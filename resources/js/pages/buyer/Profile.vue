@@ -48,10 +48,7 @@ function submitPassword() {
 
     <main class="relative z-10 mx-auto w-full max-w-[1520px] px-4 pb-28 pt-6 sm:px-8 sm:pt-8 lg:px-14 lg:pb-16">
         <div class="mx-auto max-w-3xl">
-            <Link
-                :href="portalHref"
-                class="inline-flex items-center gap-1.5 text-xs font-bold text-[#007B69] transition hover:underline"
-            >
+            <Link :href="portalHref" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#007B69] transition hover:underline">
                 <ArrowLeft class="h-3.5 w-3.5" />
                 <span>Kembali ke Home Portal</span>
             </Link>
@@ -60,9 +57,7 @@ function submitPassword() {
                 <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">
                     {{ roleLabel }}
                 </span>
-                <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl">
-                    Profil &amp; Pengaturan Akun
-                </h1>
+                <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl">Profil &amp; Pengaturan Akun</h1>
                 <p class="mt-1 text-xs text-[#546460] sm:text-sm">
                     Perbarui nama pemegang e-Ticket, nomor WhatsApp untuk notifikasi pesanan, serta kata sandi akun Anda.
                 </p>
@@ -127,7 +122,7 @@ function submitPassword() {
                         <button
                             type="submit"
                             :disabled="profileForm.processing"
-                            class="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#007B69] px-6 py-2.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#006153] disabled:opacity-50"
+                            class="shadow-xs inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#007B69] px-6 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#006153] disabled:opacity-50"
                         >
                             <LoaderCircle v-if="profileForm.processing" class="h-3.5 w-3.5 animate-spin" />
                             <Save v-else class="h-3.5 w-3.5" />
@@ -195,14 +190,12 @@ function submitPassword() {
                     </div>
 
                     <div class="mt-6 flex items-center justify-between gap-3">
-                        <span v-if="passwordForm.recentlySuccessful" class="text-xs font-bold text-[#007B69]">
-                            Kata sandi berhasil diperbarui.
-                        </span>
+                        <span v-if="passwordForm.recentlySuccessful" class="text-xs font-bold text-[#007B69]"> Kata sandi berhasil diperbarui. </span>
                         <span v-else />
                         <button
                             type="submit"
                             :disabled="passwordForm.processing"
-                            class="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#064E3B] px-6 py-2.5 text-xs font-extrabold text-[#F2C24E] shadow-xs transition hover:brightness-110 disabled:opacity-50"
+                            class="shadow-xs inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#064E3B] px-6 py-2.5 text-xs font-extrabold text-[#F2C24E] transition hover:brightness-110 disabled:opacity-50"
                         >
                             <LoaderCircle v-if="passwordForm.processing" class="h-3.5 w-3.5 animate-spin" />
                             <span>{{ passwordForm.processing ? 'Memperbarui...' : 'Perbarui Kata Sandi' }}</span>

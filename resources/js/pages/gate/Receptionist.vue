@@ -351,7 +351,7 @@ function actionLabel(action: string): string {
     <AppLayout :breadcrumbs="[{ title: 'Meja Resepsionis / Gate', href: '/gate' }]">
         <div class="w-full space-y-5 p-4 sm:p-6">
             <!-- Header Bar -->
-            <div class="flex flex-col justify-between gap-4 rounded-2xl border bg-card p-5 shadow-2xs sm:flex-row sm:items-center">
+            <div class="shadow-2xs flex flex-col justify-between gap-4 rounded-2xl border bg-card p-5 sm:flex-row sm:items-center">
                 <div>
                     <div class="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#B57710]">
                         Portal Resepsionis &amp; Gate · {{ event.name }}
@@ -378,7 +378,7 @@ function actionLabel(action: string): string {
                         v-if="!cameraActive"
                         type="button"
                         @click="startCamera"
-                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs transition hover:opacity-90"
+                        class="shadow-xs inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground transition hover:opacity-90"
                     >
                         <Camera class="h-3.5 w-3.5" />
                         <span>Buka Kamera QR</span>
@@ -387,7 +387,7 @@ function actionLabel(action: string): string {
                         v-else
                         type="button"
                         @click="stopCamera"
-                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-destructive px-4 py-2 text-xs font-bold text-white shadow-xs"
+                        class="shadow-xs inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-destructive px-4 py-2 text-xs font-bold text-white"
                     >
                         <CameraOff class="h-3.5 w-3.5" />
                         <span>Tutup Kamera</span>
@@ -397,7 +397,7 @@ function actionLabel(action: string): string {
 
             <!-- Attendance Counters per Tier -->
             <div class="grid grid-cols-2 gap-3.5 lg:grid-cols-5">
-                <div class="col-span-2 flex flex-col justify-between rounded-2xl border bg-card p-4 shadow-2xs lg:col-span-1">
+                <div class="shadow-2xs col-span-2 flex flex-col justify-between rounded-2xl border bg-card p-4 lg:col-span-1">
                     <div class="flex items-center justify-between">
                         <span class="text-xs font-bold text-muted-foreground">Total Kehadiran</span>
                         <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-accent text-accent-foreground">
@@ -415,7 +415,7 @@ function actionLabel(action: string): string {
                     </div>
                 </div>
 
-                <div v-for="t in tiers" :key="t.id" class="flex flex-col justify-between rounded-2xl border bg-card p-4 shadow-2xs">
+                <div v-for="t in tiers" :key="t.id" class="shadow-2xs flex flex-col justify-between rounded-2xl border bg-card p-4">
                     <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0">
                             <div class="truncate text-xs font-extrabold text-foreground">{{ t.name }}</div>
@@ -441,24 +441,30 @@ function actionLabel(action: string): string {
             </div>
 
             <!-- Mode Selector Bar -->
-            <div class="flex flex-col justify-between gap-3 rounded-2xl border bg-card p-3.5 shadow-2xs lg:flex-row lg:items-center">
+            <div class="shadow-2xs flex flex-col justify-between gap-3 rounded-2xl border bg-card p-3.5 lg:flex-row lg:items-center">
                 <div class="inline-flex flex-wrap gap-1 rounded-xl bg-muted/80 p-1">
                     <button
                         type="button"
-                        @click="deskMode = 'main_desk'; gateLabel = 'Meja Resepsionis Utama'"
+                        @click="
+                            deskMode = 'main_desk';
+                            gateLabel = 'Meja Resepsionis Utama';
+                        "
                         :class="[
                             'cursor-pointer rounded-lg px-3.5 py-2 text-xs font-bold transition',
-                            deskMode === 'main_desk' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
+                            deskMode === 'main_desk' ? 'shadow-xs bg-card text-foreground' : 'text-muted-foreground hover:text-foreground',
                         ]"
                     >
                         Meja Resepsionis Utama (Check-in &amp; Tukar Gelang)
                     </button>
                     <button
                         type="button"
-                        @click="deskMode = 'zone_usher'; gateLabel = 'Pintu Zona VIP'"
+                        @click="
+                            deskMode = 'zone_usher';
+                            gateLabel = 'Pintu Zona VIP';
+                        "
                         :class="[
                             'cursor-pointer rounded-lg px-3.5 py-2 text-xs font-bold transition',
-                            deskMode === 'zone_usher' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground',
+                            deskMode === 'zone_usher' ? 'shadow-xs bg-card text-foreground' : 'text-muted-foreground hover:text-foreground',
                         ]"
                     >
                         Usher Pintu Zona (VIP / VVIP)
@@ -491,7 +497,7 @@ function actionLabel(action: string): string {
             <!-- Main Split Workspace -->
             <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
                 <!-- Left: Scanner, Manual Search & Ready Queue -->
-                <div class="space-y-4 rounded-2xl border bg-card p-5 shadow-2xs lg:col-span-5">
+                <div class="shadow-2xs space-y-4 rounded-2xl border bg-card p-5 lg:col-span-5">
                     <div class="flex items-center justify-between border-b pb-3">
                         <div class="flex items-center gap-2">
                             <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-accent text-accent-foreground">
@@ -525,7 +531,10 @@ function actionLabel(action: string): string {
                             <button
                                 v-if="searchQuery"
                                 type="button"
-                                @click="searchQuery = ''; candidates = []"
+                                @click="
+                                    searchQuery = '';
+                                    candidates = [];
+                                "
                                 class="absolute right-2.5 top-2.5 cursor-pointer text-muted-foreground hover:text-foreground"
                             >
                                 <X class="h-4 w-4" />
@@ -553,9 +562,13 @@ function actionLabel(action: string): string {
                             >
                                 <div class="min-w-0">
                                     <div class="truncate text-xs font-bold text-foreground">{{ c.holder_name }}</div>
-                                    <div class="mt-0.5 font-mono text-[11px] text-muted-foreground">{{ c.ticket_code }} · {{ c.holder_phone || '-' }}</div>
+                                    <div class="mt-0.5 font-mono text-[11px] text-muted-foreground">
+                                        {{ c.ticket_code }} · {{ c.holder_phone || '-' }}
+                                    </div>
                                 </div>
-                                <span class="ml-2 inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[10px] font-bold text-foreground">
+                                <span
+                                    class="ml-2 inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[10px] font-bold text-foreground"
+                                >
                                     <span :class="['h-2 w-2 rounded-full', tierDotClass(c.wristband_color)]" />
                                     <span>{{ c.tier_name }}</span>
                                 </span>
@@ -572,7 +585,10 @@ function actionLabel(action: string): string {
                             <span class="text-[10px] font-semibold text-muted-foreground">Klik untuk verifikasi cepat</span>
                         </div>
 
-                        <div v-if="readyTickets.length === 0" class="rounded-xl border border-dashed bg-muted/20 px-4 py-6 text-center text-xs text-muted-foreground">
+                        <div
+                            v-if="readyTickets.length === 0"
+                            class="rounded-xl border border-dashed bg-muted/20 px-4 py-6 text-center text-xs text-muted-foreground"
+                        >
                             Semua tiket aktif sudah check-in atau belum ada tiket siap masuk.
                         </div>
 
@@ -581,7 +597,10 @@ function actionLabel(action: string): string {
                                 v-for="rt in readyTickets"
                                 :key="rt.id"
                                 type="button"
-                                @click="searchQuery = rt.ticket_code; performLookup(rt.ticket_code)"
+                                @click="
+                                    searchQuery = rt.ticket_code;
+                                    performLookup(rt.ticket_code);
+                                "
                                 :class="[
                                     'flex w-full cursor-pointer items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition',
                                     inspectedTicket?.id === rt.id
@@ -592,7 +611,10 @@ function actionLabel(action: string): string {
                                 <div class="min-w-0">
                                     <div class="flex items-center gap-2">
                                         <span class="truncate text-xs font-extrabold text-foreground">{{ rt.holder_name }}</span>
-                                        <span v-if="rt.seat_code" class="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-800">
+                                        <span
+                                            v-if="rt.seat_code"
+                                            class="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-800"
+                                        >
                                             {{ rt.seat_code }}
                                         </span>
                                     </div>
@@ -600,7 +622,9 @@ function actionLabel(action: string): string {
                                         {{ rt.ticket_code }} <span v-if="rt.holder_phone">· {{ rt.holder_phone }}</span>
                                     </div>
                                 </div>
-                                <span class="ml-2 inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[10px] font-bold text-foreground">
+                                <span
+                                    class="ml-2 inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[10px] font-bold text-foreground"
+                                >
                                     <span :class="['h-2 w-2 rounded-full', tierDotClass(rt.wristband_color)]" />
                                     <span>{{ rt.tier_name }}</span>
                                 </span>
@@ -610,7 +634,7 @@ function actionLabel(action: string): string {
                 </div>
 
                 <!-- Right: Big Verification Card -->
-                <div class="rounded-2xl border bg-card p-5 shadow-2xs lg:col-span-7">
+                <div class="shadow-2xs rounded-2xl border bg-card p-5 lg:col-span-7">
                     <div
                         v-if="actionFeedback"
                         :class="[
@@ -628,13 +652,17 @@ function actionLabel(action: string): string {
                         </button>
                     </div>
 
-                    <div v-if="!inspectedTicket" class="flex min-h-[340px] flex-col items-center justify-center rounded-2xl border border-dashed bg-muted/15 p-6 text-center">
+                    <div
+                        v-if="!inspectedTicket"
+                        class="flex min-h-[340px] flex-col items-center justify-center rounded-2xl border border-dashed bg-muted/15 p-6 text-center"
+                    >
                         <div class="flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
                             <UserCheck class="h-7 w-7" />
                         </div>
                         <div class="mt-3 text-base font-extrabold text-foreground">Siap Memverifikasi Pengunjung</div>
                         <p class="mt-1 max-w-sm text-xs leading-relaxed text-muted-foreground">
-                            Scan QR Code dari HP pengunjung menggunakan kamera, cari kode tiket di kolom kiri, atau pilih langsung dari daftar antrean.
+                            Scan QR Code dari HP pengunjung menggunakan kamera, cari kode tiket di kolom kiri, atau pilih langsung dari daftar
+                            antrean.
                         </p>
                         <div class="mt-5 grid w-full max-w-md grid-cols-3 gap-2 text-left text-[11px]">
                             <div class="rounded-xl border bg-card p-3">
@@ -654,7 +682,12 @@ function actionLabel(action: string): string {
 
                     <div v-else class="space-y-4">
                         <!-- Top Bar Header + Clear -->
-                        <div :class="['flex items-center justify-between rounded-2xl px-5 py-4 text-white shadow-xs', tierLightThemeClasses(inspectedTicket.tier.wristband_color).topBar]">
+                        <div
+                            :class="[
+                                'shadow-xs flex items-center justify-between rounded-2xl px-5 py-4 text-white',
+                                tierLightThemeClasses(inspectedTicket.tier.wristband_color).topBar,
+                            ]"
+                        >
                             <div class="flex items-center gap-3">
                                 <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-black/15">
                                     <Crown class="h-5 w-5" />
@@ -698,7 +731,10 @@ function actionLabel(action: string): string {
                                 <div class="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Nama Pemegang Tiket</div>
                                 <div class="mt-0.5 text-sm font-extrabold text-foreground">{{ inspectedTicket.holder_name }}</div>
                                 <div class="mt-0.5 text-muted-foreground">{{ inspectedTicket.holder_phone || '-' }}</div>
-                                <div v-if="inspectedTicket.buyer_name && inspectedTicket.buyer_name !== inspectedTicket.holder_name" class="mt-1 text-[11px] text-muted-foreground">
+                                <div
+                                    v-if="inspectedTicket.buyer_name && inspectedTicket.buyer_name !== inspectedTicket.holder_name"
+                                    class="mt-1 text-[11px] text-muted-foreground"
+                                >
                                     Akun Pembeli: {{ inspectedTicket.buyer_name }}
                                 </div>
                             </div>
@@ -717,12 +753,16 @@ function actionLabel(action: string): string {
                             </div>
                         </div>
 
-                        <div v-if="inspectedTicket.unfulfilled_upgrade" class="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950">
+                        <div
+                            v-if="inspectedTicket.unfulfilled_upgrade"
+                            class="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950"
+                        >
                             <div class="font-extrabold">
                                 Riwayat Upgrade Belum Tukar Gelang ({{ inspectedTicket.unfulfilled_upgrade.upgrade_number }})
                             </div>
                             <div class="mt-0.5">
-                                {{ inspectedTicket.unfulfilled_upgrade.from_tier }} → {{ inspectedTicket.unfulfilled_upgrade.to_tier }} (Lunas jam {{ inspectedTicket.unfulfilled_upgrade.paid_at }})
+                                {{ inspectedTicket.unfulfilled_upgrade.from_tier }} → {{ inspectedTicket.unfulfilled_upgrade.to_tier }} (Lunas jam
+                                {{ inspectedTicket.unfulfilled_upgrade.paid_at }})
                             </div>
                         </div>
 
@@ -752,7 +792,7 @@ function actionLabel(action: string): string {
             </div>
 
             <!-- Recent Scans Log -->
-            <div class="rounded-2xl border bg-card p-5 shadow-2xs">
+            <div class="shadow-2xs rounded-2xl border bg-card p-5">
                 <div class="mb-3 flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2">
                         <Clock class="h-4 w-4 text-[#B57710]" />

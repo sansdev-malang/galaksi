@@ -85,12 +85,7 @@ const key = computed(() => `${props.platform} ${props.label} ${props.url}`.toLow
     </svg>
 
     <!-- GALAKSI Official Site -->
-    <img
-        v-else-if="key.includes('galaksi')"
-        src="/images/logo-galaksi.png"
-        alt="GALAKSI"
-        :class="['object-contain', sizeClass]"
-    />
+    <img v-else-if="key.includes('galaksi')" src="/images/logo-galaksi.png" alt="GALAKSI" :class="['object-contain', sizeClass]" />
 
     <!-- SAANS Official School Site -->
     <img
@@ -101,11 +96,7 @@ const key = computed(() => `${props.platform} ${props.label} ${props.url}`.toLow
     />
 
     <!-- Website / Default -->
-    <span
-        v-else
-        :class="['inline-flex items-center justify-center rounded-full bg-[#007B69] text-white', sizeClass]"
-        aria-hidden="true"
-    >
+    <span v-else :class="['inline-flex items-center justify-center rounded-full bg-[#007B69] text-white', sizeClass]" aria-hidden="true">
         <Globe class="h-[58%] w-[58%]" />
     </span>
 </template>

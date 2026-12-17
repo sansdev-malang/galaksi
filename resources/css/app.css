@@ -38,14 +38,7 @@ html {
 }
 
 .text-galaksi-gold {
-    background-image: linear-gradient(
-        135deg,
-        #784905 0%,
-        #b57710 26%,
-        #e4b138 50%,
-        #c58716 74%,
-        #7d4e06 100%
-    );
+    background-image: linear-gradient(135deg, #784905 0%, #b57710 26%, #e4b138 50%, #c58716 74%, #7d4e06 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;

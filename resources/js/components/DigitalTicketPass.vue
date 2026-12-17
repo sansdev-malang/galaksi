@@ -80,9 +80,7 @@ const compactOpenGate = computed(() => props.openGateLabel.replace(/^Open Gate\s
                         <img src="/images/logo-galaksi.png" alt="GALAKSI" class="h-full w-full object-contain" />
                     </div>
                     <div>
-                        <div class="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#F2C24E]">
-                            e-Ticket Resmi · {{ eventName }}
-                        </div>
+                        <div class="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#F2C24E]">e-Ticket Resmi · {{ eventName }}</div>
                         <div class="mt-0.5 flex items-center gap-2 text-base font-extrabold tracking-tight sm:text-xl">
                             <Crown v-if="tierCode === 'VVIP'" class="h-4 w-4 text-[#F2C24E]" />
                             <span>{{ tierName }}</span>
@@ -93,7 +91,7 @@ const compactOpenGate = computed(() => props.openGateLabel.replace(/^Open Gate\s
                 <button
                     type="button"
                     @click="copyTicketCode"
-                    class="inline-flex cursor-pointer items-center gap-2 rounded-full bg-black/25 px-3.5 py-1.5 font-mono text-xs font-extrabold text-white ring-1 ring-white/20 backdrop-blur-xs transition hover:bg-black/35"
+                    class="backdrop-blur-xs inline-flex cursor-pointer items-center gap-2 rounded-full bg-black/25 px-3.5 py-1.5 font-mono text-xs font-extrabold text-white ring-1 ring-white/20 transition hover:bg-black/35"
                 >
                     <span>{{ copiedCode ? 'Tersalin!' : ticketCode }}</span>
                     <Copy class="h-3.5 w-3.5 opacity-85" />
@@ -132,9 +130,7 @@ const compactOpenGate = computed(() => props.openGateLabel.replace(/^Open Gate\s
                     </div>
 
                     <div class="mt-5">
-                        <div class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">
-                            Pemegang e-Ticket
-                        </div>
+                        <div class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">Pemegang e-Ticket</div>
                         <h3 class="mt-0.5 text-xl font-extrabold tracking-tight text-[#14201E] sm:text-2xl">
                             {{ holderName }}
                         </h3>
@@ -186,15 +182,19 @@ const compactOpenGate = computed(() => props.openGateLabel.replace(/^Open Gate\s
             </div>
 
             <!-- Perforated Tear Line + Right QR Stub -->
-            <div class="relative flex flex-col items-center justify-center border-t-2 border-dashed border-[#E4EAE7] bg-[#FAF9F4] px-6 py-7 text-center md:col-span-5 md:border-l-2 md:border-t-0">
+            <div
+                class="relative flex flex-col items-center justify-center border-t-2 border-dashed border-[#E4EAE7] bg-[#FAF9F4] px-6 py-7 text-center md:col-span-5 md:border-l-2 md:border-t-0"
+            >
                 <div class="absolute -left-3.5 -top-3.5 h-7 w-7 rounded-full bg-[#F7F8F5] ring-1 ring-black/[0.04] md:hidden" />
                 <div class="absolute -right-3.5 -top-3.5 h-7 w-7 rounded-full bg-[#F7F8F5] ring-1 ring-black/[0.04] md:hidden" />
-                <div class="hidden md:block md:absolute md:-left-3.5 md:-top-3.5 md:h-7 md:w-7 md:rounded-full md:bg-white md:ring-1 md:ring-black/[0.05]" />
-                <div class="hidden md:block md:absolute md:-bottom-3.5 md:-left-3.5 md:h-7 md:w-7 md:rounded-full md:bg-[#FAFBF9] md:ring-1 md:ring-black/[0.05]" />
+                <div
+                    class="hidden md:absolute md:-left-3.5 md:-top-3.5 md:block md:h-7 md:w-7 md:rounded-full md:bg-white md:ring-1 md:ring-black/[0.05]"
+                />
+                <div
+                    class="hidden md:absolute md:-bottom-3.5 md:-left-3.5 md:block md:h-7 md:w-7 md:rounded-full md:bg-[#FAFBF9] md:ring-1 md:ring-black/[0.05]"
+                />
 
-                <div class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">
-                    Digital Gate Pass
-                </div>
+                <div class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">Digital Gate Pass</div>
 
                 <div class="relative mt-3">
                     <QrCodeCanvas
