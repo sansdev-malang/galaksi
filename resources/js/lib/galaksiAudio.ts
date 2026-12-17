@@ -33,12 +33,12 @@ export async function showBrowserNotification(title: string, body: string) {
         if (reg) {
             await reg.showNotification(title, {
                 body,
-                icon: '/images/logo-galaksi.png',
-                badge: '/images/logo-galaksi.png',
+                icon: '/images/logo-galaksi-192.png',
+                badge: '/images/logo-galaksi-192.png',
             });
             return;
         }
-        new Notification(title, { body, icon: '/images/logo-galaksi.png' });
+        new Notification(title, { body, icon: '/images/logo-galaksi-192.png' });
     } catch {
         // Ignore browser notification failure
     }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import DigitalTicketPass from '@/components/DigitalTicketPass.vue';
+import PwaInstallCard from '@/components/PwaInstallCard.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { calculateQrisFee, formatPercentLabel, formatRupiah } from '@/lib/galaksiFormat';
 import { Head, Link, useForm } from '@inertiajs/vue3';
@@ -130,9 +131,50 @@ function gateLabelForTier(code: string): string {
 <template>
     <Head title="Portal Wali Murid — GALAKSI 2027" />
 
-    <main class="relative z-10 mx-auto w-full max-w-[1520px] space-y-7 px-4 pb-28 pt-6 sm:px-8 sm:pt-8 lg:px-14 lg:pb-16">
-        <!-- Editorial Hero Header (Matched to Buyer Portal & Public Pages) -->
-        <div class="flex flex-col justify-between gap-5 border-b border-[#EFECE4] pb-6 lg:flex-row lg:items-end">
+    <main class="relative z-10 mx-auto w-full max-w-xl space-y-4 px-4 pb-24 pt-4 lg:max-w-[1520px] lg:space-y-7 lg:px-14 lg:pb-16 lg:pt-8">
+        <!-- Mobile Play-Store Style Family Hero Card (< 1024px) -->
+        <section
+            class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#064E3B] via-[#006858] to-teal-700 p-5 text-white shadow-lg shadow-[#007B69]/20 lg:hidden"
+        >
+            <div class="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/10" />
+            <div class="relative">
+                <span
+                    class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#F2C24E]"
+                >
+                    KK {{ family.kk_number }} · {{ family.access_code }}
+                </span>
+                <h1 class="mt-2 truncate text-lg font-extrabold text-white">{{ family.parent_name }}</h1>
+                <div class="mt-2 flex flex-wrap gap-1.5">
+                    <span
+                        v-for="(child, idx) in family.children"
+                        :key="`mob-child-${idx}`"
+                        class="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold text-white"
+                    >
+                        <span>{{ child.name }}</span>
+                        <span class="text-[#F2C24E]">· {{ child.unit }}</span>
+                    </span>
+                </div>
+
+                <div class="mt-4 grid grid-cols-2 gap-2 border-t border-white/15 pt-3 text-center">
+                    <div class="rounded-2xl bg-white/10 py-2">
+                        <div class="text-[10px] font-semibold text-emerald-100/85">Kuota Gratis Tersisa</div>
+                        <div class="mt-0.5 text-lg font-extrabold tabular-nums text-white">
+                            {{ family.remaining_quota }}<span class="text-xs font-semibold text-emerald-100/80">/{{ family.max_free_tickets }}</span>
+                        </div>
+                    </div>
+                    <div class="rounded-2xl bg-white/10 py-2">
+                        <div class="text-[10px] font-semibold text-emerald-100/85">Kursi VVIP Tersedia</div>
+                        <div class="mt-0.5 text-lg font-extrabold tabular-nums text-[#F2C24E]">{{ vvipSummary.available_seats }}</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Compact PWA Install Prompt (Auto-hides if already installed) -->
+        <PwaInstallCard app-name="GALAKSI 2027" compact />
+
+        <!-- Desktop Editorial Hero Header (>= 1024px) -->
+        <div class="hidden flex-row items-end justify-between gap-5 border-b border-[#EFECE4] pb-6 lg:flex">
             <div>
                 <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">
                     Portal Wali Murid SAANS · KK {{ family.kk_number }} · {{ family.access_code }}
@@ -153,7 +195,7 @@ function gateLabelForTier(code: string): string {
                 </div>
             </div>
 
-            <div class="flex shrink-0 flex-wrap items-center gap-3">
+            <div class="grid w-full grid-cols-2 gap-3 lg:flex lg:w-auto lg:shrink-0 lg:items-center">
                 <div class="shadow-2xs rounded-2xl bg-white px-4 py-2.5 text-center ring-1 ring-black/[0.06]">
                     <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#9A6E14]">Kuota Tiket Gratis</div>
                     <div class="mt-0.5 text-xl font-extrabold tabular-nums text-[#005E50]">
@@ -196,7 +238,7 @@ function gateLabelForTier(code: string): string {
         <!-- 2 Main Actions: Klaim Hak Keluarga & War Ticket VVIP -->
         <div class="grid items-start gap-6 lg:grid-cols-12">
             <!-- 1. Klaim 2 Tiket Festival / Pilih VIP -->
-            <div class="rounded-3xl bg-white p-6 shadow-[0_14px_40px_rgba(16,42,35,0.05)] ring-1 ring-black/[0.06] sm:p-7 lg:col-span-7">
+            <div class="rounded-3xl bg-white p-5 shadow-[0_14px_40px_rgba(16,42,35,0.05)] ring-1 ring-black/[0.06] sm:p-7 lg:col-span-7">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <span class="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#007B69]">Hak Wali Murid SAANS</span>
@@ -314,7 +356,7 @@ function gateLabelForTier(code: string): string {
                         <span class="text-xs font-extrabold tabular-nums text-[#005E50]"> Tersisa {{ vvipSummary.available_seats }} kursi </span>
                     </div>
 
-                    <h2 class="mt-3 text-lg font-extrabold text-[#14201E] sm:text-xl">Jalur Suporter VVIP Auditorium</h2>
+                    <h2 class="mt-3 text-lg font-extrabold text-[#14201E] sm:text-xl">Jalur Suporter VVIP</h2>
                     <p class="mt-1.5 text-xs leading-relaxed text-[#546460]">
                         Pilih langsung <strong>2 kursi VVIP</strong> tepat di baris terdepan panggung lewat Cinema Seat Map mulai
                         <strong class="text-[#9A6E14]">{{ formatRupiah(vvipSummary.min_price) }}</strong
@@ -324,7 +366,7 @@ function gateLabelForTier(code: string): string {
                     <div class="mt-4 space-y-2 rounded-2xl bg-[#FDF9EE] p-4 text-xs ring-1 ring-[#EFE2BD]">
                         <div class="flex items-center gap-2 font-bold text-[#14201E]">
                             <CheckCircle2 class="h-4 w-4 shrink-0 text-[#007B69]" />
-                            <span>Bebas pilih nomor kursi Baris A / B di peta auditorium</span>
+                            <span>Bebas pilih nomor kursi Baris A / B di peta kursi</span>
                         </div>
                         <div class="flex items-center gap-2 font-bold text-[#14201E]">
                             <CheckCircle2 class="h-4 w-4 shrink-0 text-[#007B69]" />
@@ -419,7 +461,7 @@ function gateLabelForTier(code: string): string {
                     :tier-code="t.current_tier.code"
                     :tier-name="t.current_tier.name"
                     :wristband-color="t.current_tier.wristband_color"
-                    :seat-label="t.seat_code ? `Kursi Auditorium ${t.seat_code}` : t.current_tier.name"
+                    :seat-label="t.seat_code ? `Kursi ${t.seat_code}` : t.current_tier.name"
                     :gate-label="gateLabelForTier(t.current_tier.code)"
                     :status="t.status"
                     :checked-in-at="t.checked_in_at"

@@ -314,8 +314,8 @@ function menuPhoto(name: string, tenantName: string): string {
                         </span>
                     </div>
 
-                    <div class="divide-y divide-[#F2F4F3] pl-12 sm:pl-16">
-                        <div v-for="m in t.menu_items" :key="m.id" class="flex items-center justify-between gap-3.5 py-3.5">
+                    <div class="divide-y divide-[#F2F4F3] pl-0 sm:pl-16">
+                        <div v-for="m in t.menu_items" :key="m.id" class="flex items-center justify-between gap-3 py-3.5 sm:gap-3.5">
                             <div class="flex min-w-0 items-center gap-3.5">
                                 <div class="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#F5F4F0] ring-1 ring-black/[0.05] sm:h-16 sm:w-16">
                                     <img :src="menuPhoto(m.name, t.name)" :alt="m.name" class="h-full w-full object-cover" />
@@ -541,14 +541,14 @@ function menuPhoto(name: string, tenantName: string): string {
         </div>
 
         <!-- Mobile & Tablet Floating Cart Bar -->
-        <div v-if="cartCount > 0" class="fixed inset-x-0 bottom-16 z-40 px-4 lg:hidden">
+        <div v-if="cartCount > 0" class="fixed inset-x-0 bottom-[calc(4.4rem+env(safe-area-inset-bottom))] z-30 px-4 lg:hidden">
             <button
                 type="button"
                 @click="showMobileCheckout = true"
-                class="mx-auto flex w-full max-w-xl cursor-pointer items-center justify-between rounded-full bg-[#007B69] px-5 py-3 text-white shadow-[0_14px_34px_rgba(0,94,80,0.28)]"
+                class="mx-auto flex w-full max-w-xl cursor-pointer items-center justify-between rounded-2xl bg-[#007B69] px-4 py-2.5 text-white shadow-[0_12px_30px_rgba(0,94,80,0.32)] ring-1 ring-white/15 transition active:scale-[0.98]"
             >
                 <div class="flex items-center gap-2.5">
-                    <span class="flex h-8 w-8 items-center justify-center rounded-full bg-white/15">
+                    <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-white/15">
                         <ShoppingBag class="h-4 w-4 text-[#F2C24E]" />
                     </span>
                     <div class="text-left">
@@ -556,17 +556,22 @@ function menuPhoto(name: string, tenantName: string): string {
                         <div v-if="activeHub" class="text-[10px] text-white/80">Kirim ke {{ activeHub.name }}</div>
                     </div>
                 </div>
-                <div class="text-xs font-extrabold tabular-nums text-[#F2C24E]">{{ formatRupiah(cartTotal) }} →</div>
+                <div class="rounded-xl bg-[#F2C24E] px-3 py-1 text-xs font-extrabold tabular-nums text-[#052920]">
+                    {{ formatRupiah(cartTotal) }} →
+                </div>
             </button>
         </div>
 
         <!-- Mobile Checkout Sheet Modal -->
         <div
             v-if="showMobileCheckout"
-            class="backdrop-blur-xs fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 lg:hidden"
+            class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4 lg:hidden"
             @click.self="showMobileCheckout = false"
         >
-            <div class="w-full max-w-md rounded-3xl bg-white p-6 text-[#14201E] shadow-2xl">
+            <div
+                class="galaksi-sheet-enter max-h-[88dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#14201E] shadow-2xl sm:max-w-md sm:rounded-3xl sm:p-6"
+            >
+                <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-[#DCE3E0] sm:hidden" />
                 <div class="flex items-start justify-between">
                     <div>
                         <div class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">Ringkasan Pesanan</div>

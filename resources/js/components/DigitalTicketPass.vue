@@ -77,7 +77,14 @@ const compactOpenGate = computed(() => props.openGateLabel.replace(/^Open Gate\s
             <div class="relative flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-3.5">
                     <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/95 p-1.5 shadow-sm">
-                        <img src="/images/logo-galaksi.png" alt="GALAKSI" class="h-full w-full object-contain" />
+                        <img
+                            src="/images/logo-galaksi.webp"
+                            alt="GALAKSI"
+                            width="36"
+                            height="36"
+                            decoding="async"
+                            class="h-full w-full object-contain"
+                        />
                     </div>
                     <div>
                         <div class="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#F2C24E]">e-Ticket Resmi · {{ eventName }}</div>
@@ -102,7 +109,7 @@ const compactOpenGate = computed(() => props.openGateLabel.replace(/^Open Gate\s
         <!-- Two-Zone Pass Body: Details (Left) + Detachable QR Stub (Right) -->
         <div class="grid grid-cols-1 md:grid-cols-12">
             <!-- Left Zone: Holder & Event Details -->
-            <div class="flex flex-col justify-between p-6 sm:p-7 md:col-span-7">
+            <div class="flex flex-col justify-between p-4 sm:p-7 md:col-span-7">
                 <div>
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <span
@@ -212,7 +219,7 @@ const compactOpenGate = computed(() => props.openGateLabel.replace(/^Open Gate\s
         </div>
 
         <!-- Bottom Utility Strip -->
-        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[#EFECE4] bg-[#F5F7F5] px-6 py-3.5 text-xs sm:px-7">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[#EFECE4] bg-[#F5F7F5] px-4 py-3.5 text-xs sm:px-7">
             <span class="font-medium text-[#546460]">{{ gateLabel }}</span>
             <div class="flex flex-wrap items-center gap-4">
                 <slot name="footer-links" />

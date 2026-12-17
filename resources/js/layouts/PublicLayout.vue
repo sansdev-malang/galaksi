@@ -1,25 +1,40 @@
 <script setup lang="ts">
+import PwaInstallManager from '@/components/PwaInstallManager.vue';
 import SocialBrandIcon from '@/components/SocialBrandIcon.vue';
 import { playAlertChime, showBrowserNotification, subscribeToWebPush } from '@/lib/galaksiAudio';
+import { openPwaInstallSheet, usePwaInstallState } from '@/lib/galaksiPwa';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import {
+    ArrowLeft,
+    Award,
     Bell,
     BellRing,
     Camera,
     CheckCircle2,
     ChevronDown,
+    ChevronRight,
+    Download,
+    ExternalLink,
     Home,
+    KeyRound,
+    LayoutDashboard,
     LayoutGrid,
     LogOut,
     MapPin,
+    Menu,
     ReceiptText,
     Settings,
+    Smartphone,
+    Store,
     TriangleAlert,
     UserPlus,
     UserRound,
     UtensilsCrossed,
+    X,
 } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+
+const { shouldShowPwaTriggers } = usePwaInstallState();
 
 const notifEnabled = ref(typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted');
 const notifBusy = ref(false);
@@ -162,6 +177,7 @@ onMounted(() => {
     cleanups.push(
         router.on('navigate', () => {
             showAccountMenu.value = false;
+            showMobileSheet.value = false;
             stopNavigating();
         }),
     );
@@ -178,6 +194,7 @@ onBeforeUnmount(() => {
 });
 
 const showAccountMenu = ref(false);
+const showMobileSheet = ref(false);
 const accountMenuRef = ref<HTMLElement | null>(null);
 
 const activePath = computed(() => {
@@ -311,6 +328,18 @@ function isNavActive(href: string): boolean {
     return activePath.value === href;
 }
 
+const isMoreSheetActive = computed(
+    () =>
+        activePath.value === '/liputan' ||
+        activePath.value === '/sponsor' ||
+        activePath.value === '/masuk' ||
+        activePath.value === '/login' ||
+        activePath.value === '/register' ||
+        activePath.value === '/parent/login' ||
+        activePath.value === '/buyer/login' ||
+        activePath.value === '/profil',
+);
+
 const routeVariant = computed<'home' | 'eticket' | 'bazar' | 'infobooth' | 'liputan' | 'sponsor' | 'form'>(() => {
     switch (targetPath.value) {
         case '/':
@@ -330,38 +359,269 @@ const routeVariant = computed<'home' | 'eticket' | 'bazar' | 'infobooth' | 'lipu
             return 'form';
     }
 });
+
+const mobileHeaderMeta = computed<{ showBack: boolean; title: string; subtitle: string }>(() => {
+    const p = activePath.value;
+    if (p === '/') {
+        return {
+            showBack: false,
+            title: eventMeta.value.name,
+            subtitle: eventMeta.value.organizerName,
+        };
+    }
+    if (p.startsWith('/my/')) {
+        return {
+            showBack: false,
+            title: 'Portal Pengunjung',
+            subtitle: authSession.value.name || 'e-Ticket & Pesanan',
+        };
+    }
+    if (p === '/parent/dashboard') {
+        return {
+            showBack: false,
+            title: 'Portal Wali Murid',
+            subtitle: authSession.value.name || 'Keluarga SAANS',
+        };
+    }
+    if (p === '/e-ticket' || p === '/tickets/public') {
+        return {
+            showBack: false,
+            title: 'e-Ticket',
+            subtitle: 'Pesan & Cek Gate Pass QR',
+        };
+    }
+    if (p === '/bazar') {
+        return {
+            showBack: false,
+            title: 'Bazar Kuliner',
+            subtitle: 'Pesan Antar via Hub Utama',
+        };
+    }
+    if (p === '/info-booth' || p === '/daftar-tenant') {
+        return {
+            showBack: p === '/daftar-tenant',
+            title: p === '/daftar-tenant' ? 'Daftar Tenant' : 'Info Booth',
+            subtitle: 'Denah & Kemitraan Bazar',
+        };
+    }
+    if (p === '/liputan') {
+        return {
+            showBack: false,
+            title: 'Liputan & Live',
+            subtitle: 'Galeri & Siaran Langsung',
+        };
+    }
+    if (p === '/sponsor') {
+        return {
+            showBack: false,
+            title: 'Sponsor & Mitra',
+            subtitle: 'Dukungan & Kolaborasi',
+        };
+    }
+    if (p === '/parent/vvip') {
+        return {
+            showBack: true,
+            title: 'Denah Kursi VVIP',
+            subtitle: 'Pilih 2 Kursi Baris Depan',
+        };
+    }
+    if (p === '/profil') {
+        return {
+            showBack: true,
+            title: 'Profil Akun',
+            subtitle: authSession.value.roleLabel || 'Pengaturan Akun',
+        };
+    }
+    if (p === '/masuk' || p === '/login') {
+        return {
+            showBack: true,
+            title: 'Masuk Akun',
+            subtitle: 'Pilih Peran Pengguna',
+        };
+    }
+    if (p === '/buyer/login') {
+        return {
+            showBack: true,
+            title: 'Login Pengunjung',
+            subtitle: 'Cek Tiket atau Akun Umum',
+        };
+    }
+    if (p === '/parent/login') {
+        return {
+            showBack: true,
+            title: 'Login Wali Murid',
+            subtitle: 'Masuk dengan Nomor KK',
+        };
+    }
+    if (p === '/register') {
+        return {
+            showBack: true,
+            title: 'Daftar Akun',
+            subtitle: 'Buat Akun Pengunjung',
+        };
+    }
+    if (p.startsWith('/payments/')) {
+        return {
+            showBack: true,
+            title: 'Pembayaran QRIS',
+            subtitle: 'Checkout Otomatis & Instan',
+        };
+    }
+
+    return {
+        showBack: true,
+        title: eventMeta.value.name,
+        subtitle: eventMeta.value.organizerName,
+    };
+});
+
+function goMobileBack() {
+    if (typeof window !== 'undefined' && window.history.length > 1) {
+        window.history.back();
+        return;
+    }
+    router.visit(homeHref.value);
+}
 </script>
 
 <template>
-    <div class="relative min-h-screen w-full overflow-x-clip bg-white text-[#14201E] selection:bg-[#007B69]/15 selection:text-[#005E50]">
-        <!-- Continuous Soft Atmospheric Top Glow -->
-        <div class="pointer-events-none absolute inset-x-0 top-0 h-[680px] bg-gradient-to-b from-[#EAF5F2] via-[#FBF7EE]/85 to-white" />
+    <PwaInstallManager :app-name="eventMeta.name" />
+    <div
+        class="relative min-h-screen w-full overflow-x-clip bg-[#f3f6f4] text-[#14201E] selection:bg-[#007B69]/15 selection:text-[#005E50] lg:bg-white"
+    >
+        <!-- Continuous Soft Atmospheric Top Glow (Desktop Editorial Canvas Only) -->
         <div
-            class="pointer-events-none absolute -top-24 left-1/4 h-[360px] w-[500px] rounded-full bg-[radial-gradient(closest-side,rgba(212,160,36,0.15),transparent_75%)]"
+            class="pointer-events-none absolute inset-x-0 top-0 hidden h-[680px] bg-gradient-to-b from-[#EAF5F2] via-[#FBF7EE]/85 to-white lg:block"
         />
         <div
-            class="pointer-events-none absolute right-[-6%] top-0 h-[400px] w-[440px] rounded-full bg-[radial-gradient(closest-side,rgba(0,123,105,0.09),transparent_75%)]"
+            class="pointer-events-none absolute -top-24 left-1/4 hidden h-[360px] w-[500px] rounded-full bg-[radial-gradient(closest-side,rgba(212,160,36,0.15),transparent_75%)] lg:block"
+        />
+        <div
+            class="pointer-events-none absolute right-[-6%] top-0 hidden h-[400px] w-[440px] rounded-full bg-[radial-gradient(closest-side,rgba(0,123,105,0.09),transparent_75%)] lg:block"
         />
 
-        <!-- Persistent Sticky Header (Selalu Tetap Utuh, Tidak Tertutup Skeleton) -->
+        <!-- NATIVE TOP APP BAR (Mobile & Tablet < 1024px) -->
+        <header
+            class="sticky top-0 z-40 flex h-14 w-full items-center justify-between gap-3 border-b border-slate-200/70 bg-white/95 px-4 backdrop-blur-md lg:hidden"
+        >
+            <div class="flex min-w-0 items-center gap-2.5">
+                <button
+                    v-if="mobileHeaderMeta.showBack"
+                    type="button"
+                    @click="goMobileBack"
+                    aria-label="Kembali"
+                    class="-ml-1 flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-700 transition-all hover:bg-slate-100 active:scale-90"
+                >
+                    <ArrowLeft class="h-5 w-5" />
+                </button>
+                <Link v-else :href="homeHref" prefetch class="flex shrink-0 items-center justify-center">
+                    <img
+                        src="/images/logo-galaksi.webp"
+                        alt="Logo GALAKSI"
+                        width="32"
+                        height="32"
+                        decoding="async"
+                        fetchpriority="high"
+                        class="h-8 w-8 shrink-0 object-contain"
+                    />
+                </Link>
+
+                <div class="min-w-0 leading-tight">
+                    <div
+                        class="truncate bg-gradient-to-r from-[#005E50] via-[#007B69] to-teal-700 bg-clip-text text-[15.5px] font-extrabold tracking-tight text-transparent"
+                    >
+                        {{ mobileHeaderMeta.title }}
+                    </div>
+                    <p class="truncate text-[11px] font-medium text-slate-500">
+                        {{ mobileHeaderMeta.subtitle }}
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex shrink-0 items-center gap-1.5">
+                <a
+                    v-if="!authSession.loggedIn"
+                    :href="eventMeta.venueMapsUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Lokasi Venue di Google Maps"
+                    aria-label="Lokasi Venue di Google Maps"
+                    class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100/90 text-[#007B69] transition-transform active:scale-90"
+                >
+                    <MapPin class="h-[18px] w-[18px]" />
+                </a>
+                <button
+                    v-else
+                    type="button"
+                    :disabled="notifBusy"
+                    @click="activateNavbarNotif"
+                    :title="notifEnabled ? 'Notifikasi Aktif' : 'Aktifkan Notifikasi'"
+                    aria-label="Notifikasi"
+                    class="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-slate-100/90 text-slate-700 transition-transform active:scale-90 disabled:opacity-60"
+                >
+                    <BellRing v-if="notifEnabled" class="h-[18px] w-[18px] text-[#007B69]" />
+                    <Bell v-else class="h-[18px] w-[18px] text-[#B7841E]" />
+                    <span v-if="!notifEnabled" class="absolute right-2 top-2 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white" />
+                </button>
+
+                <button
+                    v-if="authSession.loggedIn"
+                    type="button"
+                    @click="showMobileSheet = true"
+                    aria-label="Akun &amp; Menu"
+                    class="shadow-xs flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#064E3B] text-[#F2C24E] transition-transform active:scale-90"
+                >
+                    <UserRound class="h-[18px] w-[18px]" />
+                </button>
+                <Link
+                    v-else-if="isLoginPage"
+                    href="/register"
+                    prefetch
+                    aria-label="Daftar Akun"
+                    class="inline-flex h-9 items-center rounded-full bg-[#007B69] px-3.5 text-xs font-extrabold text-white transition-transform active:scale-95"
+                >
+                    Daftar
+                </Link>
+                <Link
+                    v-else
+                    href="/masuk"
+                    prefetch
+                    aria-label="Masuk Akun"
+                    class="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#007B69] px-3.5 text-xs font-extrabold text-white transition-transform active:scale-95"
+                >
+                    <UserRound class="h-3.5 w-3.5" />
+                    <span>Masuk</span>
+                </Link>
+            </div>
+        </header>
+
+        <!-- Persistent Desktop Header (>= 1024px) -->
         <header
             :class="[
-                'sticky top-0 z-40 w-full transition-colors duration-200',
-                isScrolled ? 'bg-white/85 shadow-[0_4px_24px_rgba(0,0,0,0.04)] backdrop-blur-xl' : 'bg-transparent',
+                'sticky top-0 z-40 hidden w-full transition-colors duration-200 lg:block',
+                isScrolled ? 'border-b border-black/[0.05] bg-white/90 shadow-[0_4px_24px_rgba(0,0,0,0.04)] backdrop-blur-xl' : 'bg-transparent',
             ]"
         >
-            <div class="mx-auto flex w-full max-w-[1520px] items-center justify-between gap-4 px-4 py-3.5 sm:px-8 lg:px-14">
+            <div class="mx-auto flex w-full max-w-[1520px] items-center justify-between gap-4 px-14 py-3.5">
                 <Link :href="homeHref" prefetch class="flex min-w-0 items-center gap-3">
-                    <img src="/images/logo-galaksi.png" alt="Logo GALAKSI" class="h-9 w-9 shrink-0 object-contain sm:h-10 sm:w-10" />
+                    <img
+                        src="/images/logo-galaksi.webp"
+                        alt="Logo GALAKSI"
+                        width="40"
+                        height="40"
+                        decoding="async"
+                        fetchpriority="high"
+                        class="h-10 w-10 shrink-0 object-contain"
+                    />
                     <div class="min-w-0">
-                        <div class="truncate text-base font-extrabold tracking-tight text-[#005E50] sm:text-lg">{{ eventMeta.name }}</div>
-                        <div class="hidden text-[10px] font-bold uppercase tracking-[0.14em] text-[#9A701B] sm:block">
+                        <div class="truncate text-lg font-extrabold tracking-tight text-[#005E50]">{{ eventMeta.name }}</div>
+                        <div class="truncate text-[10px] font-bold uppercase tracking-[0.14em] text-[#9A701B]">
                             {{ eventMeta.organizerName }}
                         </div>
                     </div>
                 </Link>
 
-                <nav class="hidden items-center gap-8 text-[13px] font-semibold text-[#3F514E] lg:flex">
+                <nav class="flex items-center gap-8 text-[13px] font-semibold text-[#3F514E]">
                     <Link
                         v-for="item in navItems"
                         :key="item.href"
@@ -378,17 +638,17 @@ const routeVariant = computed<'home' | 'eticket' | 'bazar' | 'infobooth' | 'lipu
                     </Link>
                 </nav>
 
-                <div class="flex items-center gap-2">
+                <div class="flex shrink-0 items-center gap-2">
                     <a
                         v-if="!authSession.loggedIn"
                         :href="eventMeta.venueMapsUrl"
                         target="_blank"
                         rel="noopener noreferrer"
                         title="Buka lokasi di Google Maps"
-                        class="shadow-2xs inline-flex max-w-[145px] items-center gap-1.5 rounded-full bg-white/75 px-3 py-1.5 text-[11px] font-bold text-[#243532] backdrop-blur-sm transition hover:bg-white hover:text-[#007B69] sm:max-w-none sm:px-3.5"
+                        class="shadow-2xs inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3.5 py-1.5 text-[11px] font-bold text-[#243532] ring-1 ring-black/[0.06] backdrop-blur-sm transition hover:bg-white hover:text-[#007B69]"
                     >
                         <MapPin class="h-3.5 w-3.5 shrink-0 text-[#007B69]" />
-                        <span class="truncate">{{ eventMeta.venueName }}</span>
+                        <span>{{ eventMeta.venueName }}</span>
                     </a>
                     <button
                         v-else
@@ -396,7 +656,7 @@ const routeVariant = computed<'home' | 'eticket' | 'bazar' | 'infobooth' | 'lipu
                         :disabled="notifBusy"
                         @click="activateNavbarNotif"
                         :title="notifEnabled ? 'Klik untuk uji notifikasi & alarm suara' : 'Aktifkan notifikasi pesanan & tiket'"
-                        class="shadow-2xs inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold backdrop-blur-sm transition active:scale-95 disabled:opacity-70 sm:px-3.5"
+                        class="shadow-2xs inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-bold backdrop-blur-sm transition disabled:opacity-70"
                         :class="
                             notifEnabled
                                 ? 'bg-[#E6F4F0] text-[#006153] ring-1 ring-[#007B69]/25 hover:bg-[#D7EFE8]'
@@ -429,6 +689,14 @@ const routeVariant = computed<'home' | 'eticket' | 'bazar' | 'infobooth' | 'lipu
                                 <div class="truncate text-[11px] font-semibold text-[#007B69]">{{ authSession.roleLabel }}</div>
                             </div>
                             <div class="mt-1.5 space-y-1">
+                                <Link
+                                    :href="authSession.portalHref"
+                                    @click="showAccountMenu = false"
+                                    class="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold text-[#14201E] transition hover:bg-[#EBF6F3] hover:text-[#005E50]"
+                                >
+                                    <LayoutDashboard class="h-3.5 w-3.5 text-[#007B69]" />
+                                    <span>Home Portal</span>
+                                </Link>
                                 <Link
                                     :href="authSession.profileHref"
                                     @click="showAccountMenu = false"
@@ -476,7 +744,7 @@ const routeVariant = computed<'home' | 'eticket' | 'bazar' | 'infobooth' | 'lipu
         <div
             v-if="notifToast"
             role="status"
-            class="fixed right-4 top-[72px] z-50 flex max-w-sm items-start gap-2.5 rounded-2xl px-4 py-3 text-xs font-bold shadow-lg ring-1 backdrop-blur-md transition"
+            class="fixed inset-x-4 top-[64px] z-50 flex items-start gap-2.5 rounded-2xl px-4 py-3 text-xs font-bold shadow-lg ring-1 backdrop-blur-md transition sm:inset-x-auto sm:right-4 sm:top-[72px] sm:w-full sm:max-w-sm"
             :class="
                 notifToast.tone === 'success'
                     ? 'bg-[#EBF6F3]/95 text-[#005E50] ring-[#007B69]/25'
@@ -498,11 +766,41 @@ const routeVariant = computed<'home' | 'eticket' | 'bazar' | 'infobooth' | 'lipu
 
         <!-- Content Area Only: Shows Tailored Skeleton During Navigation -->
         <div class="relative z-10 min-h-[calc(100vh-140px)] w-full">
+            <!-- Mobile Play-Store Style Skeleton (< 1024px) -->
             <main
                 v-if="isNavigating"
                 aria-busy="true"
                 aria-label="Memuat konten halaman"
-                class="mx-auto min-h-[calc(100vh-140px)] w-full max-w-[1520px] animate-pulse px-4 pb-28 pt-6 sm:px-8 sm:pt-8 lg:px-14 lg:pb-16"
+                class="galaksi-app-enter mx-auto max-w-xl space-y-4 p-4 pb-24 lg:hidden"
+            >
+                <div class="h-36 w-full animate-pulse rounded-3xl bg-[#007B69]/15" />
+                <div class="grid animate-pulse grid-cols-2 gap-3">
+                    <div class="h-24 rounded-3xl border border-slate-200/70 bg-white" />
+                    <div class="h-24 rounded-3xl border border-slate-200/70 bg-white" />
+                </div>
+                <div class="flex animate-pulse gap-2 overflow-hidden">
+                    <div class="h-8 w-20 shrink-0 rounded-full bg-white" />
+                    <div class="h-8 w-24 shrink-0 rounded-full bg-white" />
+                    <div class="h-8 w-16 shrink-0 rounded-full bg-white" />
+                    <div class="h-8 w-24 shrink-0 rounded-full bg-white" />
+                </div>
+                <div class="animate-pulse space-y-2.5">
+                    <div v-for="n in 4" :key="n" class="flex items-center gap-3.5 rounded-2xl border border-slate-200/70 bg-white p-4">
+                        <div class="h-11 w-11 shrink-0 rounded-2xl bg-[#EEF3F1]" />
+                        <div class="min-w-0 flex-1 space-y-2">
+                            <div class="h-3.5 w-3/4 rounded-full bg-[#E6ECEA]" />
+                            <div class="h-2.5 w-1/2 rounded-full bg-[#F1F4F3]" />
+                        </div>
+                    </div>
+                </div>
+            </main>
+
+            <!-- Desktop Tailored Skeleton (>= 1024px) -->
+            <main
+                v-if="isNavigating"
+                aria-busy="true"
+                aria-label="Memuat konten halaman"
+                class="mx-auto hidden min-h-[calc(100vh-140px)] w-full max-w-[1520px] animate-pulse px-14 pb-16 pt-8 lg:block"
             >
                 <!-- HOME CONTENT SKELETON -->
                 <template v-if="routeVariant === 'home'">
@@ -652,14 +950,16 @@ const routeVariant = computed<'home' | 'eticket' | 'bazar' | 'infobooth' | 'lipu
                 </template>
             </main>
 
-            <slot v-else />
+            <div v-else class="galaksi-app-enter">
+                <slot />
+            </div>
         </div>
 
-        <!-- Seamless Footer -->
-        <footer class="relative z-10 w-full border-t border-[#F0EFEA] px-4 pb-24 pt-8 text-center text-xs text-[#6E7C79] sm:px-8 lg:px-14 lg:pb-10">
+        <!-- Seamless Footer (Desktop Web Only — Mobile uses App Menu Sheet) -->
+        <footer class="relative z-10 hidden w-full border-t border-[#F0EFEA] px-14 pb-10 pt-8 text-center text-xs text-[#6E7C79] lg:block">
             <div class="mx-auto flex w-full max-w-[1520px] flex-col items-center justify-between gap-4 sm:flex-row">
                 <img src="/images/logo-saans-hijau.png" alt="SAANS — Sekolah Alam Anak Saleh" class="h-8 object-contain sm:h-9" />
-                <div v-if="eventMeta.socialLinks.length > 0" class="flex flex-wrap items-center justify-center gap-4 text-[11px] font-semibold">
+                <div v-if="eventMeta.socialLinks.length > 0" class="flex flex-wrap items-center justify-center gap-3 text-[11px] font-semibold">
                     <a
                         v-for="soc in eventMeta.socialLinks"
                         :key="soc.platform"
@@ -677,110 +977,354 @@ const routeVariant = computed<'home' | 'eticket' | 'bazar' | 'infobooth' | 'lipu
             </div>
         </footer>
 
-        <!-- Mobile & Tablet App-Style Bottom Navigation Bar -->
-        <nav class="fixed inset-x-0 bottom-0 z-40 border-t border-[#ECECEC] bg-white/95 backdrop-blur-lg lg:hidden">
-            <div class="grid grid-cols-6 py-1.5">
-                <Link
-                    :href="homeHref"
-                    prefetch
-                    :class="[
-                        'flex flex-col items-center justify-center gap-0.5 py-1 transition',
-                        isNavActive(homeHref) ? 'text-[#007B69]' : 'text-[#5E6A68] hover:text-[#007B69]',
-                    ]"
+        <!-- Mobile & Tablet Slide-Up "Menu Lainnya" Bottom Sheet -->
+        <Teleport to="body">
+            <div
+                v-if="showMobileSheet"
+                class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 lg:hidden"
+                @click.self="showMobileSheet = false"
+            >
+                <div
+                    class="galaksi-sheet-enter max-h-[86dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-3 text-[#14201E] shadow-2xl"
                 >
-                    <div :class="isNavActive(homeHref) ? 'rounded-full bg-[#E6F4F1] px-2 py-0.5' : 'px-2 py-0.5'">
-                        <Home class="h-4 w-4" />
+                    <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-[#DCE3E0]" />
+
+                    <div class="flex items-center justify-between border-b border-[#F0EFEA] pb-3.5">
+                        <div class="flex items-center gap-2.5">
+                            <img
+                                src="/images/logo-galaksi.webp"
+                                alt="GALAKSI"
+                                width="32"
+                                height="32"
+                                decoding="async"
+                                class="h-8 w-8 object-contain"
+                            />
+                            <div>
+                                <div class="text-sm font-extrabold text-[#005E50]">{{ eventMeta.name }}</div>
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-[#9A701B]">{{ eventMeta.organizerName }}</div>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            @click="showMobileSheet = false"
+                            aria-label="Tutup menu"
+                            class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#F3F5F4] text-[#4D5E5A] active:scale-95"
+                        >
+                            <X class="h-4 w-4" />
+                        </button>
                     </div>
-                    <span class="text-[10px] font-semibold">Home</span>
-                </Link>
-                <Link
-                    href="/e-ticket"
-                    prefetch
-                    :class="[
-                        'flex flex-col items-center justify-center gap-0.5 py-1 transition',
-                        isNavActive('/e-ticket') ? 'text-[#007B69]' : 'text-[#5E6A68] hover:text-[#007B69]',
-                    ]"
-                >
-                    <div :class="isNavActive('/e-ticket') ? 'rounded-full bg-[#E6F4F1] px-2 py-0.5' : 'px-2 py-0.5'">
-                        <ReceiptText class="h-4 w-4" />
+
+                    <!-- Account Status / Quick Auth Card -->
+                    <div v-if="authSession.loggedIn" class="mt-4 rounded-2xl bg-[#EBF6F3] p-4 ring-1 ring-[#007B69]/15">
+                        <div class="flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="truncate text-sm font-extrabold text-[#005E50]">{{ authSession.name }}</div>
+                                <div class="truncate text-[11px] font-semibold text-[#3F514E]">{{ authSession.roleLabel }}</div>
+                            </div>
+                            <Link
+                                :href="authSession.portalHref"
+                                @click="showMobileSheet = false"
+                                class="shrink-0 rounded-full bg-[#064E3B] px-3.5 py-1.5 text-[11px] font-extrabold text-[#F2C24E] active:scale-95"
+                            >
+                                Buka Portal
+                            </Link>
+                        </div>
+                        <div class="mt-3 grid grid-cols-3 gap-2">
+                            <Link
+                                :href="authSession.profileHref"
+                                @click="showMobileSheet = false"
+                                class="flex items-center justify-center gap-1.5 rounded-xl bg-white py-2 text-[11px] font-bold text-[#14201E] ring-1 ring-black/[0.06] active:scale-95"
+                            >
+                                <Settings class="h-3.5 w-3.5 text-[#007B69]" />
+                                <span>Profil</span>
+                            </Link>
+                            <button
+                                type="button"
+                                @click="
+                                    showMobileSheet = false;
+                                    activateNavbarNotif();
+                                "
+                                class="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-white py-2 text-[11px] font-bold text-[#14201E] ring-1 ring-black/[0.06] active:scale-95"
+                            >
+                                <BellRing v-if="notifEnabled" class="h-3.5 w-3.5 text-[#007B69]" />
+                                <Bell v-else class="h-3.5 w-3.5 text-[#B7841E]" />
+                                <span>Notif</span>
+                            </button>
+                            <button
+                                type="button"
+                                @click="handleLogout"
+                                class="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-rose-50 py-2 text-[11px] font-bold text-rose-600 ring-1 ring-rose-200/70 active:scale-95"
+                            >
+                                <LogOut class="h-3.5 w-3.5" />
+                                <span>Keluar</span>
+                            </button>
+                        </div>
                     </div>
-                    <span class="text-[10px] font-semibold">Tiket</span>
-                </Link>
-                <Link
-                    href="/bazar"
-                    prefetch
-                    :class="[
-                        'flex flex-col items-center justify-center gap-0.5 py-1 transition',
-                        isNavActive('/bazar') ? 'text-[#007B69]' : 'text-[#5E6A68] hover:text-[#007B69]',
-                    ]"
-                >
-                    <div :class="isNavActive('/bazar') ? 'rounded-full bg-[#E6F4F1] px-2 py-0.5' : 'px-2 py-0.5'">
-                        <UtensilsCrossed class="h-4 w-4" />
+
+                    <div v-else class="mt-4 rounded-2xl bg-[#FAF8F1] p-4 ring-1 ring-[#EAE3CE]">
+                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#9A6E14]">Akses Akun &amp; Wali Murid</div>
+                        <div class="mt-2.5 grid grid-cols-2 gap-2">
+                            <Link
+                                href="/masuk"
+                                @click="showMobileSheet = false"
+                                class="flex items-center justify-center gap-1.5 rounded-xl bg-[#007B69] py-2.5 text-xs font-extrabold text-white active:scale-95"
+                            >
+                                <UserRound class="h-3.5 w-3.5" />
+                                <span>Login / Pilih Peran</span>
+                            </Link>
+                            <Link
+                                href="/register"
+                                @click="showMobileSheet = false"
+                                class="flex items-center justify-center gap-1.5 rounded-xl bg-white py-2.5 text-xs font-extrabold text-[#005E50] ring-1 ring-[#007B69]/25 active:scale-95"
+                            >
+                                <UserPlus class="h-3.5 w-3.5" />
+                                <span>Daftar Umum</span>
+                            </Link>
+                        </div>
+                        <Link
+                            href="/parent/login"
+                            @click="showMobileSheet = false"
+                            class="mt-2 flex items-center justify-between rounded-xl bg-[#064E3B] px-3.5 py-2.5 text-xs font-extrabold text-[#F2C24E] active:scale-[0.99]"
+                        >
+                            <span class="inline-flex items-center gap-2">
+                                <KeyRound class="h-3.5 w-3.5" />
+                                <span>Portal Wali Murid SAANS (KK)</span>
+                            </span>
+                            <ChevronRight class="h-4 w-4" />
+                        </Link>
                     </div>
-                    <span class="text-[10px] font-semibold">Bazar</span>
-                </Link>
-                <Link
-                    href="/info-booth"
-                    prefetch
-                    :class="[
-                        'flex flex-col items-center justify-center gap-0.5 py-1 transition',
-                        isNavActive('/info-booth') ? 'text-[#007B69]' : 'text-[#5E6A68] hover:text-[#007B69]',
-                    ]"
-                >
-                    <div :class="isNavActive('/info-booth') ? 'rounded-full bg-[#E6F4F1] px-2 py-0.5' : 'px-2 py-0.5'">
-                        <LayoutGrid class="h-4 w-4" />
+
+                    <!-- Explore Menus Grid -->
+                    <div class="mt-4">
+                        <div class="mb-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#7D8A87]">Semua Menu Acara</div>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <Link
+                                href="/liputan"
+                                @click="showMobileSheet = false"
+                                :class="[
+                                    'flex items-center gap-3 rounded-2xl p-3.5 ring-1 transition active:scale-95',
+                                    isNavActive('/liputan') ? 'bg-[#EBF6F3] ring-[#007B69]/35' : 'bg-[#FAFBF9] ring-black/[0.06]',
+                                ]"
+                            >
+                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E6F4F1] text-[#007B69]">
+                                    <Camera class="h-4 w-4" />
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="truncate text-xs font-extrabold text-[#14201E]">Liputan</div>
+                                    <div class="truncate text-[10px] text-[#60706D]">Live &amp; Galeri</div>
+                                </div>
+                            </Link>
+
+                            <Link
+                                href="/sponsor"
+                                @click="showMobileSheet = false"
+                                :class="[
+                                    'flex items-center gap-3 rounded-2xl p-3.5 ring-1 transition active:scale-95',
+                                    isNavActive('/sponsor') ? 'bg-[#EBF6F3] ring-[#007B69]/35' : 'bg-[#FAFBF9] ring-black/[0.06]',
+                                ]"
+                            >
+                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FAF3DF] text-[#9A6E14]">
+                                    <Award class="h-4 w-4" />
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="truncate text-xs font-extrabold text-[#14201E]">Sponsor</div>
+                                    <div class="truncate text-[10px] text-[#60706D]">Mitra &amp; Dukungan</div>
+                                </div>
+                            </Link>
+
+                            <Link
+                                href="/info-booth#form-daftar-tenant"
+                                @click="showMobileSheet = false"
+                                class="flex items-center gap-3 rounded-2xl bg-[#FAFBF9] p-3.5 ring-1 ring-black/[0.06] transition active:scale-95"
+                            >
+                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E8F3FC] text-[#155E95]">
+                                    <Store class="h-4 w-4" />
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="truncate text-xs font-extrabold text-[#14201E]">Daftar Tenant</div>
+                                    <div class="truncate text-[10px] text-[#60706D]">Buka Booth Bazar</div>
+                                </div>
+                            </Link>
+
+                            <a
+                                :href="eventMeta.venueMapsUrl"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="flex items-center gap-3 rounded-2xl bg-[#FAFBF9] p-3.5 ring-1 ring-black/[0.06] transition active:scale-95"
+                            >
+                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FDECEC] text-[#B91C1C]">
+                                    <MapPin class="h-4 w-4" />
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="truncate text-xs font-extrabold text-[#14201E]">Peta Lokasi</div>
+                                    <div class="truncate text-[10px] text-[#60706D]">Google Maps</div>
+                                </div>
+                            </a>
+                        </div>
                     </div>
-                    <span class="text-[10px] font-semibold">Booth</span>
-                </Link>
-                <Link
-                    href="/liputan"
-                    prefetch
-                    :class="[
-                        'flex flex-col items-center justify-center gap-0.5 py-1 transition',
-                        isNavActive('/liputan') ? 'text-[#007B69]' : 'text-[#5E6A68] hover:text-[#007B69]',
-                    ]"
-                >
-                    <div :class="isNavActive('/liputan') ? 'rounded-full bg-[#E6F4F1] px-2 py-0.5' : 'px-2 py-0.5'">
-                        <Camera class="h-4 w-4" />
+
+                    <div v-if="eventMeta.socialLinks.length > 0" class="mt-4 border-t border-[#F0EFEA] pt-3">
+                        <div class="mb-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#7D8A87]">Kanal Resmi</div>
+                        <div class="flex flex-wrap gap-2">
+                            <a
+                                v-for="soc in eventMeta.socialLinks"
+                                :key="`sheet-${soc.platform}`"
+                                :href="soc.url"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="inline-flex items-center gap-1.5 rounded-full bg-[#FAFBF9] px-3 py-1.5 text-[11px] font-bold text-[#3F514E] ring-1 ring-black/[0.06] active:scale-95"
+                            >
+                                <SocialBrandIcon :platform="soc.platform" :label="soc.label" :url="soc.url" size-class="h-3.5 w-3.5 shrink-0" />
+                                <span>{{ soc.label }}</span>
+                                <ExternalLink class="h-2.5 w-2.5 opacity-60" />
+                            </a>
+                        </div>
                     </div>
-                    <span class="text-[10px] font-semibold">Liputan</span>
-                </Link>
-                <Link
-                    v-if="authSession.loggedIn"
-                    :href="authSession.portalHref"
-                    class="flex flex-col items-center justify-center gap-0.5 py-1 text-[#007B69]"
-                >
-                    <div class="rounded-full bg-[#E6F4F1] px-2 py-0.5">
-                        <LayoutDashboard class="h-4 w-4" />
+
+                    <!-- App Utilities: PWA Install & Notifications -->
+                    <div class="mt-4 divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-[#FAFBF9]">
+                        <button
+                            v-if="shouldShowPwaTriggers"
+                            type="button"
+                            @click="
+                                showMobileSheet = false;
+                                openPwaInstallSheet();
+                            "
+                            class="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-xs font-extrabold text-[#007B69] active:bg-slate-100"
+                        >
+                            <span class="flex items-center gap-2.5">
+                                <Smartphone class="h-4 w-4" />
+                                <span>Pasang Aplikasi di HP</span>
+                            </span>
+                            <span class="bg-[#007B69]/12 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold">
+                                <Download class="h-3 w-3" />
+                                <span>Install</span>
+                            </span>
+                        </button>
+                        <button
+                            type="button"
+                            @click="
+                                showMobileSheet = false;
+                                activateNavbarNotif();
+                            "
+                            class="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-xs font-bold text-slate-700 active:bg-slate-100"
+                        >
+                            <span class="flex items-center gap-2.5">
+                                <BellRing v-if="notifEnabled" class="h-4 w-4 text-[#007B69]" />
+                                <Bell v-else class="h-4 w-4 text-[#B7841E]" />
+                                <span>{{ notifEnabled ? 'Notifikasi & Alarm Aktif (Uji)' : 'Aktifkan Notifikasi & Alarm' }}</span>
+                            </span>
+                            <ChevronRight class="h-4 w-4 text-slate-400" />
+                        </button>
                     </div>
-                    <span class="max-w-[54px] truncate text-[10px] font-bold">{{ authSession.name.split(' ')[0] }}</span>
+                </div>
+            </div>
+        </Teleport>
+
+        <!-- Mobile & Tablet App-Style Material You 5-Tab Bottom Navigation Bar -->
+        <nav
+            class="safe-pb-nav fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-white/95 shadow-[0_-4px_20px_rgba(0,0,0,0.04)] backdrop-blur-lg lg:hidden"
+        >
+            <div class="mx-auto grid max-w-xl grid-cols-5 gap-1 px-2 pb-1 pt-1.5">
+                <Link :href="homeHref" prefetch class="flex flex-col items-center justify-center rounded-2xl py-1 transition-all active:scale-95">
+                    <span
+                        :class="[
+                            'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
+                            isNavActive(homeHref) ? 'bg-[#007B69]/15 text-[#007B69]' : 'text-slate-500',
+                        ]"
+                    >
+                        <Home :class="['h-[19px] w-[19px]', isNavActive(homeHref) ? 'stroke-[2.4]' : 'stroke-[1.9]']" />
+                    </span>
+                    <span
+                        :class="[
+                            'mt-0.5 text-[10px] leading-none',
+                            isNavActive(homeHref) ? 'font-extrabold text-[#007B69]' : 'font-semibold text-slate-500',
+                        ]"
+                    >
+                        Home
+                    </span>
                 </Link>
-                <Link
-                    v-else-if="isLoginPage"
-                    href="/register"
-                    prefetch
-                    :class="[
-                        'flex flex-col items-center justify-center gap-0.5 py-1 transition',
-                        isNavActive('/register') ? 'text-[#007B69]' : 'text-[#5E6A68] hover:text-[#007B69]',
-                    ]"
+
+                <Link href="/e-ticket" prefetch class="flex flex-col items-center justify-center rounded-2xl py-1 transition-all active:scale-95">
+                    <span
+                        :class="[
+                            'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
+                            isNavActive('/e-ticket') ? 'bg-[#007B69]/15 text-[#007B69]' : 'text-slate-500',
+                        ]"
+                    >
+                        <ReceiptText :class="['h-[19px] w-[19px]', isNavActive('/e-ticket') ? 'stroke-[2.4]' : 'stroke-[1.9]']" />
+                    </span>
+                    <span
+                        :class="[
+                            'mt-0.5 text-[10px] leading-none',
+                            isNavActive('/e-ticket') ? 'font-extrabold text-[#007B69]' : 'font-semibold text-slate-500',
+                        ]"
+                    >
+                        e-Ticket
+                    </span>
+                </Link>
+
+                <Link href="/bazar" prefetch class="flex flex-col items-center justify-center rounded-2xl py-1 transition-all active:scale-95">
+                    <span
+                        :class="[
+                            'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
+                            isNavActive('/bazar') ? 'bg-[#007B69]/15 text-[#007B69]' : 'text-slate-500',
+                        ]"
+                    >
+                        <UtensilsCrossed :class="['h-[19px] w-[19px]', isNavActive('/bazar') ? 'stroke-[2.4]' : 'stroke-[1.9]']" />
+                    </span>
+                    <span
+                        :class="[
+                            'mt-0.5 text-[10px] leading-none',
+                            isNavActive('/bazar') ? 'font-extrabold text-[#007B69]' : 'font-semibold text-slate-500',
+                        ]"
+                    >
+                        Bazar
+                    </span>
+                </Link>
+
+                <Link href="/info-booth" prefetch class="flex flex-col items-center justify-center rounded-2xl py-1 transition-all active:scale-95">
+                    <span
+                        :class="[
+                            'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
+                            isNavActive('/info-booth') ? 'bg-[#007B69]/15 text-[#007B69]' : 'text-slate-500',
+                        ]"
+                    >
+                        <LayoutGrid :class="['h-[19px] w-[19px]', isNavActive('/info-booth') ? 'stroke-[2.4]' : 'stroke-[1.9]']" />
+                    </span>
+                    <span
+                        :class="[
+                            'mt-0.5 text-[10px] leading-none',
+                            isNavActive('/info-booth') ? 'font-extrabold text-[#007B69]' : 'font-semibold text-slate-500',
+                        ]"
+                    >
+                        Booth
+                    </span>
+                </Link>
+
+                <button
+                    type="button"
+                    @click="showMobileSheet = true"
+                    class="flex cursor-pointer flex-col items-center justify-center rounded-2xl py-1 transition-all active:scale-95"
                 >
-                    <div class="px-2 py-0.5"><UserPlus class="h-4 w-4" /></div>
-                    <span class="text-[10px] font-semibold">Register</span>
-                </Link>
-                <Link
-                    v-else
-                    href="/masuk"
-                    prefetch
-                    :class="[
-                        'flex flex-col items-center justify-center gap-0.5 py-1 transition',
-                        isNavActive('/masuk') ? 'text-[#007B69]' : 'text-[#5E6A68] hover:text-[#007B69]',
-                    ]"
-                >
-                    <div :class="isNavActive('/masuk') ? 'rounded-full bg-[#E6F4F1] px-2 py-0.5' : 'px-2 py-0.5'">
-                        <UserRound class="h-4 w-4" />
-                    </div>
-                    <span class="text-[10px] font-semibold">Login</span>
-                </Link>
+                    <span
+                        :class="[
+                            'relative flex h-7 w-12 items-center justify-center rounded-full transition-colors',
+                            showMobileSheet || isMoreSheetActive ? 'bg-[#007B69]/15 text-[#007B69]' : 'text-slate-500',
+                        ]"
+                    >
+                        <Menu :class="['h-[19px] w-[19px]', showMobileSheet || isMoreSheetActive ? 'stroke-[2.4]' : 'stroke-[1.9]']" />
+                        <span v-if="isMoreSheetActive" class="absolute right-2.5 top-1 h-2 w-2 rounded-full bg-[#D4A024] ring-2 ring-white" />
+                    </span>
+                    <span
+                        :class="[
+                            'mt-0.5 text-[10px] leading-none',
+                            showMobileSheet || isMoreSheetActive ? 'font-extrabold text-[#007B69]' : 'font-semibold text-slate-500',
+                        ]"
+                    >
+                        Menu
+                    </span>
+                </button>
             </div>
         </nav>
     </div>

@@ -101,19 +101,19 @@ function submitHold() {
 <template>
     <Head title="Cinema Seat Map Kursi VVIP — GALAKSI 2027" />
 
-    <main class="relative z-10 mx-auto w-full max-w-[1520px] space-y-6 px-4 pb-28 pt-6 sm:px-8 sm:pt-8 lg:px-14 lg:pb-16">
-        <!-- Back & Availability Pill Bar -->
-        <div class="flex flex-wrap items-center justify-between gap-3">
+    <main class="relative z-10 mx-auto w-full max-w-xl space-y-4 px-4 pb-24 pt-4 lg:max-w-[1520px] lg:space-y-6 lg:px-14 lg:pb-16 lg:pt-8">
+        <!-- Back & Availability Pill Bar (Desktop / Quick Pill on Mobile) -->
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
             <Link
                 href="/parent/dashboard"
-                class="shadow-2xs inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#2E3C39] ring-1 ring-black/[0.06] transition hover:text-[#007B69]"
+                class="shadow-2xs hidden items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#2E3C39] ring-1 ring-black/[0.06] transition hover:text-[#007B69] lg:inline-flex"
             >
                 <ArrowLeft class="h-3.5 w-3.5" />
                 <span>Kembali ke Portal Wali Murid</span>
             </Link>
 
             <div
-                class="inline-flex items-center gap-2 rounded-full bg-[#FAF6EC] px-4 py-2 text-xs font-extrabold text-[#9A6E14] ring-1 ring-[#EAE0C8]"
+                class="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#FAF6EC] px-4 py-2 text-xs font-extrabold text-[#9A6E14] ring-1 ring-[#EAE0C8] lg:w-auto lg:rounded-full"
             >
                 <Crown class="h-3.5 w-3.5 text-[#D4A024]" />
                 <span>{{ totalSeatsCount.available }} / {{ totalSeatsCount.total }} Kursi VVIP Tersedia</span>
@@ -126,7 +126,7 @@ function submitHold() {
         >
             <div>
                 <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">
-                    Pemilihan Kursi Auditorium · Graha Cakrawala UM
+                    Pemilihan Kursi VVIP · Graha Cakrawala UM
                 </span>
                 <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl">Cinema Seat Map Kursi VVIP</h1>
                 <p class="mt-1.5 max-w-2xl text-xs leading-relaxed text-[#546460] sm:text-sm">
@@ -154,12 +154,14 @@ function submitHold() {
                     >
                 </div>
 
-                <div class="inline-flex rounded-full bg-[#F2F5F4] p-1 text-xs font-bold ring-1 ring-black/[0.04]">
+                <div
+                    class="no-scrollbar inline-flex max-w-full flex-nowrap overflow-x-auto rounded-full bg-[#F2F5F4] p-1 text-xs font-bold ring-1 ring-black/[0.04]"
+                >
                     <button
                         type="button"
                         @click="wingFilter = 'ALL'"
                         :class="[
-                            'cursor-pointer rounded-full px-3.5 py-1.5 transition',
+                            'shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 transition',
                             wingFilter === 'ALL' ? 'shadow-xs bg-white text-[#005E50]' : 'text-[#5C6B68]',
                         ]"
                     >
@@ -169,7 +171,7 @@ function submitHold() {
                         type="button"
                         @click="wingFilter = 'LEFT'"
                         :class="[
-                            'cursor-pointer rounded-full px-3.5 py-1.5 transition',
+                            'shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 transition',
                             wingFilter === 'LEFT' ? 'shadow-xs bg-white text-[#005E50]' : 'text-[#5C6B68]',
                         ]"
                     >
@@ -179,7 +181,7 @@ function submitHold() {
                         type="button"
                         @click="wingFilter = 'RIGHT'"
                         :class="[
-                            'cursor-pointer rounded-full px-3.5 py-1.5 transition',
+                            'shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 transition',
                             wingFilter === 'RIGHT' ? 'shadow-xs bg-white text-[#005E50]' : 'text-[#5C6B68]',
                         ]"
                     >
@@ -227,6 +229,10 @@ function submitHold() {
                     </div>
                 </div>
                 <span class="rounded-full bg-[#F3F5F4] px-3 py-1 text-[11px] font-bold text-[#546460]">Kode Kursi: A-L01 s/d B-L26</span>
+            </div>
+
+            <div class="mb-2 flex items-center justify-between text-[11px] font-bold text-[#007B69] lg:hidden">
+                <span>← Geser peta ke samping untuk melihat seluruh kursi (01–26) →</span>
             </div>
 
             <div class="overflow-x-auto pb-1">
@@ -278,6 +284,10 @@ function submitHold() {
                     </div>
                 </div>
                 <span class="rounded-full bg-[#F3F5F4] px-3 py-1 text-[11px] font-bold text-[#546460]">Kode Kursi: A-R01 s/d B-R26</span>
+            </div>
+
+            <div class="mb-2 flex items-center justify-between text-[11px] font-bold text-[#007B69] lg:hidden">
+                <span>← Geser peta ke samping untuk melihat seluruh kursi (01–26) →</span>
             </div>
 
             <div class="overflow-x-auto pb-1">

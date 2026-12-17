@@ -83,12 +83,12 @@ const operatorRoles = [
 <template>
     <Head title="Pilih Portal Masuk — GALAKSI 2027" />
 
-    <main class="relative z-10 mx-auto w-full max-w-[1520px] px-4 pb-28 pt-8 sm:px-8 sm:pt-12 lg:px-14 lg:pb-16">
-        <!-- Seamless Centered Header (No Box Wrapper) -->
-        <div class="mx-auto max-w-2xl text-center">
+    <main class="relative z-10 mx-auto w-full max-w-xl px-4 pb-24 pt-4 lg:max-w-[1520px] lg:px-14 lg:pb-16 lg:pt-12">
+        <!-- Seamless Centered Header (Desktop Focus; App Bar handles title on Mobile) -->
+        <div class="mx-auto hidden max-w-2xl text-center lg:block">
             <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]"> Portal Akses GALAKSI 2027 </span>
-            <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">Pilih Akun untuk Masuk</h1>
-            <p class="mt-2 text-xs leading-relaxed text-[#546460] sm:text-sm">
+            <h1 class="text-galaksi-gold mt-1 inline-block text-4xl font-extrabold tracking-tight">Pilih Akun untuk Masuk</h1>
+            <p class="mt-2 text-sm leading-relaxed text-[#546460]">
                 Pilih kategori pengguna di bawah ini agar langsung diarahkan ke halaman login dan portal masing-masing.
             </p>
         </div>
@@ -96,7 +96,7 @@ const operatorRoles = [
         <!-- Active Session Shortcut -->
         <div
             v-if="activePortal"
-            class="mx-auto mt-7 flex max-w-3xl flex-col items-center justify-between gap-3 rounded-2xl bg-[#EBF6F3] px-5 py-3.5 text-xs ring-1 ring-[#007B69]/20 sm:flex-row"
+            class="mx-auto flex max-w-3xl flex-col items-center justify-between gap-3 rounded-2xl bg-[#EBF6F3] px-5 py-3.5 text-xs ring-1 ring-[#007B69]/20 sm:flex-row lg:mt-7"
         >
             <div class="text-center sm:text-left">
                 <span class="text-[#546460]">Anda sedang masuk sebagai </span>
@@ -111,10 +111,12 @@ const operatorRoles = [
             </Link>
         </div>
 
-        <!-- Balanced 2-Column Borderless Editorial Layout (Matches Landing Page Tier Style) -->
-        <div class="mx-auto mt-10 grid max-w-5xl grid-cols-1 gap-10 lg:grid-cols-2 lg:gap-16">
+        <!-- Balanced 2-Column App Card / Borderless Editorial Layout -->
+        <div class="mx-auto mt-4 grid max-w-5xl grid-cols-1 gap-4 lg:mt-10 lg:grid-cols-2 lg:gap-16">
             <!-- Left Column: Visitors & Parents -->
-            <div>
+            <div
+                class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-4 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
+            >
                 <div class="border-b border-[#E5EAE8] pb-3">
                     <span class="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#007B69]"> Pengunjung &amp; Keluarga </span>
                     <p class="mt-0.5 text-xs text-[#6E7C79]">Untuk pembeli e-Ticket umum, peserta bazar, dan wali murid SAANS.</p>
@@ -154,7 +156,9 @@ const operatorRoles = [
             </div>
 
             <!-- Right Column: Operators, Tenants & Panitia -->
-            <div>
+            <div
+                class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-4 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
+            >
                 <div class="border-b border-[#E5EAE8] pb-3">
                     <span class="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]"> Tim Pelaksana &amp; Tenant </span>
                     <p class="mt-0.5 text-xs text-[#6E7C79]">Khusus pengelola booth bazar, kurir runner, petugas gate, dan panitia.</p>

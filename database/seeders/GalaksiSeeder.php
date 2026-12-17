@@ -109,7 +109,7 @@ class GalaksiSeeder extends Seeder
         $hubBarat = Hub::updateOrCreate(
             ['event_id' => $event->id, 'code' => 'HUB-BARAT'],
             [
-                'name' => 'Hub Tribun Barat (VIP)',
+                'name' => 'Hub Sayap Barat (VIP)',
                 'zone_note' => 'Dinonaktifkan — digabung ke 1 titik Hub Bazar Utama',
                 'sort_order' => 3,
                 'is_active' => false,
@@ -141,7 +141,7 @@ class GalaksiSeeder extends Seeder
         if ($festival) {
             $festival->update([
                 'code' => 'FESTIVAL',
-                'name' => 'Festival (Tribun)',
+                'name' => 'Festival',
                 'pricing_type' => 'fixed',
                 'price' => 50000,
                 'kk_upgrade_price' => 0,
@@ -160,7 +160,7 @@ class GalaksiSeeder extends Seeder
             $festival = TicketTier::create([
                 'event_id' => $event->id,
                 'code' => 'FESTIVAL',
-                'name' => 'Festival (Tribun)',
+                'name' => 'Festival',
                 'level' => 1,
                 'pricing_type' => 'fixed',
                 'price' => 50000,
@@ -223,7 +223,7 @@ class GalaksiSeeder extends Seeder
             'VVIP' => TicketTier::updateOrCreate(
                 ['event_id' => $event->id, 'code' => 'VVIP'],
                 [
-                    'name' => 'VVIP (Auditorium)',
+                    'name' => 'VVIP',
                     'level' => 4,
                     'pricing_type' => 'donation',
                     'price' => 0,
@@ -428,7 +428,7 @@ class GalaksiSeeder extends Seeder
                 'event_id' => $event->id,
                 'code' => 'RNR-01',
                 'phone' => '081200000021',
-                'zone_note' => 'Area Plaza & Tribun Barat',
+                'zone_note' => 'Area Plaza & Sayap Barat',
                 'availability_status' => 'online',
                 'last_seen_at' => now(),
             ]
@@ -475,12 +475,12 @@ class GalaksiSeeder extends Seeder
                 'sort_order' => 1,
             ],
             [
-                'title' => 'Suasana Auditorium & Tribun Graha Cakrawala UM',
+                'title' => 'Suasana Panggung & Zona Penonton Graha Cakrawala UM',
                 'media_type' => 'photo',
-                'category' => 'Venue & Tribun',
+                'category' => 'Venue & Panggung',
                 'media_url' => '/images/galaksi/promo-vvip.jpg',
                 'thumbnail_url' => '/images/galaksi/promo-vvip.jpg',
-                'summary' => 'Tata panggung, kursi auditorium VVIP, serta area tribun VIP 1, VIP 2, dan Festival untuk kenyamanan keluarga penonton GALAKSI 2027.',
+                'summary' => 'Tata panggung, kursi VVIP, serta zona penonton VIP 1, VIP 2, dan Festival untuk kenyamanan keluarga GALAKSI 2027.',
                 'published_label' => 'Venue Resmi',
                 'is_featured' => false,
                 'sort_order' => 2,

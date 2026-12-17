@@ -44,8 +44,12 @@ function submit() {
             </div>
             <div class="text-center">
                 <img
-                    src="/images/logo-galaksi.png"
+                    src="/images/logo-galaksi.webp"
                     alt="Logo GALAKSI"
+                    width="80"
+                    height="80"
+                    decoding="async"
+                    fetchpriority="high"
                     class="mx-auto mb-3 h-20 w-20 object-contain drop-shadow-[0_10px_20px_rgba(142,101,18,0.16)]"
                 />
                 <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]"> Portal Wali Murid SAANS </span>

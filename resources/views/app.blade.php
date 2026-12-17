@@ -2,11 +2,15 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
         <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <meta name="theme-color" content="#ffffff">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-status-bar-style" content="default">
+        <meta name="mobile-web-app-capable" content="yes">
         <link rel="manifest" href="/manifest.webmanifest">
-        <link rel="icon" type="image/png" href="/images/logo-galaksi.png">
-        <link rel="apple-touch-icon" href="/images/logo-galaksi.png">
+        <link rel="preload" as="image" href="/images/logo-galaksi.webp" type="image/webp" fetchpriority="high">
+        <link rel="icon" type="image/png" href="/images/logo-galaksi-192.png">
+        <link rel="apple-touch-icon" href="/images/logo-galaksi-192.png">
 
         <title inertia>{{ config('app.name', 'GALAKSI 2027') }}</title>
 

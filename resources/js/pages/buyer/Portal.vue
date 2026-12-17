@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { BazarVoucherOption, HubOption, TenantCatalogItem } from '@/components/BazarCatalogCart.vue';
 import DigitalTicketPass from '@/components/DigitalTicketPass.vue';
+import PwaInstallCard from '@/components/PwaInstallCard.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { playAlertChime, showBrowserNotification } from '@/lib/galaksiAudio';
 import { calculateQrisFee, formatPercentLabel, formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
@@ -400,9 +401,97 @@ function stepReached(status: string, stepIndex: number): boolean {
 <template>
     <Head :title="linkedFamily ? `Portal Wali Murid — ${buyer.name}` : `Portal Pengunjung — ${buyer.name}`" />
 
-    <main class="relative z-10 mx-auto w-full max-w-[1520px] px-4 pb-28 pt-6 sm:px-8 sm:pt-8 lg:px-14 lg:pb-16">
-        <!-- Editorial Hero Intro (Matched to Landing / Bazar / e-Ticket) -->
-        <div class="flex flex-col justify-between gap-6 border-b border-[#EFECE4] pb-6 lg:flex-row lg:items-end">
+    <main class="relative z-10 mx-auto w-full max-w-xl px-4 pb-24 pt-4 lg:max-w-[1520px] lg:px-14 lg:pb-16 lg:pt-8">
+        <!-- Mobile Compact Portal Hero Card & Segmented Tabs (< 1024px) -->
+        <div class="space-y-3.5 lg:hidden">
+            <section
+                class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#064E3B] via-[#006858] to-teal-700 p-5 text-white shadow-lg shadow-[#007B69]/20"
+            >
+                <div class="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/10" />
+                <div class="relative flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <span
+                            class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#F2C24E]"
+                        >
+                            {{ linkedFamily ? `Wali Murid · KK ${linkedFamily.kk_number}` : 'Akun Pengunjung GALAKSI' }}
+                        </span>
+                        <h1 class="mt-2 truncate text-lg font-extrabold leading-tight text-white">{{ buyer.name }}</h1>
+                        <p class="mt-0.5 truncate text-[11px] font-medium text-emerald-100/90">
+                            <template v-if="linkedFamily">
+                                Kuota gratis tersisa: {{ linkedFamily.remaining_quota }}/{{ linkedFamily.max_free_tickets }} tiket · {{ buyer.phone }}
+                            </template>
+                            <template v-else>{{ buyer.phone }}</template>
+                        </p>
+                    </div>
+                    <span
+                        class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-extrabold text-white ring-1 ring-white/15"
+                    >
+                        <span :class="['h-1.5 w-1.5 rounded-full', wsStatus === 'connected' ? 'bg-[#9FE870]' : 'bg-[#F2C24E]']" />
+                        <span>{{ wsStatus === 'connected' ? 'Live' : 'Sync' }}</span>
+                    </span>
+                </div>
+
+                <div class="relative mt-4 grid grid-cols-3 gap-2 border-t border-white/15 pt-3 text-center">
+                    <div>
+                        <span class="block text-[10px] text-emerald-100/85">e-Ticket</span>
+                        <span class="font-mono text-sm font-extrabold">{{ tickets.length }}</span>
+                    </div>
+                    <div>
+                        <span class="block text-[10px] text-emerald-100/85">Pesanan</span>
+                        <span class="font-mono text-sm font-extrabold">{{ activeOrderCount }}</span>
+                    </div>
+                    <div>
+                        <span class="block text-[10px] text-emerald-100/85">Voucher</span>
+                        <span class="font-mono text-sm font-extrabold">{{ formatRupiah(availableVoucherTotal) }}</span>
+                    </div>
+                </div>
+
+                <Link
+                    v-if="linkedFamily"
+                    :href="claimPortalHref"
+                    class="relative mt-3.5 flex h-9 w-full items-center justify-center gap-1.5 rounded-2xl bg-[#F2C24E] text-xs font-extrabold text-[#052920] active:scale-[0.98]"
+                >
+                    <KeyRound class="h-3.5 w-3.5" />
+                    <span>Klaim Tiket Wali Murid →</span>
+                </Link>
+            </section>
+
+            <!-- Compact PWA Install Prompt (Auto-hides if already installed) -->
+            <PwaInstallCard :app-name="event?.name || 'GALAKSI 2027'" compact />
+
+            <!-- Mobile Segmented Switcher -->
+            <div class="grid grid-cols-2 rounded-2xl bg-slate-200/70 p-1 text-xs font-extrabold">
+                <button
+                    type="button"
+                    @click="activeTab = 'tickets'"
+                    :class="[
+                        'h-9 cursor-pointer rounded-xl transition',
+                        activeTab === 'tickets' ? 'shadow-2xs bg-white text-[#007B69]' : 'text-slate-600',
+                    ]"
+                >
+                    e-Ticket ({{ tickets.length }})
+                </button>
+                <button
+                    type="button"
+                    @click="activeTab = 'orders'"
+                    :class="[
+                        'flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl transition',
+                        activeTab === 'orders' ? 'shadow-2xs bg-white text-[#007B69]' : 'text-slate-600',
+                    ]"
+                >
+                    <span>Pesanan F&amp;B</span>
+                    <span
+                        v-if="activeOrderCount > 0"
+                        class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#007B69] px-1 text-[10px] font-extrabold text-white"
+                    >
+                        {{ activeOrderCount }}
+                    </span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Desktop Editorial Hero Intro (>= 1024px) -->
+        <div class="hidden flex-row items-end justify-between gap-6 border-b border-[#EFECE4] pb-6 lg:flex">
             <div>
                 <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">
                     {{ linkedFamily ? `Portal Wali Murid SAANS · KK ${linkedFamily.kk_number}` : 'Portal Pembeli & Pengunjung GALAKSI' }}
@@ -572,7 +661,9 @@ function stepReached(status: string, stepIndex: number): boolean {
                         </div>
                     </div>
 
-                    <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#F4F8F6] px-4 py-3 lg:min-w-[330px]">
+                    <div
+                        class="flex w-full flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#F4F8F6] px-4 py-3 lg:w-auto lg:min-w-[330px]"
+                    >
                         <div>
                             <div class="text-[10px] font-bold uppercase tracking-wider text-[#60706D]">Total Bayar</div>
                             <div class="text-lg font-extrabold tabular-nums text-[#005E50]">{{ formatRupiah(cart.payable_amount) }}</div>
@@ -601,8 +692,8 @@ function stepReached(status: string, stepIndex: number): boolean {
             </div>
         </section>
 
-        <!-- Summary KPI Strip (4 Cards) -->
-        <section class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <!-- Summary KPI Strip (Desktop Only — Mobile uses Hero Summary Strip) -->
+        <section class="mt-6 hidden gap-4 lg:grid lg:grid-cols-4">
             <button
                 type="button"
                 @click="activeTab = 'tickets'"
@@ -789,10 +880,10 @@ function stepReached(status: string, stepIndex: number): boolean {
                     <!-- Multi-ticket switcher when buyer owns > 1 ticket (up to 5+) -->
                     <div
                         v-if="tickets.length > 1"
-                        class="shadow-2xs flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white px-4 py-3 ring-1 ring-black/[0.05]"
+                        class="shadow-2xs flex flex-col gap-2 rounded-2xl bg-white px-4 py-3 ring-1 ring-black/[0.05] sm:flex-row sm:items-center sm:justify-between"
                     >
-                        <div class="flex flex-wrap items-center gap-1.5">
-                            <span class="mr-1 text-[11px] font-bold text-[#60706D]">Tiket ({{ tickets.length }}):</span>
+                        <div class="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:pb-0">
+                            <span class="mr-1 shrink-0 text-[11px] font-bold text-[#60706D]">Tiket ({{ tickets.length }}):</span>
                             <button
                                 v-for="(t, idx) in tickets"
                                 :key="t.id"
@@ -802,7 +893,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                                     showAllTickets = false;
                                 "
                                 :class="[
-                                    'cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold transition',
+                                    'shrink-0 cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold transition active:scale-95',
                                     !showAllTickets && visibleTickets[0]?.id === t.id
                                         ? 'bg-[#064E3B] text-[#F2C24E]'
                                         : 'bg-[#F3F5F4] text-[#3F514E] hover:bg-[#E7ECEA]',
@@ -814,7 +905,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                         <button
                             type="button"
                             @click="showAllTickets = !showAllTickets"
-                            class="cursor-pointer rounded-full bg-[#EBF6F3] px-3 py-1 text-[11px] font-extrabold text-[#006153] transition hover:bg-[#D9EFE8]"
+                            class="w-fit shrink-0 cursor-pointer rounded-full bg-[#EBF6F3] px-3 py-1 text-[11px] font-extrabold text-[#006153] transition hover:bg-[#D9EFE8]"
                         >
                             {{ showAllTickets ? 'Tampilkan Satu per Satu' : `Lihat Semua (${tickets.length})` }}
                         </button>
@@ -829,7 +920,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                         :tier-code="t.current_tier.code"
                         :tier-name="t.current_tier.name"
                         :wristband-color="t.current_tier.wristband_color"
-                        :seat-label="t.seat_code ? `Kursi Auditorium ${t.seat_code}` : t.current_tier.name"
+                        :seat-label="t.seat_code ? `Kursi ${t.seat_code}` : t.current_tier.name"
                         :gate-label="gateLabelForTier(t.current_tier.code)"
                         :status="t.status"
                         :checked-in-at="t.checked_in_at"
@@ -1001,7 +1092,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                         </div>
 
                         <!-- 5-Step Progress Bar -->
-                        <div v-else class="mt-4 grid grid-cols-5 gap-1 text-center text-[10px]">
+                        <div v-else class="mt-4 grid grid-cols-5 gap-1 text-center text-[9px] sm:text-[10px]">
                             <div :class="stepReached(o.status, 1) ? 'font-bold text-[#007B69]' : 'text-[#8E9A97]'">
                                 <div
                                     :class="[
@@ -1263,10 +1354,13 @@ function stepReached(status: string, stepIndex: number): boolean {
         <!-- Light Modal: Ganti Kelas -->
         <div
             v-if="upgradingTicket"
-            class="backdrop-blur-xs fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+            class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4"
             @click.self="upgradingTicket = null"
         >
-            <div class="w-full max-w-md rounded-3xl bg-white p-6 text-[#14201E] shadow-2xl">
+            <div
+                class="galaksi-sheet-enter max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#14201E] shadow-2xl sm:max-w-md sm:rounded-3xl sm:border-t-0 sm:p-6"
+            >
+                <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-[#DCE3E0] sm:hidden" />
                 <div class="flex items-start justify-between">
                     <div>
                         <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">Pindah Kelas Tiket</span>

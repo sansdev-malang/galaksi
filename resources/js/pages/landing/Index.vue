@@ -1,8 +1,26 @@
 <script setup lang="ts">
+import PwaInstallCard from '@/components/PwaInstallCard.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { Armchair, ArrowRight, Calendar, ChevronRight, Clock, Crown, MapPin, QrCode, Search, Ticket, TriangleAlert, X } from 'lucide-vue-next';
+import {
+    Armchair,
+    ArrowRight,
+    Award,
+    Calendar,
+    Camera,
+    ChevronRight,
+    Clock,
+    Crown,
+    LayoutGrid,
+    MapPin,
+    QrCode,
+    Search,
+    Ticket,
+    TriangleAlert,
+    UtensilsCrossed,
+    X,
+} from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 defineOptions({ layout: PublicLayout });
@@ -123,7 +141,7 @@ const fallbackTiers: TierItem[] = [
     {
         id: 1,
         code: 'FESTIVAL',
-        name: 'Festival (Tribun)',
+        name: 'Festival',
         level: 1,
         pricing_type: 'fixed',
         price: 50000,
@@ -174,7 +192,7 @@ const fallbackTiers: TierItem[] = [
     {
         id: 4,
         code: 'VVIP',
-        name: 'VVIP (Auditorium)',
+        name: 'VVIP',
         level: 4,
         pricing_type: 'donation',
         price: 500000,
@@ -362,13 +380,13 @@ function tierPositionNote(code: string): string {
     if (customNote) return customNote;
     switch (code) {
         case 'FESTIVAL':
-            return 'Area Tribun · Dapat dibeli umum · Wali Murid otomatis dapat 2 tiket gratis';
+            return 'Zona Festival · Dapat dibeli umum · Wali Murid otomatis dapat 2 tiket gratis';
         case 'VIP2':
-            return 'Tribun Sayap VIP · Sudut pandang luas ke panggung utama';
+            return 'Zona VIP 2 Sayap · Sudut pandang luas ke panggung utama';
         case 'VIP1':
             return 'Barisan Depan VIP · Posisi terdekat menuju panggung utama';
         default:
-            return 'Khusus Wali Murid SAANS · Pilih 2 kursi auditorium & Voucher Bazar Rp25.000/tiket';
+            return 'Khusus Wali Murid SAANS · Pilih 2 kursi VVIP & Voucher Bazar Rp25.000/tiket';
     }
 }
 
@@ -380,7 +398,7 @@ const defaultPromoCards = [
         image: '/images/galaksi/promo-festival.jpg?v=2',
     },
     {
-        title: 'Tribun VIP & Auditorium VVIP',
+        title: 'Zona VIP & Kursi VVIP',
         subtitle: 'VIP 1 & VIP 2 untuk Umum · Kursi VVIP khusus Wali Murid SAANS',
         href: '/e-ticket',
         image: '/images/galaksi/promo-vvip.jpg?v=2',
@@ -488,8 +506,396 @@ function tenantPhoto(name: string): string {
 <template>
     <Head title="GALAKSI 2027 - SAANS" />
 
-    <!-- MAIN UNIFIED PAGE BODY -->
-    <main class="relative z-10 w-full">
+    <!-- MOBILE & TABLET PLAY-STORE STYLE APP HOME (< 1024px) -->
+    <main class="relative z-10 mx-auto w-full max-w-xl space-y-3.5 p-4 pb-24 lg:hidden">
+        <!-- HERO EVENT SUMMARY CARD -->
+        <section
+            class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#064E3B] via-[#006858] to-teal-700 p-4 text-white shadow-lg shadow-[#007B69]/20 sm:p-5"
+        >
+            <div class="pointer-events-none absolute -right-8 -top-8 h-36 w-36 rounded-full bg-white/10" />
+            <div class="pointer-events-none absolute -bottom-10 -left-8 h-28 w-28 rounded-full bg-black/15" />
+
+            <div class="relative flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <span
+                        class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#F2C24E]"
+                    >
+                        <Calendar class="h-3 w-3" />
+                        <span>{{ cms?.event_date_label || 'Sabtu, 16 Januari 2027' }}</span>
+                    </span>
+                    <h1 class="mt-2 text-[15px] font-extrabold leading-snug tracking-tight text-white">
+                        {{ staticEvent.tagline }}
+                    </h1>
+                    <p class="mt-1 flex items-center gap-1 text-[11px] font-medium text-emerald-100/90">
+                        <MapPin class="h-3 w-3 shrink-0 text-[#F2C24E]" />
+                        <span class="truncate">{{ staticEvent.venue_name }}</span>
+                    </p>
+                </div>
+                <img
+                    src="/images/logo-galaksi.webp"
+                    alt="Logo GALAKSI"
+                    width="56"
+                    height="56"
+                    decoding="async"
+                    fetchpriority="high"
+                    class="h-14 w-14 shrink-0 object-contain drop-shadow-[0_6px_16px_rgba(0,0,0,0.28)]"
+                />
+            </div>
+
+            <!-- Live Countdown Grid -->
+            <div class="relative mt-3.5 grid grid-cols-4 gap-2 text-center">
+                <div
+                    v-for="(val, label) in { Hari: countdown.days, Jam: countdown.hours, Menit: countdown.mins, Detik: countdown.secs }"
+                    :key="label"
+                    class="bg-white/12 backdrop-blur-xs rounded-2xl px-2 py-2 ring-1 ring-white/10"
+                >
+                    <div class="font-mono text-base font-extrabold tabular-nums leading-none text-white">
+                        {{ String(val).padStart(2, '0') }}
+                    </div>
+                    <div class="mt-1 text-[10px] font-semibold text-emerald-100/90">{{ label }}</div>
+                </div>
+            </div>
+
+            <!-- Primary Quick Action Buttons -->
+            <div class="relative mt-3.5 grid grid-cols-2 gap-2.5 border-t border-white/15 pt-3">
+                <Link
+                    href="/e-ticket"
+                    class="shadow-xs flex h-10 items-center justify-center gap-1.5 rounded-2xl bg-[#F2C24E] text-xs font-extrabold text-[#052920] transition-transform active:scale-95"
+                >
+                    <Ticket class="h-3.5 w-3.5" />
+                    <span>Pesan e-Ticket</span>
+                </Link>
+                <Link
+                    href="/parent/login"
+                    class="flex h-10 items-center justify-center gap-1.5 rounded-2xl bg-white/15 text-xs font-extrabold text-white ring-1 ring-white/20 transition-transform active:scale-95"
+                >
+                    <Crown class="h-3.5 w-3.5 text-[#F2C24E]" />
+                    <span>Wali Murid KK</span>
+                </Link>
+            </div>
+        </section>
+
+        <!-- INLINE INSTALL APP CARD (Automatically hides when installed) -->
+        <PwaInstallCard :app-name="staticEvent.name" />
+
+        <!-- SEARCH E-TICKET APP INPUT -->
+        <form @submit.prevent="submitLookup" class="space-y-2">
+            <div class="flex items-center gap-2">
+                <div class="relative min-w-0 flex-1">
+                    <Search class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <input
+                        v-model="lookupForm.query"
+                        type="text"
+                        @input="lookupForm.clearErrors('query')"
+                        placeholder="Cari kode GLK-... atau No. HP"
+                        class="h-11 w-full rounded-2xl border border-slate-200 bg-white pl-10 pr-3.5 text-xs font-medium text-slate-800 placeholder-slate-400 outline-none focus:border-[#007B69] focus:ring-2 focus:ring-[#007B69]/15"
+                    />
+                </div>
+                <button
+                    type="submit"
+                    :disabled="lookupForm.processing || lookupForm.query.trim().length === 0"
+                    class="h-11 shrink-0 cursor-pointer rounded-2xl bg-[#007B69] px-4 text-xs font-extrabold text-white transition active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
+                >
+                    Cari
+                </button>
+            </div>
+            <div
+                v-if="lookupForm.errors.query"
+                class="flex items-center justify-between gap-2 rounded-2xl bg-[#FFF7ED] px-3.5 py-2 text-[11px] font-semibold text-[#9A4D10] ring-1 ring-[#F4D9BA]"
+            >
+                <span class="truncate">{{ lookupForm.errors.query }}</span>
+                <button type="button" @click="lookupForm.clearErrors('query')" class="shrink-0 p-0.5 text-[#B45309]">
+                    <X class="h-3.5 w-3.5" />
+                </button>
+            </div>
+        </form>
+
+        <!-- LAYANAN CEPAT & TIKET (4x2 SQUIRCLE APP GRID) -->
+        <section class="shadow-2xs space-y-3 rounded-3xl border border-slate-200/80 bg-white p-4">
+            <div class="flex items-center justify-between">
+                <h2 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Layanan &amp; Tiket</h2>
+                <Link href="/e-ticket" class="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#007B69]">
+                    <span>Semua Tiket</span>
+                    <ChevronRight class="h-3.5 w-3.5" />
+                </Link>
+            </div>
+
+            <div class="grid grid-cols-4 gap-x-2 gap-y-4 text-center">
+                <Link href="/e-ticket?tier=FESTIVAL" class="flex flex-col items-center gap-1.5 transition-transform active:scale-95">
+                    <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#E3F4F0] text-[#007B69]">
+                        <Ticket class="h-5 w-5" />
+                    </span>
+                    <span class="text-[10px] font-bold leading-tight text-slate-700">Festival</span>
+                    <span class="-mt-1 text-[9px] font-bold text-[#007B69]">{{ festivalTier.available_quota }} sisa</span>
+                </Link>
+
+                <Link href="/e-ticket?tier=VIP2" class="flex flex-col items-center gap-1.5 transition-transform active:scale-95">
+                    <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#E8F3FC] text-[#155E95]">
+                        <Ticket class="h-5 w-5" />
+                    </span>
+                    <span class="text-[10px] font-bold leading-tight text-slate-700">VIP 2</span>
+                    <span class="-mt-1 text-[9px] font-bold text-[#155E95]">{{ vip2Tier.available_quota }} sisa</span>
+                </Link>
+
+                <Link href="/e-ticket?tier=VIP1" class="flex flex-col items-center gap-1.5 transition-transform active:scale-95">
+                    <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#FDECEC] text-[#B91C1C]">
+                        <Ticket class="h-5 w-5" />
+                    </span>
+                    <span class="text-[10px] font-bold leading-tight text-slate-700">VIP 1</span>
+                    <span class="-mt-1 text-[9px] font-bold text-[#B91C1C]">{{ vip1Tier.available_quota }} sisa</span>
+                </Link>
+
+                <Link href="/e-ticket?tier=VVIP" class="flex flex-col items-center gap-1.5 transition-transform active:scale-95">
+                    <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#FCF2DC] text-[#B87D14]">
+                        <Armchair class="h-5 w-5" />
+                    </span>
+                    <span class="text-[10px] font-bold leading-tight text-slate-700">Kursi VVIP</span>
+                    <span class="-mt-1 text-[9px] font-bold text-[#B87D14]">{{ staticVvipStats.available }} sisa</span>
+                </Link>
+
+                <Link href="/bazar" class="flex flex-col items-center gap-1.5 transition-transform active:scale-95">
+                    <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-orange-50 text-orange-600">
+                        <UtensilsCrossed class="h-5 w-5" />
+                    </span>
+                    <span class="text-[10px] font-bold leading-tight text-slate-700">Bazar F&amp;B</span>
+                </Link>
+
+                <Link href="/info-booth" class="flex flex-col items-center gap-1.5 transition-transform active:scale-95">
+                    <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+                        <LayoutGrid class="h-5 w-5" />
+                    </span>
+                    <span class="text-[10px] font-bold leading-tight text-slate-700">Info Booth</span>
+                </Link>
+
+                <Link href="/liputan" class="flex flex-col items-center gap-1.5 transition-transform active:scale-95">
+                    <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-teal-50 text-teal-600">
+                        <Camera class="h-5 w-5" />
+                    </span>
+                    <span class="text-[10px] font-bold leading-tight text-slate-700">Liputan</span>
+                </Link>
+
+                <Link href="/sponsor" class="flex flex-col items-center gap-1.5 transition-transform active:scale-95">
+                    <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
+                        <Award class="h-5 w-5" />
+                    </span>
+                    <span class="text-[10px] font-bold leading-tight text-slate-700">Sponsor</span>
+                </Link>
+            </div>
+        </section>
+
+        <!-- SOROTAN ACARA CARD (Clean App Highlight Feed) -->
+        <section class="shadow-2xs space-y-2.5 rounded-3xl border border-slate-200/80 bg-white p-4">
+            <div class="flex items-center justify-between">
+                <h2 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Sorotan Acara</h2>
+                <Link href="/liputan" class="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#007B69]">
+                    <span>Liputan</span>
+                    <ChevronRight class="h-3.5 w-3.5" />
+                </Link>
+            </div>
+            <div class="divide-y divide-slate-100">
+                <Link
+                    v-for="(card, idx) in promoCards"
+                    :key="`mob-promo-${idx}`"
+                    :href="card.href"
+                    class="flex items-center gap-3 py-2.5 transition first:pt-1 last:pb-1 active:scale-[0.99]"
+                >
+                    <div class="h-14 w-20 shrink-0 overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-200/80">
+                        <img :src="card.image" :alt="card.title" loading="lazy" class="h-full w-full object-cover object-center" />
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="truncate text-xs font-extrabold text-slate-900">{{ card.title }}</div>
+                        <p class="mt-0.5 line-clamp-2 text-[11px] leading-snug text-slate-500">{{ card.subtitle }}</p>
+                    </div>
+                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#EBF6F3] text-[#007B69]">
+                        <ChevronRight class="h-3.5 w-3.5" />
+                    </span>
+                </Link>
+            </div>
+        </section>
+
+        <!-- WALI MURID QUICK STRIP -->
+        <div v-if="showParentDialog" class="flex items-center justify-between gap-3 rounded-3xl bg-[#064E3B] p-4 text-white shadow-sm">
+            <div class="min-w-0">
+                <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#F2C24E]">
+                    {{ cms?.parent_dialog_title || 'Wali Murid SAANS?' }}
+                </div>
+                <p class="mt-0.5 line-clamp-2 text-[11px] leading-snug text-white/90">
+                    {{ cms?.parent_dialog_body || 'Otomatis dapat 2 tiket Festival gratis & akses Kursi VVIP.' }}
+                </p>
+            </div>
+            <Link
+                href="/parent/login"
+                class="shrink-0 rounded-2xl bg-[#F2C24E] px-3.5 py-2 text-[11px] font-extrabold text-[#052920] active:scale-95"
+            >
+                Klaim Sekarang
+            </Link>
+        </div>
+
+        <!-- PILIHAN KELAS KURSI CARD -->
+        <section class="shadow-2xs space-y-2.5 rounded-3xl border border-slate-200/80 bg-white p-4">
+            <div class="flex items-center justify-between">
+                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Kelas Kursi &amp; Harga</h2>
+                <Link href="/e-ticket" class="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#007B69]">
+                    <span>Pesan</span>
+                    <ChevronRight class="h-3.5 w-3.5" />
+                </Link>
+            </div>
+            <div class="divide-y divide-slate-100">
+                <Link
+                    v-for="tier in tiersList"
+                    :key="`mob-tier-${tier.id}`"
+                    :href="tierHref(tier.code)"
+                    class="flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-1 active:opacity-80"
+                >
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <span :class="['h-2.5 w-2.5 shrink-0 rounded-full', tierAccentColor(tier.wristband_color)]" />
+                            <span class="truncate text-xs font-extrabold text-slate-900">{{ tier.name }}</span>
+                            <Crown v-if="tier.pricing_type === 'donation'" class="h-3.5 w-3.5 shrink-0 text-[#D4A024]" />
+                        </div>
+                        <p class="mt-0.5 truncate pl-4 text-[11px] text-slate-500">{{ tierPositionNote(tier.code) }}</p>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-2 text-right">
+                        <div>
+                            <div class="text-xs font-extrabold tabular-nums text-[#006858]">
+                                {{
+                                    tier.pricing_type === 'donation'
+                                        ? `Min. ${formatRupiah(tier.min_price)}`
+                                        : formatRupiah(
+                                              tier.code === 'FESTIVAL' ? (tier.public_price > 0 ? tier.public_price : 50000) : tier.public_price,
+                                          )
+                                }}
+                            </div>
+                            <div class="text-[10px] text-slate-400">
+                                {{ tier.code === 'FESTIVAL' ? 'Gratis 2× KK' : tier.pricing_type === 'donation' ? 'Wali Murid' : 'Per kursi' }}
+                            </div>
+                        </div>
+                        <ChevronRight class="h-4 w-4 text-slate-400" />
+                    </div>
+                </Link>
+            </div>
+        </section>
+
+        <!-- BAZAR F&B HIGHLIGHT CARD -->
+        <section class="shadow-2xs space-y-3 rounded-3xl border border-slate-200/80 bg-white p-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Kuliner Bazar F&amp;B</h2>
+                    <p class="mt-0.5 text-[11px] font-medium text-slate-400">{{ singleHub.name }} · {{ singleHub.zone_note }}</p>
+                </div>
+                <Link href="/bazar" class="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#007B69]">
+                    <span>Lihat Semua</span>
+                    <ChevronRight class="h-3.5 w-3.5" />
+                </Link>
+            </div>
+
+            <div class="space-y-3">
+                <div
+                    v-for="tenant in tenantsList.slice(0, 3)"
+                    :key="`mob-tenant-${tenant.id}`"
+                    class="rounded-2xl bg-[#F8FAF9] p-3 ring-1 ring-slate-200/60"
+                >
+                    <div class="flex items-center justify-between gap-2 border-b border-slate-200/60 pb-2">
+                        <div class="flex min-w-0 items-center gap-2.5">
+                            <img :src="tenantPhoto(tenant.name)" :alt="tenant.name" class="h-9 w-9 shrink-0 rounded-xl object-cover" />
+                            <div class="min-w-0">
+                                <div class="truncate text-xs font-extrabold text-slate-900">{{ tenant.name }}</div>
+                                <div class="truncate text-[10px] text-slate-500">{{ tenant.booth_number }} · {{ tenant.category }}</div>
+                            </div>
+                        </div>
+                        <span
+                            :class="[
+                                'rounded-full px-2 py-0.5 text-[10px] font-bold',
+                                tenant.is_open ? 'bg-[#E6F4F1] text-[#007B69]' : 'bg-rose-50 text-rose-600',
+                            ]"
+                        >
+                            {{ tenant.is_open ? 'Buka' : 'Tutup' }}
+                        </span>
+                    </div>
+                    <div class="divide-y divide-slate-200/50">
+                        <Link
+                            v-for="menu in tenant.menu_preview.slice(0, 2)"
+                            :key="`mob-menu-${menu.id}`"
+                            href="/bazar"
+                            class="flex items-center justify-between gap-2.5 py-2 last:pb-0 active:opacity-80"
+                        >
+                            <div class="flex min-w-0 items-center gap-2.5">
+                                <img :src="menuPhoto(menu, tenant.name)" :alt="menu.name" class="h-10 w-10 shrink-0 rounded-xl object-cover" />
+                                <div class="min-w-0">
+                                    <div class="truncate text-xs font-bold text-slate-900">{{ menu.name }}</div>
+                                    <div class="text-[11px] font-extrabold tabular-nums text-[#006858]">{{ formatRupiah(menu.price) }}</div>
+                                </div>
+                            </div>
+                            <span class="rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-[#007B69] ring-1 ring-slate-200">Pesan</span>
+                        </Link>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- RANGKAIAN ACARA TIMELINE CARD -->
+        <section class="shadow-2xs space-y-3 rounded-3xl border border-slate-200/80 bg-white p-4">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Rangkaian Acara</h2>
+            <div class="relative space-y-3.5 pl-5 before:absolute before:bottom-1.5 before:left-[5px] before:top-1.5 before:w-px before:bg-slate-200">
+                <div v-for="(item, idx) in rundownItems" :key="`mob-run-${item.time}`" class="relative">
+                    <span
+                        :class="[
+                            'absolute -left-5 top-1 h-2.5 w-2.5 rounded-full ring-4 ring-white',
+                            idx === 0 ? 'bg-[#007B69]' : idx === rundownItems.length - 1 ? 'bg-[#D4A024]' : 'bg-[#8FBDB4]',
+                        ]"
+                    />
+                    <div class="text-[10px] font-extrabold tabular-nums text-[#007B69]">{{ item.time }}</div>
+                    <div class="text-xs font-extrabold text-slate-900">{{ item.title }}</div>
+                    <p class="mt-0.5 text-[11px] leading-relaxed text-slate-500">{{ item.desc }}</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- PANDUAN VENUE & SPONSOR CARD -->
+        <section class="shadow-2xs space-y-4 rounded-3xl border border-slate-200/80 bg-white p-4">
+            <div class="space-y-3">
+                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Panduan Hari-H</h2>
+                <div v-for="guide in venueGuides" :key="`mob-guide-${guide.key}`" class="flex items-start gap-3">
+                    <div :class="['flex h-9 w-9 shrink-0 items-center justify-center rounded-xl', guide.badgeClass]">
+                        <MapPin v-if="guide.key === 'lokasi'" class="h-4 w-4" />
+                        <Clock v-else-if="guide.key === 'gate'" class="h-4 w-4" />
+                        <QrCode v-else class="h-4 w-4" />
+                    </div>
+                    <div class="min-w-0">
+                        <div class="text-xs font-extrabold text-slate-900">{{ guide.title }}</div>
+                        <p class="mt-0.5 text-[11px] leading-relaxed text-slate-500">{{ guide.desc }}</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="border-t border-slate-100 pt-3 text-center">
+                <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#9A6E14]">Didukung Oleh</div>
+                <div class="mt-3 flex flex-wrap items-center justify-center gap-4">
+                    <img
+                        v-for="sponsor in mainSponsors"
+                        :key="`mob-sp-${sponsor.name}`"
+                        :src="sponsor.image_path"
+                        :alt="sponsor.name"
+                        class="h-10 w-auto max-w-[130px] object-contain"
+                    />
+                    <img
+                        v-for="partner in partnerSponsors.slice(0, 6)"
+                        :key="`mob-pt-${partner.name}`"
+                        :src="partner.image_path"
+                        :alt="partner.name"
+                        class="h-8 w-auto max-w-[90px] object-contain"
+                    />
+                </div>
+                <Link href="/sponsor" class="mt-3 inline-flex items-center gap-1 text-[11px] font-extrabold text-[#007B69]">
+                    <span>Lihat Semua Sponsor &amp; Kemitraan</span>
+                    <ChevronRight class="h-3.5 w-3.5" />
+                </Link>
+            </div>
+        </section>
+    </main>
+
+    <!-- DESKTOP EDITORIAL PAGE BODY (>= 1024px) -->
+    <main class="relative z-10 hidden w-full lg:block">
         <!-- Hero Area (Seamless Inside Top Gradient, Fills Full Screen Cleanly) -->
         <div
             class="relative mx-auto flex w-full max-w-[1520px] flex-col justify-between px-4 pb-10 pt-6 sm:px-8 sm:pt-8 lg:min-h-[calc(100vh-72px)] lg:px-14 lg:pb-12 lg:pt-10"
@@ -528,8 +934,12 @@ function tenantPhoto(name: string): string {
             <!-- Centerpiece -->
             <div class="mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center text-center">
                 <img
-                    src="/images/logo-galaksi.png"
+                    src="/images/logo-galaksi.webp"
                     alt="Emblem Resmi GALAKSI Sekolah Alam Anak Saleh"
+                    width="128"
+                    height="128"
+                    decoding="async"
+                    fetchpriority="high"
                     class="h-24 w-24 object-contain drop-shadow-[0_12px_24px_rgba(142,101,18,0.16)] sm:h-28 sm:w-28 lg:h-32 lg:w-32"
                 />
 
@@ -538,19 +948,19 @@ function tenantPhoto(name: string): string {
                 </h1>
 
                 <!-- Event Date & Sleek Frosted Countdown Capsule -->
-                <div class="mt-2.5 flex flex-col items-center gap-2 sm:flex-row sm:gap-3">
+                <div class="mt-2.5 flex w-full flex-col items-center gap-2 sm:w-auto sm:flex-row sm:gap-3">
                     <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4D5E5A] sm:text-[13px]">
                         <Calendar class="h-3.5 w-3.5 text-[#007B69]" />
                         {{ cms?.event_date_label || 'Sabtu, 16 Januari 2027' }}
                     </span>
 
                     <div
-                        class="inline-flex items-center divide-x divide-[#E8E2D4] rounded-full bg-white/80 px-1.5 py-1 shadow-[0_4px_14px_rgba(16,42,35,0.04)] ring-1 ring-black/[0.05] backdrop-blur-sm"
+                        class="inline-flex max-w-full items-center divide-x divide-[#E8E2D4] rounded-full bg-white/85 px-1 py-1 shadow-[0_4px_14px_rgba(16,42,35,0.04)] ring-1 ring-black/[0.05] backdrop-blur-sm sm:px-1.5"
                     >
                         <div
                             v-for="(val, label) in { Hari: countdown.days, Jam: countdown.hours, Menit: countdown.mins, Detik: countdown.secs }"
                             :key="label"
-                            class="flex items-baseline gap-1 px-2.5 sm:px-3"
+                            class="flex items-baseline gap-1 px-2 sm:px-3"
                         >
                             <span class="text-xs font-extrabold tabular-nums text-[#006858] sm:text-[13px]">
                                 {{ String(val).padStart(2, '0') }}
@@ -604,45 +1014,66 @@ function tenantPhoto(name: string): string {
                 </form>
 
                 <!-- Mobile & Tablet: Compact App Squircle Shortcuts (< 1024px) -->
-                <div class="mt-7 grid w-full max-w-md grid-cols-4 gap-2 sm:max-w-lg sm:gap-5 lg:hidden">
-                    <Link href="/e-ticket?tier=FESTIVAL" class="group flex flex-col items-center gap-1">
+                <div class="mt-6 grid w-full max-w-md grid-cols-4 gap-2 sm:max-w-lg sm:gap-5 lg:hidden">
+                    <Link href="/e-ticket?tier=FESTIVAL" class="group flex flex-col items-center gap-1 transition active:scale-95">
                         <div
-                            class="h-13 w-13 flex items-center justify-center rounded-2xl bg-[#E3F4F0] text-[#007B69] transition group-hover:bg-[#007B69] group-hover:text-white sm:h-14 sm:w-14"
+                            class="shadow-2xs flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E3F4F0] text-[#007B69] ring-1 ring-[#007B69]/10 transition group-hover:bg-[#007B69] group-hover:text-white sm:h-14 sm:w-14"
                         >
                             <Ticket class="h-5 w-5" />
                         </div>
-                        <span class="text-[11px] font-bold text-[#14201E]">Tiket Festival</span>
+                        <span class="text-[11px] font-bold leading-tight text-[#14201E]">Festival</span>
                         <span class="text-[10px] font-semibold text-[#007B69]">Sisa {{ festivalTier.available_quota }}</span>
                     </Link>
 
-                    <Link href="/e-ticket?tier=VIP2" class="group flex flex-col items-center gap-1">
+                    <Link href="/e-ticket?tier=VIP2" class="group flex flex-col items-center gap-1 transition active:scale-95">
                         <div
-                            class="h-13 w-13 flex items-center justify-center rounded-2xl bg-[#E8F3FC] text-[#155E95] transition group-hover:bg-[#155E95] group-hover:text-white sm:h-14 sm:w-14"
+                            class="shadow-2xs flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E8F3FC] text-[#155E95] ring-1 ring-[#155E95]/10 transition group-hover:bg-[#155E95] group-hover:text-white sm:h-14 sm:w-14"
                         >
                             <Ticket class="h-5 w-5" />
                         </div>
-                        <span class="text-[11px] font-bold text-[#14201E]">VIP 2 Umum</span>
+                        <span class="text-[11px] font-bold leading-tight text-[#14201E]">VIP 2</span>
                         <span class="text-[10px] font-semibold text-[#155E95]">Sisa {{ vip2Tier.available_quota }}</span>
                     </Link>
 
-                    <Link href="/e-ticket?tier=VIP1" class="group flex flex-col items-center gap-1">
+                    <Link href="/e-ticket?tier=VIP1" class="group flex flex-col items-center gap-1 transition active:scale-95">
                         <div
-                            class="h-13 w-13 flex items-center justify-center rounded-2xl bg-[#FDECEC] text-[#B91C1C] transition group-hover:bg-[#B91C1C] group-hover:text-white sm:h-14 sm:w-14"
+                            class="shadow-2xs flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FDECEC] text-[#B91C1C] ring-1 ring-[#B91C1C]/10 transition group-hover:bg-[#B91C1C] group-hover:text-white sm:h-14 sm:w-14"
                         >
                             <Ticket class="h-5 w-5" />
                         </div>
-                        <span class="text-[11px] font-bold text-[#14201E]">VIP 1 Umum</span>
+                        <span class="text-[11px] font-bold leading-tight text-[#14201E]">VIP 1</span>
                         <span class="text-[10px] font-semibold text-[#B91C1C]">Sisa {{ vip1Tier.available_quota }}</span>
                     </Link>
 
-                    <Link href="/e-ticket?tier=VVIP" class="group flex flex-col items-center gap-1">
+                    <Link href="/e-ticket?tier=VVIP" class="group flex flex-col items-center gap-1 transition active:scale-95">
                         <div
-                            class="h-13 w-13 flex items-center justify-center rounded-2xl bg-[#FCF2DC] text-[#B87D14] transition group-hover:bg-[#C88A1E] group-hover:text-white sm:h-14 sm:w-14"
+                            class="shadow-2xs flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FCF2DC] text-[#B87D14] ring-1 ring-[#B87D14]/15 transition group-hover:bg-[#C88A1E] group-hover:text-white sm:h-14 sm:w-14"
                         >
                             <Armchair class="h-5 w-5" />
                         </div>
-                        <span class="text-[11px] font-bold text-[#14201E]">Kursi VVIP</span>
-                        <span class="text-[10px] font-semibold text-[#B87D14]">Wali Murid · {{ staticVvipStats.available }}</span>
+                        <span class="text-[11px] font-bold leading-tight text-[#14201E]">Kursi VVIP</span>
+                        <span class="text-[10px] font-semibold text-[#B87D14]">Sisa {{ staticVvipStats.available }}</span>
+                    </Link>
+                </div>
+
+                <!-- Mobile Wali Murid Quick Action Strip (< 1024px) -->
+                <div
+                    v-if="showParentDialog"
+                    class="mt-5 flex w-full max-w-md items-center justify-between gap-3 rounded-2xl bg-[#064E3B] px-4 py-3 text-left text-white shadow-[0_12px_28px_rgba(6,78,59,0.18)] lg:hidden"
+                >
+                    <div class="min-w-0">
+                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#F2C24E]">
+                            {{ cms?.parent_dialog_title || 'Wali Murid SAANS?' }}
+                        </div>
+                        <p class="mt-0.5 line-clamp-2 text-[11px] leading-snug text-white/90">
+                            {{ cms?.parent_dialog_body || 'Otomatis dapat 2 tiket Festival gratis & akses Kursi VVIP.' }}
+                        </p>
+                    </div>
+                    <Link
+                        href="/parent/login"
+                        class="shrink-0 rounded-full bg-[#F2C24E] px-3.5 py-2 text-[11px] font-extrabold text-[#052920] active:scale-95"
+                    >
+                        Klaim Sekarang
                     </Link>
                 </div>
 
@@ -724,7 +1155,7 @@ function tenantPhoto(name: string): string {
                         :key="card.title + idx"
                         :href="card.href"
                         :class="[
-                            'group relative flex h-48 min-w-[78%] shrink-0 snap-center items-end overflow-hidden rounded-2xl text-white shadow-[0_12px_30px_rgba(16,42,35,0.10)] sm:h-52 sm:min-w-0 lg:h-56',
+                            'group relative flex h-44 min-w-[82%] shrink-0 snap-center items-end overflow-hidden rounded-2xl text-white shadow-[0_12px_30px_rgba(16,42,35,0.10)] active:scale-[0.99] sm:h-52 sm:min-w-0 lg:h-56',
                             idx === 0 ? 'bg-[#0B251F]' : idx === 1 ? 'bg-[#0D2136]' : 'bg-[#2E1B0C] sm:col-span-2 lg:col-span-1',
                         ]"
                     >

@@ -20,24 +20,24 @@ const isOnGatePage = computed(() => (page.url || '').startsWith('/gate'));
     <header
         class="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b bg-card/85 px-4 backdrop-blur-md transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12 sm:px-6"
     >
-        <div class="flex min-w-0 items-center gap-2.5">
-            <SidebarTrigger class="-ml-1 text-foreground/80 hover:text-primary" />
-            <div class="h-4 w-px bg-border" />
+        <div class="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
+            <SidebarTrigger class="-ml-1 shrink-0 text-foreground/80 hover:text-primary" />
+            <div class="h-4 w-px shrink-0 bg-border" />
             <template v-if="breadcrumbs && breadcrumbs.length > 0">
-                <Breadcrumb>
-                    <BreadcrumbList class="text-xs font-semibold">
+                <Breadcrumb class="min-w-0">
+                    <BreadcrumbList class="flex-nowrap text-xs font-semibold">
                         <template v-for="(item, index) in breadcrumbs" :key="index">
-                            <BreadcrumbItem>
+                            <BreadcrumbItem class="min-w-0">
                                 <template v-if="index === breadcrumbs.length - 1">
-                                    <BreadcrumbPage class="font-bold text-foreground">{{ item.title }}</BreadcrumbPage>
+                                    <BreadcrumbPage class="truncate font-bold text-foreground">{{ item.title }}</BreadcrumbPage>
                                 </template>
                                 <template v-else>
-                                    <BreadcrumbLink :href="item.href" class="text-muted-foreground hover:text-primary">
+                                    <BreadcrumbLink :href="item.href" class="hidden truncate text-muted-foreground hover:text-primary sm:inline">
                                         {{ item.title }}
                                     </BreadcrumbLink>
                                 </template>
                             </BreadcrumbItem>
-                            <BreadcrumbSeparator v-if="index !== breadcrumbs.length - 1" />
+                            <BreadcrumbSeparator v-if="index !== breadcrumbs.length - 1" class="hidden sm:inline-flex" />
                         </template>
                     </BreadcrumbList>
                 </Breadcrumb>

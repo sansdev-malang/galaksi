@@ -186,16 +186,16 @@ function submitHandover() {
 
             <!-- Search & Tab Bar -->
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div class="grid grid-cols-3 gap-1.5 rounded-2xl border bg-muted/40 p-1.5 sm:inline-grid">
+                <div class="grid grid-cols-3 gap-1 rounded-2xl border bg-muted/40 p-1 sm:inline-grid sm:gap-1.5 sm:p-1.5">
                     <button
                         type="button"
                         @click="activeTab = 'ready'"
                         :class="[
-                            'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold transition',
+                            'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-extrabold transition sm:flex-row sm:gap-1.5 sm:px-4 sm:text-xs',
                             activeTab === 'ready' ? 'shadow-xs bg-background text-foreground' : 'text-muted-foreground',
                         ]"
                     >
-                        <span>Siap Serah Terima</span>
+                        <span>Siap Ambil</span>
                         <span v-if="readyForPickup.length > 0" class="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] text-white">{{
                             readyForPickup.length
                         }}</span>
@@ -204,11 +204,11 @@ function submitHandover() {
                         type="button"
                         @click="activeTab = 'incoming'"
                         :class="[
-                            'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold transition',
+                            'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-extrabold transition sm:flex-row sm:gap-1.5 sm:px-4 sm:text-xs',
                             activeTab === 'incoming' ? 'shadow-xs bg-background text-foreground' : 'text-muted-foreground',
                         ]"
                     >
-                        <span>OTW dari Tenant</span>
+                        <span>Dari Tenant</span>
                         <span v-if="incomingFromRunners.length > 0" class="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] text-slate-950">{{
                             incomingFromRunners.length
                         }}</span>
@@ -217,11 +217,11 @@ function submitHandover() {
                         type="button"
                         @click="activeTab = 'completed'"
                         :class="[
-                            'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold transition',
+                            'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-extrabold transition sm:flex-row sm:gap-1.5 sm:px-4 sm:text-xs',
                             activeTab === 'completed' ? 'shadow-xs bg-background text-foreground' : 'text-muted-foreground',
                         ]"
                     >
-                        <span>Riwayat Selesai</span>
+                        <span>Selesai</span>
                     </button>
                 </div>
 

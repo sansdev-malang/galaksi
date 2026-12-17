@@ -176,17 +176,38 @@ function typeLabel(type: CoverageItem['media_type']): string {
 <template>
     <Head :title="`Liputan & Dokumentasi ${event?.name || 'GALAKSI 2027'} - SAANS`" />
 
-    <main class="relative z-10 mx-auto w-full max-w-[1520px] px-4 pb-28 pt-6 sm:px-8 sm:pt-8 lg:px-14 lg:pb-16">
-        <!-- Editorial Hero Intro + Clean One-Row Filters -->
-        <div class="flex flex-col justify-between gap-6 border-b border-[#EFECE4] pb-7 lg:flex-row lg:items-end">
+    <main class="relative z-10 mx-auto w-full max-w-xl space-y-4 px-4 pb-24 pt-4 lg:max-w-[1520px] lg:space-y-0 lg:px-14 lg:pb-16 lg:pt-8">
+        <!-- Mobile Compact Filter Tabs (< 1024px) -->
+        <div class="no-scrollbar flex flex-nowrap items-center gap-1 rounded-2xl bg-slate-200/70 p-1 lg:hidden">
+            <button
+                v-for="tab in [
+                    { key: 'all', label: 'Semua' },
+                    { key: 'photo', label: 'Foto' },
+                    { key: 'video', label: 'Video' },
+                    { key: 'article', label: 'Berita' },
+                ] as const"
+                :key="`mob-${tab.key}`"
+                type="button"
+                @click="activeType = tab.key"
+                :class="[
+                    'flex h-9 flex-1 cursor-pointer items-center justify-center rounded-xl px-2 text-xs font-extrabold transition active:scale-95',
+                    activeType === tab.key ? 'shadow-2xs bg-white text-[#007B69]' : 'text-slate-600',
+                ]"
+            >
+                {{ tab.label }}
+            </button>
+        </div>
+
+        <!-- Desktop Editorial Hero Intro + Filters (>= 1024px) -->
+        <div class="hidden flex-row items-end justify-between gap-6 border-b border-[#EFECE4] pb-7 lg:flex">
             <div>
                 <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">
                     {{ cms?.liputan_eyebrow || 'Dokumentasi & Publikasi' }}
                 </span>
-                <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">
+                <h1 class="text-galaksi-gold mt-1 inline-block text-4xl font-extrabold tracking-tight">
                     {{ cms?.liputan_headline || 'Liputan Momen & Karya GALAKSI' }}
                 </h1>
-                <p class="mt-2 max-w-2xl text-xs leading-relaxed text-[#546460] sm:text-sm">
+                <p class="mt-2 max-w-2xl text-sm leading-relaxed text-[#546460]">
                     {{
                         cms?.liputan_subheadline ||
                         'Kumpulan foto, video highlight, serta catatan publikasi perjalanan Gelaran Aktualisasi Talenta, Seni dan Prestasi Sekolah Alam Anak Saleh.'
@@ -207,7 +228,7 @@ function typeLabel(type: CoverageItem['media_type']): string {
                     type="button"
                     @click="activeType = tab.key"
                     :class="[
-                        'cursor-pointer rounded-xl px-3.5 py-2 text-xs font-bold transition',
+                        'shrink-0 cursor-pointer rounded-xl px-3.5 py-2 text-xs font-bold transition active:scale-95',
                         activeType === tab.key ? 'shadow-xs bg-white text-[#005E50]' : 'text-[#4D5E5A] hover:text-[#14201E]',
                     ]"
                 >
@@ -217,7 +238,7 @@ function typeLabel(type: CoverageItem['media_type']): string {
         </div>
 
         <!-- Live Streaming & Akun Sosial Media Resmi -->
-        <section class="mt-7 grid grid-cols-1 items-center gap-7 lg:grid-cols-12 lg:gap-10">
+        <section class="grid grid-cols-1 items-center gap-4 lg:mt-7 lg:grid-cols-12 lg:gap-10">
             <!-- Live Streaming Broadcast Stage Card -->
             <div class="group relative overflow-hidden rounded-3xl bg-[#042B22] text-white shadow-[0_20px_50px_rgba(4,40,32,0.16)] lg:col-span-7">
                 <template v-if="showInlineStream && livestream.youtubeId">
@@ -549,8 +570,14 @@ function typeLabel(type: CoverageItem['media_type']): string {
     </main>
 
     <!-- Lightbox & Reader Modal -->
-    <div v-if="modalItem" class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm" @click.self="closeModal">
-        <div class="relative w-full max-w-4xl overflow-hidden rounded-3xl bg-white shadow-2xl">
+    <div
+        v-if="modalItem"
+        class="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/75 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+        @click.self="closeModal"
+    >
+        <div
+            class="galaksi-sheet-enter relative max-h-[92dvh] w-full max-w-4xl overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl sm:rounded-3xl sm:border-t-0"
+        >
             <button
                 type="button"
                 @click="closeModal"

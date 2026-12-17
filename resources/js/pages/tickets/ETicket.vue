@@ -7,6 +7,7 @@ import {
     Calendar,
     Check,
     CheckCircle2,
+    ChevronDown,
     Clock,
     Crown,
     KeyRound,
@@ -144,9 +145,9 @@ const fallbackTiers: StaticTier[] = [
     {
         id: 1,
         code: 'FESTIVAL',
-        name: 'Festival (Tribun)',
-        subtitle: 'Tiket Tribun Festival terbuka untuk Umum. Wali Murid SAANS sudah otomatis mendapat 2 tiket gratis.',
-        zoneLabel: 'Area Tribun Utama Festival',
+        name: 'Festival',
+        subtitle: 'Tiket Festival terbuka untuk Umum. Wali Murid SAANS sudah otomatis mendapat 2 tiket gratis.',
+        zoneLabel: 'Zona Utama Festival',
         price: 50000,
         parentPrice: 0,
         isPublicPurchasable: true,
@@ -159,15 +160,15 @@ const fallbackTiers: StaticTier[] = [
         id: 2,
         code: 'VIP2',
         name: 'VIP 2 (Biru Safir)',
-        subtitle: 'Tribun Sayap VIP dengan sudut pandang luas ke seluruh panggung utama.',
-        zoneLabel: 'Sayap Kanan & Kiri Tribun VIP',
+        subtitle: 'Zona Sayap VIP dengan sudut pandang luas ke seluruh panggung utama.',
+        zoneLabel: 'Sayap Kanan & Kiri VIP',
         price: 100000,
         parentPrice: 75000,
         isPublicPurchasable: true,
         wristbandColor: 'sky',
         available: 198,
         total: 200,
-        benefits: ['Gelang Biru Safir', 'Area Tribun Sayap VIP', 'Akses Jalur Masuk VIP'],
+        benefits: ['Gelang Biru Safir', 'Zona Sayap VIP 2', 'Akses Jalur Masuk VIP'],
     },
     {
         id: 3,
@@ -186,8 +187,8 @@ const fallbackTiers: StaticTier[] = [
     {
         id: 4,
         code: 'VVIP',
-        name: 'VVIP (Auditorium)',
-        subtitle: 'Kursi pilihan khusus Wali Murid SAANS langsung di zona utama auditorium.',
+        name: 'VVIP',
+        subtitle: 'Kursi pilihan khusus Wali Murid SAANS langsung di zona terdepan panggung.',
         zoneLabel: 'Zona Tengah Depan Panggung (Khusus Wali Murid)',
         price: 500000,
         minPrice: 500000,
@@ -537,14 +538,68 @@ function tierDotColor(color: string | null | undefined): string {
             return 'bg-[#007B69]';
     }
 }
+
+const showMobileCheckoutSheet = ref(false);
+const expandedTierMobile = ref<string | null>(null);
+
+function handleMobileCheckoutClick() {
+    if (!isVisitorLoggedIn.value) {
+        openGuestAuthModal();
+        return;
+    }
+    if (totalTicketQty.value < 1) {
+        formError.value = 'Pilih minimal 1 tiket terlebih dahulu.';
+        return;
+    }
+    showMobileCheckoutSheet.value = true;
+}
 </script>
 
 <template>
     <Head title="e-Ticket GALAKSI 2027 - SAANS" />
 
-    <main class="relative z-10 mx-auto w-full max-w-[1520px] px-4 pb-28 pt-6 sm:px-8 sm:pt-8 lg:px-14 lg:pb-16">
-        <!-- Hero Intro & Mode Switcher -->
-        <div class="flex flex-col items-start justify-between gap-6 border-b border-[#EFECE4] pb-7 lg:flex-row lg:items-end">
+    <main class="relative z-10 mx-auto w-full max-w-xl px-4 pb-36 pt-4 lg:max-w-[1520px] lg:px-14 lg:pb-16 lg:pt-8">
+        <!-- Mobile Compact Schedule Chip + Native Segmented Top Tabs (< 1024px) -->
+        <div class="space-y-3 lg:hidden">
+            <div class="grid grid-cols-2 rounded-2xl bg-slate-200/70 p-1 text-xs font-extrabold">
+                <button
+                    type="button"
+                    @click="activeTab = 'order'"
+                    :class="[
+                        'flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl transition',
+                        activeTab === 'order' ? 'shadow-2xs bg-white text-[#007B69]' : 'text-slate-600',
+                    ]"
+                >
+                    <Ticket class="h-3.5 w-3.5" />
+                    <span>Pesan Tiket</span>
+                </button>
+                <button
+                    type="button"
+                    @click="activeTab = 'my'"
+                    :class="[
+                        'flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl transition',
+                        activeTab === 'my' ? 'shadow-2xs bg-white text-[#007B69]' : 'text-slate-600',
+                    ]"
+                >
+                    <QrCode class="h-3.5 w-3.5" />
+                    <span>e-Ticket Saya</span>
+                </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 text-[11px] font-bold text-slate-600">
+                <span class="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 ring-1 ring-slate-200/80">
+                    <Calendar class="h-3 w-3 text-[#007B69]" />
+                    {{ eventMeta.dateLabel }}
+                </span>
+                <span class="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 ring-1 ring-slate-200/80">
+                    <Clock class="h-3 w-3 text-[#007B69]" />
+                    {{ eventMeta.openGate }}
+                </span>
+            </div>
+        </div>
+
+        <!-- Desktop Hero Intro & Mode Switcher (>= 1024px) -->
+        <div class="hidden flex-row items-end justify-between gap-6 border-b border-[#EFECE4] pb-7 lg:flex">
             <div>
                 <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]"> Pusat e-Ticket Resmi </span>
                 <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">
@@ -595,8 +650,147 @@ function tierDotColor(color: string | null | undefined): string {
             </div>
         </div>
 
-        <!-- TAB 1: PESAN TIKET -->
-        <div v-if="activeTab === 'order'" class="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
+        <!-- TAB 1: PESAN TIKET — MOBILE APP VIEW (< 1024px) -->
+        <div v-if="activeTab === 'order'" class="mt-3.5 space-y-3.5 lg:hidden">
+            <!-- Inline Quota & Limit Strip -->
+            <div class="flex items-center justify-between px-1">
+                <h2 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Pilih Kategori &amp; Jumlah</h2>
+                <span class="rounded-full bg-[#EBF6F3] px-2.5 py-0.5 text-[10px] font-extrabold tabular-nums text-[#007B69]">
+                    {{ totalTicketQty }} / 5 Tiket
+                </span>
+            </div>
+
+            <!-- Inline Mobile Error Toast -->
+            <div
+                v-if="formError"
+                class="flex items-center justify-between gap-2 rounded-2xl bg-[#FFF7ED] px-3.5 py-2.5 text-xs font-semibold text-[#9A4D10] ring-1 ring-[#F4D9BA]"
+            >
+                <div class="flex min-w-0 items-center gap-2">
+                    <TriangleAlert class="h-4 w-4 shrink-0 text-[#D97706]" />
+                    <span>{{ formError }}</span>
+                </div>
+                <button type="button" @click="formError = ''" class="shrink-0 p-0.5 text-[#B45309]">
+                    <X class="h-3.5 w-3.5" />
+                </button>
+            </div>
+
+            <!-- Unified Tier Cards with Built-in Quantity Steppers -->
+            <div class="space-y-2.5">
+                <div
+                    v-for="tier in visibleTiers"
+                    :key="`mob-tier-${tier.code}`"
+                    :class="[
+                        'shadow-2xs rounded-3xl border bg-white p-4 transition',
+                        (tierQuantities[tier.code] || 0) > 0 || (tier.code === 'VVIP' && selectedTierCode === 'VVIP')
+                            ? 'border-[#007B69]/40 ring-1 ring-[#007B69]/20'
+                            : 'border-slate-200/80',
+                    ]"
+                >
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span :class="['h-2.5 w-2.5 shrink-0 rounded-full', tierDotColor(tier.wristbandColor)]" />
+                                <span class="text-sm font-extrabold text-slate-900">{{ tier.name }}</span>
+                                <Crown v-if="tier.code === 'VVIP'" class="h-3.5 w-3.5 text-[#D4A024]" />
+                            </div>
+                            <div class="mt-0.5 flex flex-wrap items-center gap-2">
+                                <span class="text-sm font-extrabold tabular-nums text-[#006858]">
+                                    {{ tier.code === 'VVIP' ? `Min. ${formatRupiah(tier.minPrice ?? 500000)}` : formatRupiah(tier.price) }}
+                                </span>
+                                <span class="text-[11px] font-semibold text-slate-400">· Sisa {{ tier.available }} kursi</span>
+                            </div>
+                        </div>
+
+                        <!-- Built-in Stepper or VVIP Action -->
+                        <div class="shrink-0">
+                            <Link
+                                v-if="tier.code === 'VVIP'"
+                                :href="isParentLoggedIn ? '/parent/vvip' : '/parent/login'"
+                                class="inline-flex h-9 items-center gap-1 rounded-2xl bg-[#064E3B] px-3 text-[11px] font-extrabold text-[#F2C24E] active:scale-95"
+                            >
+                                <span>{{ isParentLoggedIn ? 'Pilih Kursi' : 'Login KK' }}</span>
+                            </Link>
+
+                            <div
+                                v-else-if="(tierQuantities[tier.code] || 0) > 0"
+                                class="inline-flex items-center gap-1.5 rounded-2xl bg-[#EBF6F3] p-1 ring-1 ring-[#007B69]/20"
+                            >
+                                <button
+                                    type="button"
+                                    @click="adjustTierQty(tier.code, -1)"
+                                    aria-label="Kurangi jumlah"
+                                    class="shadow-2xs flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl bg-white text-[#006858] transition active:scale-90"
+                                >
+                                    <Minus class="h-3.5 w-3.5" />
+                                </button>
+                                <span class="w-5 text-center text-xs font-extrabold tabular-nums text-[#005E50]">
+                                    {{ tierQuantities[tier.code] }}
+                                </span>
+                                <button
+                                    type="button"
+                                    @click="adjustTierQty(tier.code, 1)"
+                                    :disabled="totalTicketQty >= 5 || (tierQuantities[tier.code] || 0) >= tier.available"
+                                    aria-label="Tambah jumlah"
+                                    class="shadow-2xs flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl bg-[#007B69] text-white transition active:scale-90 disabled:opacity-40"
+                                >
+                                    <Plus class="h-3.5 w-3.5" />
+                                </button>
+                            </div>
+
+                            <button
+                                v-else
+                                type="button"
+                                @click="adjustTierQty(tier.code, 1)"
+                                :disabled="totalTicketQty >= 5 || tier.available < 1"
+                                class="inline-flex h-9 cursor-pointer items-center gap-1 rounded-2xl bg-[#EBF6F3] px-3.5 text-xs font-extrabold text-[#006858] transition active:scale-95 disabled:opacity-40"
+                            >
+                                <Plus class="h-3.5 w-3.5" />
+                                <span>Pilih</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <p class="mt-2 text-[11px] leading-relaxed text-slate-500">{{ tier.subtitle }}</p>
+
+                    <!-- Collapsible Benefit Toggle -->
+                    <div class="mt-2.5 border-t border-slate-100 pt-2">
+                        <button
+                            type="button"
+                            @click="expandedTierMobile = expandedTierMobile === tier.code ? null : tier.code"
+                            class="flex w-full cursor-pointer items-center justify-between text-[11px] font-bold text-[#007B69]"
+                        >
+                            <span>
+                                {{ tier.code === 'VVIP' ? 'Khusus Wali Murid · Bonus Voucher Bazar' : `${tier.benefits.length} Fasilitas Termasuk` }}
+                            </span>
+                            <ChevronDown :class="['h-3.5 w-3.5 transition-transform', expandedTierMobile === tier.code ? 'rotate-180' : '']" />
+                        </button>
+                        <div v-if="expandedTierMobile === tier.code" class="mt-2 space-y-1 text-[11px] font-medium text-slate-600">
+                            <div v-for="b in tier.benefits" :key="`mob-b-${tier.code}-${b}`" class="flex items-center gap-1.5">
+                                <CheckCircle2 class="h-3.5 w-3.5 shrink-0 text-[#007B69]" />
+                                <span>{{ b }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Compact Wali Murid Banner (Only shown for guests or Wali Murid) -->
+            <div v-if="!isGeneralBuyerSession" class="flex items-center justify-between gap-3 rounded-3xl bg-[#064E3B] p-4 text-white shadow-sm">
+                <div class="min-w-0">
+                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#F2C24E]">Wali Murid SAANS?</div>
+                    <p class="mt-0.5 text-[11px] leading-snug text-white/90">Gratis 2 tiket Festival, tarif VIP khusus &amp; akses Kursi VVIP.</p>
+                </div>
+                <Link
+                    :href="isParentLoggedIn ? '/parent/dashboard' : '/parent/login'"
+                    class="shrink-0 rounded-2xl bg-[#F2C24E] px-3.5 py-2 text-[11px] font-extrabold text-[#052920] active:scale-95"
+                >
+                    {{ isParentLoggedIn ? 'Buka Portal' : 'Klaim Sekarang' }}
+                </Link>
+            </div>
+        </div>
+
+        <!-- TAB 1: PESAN TIKET — DESKTOP EDITORIAL SPLIT (>= 1024px) -->
+        <div v-if="activeTab === 'order'" class="mt-8 hidden gap-12 lg:grid lg:grid-cols-12">
             <!-- Left Column: Tier Selection & Auditorium Zone Map -->
             <div class="space-y-9 lg:col-span-7">
                 <!-- Pilihan Kategori Kursi -->
@@ -606,41 +800,46 @@ function tierDotColor(color: string | null | undefined): string {
                         <span class="text-xs font-medium text-[#7D8A87]">Maks. 5 tiket per transaksi</span>
                     </div>
 
-                    <div class="divide-y divide-[#EEF1EF]">
+                    <div class="space-y-2.5 sm:space-y-3">
                         <button
                             v-for="tier in visibleTiers"
                             :key="tier.code"
                             type="button"
                             @click="selectTierFromCatalog(tier.code)"
                             :class="[
-                                'group flex w-full cursor-pointer items-start justify-between gap-4 rounded-2xl px-4 py-4 text-left transition sm:px-5',
-                                selectedTierCode === tier.code ? 'bg-[#F3FAF8] ring-1 ring-[#007B69]/30' : 'hover:bg-[#FAFBF9]',
+                                'group flex w-full cursor-pointer flex-col gap-3 rounded-2xl p-4 text-left ring-1 transition active:scale-[0.995] sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:p-5',
+                                selectedTierCode === tier.code
+                                    ? 'bg-[#F3FAF8] ring-2 ring-[#007B69]/40'
+                                    : 'bg-white/80 ring-black/[0.06] hover:bg-[#FAFBF9]',
                             ]"
                         >
-                            <div class="flex min-w-0 items-start gap-3.5">
+                            <div class="flex min-w-0 items-start gap-3">
                                 <span
                                     :class="[
-                                        'mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition',
+                                        'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition',
                                         selectedTierCode === tier.code ? 'border-[#007B69] bg-[#007B69] text-white' : 'border-[#CBD4D1] bg-white',
                                     ]"
                                 >
                                     <Check v-if="selectedTierCode === tier.code" class="h-3 w-3 stroke-[3]" />
                                 </span>
 
-                                <div class="min-w-0">
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <span :class="['h-2.5 w-2.5 shrink-0 rounded-full', tierDotColor(tier.wristbandColor)]" />
-                                        <span class="text-sm font-extrabold text-[#14201E] sm:text-base">
-                                            {{ tier.name }}
-                                        </span>
-                                        <Crown v-if="tier.code === 'VVIP'" class="h-3.5 w-3.5 text-[#D4A024]" />
-                                        <span
-                                            v-if="tier.code === 'VVIP'"
-                                            class="rounded-full bg-[#FCF2DC] px-2 py-0.5 text-[10px] font-extrabold text-[#9A6E14]"
-                                        >
-                                            Khusus Wali Murid
-                                        </span>
-                                        <span class="text-[11px] font-semibold text-[#7D8A87]"> · Sisa {{ tier.available }} kursi </span>
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex flex-wrap items-center justify-between gap-2 sm:justify-start">
+                                        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                                            <span :class="['h-2.5 w-2.5 shrink-0 rounded-full', tierDotColor(tier.wristbandColor)]" />
+                                            <span class="text-sm font-extrabold text-[#14201E] sm:text-base">
+                                                {{ tier.name }}
+                                            </span>
+                                            <Crown v-if="tier.code === 'VVIP'" class="h-3.5 w-3.5 text-[#D4A024]" />
+                                            <span
+                                                v-if="tier.code === 'VVIP'"
+                                                class="rounded-full bg-[#FCF2DC] px-2 py-0.5 text-[10px] font-extrabold text-[#9A6E14]"
+                                            >
+                                                Khusus Wali Murid
+                                            </span>
+                                        </div>
+
+                                        <span class="text-[11px] font-semibold text-[#7D8A87]">Sisa {{ tier.available }} kursi</span>
                                     </div>
                                     <p class="mt-1 text-xs leading-relaxed text-[#546460]">
                                         {{ tier.subtitle }}
@@ -654,14 +853,10 @@ function tierDotColor(color: string | null | undefined): string {
                                 </div>
                             </div>
 
-                            <div class="shrink-0 text-right">
-                                <div v-if="tier.code === 'VVIP'" class="text-sm font-extrabold tabular-nums text-[#9A6E14] sm:text-base">
-                                    Min. {{ formatRupiah(tier.minPrice ?? 500000) }}
-                                </div>
-                                <div v-else class="text-sm font-extrabold tabular-nums text-[#14201E] sm:text-base">
-                                    {{ formatRupiah(tier.price) }}
-                                </div>
-                                <div class="text-[11px] text-[#7D8A87]">
+                            <div
+                                class="flex items-baseline justify-between border-t border-black/[0.05] pl-8 pt-2.5 sm:block sm:shrink-0 sm:border-t-0 sm:pl-0 sm:pt-0 sm:text-right"
+                            >
+                                <div class="text-[11px] text-[#7D8A87] sm:hidden">
                                     {{
                                         tier.code === 'VVIP'
                                             ? 'paket 2 kursi · Wali Murid'
@@ -669,6 +864,23 @@ function tierDotColor(color: string | null | undefined): string {
                                               ? 'Umum · 2 Gratis Wali Murid'
                                               : 'per kursi'
                                     }}
+                                </div>
+                                <div>
+                                    <div v-if="tier.code === 'VVIP'" class="text-sm font-extrabold tabular-nums text-[#9A6E14] sm:text-base">
+                                        Min. {{ formatRupiah(tier.minPrice ?? 500000) }}
+                                    </div>
+                                    <div v-else class="text-sm font-extrabold tabular-nums text-[#14201E] sm:text-base">
+                                        {{ formatRupiah(tier.price) }}
+                                    </div>
+                                    <div class="hidden text-[11px] text-[#7D8A87] sm:block">
+                                        {{
+                                            tier.code === 'VVIP'
+                                                ? 'paket 2 kursi · Wali Murid'
+                                                : tier.code === 'FESTIVAL'
+                                                  ? 'Umum · 2 Gratis Wali Murid'
+                                                  : 'per kursi'
+                                        }}
+                                    </div>
                                 </div>
                             </div>
                         </button>
@@ -747,7 +959,7 @@ function tierDotColor(color: string | null | undefined): string {
             </div>
 
             <!-- Right Column: Sticky Checkout Summary OR VVIP Parent-Only Gate -->
-            <div class="lg:col-span-5">
+            <div id="ticket-checkout-card" class="lg:col-span-5">
                 <div
                     v-if="selectedTier.code === 'VVIP'"
                     class="rounded-3xl bg-white/95 p-6 shadow-[0_20px_56px_rgba(16,42,35,0.08)] ring-1 ring-black/[0.06] sm:p-7 lg:sticky lg:top-24"
@@ -780,7 +992,7 @@ function tierDotColor(color: string | null | undefined): string {
                         </div>
 
                         <div class="flex items-baseline justify-between border-t border-[#F0EFEA] pt-4 text-xs">
-                            <span class="font-medium text-[#60706D]">Sisa Kursi VVIP Auditorium</span>
+                            <span class="font-medium text-[#60706D]">Sisa Kursi VVIP</span>
                             <span class="font-extrabold tabular-nums text-[#9A6E14]"
                                 >{{ selectedTier.available }} / {{ selectedTier.total }} kursi</span
                             >
@@ -968,32 +1180,39 @@ function tierDotColor(color: string | null | undefined): string {
         </div>
 
         <!-- TAB 2: E-TICKET SAYA (QR DIGITAL PASS) -->
-        <div v-else class="mt-8">
+        <div v-else class="mt-4 lg:mt-8">
             <div class="mx-auto max-w-3xl">
                 <!-- Lookup Bar -->
-                <form
-                    @submit.prevent="submitLookup"
-                    class="flex h-12 items-center gap-2 rounded-full border border-black/[0.08] bg-white pl-4 pr-1.5 shadow-[0_6px_22px_rgba(16,42,35,0.05)] focus-within:border-[#007B69]/40"
-                >
-                    <Search class="h-4 w-4 shrink-0 text-[#7A8885]" />
-                    <input
-                        v-model="lookupForm.query"
-                        type="text"
-                        @input="searchError = ''"
-                        placeholder="Cari e-Ticket Anda (kode GLK-XXXXXX atau No. HP)"
-                        class="h-full w-full border-0 bg-transparent p-0 text-xs font-medium text-[#14201E] placeholder-[#8E9A97] outline-none focus:ring-0 sm:text-sm"
-                    />
-                    <button
-                        v-if="hasSearchQuery"
-                        type="button"
-                        @click="clearLookup"
-                        class="cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-bold text-[#60706D] hover:bg-[#F3F5F4]"
+                <form @submit.prevent="submitLookup" class="flex items-center gap-2 lg:block">
+                    <div
+                        class="flex h-11 flex-1 items-center gap-2 rounded-2xl border border-slate-200 bg-white pl-3.5 pr-1.5 focus-within:border-[#007B69] lg:h-12 lg:rounded-full lg:border-black/[0.08] lg:pl-4 lg:shadow-[0_6px_22px_rgba(16,42,35,0.05)]"
                     >
-                        Reset
-                    </button>
+                        <Search class="h-4 w-4 shrink-0 text-slate-400" />
+                        <input
+                            v-model="lookupForm.query"
+                            type="text"
+                            @input="searchError = ''"
+                            placeholder="Cari kode GLK-... atau No. HP"
+                            class="h-full w-full border-0 bg-transparent p-0 text-xs font-medium text-[#14201E] placeholder-slate-400 outline-none focus:ring-0 sm:text-sm"
+                        />
+                        <button
+                            v-if="hasSearchQuery"
+                            type="button"
+                            @click="clearLookup"
+                            class="cursor-pointer rounded-full px-2 py-1 text-[11px] font-bold text-[#60706D] hover:bg-[#F3F5F4]"
+                        >
+                            Reset
+                        </button>
+                        <button
+                            type="submit"
+                            class="hidden h-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#007B69] px-5 text-xs font-bold text-white transition hover:bg-[#006153] lg:flex"
+                        >
+                            Cari
+                        </button>
+                    </div>
                     <button
                         type="submit"
-                        class="flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#007B69] px-5 text-xs font-bold text-white transition hover:bg-[#006153]"
+                        class="h-11 shrink-0 cursor-pointer rounded-2xl bg-[#007B69] px-4 text-xs font-extrabold text-white transition active:scale-95 lg:hidden"
                     >
                         Cari
                     </button>
@@ -1144,13 +1363,149 @@ function tierDotColor(color: string | null | undefined): string {
         </div>
     </main>
 
+    <!-- Mobile Sticky Bottom Checkout Action Bar (< 1024px) -->
+    <div
+        v-if="activeTab === 'order' && totalTicketQty > 0"
+        class="fixed inset-x-0 bottom-[calc(4.4rem+env(safe-area-inset-bottom))] z-30 px-4 lg:hidden"
+    >
+        <div
+            class="mx-auto flex w-full max-w-xl items-center justify-between gap-3 rounded-2xl border border-emerald-900/10 bg-[#064E3B] px-4 py-2.5 text-white shadow-[0_12px_30px_rgba(6,78,59,0.28)]"
+        >
+            <div class="min-w-0">
+                <div class="truncate text-[10px] font-bold text-emerald-100/85">
+                    {{ totalTicketQty }} Tiket · Termasuk QRIS {{ formatPercentLabel(qrisFeePercent) }}
+                </div>
+                <div class="text-sm font-extrabold tabular-nums text-[#F2C24E]">
+                    {{ formatRupiah(payableAmount) }}
+                </div>
+            </div>
+            <button
+                type="button"
+                @click="handleMobileCheckoutClick"
+                class="shrink-0 cursor-pointer rounded-xl bg-[#F2C24E] px-4 py-2 text-xs font-extrabold text-[#052920] transition active:scale-95"
+            >
+                {{ isVisitorLoggedIn ? 'Checkout →' : 'Bayar Sekarang →' }}
+            </button>
+        </div>
+    </div>
+
+    <!-- Mobile Logged-in Checkout Bottom Sheet (< 1024px) -->
+    <Teleport to="body">
+        <div
+            v-if="showMobileCheckoutSheet"
+            class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 lg:hidden"
+            @click.self="showMobileCheckoutSheet = false"
+        >
+            <div
+                class="galaksi-sheet-enter max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#14201E] shadow-2xl"
+            >
+                <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-200" />
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <span class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">Ringkasan &amp; Data Pemegang</span>
+                        <h3 class="mt-0.5 text-base font-extrabold text-slate-900">Checkout e-Ticket ({{ totalTicketQty }} Tiket)</h3>
+                    </div>
+                    <button
+                        type="button"
+                        @click="showMobileCheckoutSheet = false"
+                        aria-label="Tutup"
+                        class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-500 active:scale-90"
+                    >
+                        <X class="h-4 w-4" />
+                    </button>
+                </div>
+
+                <!-- Summary Items -->
+                <div class="mt-3 space-y-1.5 rounded-2xl bg-[#F8FAF9] p-3.5 text-xs ring-1 ring-slate-200/70">
+                    <div v-for="item in selectedLineItems" :key="`sheet-${item.tier.code}`" class="flex items-center justify-between font-bold">
+                        <span>{{ item.qty }}× {{ item.tier.name }}</span>
+                        <span class="tabular-nums">{{ formatRupiah(item.subtotal) }}</span>
+                    </div>
+                    <div v-if="qrisFeeAmount > 0" class="flex items-center justify-between text-[11px] text-slate-500">
+                        <span>Biaya Layanan QRIS ({{ formatPercentLabel(qrisFeePercent) }})</span>
+                        <span class="tabular-nums">{{ formatRupiah(qrisFeeAmount) }}</span>
+                    </div>
+                    <div class="flex items-center justify-between border-t border-slate-200 pt-2 text-sm font-extrabold text-[#005E50]">
+                        <span>Total Bayar</span>
+                        <span class="tabular-nums">{{ formatRupiah(payableAmount) }}</span>
+                    </div>
+                </div>
+
+                <form @submit.prevent="submitRealOrder" class="mt-4 space-y-3">
+                    <div>
+                        <label class="mb-1 block text-xs font-bold text-slate-700">Nama Pemegang e-Ticket</label>
+                        <input
+                            v-model="buyerName"
+                            type="text"
+                            required
+                            placeholder="Nama lengkap Anda"
+                            class="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 outline-none focus:border-[#007B69] focus:bg-white"
+                        />
+                    </div>
+                    <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        <div>
+                            <label class="mb-1 block text-xs font-bold text-slate-700">Nomor Telepon / WA</label>
+                            <input
+                                v-model="buyerPhone"
+                                type="tel"
+                                required
+                                placeholder="0812xxxxxxxx"
+                                class="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 outline-none focus:border-[#007B69] focus:bg-white"
+                            />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold text-slate-700">Email (Opsional)</label>
+                            <input
+                                v-model="buyerEmail"
+                                type="email"
+                                placeholder="email@contoh.com"
+                                class="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 outline-none focus:border-[#007B69] focus:bg-white"
+                            />
+                        </div>
+                    </div>
+
+                    <div
+                        v-if="formError"
+                        class="flex items-center gap-2 rounded-xl bg-[#FFF7ED] px-3 py-2 text-xs font-semibold text-[#9A4D10] ring-1 ring-[#F4D9BA]"
+                    >
+                        <TriangleAlert class="h-4 w-4 shrink-0 text-[#D97706]" />
+                        <span>{{ formError }}</span>
+                    </div>
+
+                    <div class="space-y-2 pt-1">
+                        <button
+                            type="submit"
+                            :disabled="!eventMeta.ticketSalesOpen || isSubmittingOrder || totalTicketQty < 1"
+                            class="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#007B69] text-xs font-extrabold text-white shadow-sm transition active:scale-95 disabled:opacity-50"
+                        >
+                            <Sparkles class="h-4 w-4 text-[#F2C24E]" />
+                            <span>{{ isSubmittingOrder ? 'Menyiapkan QRIS...' : `Bayar QRIS ${formatRupiah(payableAmount)}` }}</span>
+                        </button>
+                        <button
+                            type="button"
+                            @click="saveToCart"
+                            :disabled="!eventMeta.ticketSalesOpen || isSubmittingOrder || totalTicketQty < 1"
+                            class="flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[#EAE0C8] bg-[#FAF6EC] text-xs font-extrabold text-[#9A6E14] transition active:scale-95 disabled:opacity-50"
+                        >
+                            <ShoppingBag class="h-3.5 w-3.5" />
+                            <span>Simpan ke Keranjang (5 Menit)</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </Teleport>
+
     <!-- Guest Login / Register Popup Modal before QRIS Checkout -->
     <div
         v-if="showAuthModal"
-        class="backdrop-blur-xs fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4"
         @click.self="showAuthModal = false"
     >
-        <div class="w-full max-w-md overflow-hidden rounded-3xl bg-white p-6 text-[#14201E] shadow-2xl sm:p-7">
+        <div
+            class="galaksi-sheet-enter max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#14201E] shadow-2xl sm:max-w-md sm:rounded-3xl sm:p-7"
+        >
+            <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-[#DCE3E0] sm:hidden" />
             <div class="flex items-start justify-between gap-3">
                 <div>
                     <span class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]"> Konfirmasi Akun Pembeli </span>
@@ -1273,7 +1628,7 @@ function tierDotColor(color: string | null | undefined): string {
                         {{ modalRegisterForm.errors.name }}
                     </p>
                 </div>
-                <div class="grid grid-cols-2 gap-2.5">
+                <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <div>
                         <label class="mb-1 block text-xs font-bold text-[#2E3C39]">No. HP / WA</label>
                         <input
@@ -1298,7 +1653,7 @@ function tierDotColor(color: string | null | undefined): string {
                 <p v-if="modalRegisterForm.errors.email" class="text-xs font-semibold text-rose-600">
                     {{ modalRegisterForm.errors.email }}
                 </p>
-                <div class="grid grid-cols-2 gap-2.5">
+                <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <div>
                         <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Kata Sandi</label>
                         <input

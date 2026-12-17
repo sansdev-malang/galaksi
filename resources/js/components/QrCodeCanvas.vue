@@ -84,7 +84,7 @@ async function renderQr() {
 
         if (props.withLogo) {
             try {
-                const logoImg = await loadImage('/images/logo-galaksi.png');
+                const logoImg = await loadImage('/images/logo-galaksi.webp');
                 const badgeSize = Math.round(qrPx * 0.215);
                 const badgeX = (canvasW - badgeSize) / 2;
                 const badgeY = pad + (qrPx - badgeSize) / 2;
@@ -166,7 +166,7 @@ watch(() => [props.value, props.withLogo, props.downloadLabel], renderQr);
             <img :src="dataUrl" :alt="value" :style="{ width: `${size}px`, height: 'auto' }" class="block rounded-lg" />
             <span
                 v-if="zoomable"
-                class="shadow-xs pointer-events-none absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-white/90 text-[#005E50] opacity-0 ring-1 ring-black/[0.06] transition group-hover:opacity-100"
+                class="shadow-xs pointer-events-none absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-white/95 text-[#005E50] opacity-90 ring-1 ring-black/[0.06] transition lg:opacity-0 lg:group-hover:opacity-100"
             >
                 <Maximize2 class="h-3 w-3" />
             </span>
@@ -194,10 +194,13 @@ watch(() => [props.value, props.withLogo, props.downloadLabel], renderQr);
         <Teleport to="body">
             <div
                 v-if="showZoomModal && dataUrl"
-                class="backdrop-blur-xs fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4"
+                class="backdrop-blur-xs fixed inset-0 z-[100] flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4"
                 @click.self="showZoomModal = false"
             >
-                <div class="relative w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl">
+                <div
+                    class="relative w-full max-w-sm rounded-t-[28px] bg-white p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-center shadow-2xl sm:rounded-3xl"
+                >
+                    <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-[#DCE3E0] sm:hidden" />
                     <button
                         type="button"
                         @click="showZoomModal = false"

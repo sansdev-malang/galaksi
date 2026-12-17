@@ -192,12 +192,12 @@ function arriveAtHub(id: number) {
             </div>
 
             <!-- Tabs -->
-            <div class="grid grid-cols-3 gap-1.5 rounded-2xl border bg-muted/40 p-1.5">
+            <div class="grid grid-cols-3 gap-1 rounded-2xl border bg-muted/40 p-1 sm:gap-1.5 sm:p-1.5">
                 <button
                     type="button"
                     @click="activeTab = 'available'"
                     :class="[
-                        'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-extrabold',
+                        'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-extrabold sm:flex-row sm:gap-1.5 sm:px-3 sm:py-2.5 sm:text-xs',
                         activeTab === 'available' ? 'shadow-xs bg-background text-foreground' : 'text-muted-foreground',
                     ]"
                 >
@@ -210,7 +210,7 @@ function arriveAtHub(id: number) {
                     type="button"
                     @click="activeTab = 'active'"
                     :class="[
-                        'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-extrabold',
+                        'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-extrabold sm:flex-row sm:gap-1.5 sm:px-3 sm:py-2.5 sm:text-xs',
                         activeTab === 'active' ? 'shadow-xs bg-background text-foreground' : 'text-muted-foreground',
                     ]"
                 >
@@ -223,7 +223,7 @@ function arriveAtHub(id: number) {
                     type="button"
                     @click="activeTab = 'history'"
                     :class="[
-                        'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-extrabold',
+                        'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-extrabold sm:flex-row sm:gap-1.5 sm:px-3 sm:py-2.5 sm:text-xs',
                         activeTab === 'history' ? 'shadow-xs bg-background text-foreground' : 'text-muted-foreground',
                     ]"
                 >

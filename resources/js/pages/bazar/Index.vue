@@ -365,17 +365,49 @@ function submitOrder() {
 <template>
     <Head title="Bazar F&amp;B GALAKSI 2027 - SAANS" />
 
-    <main class="relative z-10 mx-auto w-full max-w-[1520px] px-4 pb-28 pt-6 sm:px-8 sm:pt-8 lg:px-14 lg:pb-16">
-        <!-- Hero Intro -->
-        <div class="flex flex-col justify-between gap-6 border-b border-[#EFECE4] pb-7 lg:flex-row lg:items-end">
+    <main class="relative z-10 mx-auto w-full max-w-xl px-4 pb-36 pt-4 lg:max-w-[1520px] lg:px-14 lg:pb-16 lg:pt-8">
+        <!-- Mobile App Search & Hub Info (< 1024px) -->
+        <div class="space-y-3 lg:hidden">
+            <div class="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5 text-[11px] font-bold">
+                <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[#005E50] ring-1 ring-slate-200/80">
+                    <MapPin class="h-3.5 w-3.5 text-[#007B69]" />
+                    {{ eventMeta.hubName }}
+                </span>
+                <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3 py-1 text-slate-600 ring-1 ring-slate-200/80">
+                    <Clock class="h-3.5 w-3.5 text-[#007B69]" />
+                    07.30 – 15.00 WIB
+                </span>
+            </div>
+
+            <div class="relative flex h-11 items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 focus-within:border-[#007B69]">
+                <Search class="h-4 w-4 shrink-0 text-slate-400" />
+                <input
+                    v-model="searchQuery"
+                    type="text"
+                    placeholder="Cari nama booth atau menu kuliner..."
+                    class="h-full w-full border-0 bg-transparent p-0 text-xs font-medium text-slate-800 placeholder-slate-400 outline-none focus:ring-0"
+                />
+                <button
+                    v-if="searchQuery"
+                    type="button"
+                    @click="searchQuery = ''"
+                    class="cursor-pointer rounded-full p-1 text-slate-400 hover:bg-slate-100"
+                >
+                    <X class="h-3.5 w-3.5" />
+                </button>
+            </div>
+        </div>
+
+        <!-- Desktop Hero Intro (>= 1024px) -->
+        <div class="hidden flex-row items-end justify-between gap-6 border-b border-[#EFECE4] pb-7 lg:flex">
             <div>
                 <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#C84B31]">
                     {{ cms?.bazar_eyebrow || 'Expo Kuliner GALAKSI' }}
                 </span>
-                <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">
+                <h1 class="text-galaksi-gold mt-1 inline-block text-4xl font-extrabold tracking-tight">
                     {{ cms?.bazar_heading || 'Bazar F&B & Kuliner' }}
                 </h1>
-                <p class="mt-2 max-w-2xl text-xs leading-relaxed text-[#546460] sm:text-sm">
+                <p class="mt-2 max-w-2xl text-sm leading-relaxed text-[#546460]">
                     {{
                         cms?.bazar_subheading ||
                         'Jelajahi booth kuliner keluarga & UMKM SAANS, lalu pesan langsung lewat HP menuju titik pengantaran.'
@@ -403,7 +435,7 @@ function submitOrder() {
                         v-model="searchQuery"
                         type="text"
                         placeholder="Cari nama booth atau menu..."
-                        class="h-full w-full border-0 bg-transparent p-0 text-xs font-medium text-[#14201E] placeholder-[#8E9A97] outline-none focus:ring-0 sm:text-[13px]"
+                        class="h-full w-full border-0 bg-transparent p-0 text-[13px] font-medium text-[#14201E] placeholder-[#8E9A97] outline-none focus:ring-0"
                     />
                     <button
                         v-if="searchQuery"
@@ -418,15 +450,17 @@ function submitOrder() {
         </div>
 
         <!-- Category Filter Pills -->
-        <div class="no-scrollbar mt-6 flex gap-2 overflow-x-auto pb-1">
+        <div class="no-scrollbar mt-3.5 flex gap-2 overflow-x-auto pb-1 lg:mt-6">
             <button
                 v-for="cat in categories"
                 :key="cat"
                 type="button"
                 @click="selectedCategory = cat"
                 :class="[
-                    'shrink-0 cursor-pointer rounded-full px-4 py-1.5 text-xs font-bold transition',
-                    selectedCategory === cat ? 'shadow-xs bg-[#007B69] text-white' : 'bg-[#F3F5F4] text-[#3F514E] hover:bg-[#E7ECEA]',
+                    'h-8 shrink-0 cursor-pointer rounded-full px-3.5 text-[11px] font-extrabold transition active:scale-95 lg:h-auto lg:px-4 lg:py-1.5 lg:text-xs',
+                    selectedCategory === cat
+                        ? 'shadow-xs bg-[#007B69] text-white'
+                        : 'border border-slate-200/80 bg-white text-slate-600 lg:border-0 lg:bg-[#F3F5F4] lg:text-[#3F514E] lg:hover:bg-[#E7ECEA]',
                 ]"
             >
                 {{ cat }}
@@ -434,16 +468,23 @@ function submitOrder() {
         </div>
 
         <!-- Main Content Split: Tenant Directory & Order Summary -->
-        <div class="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
+        <div class="mt-4 grid grid-cols-1 gap-5 lg:mt-8 lg:grid-cols-12 lg:gap-12">
             <!-- Left: Tenants & Menu -->
-            <div class="space-y-9 lg:col-span-8">
-                <div v-if="filteredBooths.length === 0" class="py-12 text-center">
+            <div class="space-y-4 lg:col-span-8 lg:space-y-9">
+                <div
+                    v-if="filteredBooths.length === 0"
+                    class="rounded-3xl border border-slate-200/80 bg-white py-12 text-center lg:border-0 lg:bg-transparent"
+                >
                     <Store class="mx-auto h-9 w-9 text-[#9AA6A3]" />
                     <div class="mt-2 text-sm font-bold text-[#14201E]">Booth atau menu tidak ditemukan</div>
                     <p class="mt-1 text-xs text-[#6E7C79]">Coba ubah kata kunci pencarian atau pilih kategori Semua.</p>
                 </div>
 
-                <div v-for="booth in filteredBooths" :key="booth.id">
+                <div
+                    v-for="booth in filteredBooths"
+                    :key="booth.id"
+                    class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-4 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
+                >
                     <!-- Tenant Header -->
                     <div class="flex items-center justify-between gap-3 border-b border-[#EEF1EF] pb-3.5">
                         <div class="flex min-w-0 items-center gap-3.5">
@@ -470,9 +511,9 @@ function submitOrder() {
                     </div>
 
                     <!-- Menu Items Indented Cleanly -->
-                    <div v-if="booth.menuItems.length > 0" class="divide-y divide-[#F2F4F3] pl-14 sm:pl-16">
-                        <div v-for="menu in booth.menuItems" :key="menu.id" class="flex items-center justify-between gap-4 py-3.5">
-                            <div class="flex min-w-0 items-center gap-3.5">
+                    <div v-if="booth.menuItems.length > 0" class="divide-y divide-[#F2F4F3] pl-0 sm:pl-16">
+                        <div v-for="menu in booth.menuItems" :key="menu.id" class="flex items-center justify-between gap-3 py-3.5 sm:gap-4">
+                            <div class="flex min-w-0 items-center gap-3 sm:gap-3.5">
                                 <div class="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#F5F4F0] ring-1 ring-black/[0.05] sm:h-16 sm:w-16">
                                     <img :src="menu.image" :alt="menu.name" class="h-full w-full object-cover" />
                                 </div>
@@ -487,11 +528,14 @@ function submitOrder() {
 
                             <!-- Stepper -->
                             <div class="shrink-0">
-                                <div v-if="(cartQty[menu.id] || 0) > 0" class="inline-flex items-center gap-2 rounded-full bg-[#F3F5F4] p-1">
+                                <div
+                                    v-if="(cartQty[menu.id] || 0) > 0"
+                                    class="inline-flex items-center gap-1.5 rounded-full bg-[#F3F5F4] p-1 sm:gap-2"
+                                >
                                     <button
                                         type="button"
                                         @click="decMenu(menu.id)"
-                                        class="shadow-2xs flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white text-[#14201E] transition hover:bg-[#007B69] hover:text-white"
+                                        class="shadow-2xs flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white text-[#14201E] transition hover:bg-[#007B69] hover:text-white active:scale-95 sm:h-7 sm:w-7"
                                     >
                                         <Minus class="h-3.5 w-3.5" />
                                     </button>
@@ -501,7 +545,7 @@ function submitOrder() {
                                     <button
                                         type="button"
                                         @click="addMenu(menu.id)"
-                                        class="shadow-2xs flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white text-[#14201E] transition hover:bg-[#007B69] hover:text-white"
+                                        class="shadow-2xs flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white text-[#14201E] transition hover:bg-[#007B69] hover:text-white active:scale-95 sm:h-7 sm:w-7"
                                     >
                                         <Plus class="h-3.5 w-3.5" />
                                     </button>
@@ -511,7 +555,7 @@ function submitOrder() {
                                     v-else
                                     type="button"
                                     @click="addMenu(menu.id)"
-                                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#EBF6F3] px-4 py-1.5 text-xs font-bold text-[#006858] transition hover:bg-[#007B69] hover:text-white"
+                                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#EBF6F3] px-3.5 py-2 text-xs font-bold text-[#006858] transition hover:bg-[#007B69] hover:text-white active:scale-95 sm:px-4 sm:py-1.5"
                                 >
                                     <Plus class="h-3.5 w-3.5" />
                                     <span>Tambah</span>
@@ -520,15 +564,15 @@ function submitOrder() {
                         </div>
                     </div>
 
-                    <div v-else class="py-3.5 pl-14 text-xs leading-relaxed text-[#5C6B68] sm:pl-16">
+                    <div v-else class="py-3.5 pl-0 text-xs leading-relaxed text-[#5C6B68] sm:pl-16">
                         {{ booth.highlight }}
                     </div>
                 </div>
             </div>
 
             <!-- Right: Sticky Order Summary -->
-            <div class="lg:col-span-4">
-                <div class="rounded-3xl bg-white/95 p-6 shadow-[0_20px_56px_rgba(16,42,35,0.08)] ring-1 ring-black/[0.06] sm:p-7 lg:sticky lg:top-24">
+            <div id="checkout-bazar" class="scroll-mt-20 lg:col-span-4">
+                <div class="rounded-3xl bg-white/95 p-5 shadow-[0_20px_56px_rgba(16,42,35,0.08)] ring-1 ring-black/[0.06] sm:p-7 lg:sticky lg:top-24">
                     <div class="flex items-center justify-between border-b border-[#F0EFEA] pb-4">
                         <div>
                             <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">
@@ -733,6 +777,29 @@ function submitOrder() {
                     </div>
                 </div>
             </div>
+        </div>
+        <!-- Mobile Floating Cart Jump Bar -->
+        <div
+            v-if="cartTotalQty > 0"
+            class="pointer-events-none fixed inset-x-0 bottom-[calc(4.4rem+env(safe-area-inset-bottom))] z-30 px-4 lg:hidden"
+        >
+            <a
+                href="#checkout-bazar"
+                class="pointer-events-auto mx-auto flex w-full max-w-xl items-center justify-between rounded-2xl bg-[#007B69] px-4 py-2.5 text-white shadow-[0_12px_30px_rgba(0,94,80,0.32)] ring-1 ring-white/15 transition active:scale-[0.98]"
+            >
+                <div class="flex items-center gap-2.5">
+                    <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-white/15">
+                        <ShoppingBag class="h-4 w-4 text-[#F2C24E]" />
+                    </span>
+                    <div>
+                        <div class="text-xs font-extrabold">{{ cartTotalQty }} Item di Keranjang</div>
+                        <div class="text-[10px] text-white/80">Tap untuk lanjut checkout</div>
+                    </div>
+                </div>
+                <span class="rounded-xl bg-[#F2C24E] px-3 py-1 text-xs font-extrabold tabular-nums text-[#052920]">
+                    {{ formatRupiah(cartPayableTotal) }} ↓
+                </span>
+            </a>
         </div>
     </main>
 </template>

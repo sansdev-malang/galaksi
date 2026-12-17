@@ -166,7 +166,7 @@ class TicketCheckoutController extends Controller
             'tierCode' => $t->currentTier?->code ?? 'FESTIVAL',
             'tierName' => $t->currentTier?->name ?? 'Festival',
             'wristbandColor' => $t->currentTier?->wristband_color ?? 'emerald',
-            'seatLabel' => $t->seat_code ? "Kursi Auditorium {$t->seat_code}" : ($t->currentTier?->name ?? 'Area Tribun'),
+            'seatLabel' => $t->seat_code ? "Kursi {$t->seat_code}" : ($t->currentTier?->name ?? 'Zona Festival'),
             'gateLabel' => $t->currentTier?->code === 'VVIP' ? 'Lounge VVIP Selatan · 07.30 WIB' : ($t->currentTier?->code === 'VIP1' || $t->currentTier?->code === 'VIP2' ? 'Gate VIP Selatan · 07.30 WIB' : 'Gate Utama Timur · 07.30 WIB'),
             'status' => $t->status->value,
             'checkedInAt' => $t->checked_in_at?->timezone('Asia/Jakarta')->format('d M Y, H:i') . ($t->checked_in_at ? ' WIB' : ''),

@@ -82,7 +82,7 @@ class SiteSettingService
                     'image' => '/images/galaksi/promo-festival.jpg?v=2',
                 ],
                 [
-                    'title' => 'Tribun VIP & Auditorium VVIP',
+                    'title' => 'Zona VIP & Kursi VVIP',
                     'subtitle' => 'VIP 1 & VIP 2 untuk Umum · Kursi VVIP khusus Wali Murid SAANS',
                     'href' => '/e-ticket',
                     'image' => '/images/galaksi/promo-vvip.jpg?v=2',
@@ -137,10 +137,10 @@ class SiteSettingService
                 ],
             ],
             'tier_notes' => [
-                'FESTIVAL' => 'Area Tribun · Dapat dibeli umum · Wali Murid otomatis dapat 2 tiket gratis',
-                'VIP2' => 'Tribun Sayap VIP · Sudut pandang luas ke panggung utama',
+                'FESTIVAL' => 'Zona Festival · Dapat dibeli umum · Wali Murid otomatis dapat 2 tiket gratis',
+                'VIP2' => 'Zona Sayap VIP · Sudut pandang luas ke panggung utama',
                 'VIP1' => 'Barisan Depan VIP · Posisi terdekat menuju panggung utama',
-                'VVIP' => 'Khusus Wali Murid SAANS · Pilih 2 kursi auditorium & bonus Voucher Bazar Rp25.000/tiket',
+                'VVIP' => 'Khusus Wali Murid SAANS · Pilih 2 kursi VVIP & bonus Voucher Bazar Rp25.000/tiket',
             ],
             'bazar_eyebrow' => 'Expo Kuliner GALAKSI',
             'bazar_heading' => 'Bazar F&B & Kuliner',

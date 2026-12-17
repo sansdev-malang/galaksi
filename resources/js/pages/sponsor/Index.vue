@@ -151,16 +151,16 @@ function submitInquiry() {
 <template>
     <Head title="Sponsor & Mitra GALAKSI 2027 - SAANS" />
 
-    <main class="relative z-10 mx-auto w-full max-w-[1520px] px-4 pb-28 pt-6 sm:px-8 sm:pt-8 lg:px-14 lg:pb-16">
-        <!-- Hero Intro -->
-        <div class="mx-auto max-w-3xl text-center">
+    <main class="relative z-10 mx-auto w-full max-w-xl space-y-4 px-4 pb-24 pt-4 lg:max-w-[1520px] lg:space-y-0 lg:px-14 lg:pb-16 lg:pt-8">
+        <!-- Desktop Hero Intro (>= 1024px) -->
+        <div class="mx-auto hidden max-w-3xl text-center lg:block">
             <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">
                 {{ cms?.sponsor_hero_eyebrow || 'Kemitraan & Kolaborasi' }}
             </span>
-            <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">
+            <h1 class="text-galaksi-gold mt-1 inline-block text-4xl font-extrabold tracking-tight">
                 {{ cms?.sponsor_hero_title || 'Bagian dari Perjalanan Talenta Anak Saleh' }}
             </h1>
-            <p class="mt-2.5 text-xs leading-relaxed text-[#546460] sm:text-sm">
+            <p class="mt-2.5 text-sm leading-relaxed text-[#546460]">
                 {{
                     cms?.sponsor_hero_desc ||
                     `Apresiasi mendalam bagi para sponsor dan mitra kolaborasi yang membersamai terselenggaranya Gelaran Aktualisasi Talenta, Seni dan Prestasi ${eventMeta.name} di ${eventMeta.venueName}.`
@@ -168,13 +168,15 @@ function submitInquiry() {
             </p>
         </div>
 
-        <!-- Pure Borderless Sponsor Logos (Zero Pills/Badges) -->
-        <section class="mt-10 text-center">
+        <!-- Mobile Combined Sponsors Card & Desktop Pure Logos -->
+        <section
+            class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-5 text-center lg:mt-10 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
+        >
             <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">Sponsored By</div>
 
-            <div class="mt-6 flex flex-wrap items-center justify-center gap-10 sm:gap-16">
-                <div v-for="sponsor in mainSponsors" :key="sponsor.name" class="flex flex-col items-center gap-2.5">
-                    <div class="relative flex h-16 min-w-[140px] items-center justify-center sm:h-20">
+            <div class="mt-5 flex flex-wrap items-center justify-center gap-6 lg:mt-6 lg:gap-16">
+                <div v-for="sponsor in mainSponsors" :key="sponsor.name" class="flex flex-col items-center gap-2">
+                    <div class="relative flex h-14 min-w-[110px] items-center justify-center sm:h-20 sm:min-w-[140px]">
                         <div v-if="!loadedImages[`main-${sponsor.image_path}`]" class="absolute inset-0 animate-pulse rounded-2xl bg-[#EEF3F1]" />
                         <img
                             :src="sponsor.image_path"
@@ -184,25 +186,27 @@ function submitInquiry() {
                             @load="markImageLoaded(`main-${sponsor.image_path}`)"
                             @error="markImageLoaded(`main-${sponsor.image_path}`)"
                             :class="[
-                                'relative h-16 w-auto max-w-[230px] object-contain transition duration-300 hover:scale-105 sm:h-20',
+                                'relative h-14 w-auto max-w-[190px] object-contain transition duration-300 hover:scale-105 lg:h-20 lg:max-w-[230px]',
                                 loadedImages[`main-${sponsor.image_path}`] ? 'opacity-100' : 'opacity-0',
                             ]"
                         />
                     </div>
-                    <div class="text-xs font-bold text-[#3F514E]">{{ sponsor.role_label || 'Sponsor Utama' }}</div>
+                    <div class="text-[11px] font-bold text-[#3F514E] lg:text-xs">{{ sponsor.role_label || 'Sponsor Utama' }}</div>
                 </div>
             </div>
         </section>
 
-        <!-- Collaboration Partners Pure Logos -->
-        <section class="mt-12 text-center">
+        <!-- Collaboration Partners -->
+        <section
+            class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-5 text-center lg:mt-12 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
+        >
             <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#7D8A87]">Collaboration Partners</div>
 
-            <div class="mx-auto mt-6 flex max-w-4xl flex-wrap items-center justify-center gap-6 sm:gap-9">
+            <div class="mx-auto mt-5 flex max-w-4xl flex-wrap items-center justify-center gap-5 lg:mt-6 lg:gap-9">
                 <div
                     v-for="partner in partnerSponsors"
                     :key="partner.name"
-                    class="relative flex h-12 min-w-[72px] items-center justify-center sm:h-14"
+                    class="relative flex h-11 min-w-[68px] items-center justify-center lg:h-14"
                 >
                     <div v-if="!loadedImages[`partner-${partner.image_path}`]" class="absolute inset-0 animate-pulse rounded-xl bg-[#F0F4F2]" />
                     <img
@@ -213,7 +217,7 @@ function submitInquiry() {
                         @load="markImageLoaded(`partner-${partner.image_path}`)"
                         @error="markImageLoaded(`partner-${partner.image_path}`)"
                         :class="[
-                            'relative h-12 w-auto max-w-[130px] rounded-xl object-contain transition duration-300 hover:scale-105 sm:h-14',
+                            'relative h-10 w-auto max-w-[115px] rounded-xl object-contain transition duration-300 hover:scale-105 lg:h-14 lg:max-w-[130px]',
                             loadedImages[`partner-${partner.image_path}`] ? 'opacity-100' : 'opacity-0',
                         ]"
                     />
@@ -222,10 +226,12 @@ function submitInquiry() {
         </section>
 
         <!-- Impact & Partnership Inquiry Section -->
-        <section class="mt-16 border-t border-[#F0EFEA] pt-12">
-            <div class="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-14">
+        <section class="lg:mt-16 lg:border-t lg:border-[#F0EFEA] lg:pt-12">
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-14">
                 <!-- Left: Benefits -->
-                <div class="lg:col-span-6">
+                <div
+                    class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-5 lg:col-span-6 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
+                >
                     <span class="block text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#006858]"> Ajukan Dukungan </span>
                     <h2 class="text-galaksi-gold mt-1 inline-block text-xl font-extrabold tracking-tight sm:text-2xl">
                         Bergabung Sebagai Mitra {{ eventMeta.name }}
@@ -252,7 +258,7 @@ function submitInquiry() {
 
                 <!-- Right: Clean Partnership Inquiry Form -->
                 <div class="lg:col-span-6">
-                    <div class="rounded-3xl bg-white/95 p-6 shadow-[0_20px_56px_rgba(16,42,35,0.08)] ring-1 ring-black/[0.06] sm:p-8">
+                    <div class="rounded-3xl bg-white/95 p-5 shadow-[0_20px_56px_rgba(16,42,35,0.08)] ring-1 ring-black/[0.06] sm:p-8">
                         <div v-if="showSubmittedCard && submittedInquiry" class="py-6 text-center">
                             <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#E6F4F1] text-[#007B69]">
                                 <CheckCircle2 class="h-6 w-6" />

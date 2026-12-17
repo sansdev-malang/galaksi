@@ -442,7 +442,7 @@ function actionLabel(action: string): string {
 
             <!-- Mode Selector Bar -->
             <div class="shadow-2xs flex flex-col justify-between gap-3 rounded-2xl border bg-card p-3.5 lg:flex-row lg:items-center">
-                <div class="inline-flex flex-wrap gap-1 rounded-xl bg-muted/80 p-1">
+                <div class="grid w-full grid-cols-2 gap-1 rounded-xl bg-muted/80 p-1 sm:inline-flex sm:w-auto">
                     <button
                         type="button"
                         @click="
@@ -450,11 +450,12 @@ function actionLabel(action: string): string {
                             gateLabel = 'Meja Resepsionis Utama';
                         "
                         :class="[
-                            'cursor-pointer rounded-lg px-3.5 py-2 text-xs font-bold transition',
+                            'cursor-pointer rounded-lg px-2.5 py-2 text-[11px] font-bold transition sm:px-3.5 sm:text-xs',
                             deskMode === 'main_desk' ? 'shadow-xs bg-card text-foreground' : 'text-muted-foreground hover:text-foreground',
                         ]"
                     >
-                        Meja Resepsionis Utama (Check-in &amp; Tukar Gelang)
+                        <span class="sm:hidden">Meja Utama</span>
+                        <span class="hidden sm:inline">Meja Resepsionis Utama (Check-in &amp; Tukar Gelang)</span>
                     </button>
                     <button
                         type="button"
@@ -463,11 +464,12 @@ function actionLabel(action: string): string {
                             gateLabel = 'Pintu Zona VIP';
                         "
                         :class="[
-                            'cursor-pointer rounded-lg px-3.5 py-2 text-xs font-bold transition',
+                            'cursor-pointer rounded-lg px-2.5 py-2 text-[11px] font-bold transition sm:px-3.5 sm:text-xs',
                             deskMode === 'zone_usher' ? 'shadow-xs bg-card text-foreground' : 'text-muted-foreground hover:text-foreground',
                         ]"
                     >
-                        Usher Pintu Zona (VIP / VVIP)
+                        <span class="sm:hidden">Usher Zona</span>
+                        <span class="hidden sm:inline">Usher Pintu Zona (VIP / VVIP)</span>
                     </button>
                 </div>
 
@@ -742,7 +744,7 @@ function actionLabel(action: string): string {
                                 <div class="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Info Tiket &amp; Gelang</div>
                                 <div class="font-bold text-foreground">Nilai Total: {{ formatRupiah(inspectedTicket.total_paid_amount) }}</div>
                                 <div v-if="inspectedTicket.seat_code" class="font-extrabold text-[#9A6E14]">
-                                    Kursi Auditorium VVIP: {{ inspectedTicket.seat_code }}
+                                    Kursi VVIP: {{ inspectedTicket.seat_code }}
                                 </div>
                                 <div v-if="inspectedTicket.family_name" class="text-muted-foreground">
                                     Wali Murid KK: {{ inspectedTicket.family_name }}

@@ -185,14 +185,34 @@ const tenantHighlights = [
         badgeClass: 'bg-[#E8F3FC] text-[#155E95]',
     },
 ];
+
+const activeMobileZone = ref<string>('ALL');
 </script>
 
 <template>
     <Head title="Info Booth, Denah &amp; Pendaftaran Tenant GALAKSI 2027 - SAANS" />
 
-    <main class="relative z-10 mx-auto w-full max-w-[1520px] px-4 pb-28 pt-6 sm:px-8 sm:pt-8 lg:px-14 lg:pb-16">
-        <!-- Hero Intro -->
-        <div class="flex flex-col justify-between gap-6 border-b border-[#EFECE4] pb-7 lg:flex-row lg:items-end">
+    <main class="relative z-10 mx-auto w-full max-w-xl space-y-4 px-4 pb-24 pt-4 lg:max-w-[1520px] lg:space-y-0 lg:px-14 lg:pb-16 lg:pt-8">
+        <!-- Mobile Quick Action Row (< 1024px) -->
+        <div class="grid grid-cols-2 gap-2.5 lg:hidden">
+            <Link
+                href="/bazar"
+                class="shadow-2xs inline-flex h-10 items-center justify-center gap-1.5 rounded-2xl border border-slate-200/80 bg-white px-4 text-xs font-extrabold text-[#006858] transition active:scale-95"
+            >
+                <UtensilsCrossed class="h-3.5 w-3.5" />
+                <span>Menu Bazar F&amp;B</span>
+            </Link>
+            <a
+                href="#form-daftar-tenant"
+                class="shadow-xs inline-flex h-10 items-center justify-center gap-1.5 rounded-2xl bg-[#007B69] px-4 text-xs font-extrabold text-white transition active:scale-95"
+            >
+                <Store class="h-3.5 w-3.5 text-[#F2C24E]" />
+                <span>Daftar Tenant</span>
+            </a>
+        </div>
+
+        <!-- Desktop Hero Intro (>= 1024px) -->
+        <div class="hidden flex-row items-end justify-between gap-6 border-b border-[#EFECE4] pb-7 lg:flex">
             <div>
                 <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]"> Zona, Denah &amp; Kemitraan Tenant </span>
                 <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">
@@ -206,53 +226,63 @@ const tenantHighlights = [
                 </p>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2.5">
+            <div class="grid w-full grid-cols-2 gap-2.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
                 <Link
                     href="/bazar"
-                    class="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#006858] ring-1 ring-[#007B69]/25 transition hover:bg-[#EBF6F3]"
+                    class="inline-flex items-center justify-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-xs font-bold text-[#006858] ring-1 ring-[#007B69]/25 transition hover:bg-[#EBF6F3] active:scale-95 sm:py-2"
                 >
                     <UtensilsCrossed class="h-3.5 w-3.5" />
-                    <span>Lihat Menu Bazar F&amp;B</span>
+                    <span>Menu Bazar F&amp;B</span>
                 </Link>
                 <a
                     href="#form-daftar-tenant"
-                    class="shadow-xs inline-flex items-center gap-1.5 rounded-full bg-[#007B69] px-5 py-2 text-xs font-extrabold text-white transition hover:bg-[#006153]"
+                    class="shadow-xs inline-flex items-center justify-center gap-1.5 rounded-full bg-[#007B69] px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#006153] active:scale-95 sm:px-5 sm:py-2"
                 >
                     <Store class="h-3.5 w-3.5 text-[#F2C24E]" />
-                    <span>Daftar Jadi Tenant</span>
+                    <span>Daftar Tenant</span>
                 </a>
             </div>
         </div>
 
-        <!-- 1. Ketersediaan Booth Summary Cards -->
-        <section class="mt-7 grid grid-cols-2 gap-4 sm:grid-cols-4 lg:gap-6">
-            <div class="rounded-2xl bg-white/95 p-4 shadow-[0_8px_24px_rgba(16,42,35,0.04)] ring-1 ring-black/[0.06] sm:p-5">
-                <div class="text-[11px] font-bold uppercase tracking-wider text-[#6E7C79]">Total Kapasitas</div>
-                <div class="mt-1.5 text-2xl font-extrabold tabular-nums text-[#14201E] sm:text-3xl">{{ summary.total }}</div>
-                <div class="mt-1 text-[11px] text-[#60706D]">Slot booth di 4 zona area bazar</div>
+        <!-- 1. Ketersediaan Booth Summary Cards (Horizontal Strip on Mobile, 4-col on Desktop) -->
+        <section class="no-scrollbar flex gap-2.5 overflow-x-auto pb-0.5 lg:mt-7 lg:grid lg:grid-cols-4 lg:gap-6 lg:overflow-visible">
+            <div
+                class="shadow-2xs min-w-[138px] shrink-0 rounded-2xl border border-slate-200/80 bg-white p-3.5 lg:min-w-0 lg:border-0 lg:bg-white/95 lg:p-5 lg:shadow-[0_8px_24px_rgba(16,42,35,0.04)] lg:ring-1 lg:ring-black/[0.06]"
+            >
+                <div class="text-[10px] font-bold uppercase tracking-wider text-[#6E7C79] lg:text-[11px]">Total Kapasitas</div>
+                <div class="mt-1 text-xl font-extrabold tabular-nums text-[#14201E] lg:mt-1.5 lg:text-3xl">{{ summary.total }}</div>
+                <div class="mt-0.5 text-[10px] text-[#60706D] lg:text-[11px]">4 zona bazar</div>
             </div>
 
-            <div class="rounded-2xl bg-[#EBF6F3]/80 p-4 shadow-[0_8px_24px_rgba(0,123,105,0.06)] ring-1 ring-[#007B69]/20 sm:p-5">
-                <div class="text-[11px] font-bold uppercase tracking-wider text-[#006858]">Masih Kosong</div>
-                <div class="mt-1.5 text-2xl font-extrabold tabular-nums text-[#005E50] sm:text-3xl">{{ summary.available }}</div>
-                <div class="mt-1 text-[11px] font-medium text-[#006858]">Siap dipilih saat pendaftaran</div>
+            <div
+                class="shadow-2xs min-w-[138px] shrink-0 rounded-2xl border border-[#007B69]/25 bg-[#EBF6F3] p-3.5 lg:min-w-0 lg:border-0 lg:bg-[#EBF6F3]/80 lg:p-5 lg:shadow-[0_8px_24px_rgba(0,123,105,0.06)] lg:ring-1 lg:ring-[#007B69]/20"
+            >
+                <div class="text-[10px] font-bold uppercase tracking-wider text-[#006858] lg:text-[11px]">Masih Kosong</div>
+                <div class="mt-1 text-xl font-extrabold tabular-nums text-[#005E50] lg:mt-1.5 lg:text-3xl">{{ summary.available }}</div>
+                <div class="mt-0.5 text-[10px] font-medium text-[#006858] lg:text-[11px]">Siap dipilih</div>
             </div>
 
-            <div class="rounded-2xl bg-white/95 p-4 shadow-[0_8px_24px_rgba(16,42,35,0.04)] ring-1 ring-black/[0.06] sm:p-5">
-                <div class="text-[11px] font-bold uppercase tracking-wider text-[#6E7C79]">Sudah Terisi</div>
-                <div class="mt-1.5 text-2xl font-extrabold tabular-nums text-[#14201E] sm:text-3xl">{{ summary.occupied }}</div>
-                <div class="mt-1 text-[11px] text-[#60706D]">Tenant aktif terkonfirmasi</div>
+            <div
+                class="shadow-2xs min-w-[138px] shrink-0 rounded-2xl border border-slate-200/80 bg-white p-3.5 lg:min-w-0 lg:border-0 lg:bg-white/95 lg:p-5 lg:shadow-[0_8px_24px_rgba(16,42,35,0.04)] lg:ring-1 lg:ring-black/[0.06]"
+            >
+                <div class="text-[10px] font-bold uppercase tracking-wider text-[#6E7C79] lg:text-[11px]">Sudah Terisi</div>
+                <div class="mt-1 text-xl font-extrabold tabular-nums text-[#14201E] lg:mt-1.5 lg:text-3xl">{{ summary.occupied }}</div>
+                <div class="mt-0.5 text-[10px] text-[#60706D] lg:text-[11px]">Tenant aktif</div>
             </div>
 
-            <div class="rounded-2xl bg-[#FAF6EC] p-4 shadow-[0_8px_24px_rgba(154,110,20,0.05)] ring-1 ring-[#EAE0C8] sm:p-5">
-                <div class="text-[11px] font-bold uppercase tracking-wider text-[#9A6E14]">Menunggu ACC</div>
-                <div class="mt-1.5 text-2xl font-extrabold tabular-nums text-[#8A5F0D] sm:text-3xl">{{ summary.pending }}</div>
-                <div class="mt-1 text-[11px] text-[#7B5D1F]">Calon tenant proses verifikasi</div>
+            <div
+                class="shadow-2xs min-w-[138px] shrink-0 rounded-2xl border border-[#EAE0C8] bg-[#FAF6EC] p-3.5 lg:min-w-0 lg:border-0 lg:p-5 lg:shadow-[0_8px_24px_rgba(154,110,20,0.05)] lg:ring-1 lg:ring-[#EAE0C8]"
+            >
+                <div class="text-[10px] font-bold uppercase tracking-wider text-[#9A6E14] lg:text-[11px]">Menunggu ACC</div>
+                <div class="mt-1 text-xl font-extrabold tabular-nums text-[#8A5F0D] lg:mt-1.5 lg:text-3xl">{{ summary.pending }}</div>
+                <div class="mt-0.5 text-[10px] text-[#7B5D1F] lg:text-[11px]">Verifikasi</div>
             </div>
         </section>
 
         <!-- 2. Denah Booth Area Bazar -->
-        <section class="mt-8 rounded-3xl bg-white/95 p-5 shadow-[0_14px_40px_rgba(16,42,35,0.05)] ring-1 ring-black/[0.06] sm:p-7">
+        <section
+            class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-4 lg:mt-8 lg:border-0 lg:bg-white/95 lg:p-7 lg:shadow-[0_14px_40px_rgba(16,42,35,0.05)] lg:ring-1 lg:ring-black/[0.06]"
+        >
             <div class="flex flex-col justify-between gap-4 border-b border-[#F0EFEA] pb-4 lg:flex-row lg:items-center">
                 <div>
                     <span class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">
@@ -292,7 +322,7 @@ const tenantHighlights = [
                     class="flex items-center justify-center gap-2 rounded-2xl bg-[#14201E] px-4 py-3 text-center text-xs font-extrabold tracking-wide text-[#F2C24E]"
                 >
                     <Sparkles class="h-4 w-4 shrink-0" />
-                    <span>ARAH PANGGUNG UTAMA &amp; HALL AUDITORIUM GRAHA CAKRAWALA</span>
+                    <span>ARAH PANGGUNG UTAMA &amp; HALL GRAHA CAKRAWALA</span>
                 </div>
                 <div
                     class="flex items-center justify-center gap-2 rounded-2xl bg-[#EBF6F3] px-4 py-3 text-center text-xs font-extrabold text-[#005E50] ring-1 ring-[#007B69]/20"
@@ -302,9 +332,42 @@ const tenantHighlights = [
                 </div>
             </div>
 
+            <!-- Mobile Zone Filter Pills (< 1024px) -->
+            <div class="no-scrollbar mt-4 flex gap-1.5 overflow-x-auto pb-0.5 lg:hidden">
+                <button
+                    type="button"
+                    @click="activeMobileZone = 'ALL'"
+                    :class="[
+                        'h-8 shrink-0 cursor-pointer rounded-full px-3.5 text-[11px] font-extrabold transition',
+                        activeMobileZone === 'ALL' ? 'bg-[#007B69] text-white' : 'bg-[#F3F5F4] text-slate-600',
+                    ]"
+                >
+                    Semua Zona
+                </button>
+                <button
+                    v-for="zone in zones"
+                    :key="`mob-z-${zone.code}`"
+                    type="button"
+                    @click="activeMobileZone = zone.code"
+                    :class="[
+                        'h-8 shrink-0 cursor-pointer rounded-full px-3.5 text-[11px] font-extrabold transition',
+                        activeMobileZone === zone.code ? 'bg-[#007B69] text-white' : 'bg-[#F3F5F4] text-slate-600',
+                    ]"
+                >
+                    {{ zone.code }} ({{ zone.available_count }})
+                </button>
+            </div>
+
             <!-- Floor Plan Grid (4 Zones) -->
-            <div class="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-2">
-                <div v-for="zone in zones" :key="zone.code" class="rounded-2xl border border-[#E8ECEA] bg-[#FAFBF9] p-4 sm:p-5">
+            <div class="mt-4 grid grid-cols-1 gap-4 lg:mt-6 lg:grid-cols-2 lg:gap-5">
+                <div
+                    v-for="zone in zones"
+                    :key="zone.code"
+                    :class="[
+                        'rounded-2xl border border-[#E8ECEA] bg-[#FAFBF9] p-4 sm:p-5',
+                        activeMobileZone !== 'ALL' && activeMobileZone !== zone.code ? 'hidden lg:block' : '',
+                    ]"
+                >
                     <div class="flex items-center justify-between gap-3 border-b border-[#E8ECEA] pb-3">
                         <div class="flex items-center gap-2.5">
                             <span :class="['h-2.5 w-2.5 rounded-full', zone.dotClass]" />

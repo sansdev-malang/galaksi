@@ -13,5 +13,5 @@ defineProps<Props>();
 </script>
 
 <template>
-    <img src="/images/logo-galaksi.png" alt="Logo GALAKSI" :class="['object-contain', className]" v-bind="$attrs" />
+    <img src="/images/logo-galaksi.webp" alt="Logo GALAKSI" decoding="async" :class="['object-contain', className]" v-bind="$attrs" />
 </template>

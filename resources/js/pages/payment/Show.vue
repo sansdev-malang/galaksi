@@ -114,27 +114,38 @@ function checkWinpayStatus() {
         />
 
         <!-- Minimal Top Header -->
-        <header class="relative z-10 mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-4 py-5 sm:px-6">
+        <header
+            class="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b border-slate-200/70 bg-white/95 px-4 backdrop-blur-md lg:static lg:mx-auto lg:h-auto lg:max-w-3xl lg:border-b-0 lg:bg-transparent lg:px-6 lg:py-5 lg:backdrop-blur-none"
+        >
             <Link
                 :href="portalUrl"
-                class="shadow-2xs inline-flex items-center gap-1.5 rounded-full bg-white/85 px-4 py-1.5 text-xs font-bold text-[#2E3C39] ring-1 ring-black/[0.05] transition hover:bg-white hover:text-[#007B69]"
+                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100/80 text-[#2E3C39] transition active:scale-90 lg:h-auto lg:w-auto lg:gap-1.5 lg:bg-white/85 lg:px-4 lg:py-1.5 lg:text-xs lg:font-bold lg:ring-1 lg:ring-black/[0.05] lg:hover:bg-white lg:hover:text-[#007B69]"
             >
-                <ArrowLeft class="h-3.5 w-3.5" />
-                <span>Kembali</span>
+                <ArrowLeft class="h-4 w-4 lg:h-3.5 lg:w-3.5" />
+                <span class="hidden lg:inline">Kembali</span>
             </Link>
 
-            <Link href="/" class="flex items-center gap-2.5">
-                <img src="/images/logo-galaksi.png" alt="Logo GALAKSI" class="h-8 w-8 object-contain" />
-                <span class="text-sm font-extrabold tracking-tight text-[#005E50]">GALAKSI 2027</span>
+            <Link href="/" class="flex items-center gap-2">
+                <img
+                    src="/images/logo-galaksi.webp"
+                    alt="Logo GALAKSI"
+                    width="32"
+                    height="32"
+                    decoding="async"
+                    class="h-7 w-7 object-contain lg:h-8 lg:w-8"
+                />
+                <span class="text-sm font-extrabold tracking-tight text-[#005E50]">Pembayaran QRIS</span>
             </Link>
 
-            <div class="hidden items-center gap-1.5 rounded-full bg-white/80 px-3 py-1.5 text-[11px] font-bold text-[#243532] sm:inline-flex">
+            <div
+                class="inline-flex items-center gap-1.5 rounded-full bg-slate-100/90 px-2.5 py-1 text-[10px] font-bold text-[#243532] lg:bg-white/80 lg:px-3 lg:py-1.5 lg:text-[11px]"
+            >
                 <span :class="['h-2 w-2 rounded-full', wsStatus === 'connected' ? 'bg-[#007B69]' : 'bg-[#D4A024]']" />
-                <span>{{ wsStatus === 'connected' ? 'Reverb Live' : 'Auto Check' }}</span>
+                <span>{{ wsStatus === 'connected' ? 'Live' : 'Sync' }}</span>
             </div>
         </header>
 
-        <main class="relative z-10 mx-auto max-w-lg px-4 pb-16 pt-2">
+        <main class="relative z-10 mx-auto max-w-xl px-4 pb-16 pt-4 lg:max-w-lg lg:pt-2">
             <!-- Invoice & QRIS Pass Card -->
             <div class="overflow-hidden rounded-3xl bg-white shadow-[0_24px_64px_rgba(16,42,35,0.10)] ring-1 ring-black/[0.06]">
                 <!-- Emerald Header -->

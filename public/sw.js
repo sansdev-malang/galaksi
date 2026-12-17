@@ -16,8 +16,8 @@ self.addEventListener('push', (event) => {
     const title = data.title || 'GALAKSI 2027 Update';
     const options = {
         body: data.body || 'Ada pembaruan status pesanan Anda.',
-        icon: '/images/logo-galaksi.png',
-        badge: '/images/logo-galaksi.png',
+        icon: '/images/logo-galaksi-192.png',
+        badge: '/images/logo-galaksi-192.png',
         tag: data.tag || 'galaksi-update',
         data: { url: data.url || '/' },
     };

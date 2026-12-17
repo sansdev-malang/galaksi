@@ -46,24 +46,24 @@ function submitPassword() {
 <template>
     <Head title="Profil &amp; Pengaturan Akun — GALAKSI 2027" />
 
-    <main class="relative z-10 mx-auto w-full max-w-[1520px] px-4 pb-28 pt-6 sm:px-8 sm:pt-8 lg:px-14 lg:pb-16">
+    <main class="relative z-10 mx-auto w-full max-w-xl px-4 pb-24 pt-4 lg:max-w-[1520px] lg:px-14 lg:pb-16 lg:pt-8">
         <div class="mx-auto max-w-3xl">
-            <Link :href="portalHref" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#007B69] transition hover:underline">
+            <Link :href="portalHref" class="hidden items-center gap-1.5 text-xs font-bold text-[#007B69] transition hover:underline lg:inline-flex">
                 <ArrowLeft class="h-3.5 w-3.5" />
                 <span>Kembali ke Home Portal</span>
             </Link>
 
-            <div class="mt-3 border-b border-[#EFECE4] pb-5">
+            <div class="mt-3 hidden border-b border-[#EFECE4] pb-5 lg:block">
                 <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">
                     {{ roleLabel }}
                 </span>
-                <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl">Profil &amp; Pengaturan Akun</h1>
-                <p class="mt-1 text-xs text-[#546460] sm:text-sm">
+                <h1 class="text-galaksi-gold mt-1 inline-block text-3xl font-extrabold tracking-tight">Profil &amp; Pengaturan Akun</h1>
+                <p class="mt-1 text-sm text-[#546460]">
                     Perbarui nama pemegang e-Ticket, nomor WhatsApp untuk notifikasi pesanan, serta kata sandi akun Anda.
                 </p>
             </div>
 
-            <div class="mt-6 space-y-6">
+            <div class="space-y-4 lg:mt-6 lg:space-y-6">
                 <!-- Profile Form Card -->
                 <form
                     @submit.prevent="submitProfile"
