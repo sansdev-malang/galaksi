@@ -1,0 +1,265 @@
+<script setup lang="ts">
+import QrCodeCanvas from '@/components/QrCodeCanvas.vue';
+import { formatRupiah } from '@/lib/galaksiFormat';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { useConnectionStatus, useEchoPublic } from '@laravel/echo-vue';
+import { ArrowLeft, CheckCircle2, Clock, Copy, QrCode, Zap } from 'lucide-vue-next';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+
+interface Props {
+    payment: {
+        payment_code: string;
+        gateway: string;
+        method: string | null;
+        amount: number;
+        status: string;
+        qr_string: string | null;
+        payment_url: string | null;
+        expires_at: string | null;
+        paid_at: string | null;
+    };
+    summary: {
+        title: string;
+        lines: Record<string, string | null | undefined>;
+    };
+    portalUrl: string;
+    canSimulate: boolean;
+}
+
+const props = defineProps<Props>();
+
+const simulating = ref(false);
+const checkingStatus = ref(false);
+const copiedCode = ref(false);
+const nowTick = ref(Date.now());
+const wsStatus = useConnectionStatus();
+let tickTimer: number | null = null;
+let pollTimer: number | null = null;
+
+if (props.payment.status === 'pending') {
+    useEchoPublic(`payment.${props.payment.payment_code}`, '.payment.confirmed', () => {
+        router.visit(props.portalUrl);
+    });
+}
+
+onMounted(() => {
+    tickTimer = window.setInterval(() => {
+        nowTick.value = Date.now();
+    }, 1000);
+
+    if (props.payment.status === 'pending') {
+        pollTimer = window.setInterval(() => {
+            router.reload({ only: ['payment', 'canSimulate'] });
+        }, 5000);
+    }
+});
+
+onBeforeUnmount(() => {
+    if (tickTimer) window.clearInterval(tickTimer);
+    if (pollTimer) window.clearInterval(pollTimer);
+});
+
+const remainingTime = computed(() => {
+    if (!props.payment.expires_at) return '--:--';
+    const diff = Math.max(0, new Date(props.payment.expires_at).getTime() - nowTick.value);
+    const mins = Math.floor(diff / 60000);
+    const secs = Math.floor((diff % 60000) / 1000);
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+});
+
+function copyCode() {
+    navigator.clipboard?.writeText(props.payment.payment_code);
+    copiedCode.value = true;
+    setTimeout(() => {
+        copiedCode.value = false;
+    }, 1800);
+}
+
+function simulatePaid() {
+    simulating.value = true;
+    router.post(
+        `/payments/${props.payment.payment_code}/simulate-paid`,
+        {},
+        {
+            onFinish: () => {
+                simulating.value = false;
+            },
+        },
+    );
+}
+
+function checkWinpayStatus() {
+    checkingStatus.value = true;
+    router.post(
+        `/payments/${props.payment.payment_code}/check-status`,
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                checkingStatus.value = false;
+            },
+        },
+    );
+}
+</script>
+
+<template>
+    <Head :title="`Pembayaran ${payment.payment_code} — GALAKSI 2027`" />
+
+    <div class="relative min-h-screen w-full overflow-x-clip bg-white text-[#14201E] selection:bg-[#007B69]/15 selection:text-[#005E50]">
+        <!-- Continuous Soft Atmospheric Top Glow -->
+        <div
+            class="pointer-events-none absolute inset-x-0 top-0 h-[540px] bg-gradient-to-b from-[#EAF5F2] via-[#FBF7EE]/85 to-white"
+        />
+        <div
+            class="pointer-events-none absolute -top-24 left-1/4 h-[340px] w-[480px] rounded-full bg-[radial-gradient(closest-side,rgba(212,160,36,0.14),transparent_75%)]"
+        />
+
+        <!-- Minimal Top Header -->
+        <header class="relative z-10 mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-4 py-5 sm:px-6">
+            <Link
+                :href="portalUrl"
+                class="inline-flex items-center gap-1.5 rounded-full bg-white/85 px-4 py-1.5 text-xs font-bold text-[#2E3C39] shadow-2xs ring-1 ring-black/[0.05] transition hover:bg-white hover:text-[#007B69]"
+            >
+                <ArrowLeft class="h-3.5 w-3.5" />
+                <span>Kembali</span>
+            </Link>
+
+            <Link href="/" class="flex items-center gap-2.5">
+                <img src="/images/logo-galaksi.png" alt="Logo GALAKSI" class="h-8 w-8 object-contain" />
+                <span class="text-sm font-extrabold tracking-tight text-[#005E50]">GALAKSI 2027</span>
+            </Link>
+
+            <div class="hidden items-center gap-1.5 rounded-full bg-white/80 px-3 py-1.5 text-[11px] font-bold text-[#243532] sm:inline-flex">
+                <span :class="['h-2 w-2 rounded-full', wsStatus === 'connected' ? 'bg-[#007B69]' : 'bg-[#D4A024]']" />
+                <span>{{ wsStatus === 'connected' ? 'Reverb Live' : 'Auto Check' }}</span>
+            </div>
+        </header>
+
+        <main class="relative z-10 mx-auto max-w-lg px-4 pb-16 pt-2">
+            <!-- Invoice & QRIS Pass Card -->
+            <div class="overflow-hidden rounded-3xl bg-white shadow-[0_24px_64px_rgba(16,42,35,0.10)] ring-1 ring-black/[0.06]">
+                <!-- Emerald Header -->
+                <div class="bg-gradient-to-r from-[#045245] to-[#007B69] px-6 py-5 text-white">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#F2C24E]">
+                                Pembayaran QRIS WINPAY
+                            </div>
+                            <h1 class="mt-0.5 text-lg font-extrabold leading-snug sm:text-xl">
+                                {{ summary.title }}
+                            </h1>
+                        </div>
+                        <span
+                            :class="[
+                                'shrink-0 rounded-full px-3 py-1 text-[11px] font-extrabold uppercase',
+                                payment.status === 'paid'
+                                    ? 'bg-white text-[#006858]'
+                                    : 'bg-[#F2C24E] text-[#14201E]',
+                            ]"
+                        >
+                            {{ payment.status === 'paid' ? 'Lunas' : 'Menunggu' }}
+                        </span>
+                    </div>
+                </div>
+
+                <!-- QRIS or Paid State -->
+                <div class="px-6 py-6 sm:px-7">
+                    <div v-if="payment.status === 'paid'" class="rounded-2xl bg-[#EBF6F3] p-6 text-center ring-1 ring-[#007B69]/15">
+                        <CheckCircle2 class="mx-auto h-11 w-11 text-[#007B69]" />
+                        <div class="mt-2.5 text-base font-extrabold text-[#14201E]">Pembayaran Diterima!</div>
+                        <p class="mt-1 text-xs leading-relaxed text-[#546460]">
+                            Transaksi Anda telah lunas. e-Ticket atau pesanan bazar Anda sudah aktif.
+                        </p>
+                        <Link
+                            :href="portalUrl"
+                            class="mt-5 inline-flex w-full items-center justify-center rounded-full bg-[#007B69] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#006153]"
+                        >
+                            Buka Portal Saya →
+                        </Link>
+                    </div>
+
+                    <div v-else class="flex flex-col items-center text-center">
+                        <div class="mb-4 inline-flex items-center gap-1.5 rounded-full bg-[#FAF6EC] px-3.5 py-1 text-xs font-bold text-[#9A6E14] ring-1 ring-[#EAE0C8]">
+                            <Clock class="h-3.5 w-3.5 text-[#D4A024]" />
+                            <span>Batas waktu pembayaran: <strong class="tabular-nums">{{ remainingTime }}</strong></span>
+                        </div>
+
+                        <QrCodeCanvas v-if="payment.qr_string" :value="payment.qr_string" :size="205" :with-logo="false" />
+                        <div
+                            v-else-if="payment.payment_url"
+                            class="inline-flex items-center justify-center rounded-2xl bg-white p-3 shadow-[0_8px_24px_rgba(16,42,35,0.08)] ring-1 ring-[#E6EAE7]"
+                        >
+                            <img :src="payment.payment_url" alt="QRIS WINPAY" class="h-52 w-52 rounded-lg object-contain" />
+                        </div>
+                        <div v-else class="flex h-48 w-48 items-center justify-center rounded-2xl border border-dashed border-[#D3DCD9] bg-[#FAFBF9] text-xs font-medium text-[#7D8A87]">
+                            <QrCode class="mr-1.5 h-4 w-4" /> Menunggu QR WINPAY
+                        </div>
+
+                        <p class="mt-4 max-w-xs text-xs leading-relaxed text-[#60706D]">
+                            Pindai kode QRIS di atas via aplikasi mobile banking atau e-Wallet. Halaman otomatis terperbarui setelah pembayaran masuk.
+                        </p>
+
+                        <button
+                            v-if="payment.gateway === 'winpay'"
+                            type="button"
+                            :disabled="checkingStatus"
+                            @click="checkWinpayStatus"
+                            class="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#EBF6F3] px-4 py-2 text-xs font-extrabold text-[#006858] transition hover:bg-[#007B69] hover:text-white disabled:opacity-50"
+                        >
+                            <span>{{ checkingStatus ? 'Mengecek ke WINPAY...' : 'Cek Status Pembayaran WINPAY' }}</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Perforated Ticket Divider With Circular Notches -->
+                <div class="relative flex items-center">
+                    <div class="-ml-3.5 h-7 w-7 rounded-full bg-[#F5F7F6] ring-1 ring-black/[0.04]" />
+                    <div class="mx-2 flex-1 border-t-2 border-dashed border-[#E4EAE7]" />
+                    <div class="-mr-3.5 h-7 w-7 rounded-full bg-[#F5F7F6] ring-1 ring-black/[0.04]" />
+                </div>
+
+                <!-- Invoice Summary -->
+                <div class="space-y-2.5 px-6 py-5 text-xs sm:px-7">
+                    <div class="flex items-center justify-between text-[#60706D]">
+                        <span>Kode Tagihan</span>
+                        <button
+                            type="button"
+                            @click="copyCode"
+                            class="inline-flex cursor-pointer items-center gap-1.5 font-mono font-extrabold text-[#14201E] hover:text-[#007B69]"
+                        >
+                            <span>{{ copiedCode ? 'Tersalin' : payment.payment_code }}</span>
+                            <Copy class="h-3 w-3 text-[#8E9A97]" />
+                        </button>
+                    </div>
+
+                    <div v-for="(val, key) in summary.lines" :key="key" class="flex items-center justify-between text-[#60706D]">
+                        <span>{{ key }}</span>
+                        <span class="font-bold text-[#14201E]">{{ val || '-' }}</span>
+                    </div>
+
+                    <div class="flex items-center justify-between border-t border-[#F0EFEA] pt-3">
+                        <span class="text-xs font-extrabold text-[#14201E]">Total Tagihan</span>
+                        <span class="text-xl font-extrabold tabular-nums text-[#005E50]">{{ formatRupiah(payment.amount) }}</span>
+                    </div>
+
+                    <!-- Local Testing Sim -->
+                    <div v-if="canSimulate" class="pt-3">
+                        <div class="rounded-2xl bg-[#FAF8F1] p-3.5 ring-1 ring-[#EAE3CE]">
+                            <div class="mb-2 text-[11px] font-bold text-[#9A6E14]">Mode Simulasi Lokal</div>
+                            <button
+                                type="button"
+                                :disabled="simulating"
+                                @click="simulatePaid"
+                                class="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#064E3B] px-4 py-2.5 text-xs font-extrabold text-[#F2C24E] transition hover:brightness-110 disabled:opacity-50"
+                            >
+                                <Zap class="h-4 w-4" />
+                                <span>{{ simulating ? 'Memproses...' : 'Simulasikan Pembayaran Lunas' }}</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</template>

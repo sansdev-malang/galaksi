@@ -1,0 +1,672 @@
+<script setup lang="ts">
+import { calculateQrisFee, formatPercentLabel, formatRupiah } from '@/lib/galaksiFormat';
+import { useForm } from '@inertiajs/vue3';
+import {
+    Clock,
+    MapPin,
+    Minus,
+    Plus,
+    Search,
+    ShoppingBag,
+    Sparkles,
+    Store,
+    TriangleAlert,
+    UtensilsCrossed,
+    X,
+} from 'lucide-vue-next';
+import { computed, ref } from 'vue';
+
+export interface HubOption {
+    id: number;
+    code: string;
+    name: string;
+    zone_note: string | null;
+}
+
+export interface TenantCatalogItem {
+    id: number;
+    name: string;
+    category: string | null;
+    booth_number: string | null;
+    description: string | null;
+    is_open: boolean;
+    menu_items: Array<{
+        id: number;
+        name: string;
+        description: string | null;
+        price: number;
+        stock_qty: number | null;
+        is_available: boolean;
+    }>;
+}
+
+export interface BazarVoucherOption {
+    id: number;
+    code: string;
+    amount: number;
+    status?: string;
+    ticket_code?: string | null;
+    seat_code?: string | null;
+}
+
+interface Props {
+    hubs: HubOption[];
+    tenants: TenantCatalogItem[];
+    fbSalesOpen: boolean;
+    portalToken?: string | null;
+    defaultHubId?: number | null;
+    vouchers?: BazarVoucherOption[];
+    preselectedVoucherCode?: string;
+    feeSettings?: { qris_fee_percent: number; fb_runner_fee: number };
+}
+
+const props = withDefaults(defineProps<Props>(), {
+    vouchers: () => [],
+    preselectedVoucherCode: '',
+    feeSettings: () => ({ qris_fee_percent: 0.7, fb_runner_fee: 2000 }),
+});
+
+const selectedHubId = ref<number>(props.defaultHubId || props.hubs[0]?.id || 0);
+const cart = ref<Record<number, number>>({});
+const searchQuery = ref('');
+const selectedCategory = ref<string>('Semua');
+const showMobileCheckout = ref(false);
+const voucherInput = ref(props.preselectedVoucherCode || '');
+
+const form = useForm({
+    portal_token: props.portalToken || '',
+    hub_id: selectedHubId.value,
+    voucher_code: '',
+    name: '',
+    phone: '',
+    email: '',
+    buyer_note: '',
+    items: [] as Array<{ menu_item_id: number; qty: number }>,
+});
+
+const categories = computed(() => {
+    const unique = new Set<string>();
+    props.tenants.forEach((t) => {
+        if (t.category) unique.add(t.category);
+    });
+    return ['Semua', ...Array.from(unique)];
+});
+
+const filteredTenants = computed(() => {
+    const q = searchQuery.value.trim().toLowerCase();
+    return props.tenants.filter((t) => {
+        const matchCat = selectedCategory.value === 'Semua' || t.category === selectedCategory.value;
+        if (!matchCat) return false;
+        if (!q) return true;
+        return (
+            t.name.toLowerCase().includes(q) ||
+            (t.booth_number && t.booth_number.toLowerCase().includes(q)) ||
+            t.menu_items.some((m) => m.name.toLowerCase().includes(q))
+        );
+    });
+});
+
+function addQty(menuId: number, delta: number, maxStock: number | null) {
+    const next = Math.max(0, (cart.value[menuId] || 0) + delta);
+    if (maxStock !== null && next > maxStock) return;
+    if (next === 0) {
+        const copy = { ...cart.value };
+        delete copy[menuId];
+        cart.value = copy;
+    } else {
+        cart.value = { ...cart.value, [menuId]: next };
+    }
+}
+
+const menuMap = computed(() => {
+    const map = new Map<number, { name: string; price: number; tenantName: string; boothNumber: string | null }>();
+    for (const t of props.tenants) {
+        for (const m of t.menu_items) {
+            map.set(m.id, {
+                name: m.name,
+                price: m.price,
+                tenantName: t.name,
+                boothNumber: t.booth_number,
+            });
+        }
+    }
+    return map;
+});
+
+const cartItemsList = computed(() =>
+    Object.entries(cart.value).map(([idStr, qty]) => {
+        const id = Number(idStr);
+        const info = menuMap.value.get(id);
+        return {
+            menu_item_id: id,
+            qty,
+            name: info?.name || 'Menu',
+            tenantName: info?.tenantName || '',
+            boothNumber: info?.boothNumber || '',
+            price: info?.price || 0,
+            lineTotal: (info?.price || 0) * qty,
+        };
+    }),
+);
+
+const cartCount = computed(() => cartItemsList.value.reduce((acc, i) => acc + i.qty, 0));
+const cartTotal = computed(() => cartItemsList.value.reduce((acc, i) => acc + i.lineTotal, 0));
+const activeVouchers = computed(() => props.vouchers.filter((v) => !v.status || v.status === 'active'));
+const matchedVoucher = computed(() => {
+    const code = voucherInput.value.trim().toUpperCase();
+    if (!code) return null;
+    return activeVouchers.value.find((v) => v.code.toUpperCase() === code) ?? {
+        id: 0,
+        code,
+        amount: 25000,
+    };
+});
+const runnerFeeAmount = computed(() => (cartTotal.value > 0 ? Math.max(0, Number(props.feeSettings?.fb_runner_fee ?? 0)) : 0));
+const voucherDiscount = computed(() => {
+    if (!matchedVoucher.value || cartTotal.value <= 0) return 0;
+    return Math.min(cartTotal.value + runnerFeeAmount.value, matchedVoucher.value.amount);
+});
+const basePayable = computed(() => Math.max(0, cartTotal.value + runnerFeeAmount.value - voucherDiscount.value));
+const qrisFeePercent = computed(() => Number(props.feeSettings?.qris_fee_percent ?? 0.7));
+const qrisFeeAmount = computed(() => (basePayable.value > 0 ? calculateQrisFee(basePayable.value, qrisFeePercent.value) : 0));
+const payableTotal = computed(() => basePayable.value + qrisFeeAmount.value);
+const activeHub = computed(() => props.hubs.find((h) => h.id === selectedHubId.value) ?? props.hubs[0]);
+
+function submitOrder() {
+    form.portal_token = props.portalToken || '';
+    form.hub_id = selectedHubId.value;
+    form.voucher_code = voucherInput.value.trim().toUpperCase();
+    form.items = cartItemsList.value.map((i) => ({ menu_item_id: i.menu_item_id, qty: i.qty }));
+    form.post('/bazar/checkout');
+}
+
+function tenantAvatar(name: string): string {
+    const lower = name.toLowerCase();
+    if (lower.includes('kopi') || lower.includes('matcha') || lower.includes('cafe')) {
+        return '/images/galaksi/tenant-kopi.jpg';
+    }
+    if (lower.includes('bakmie') || lower.includes('dapur') || lower.includes('nasi') || lower.includes('dimsum')) {
+        return '/images/galaksi/tenant-bakmie.jpg';
+    }
+    return '/images/galaksi/promo-bazar.jpg';
+}
+
+function menuPhoto(name: string, tenantName: string): string {
+    const lower = name.toLowerCase();
+    if (lower.includes('kopi') || lower.includes('latte') || lower.includes('matcha')) return '/images/galaksi/menu-kopi-susu.jpg';
+    if (lower.includes('croissant') || lower.includes('pastry') || lower.includes('roti')) return '/images/galaksi/menu-croissant.jpg';
+    if (lower.includes('rice') || lower.includes('teriyaki') || lower.includes('bakmie') || lower.includes('nasi')) return '/images/galaksi/menu-ricebowl.jpg';
+    if (lower.includes('dimsum') || lower.includes('siomay')) return '/images/galaksi/menu-dimsum.jpg';
+    if (lower.includes('buah') || lower.includes('jus') || lower.includes('es ')) return '/images/galaksi/menu-es-buah.jpg';
+    if (lower.includes('risol') || lower.includes('kue') || lower.includes('lumpur') || lower.includes('snack')) return '/images/galaksi/menu-kue-risoles.jpg';
+    return tenantAvatar(tenantName);
+}
+</script>
+
+<template>
+    <div class="space-y-6 pb-24 lg:pb-6">
+        <!-- Filter & Hub Row -->
+        <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <!-- Hub Pickup Display -->
+            <div class="flex flex-wrap items-center gap-2.5">
+                <div
+                    v-if="hubs.length <= 1 && activeHub"
+                    class="inline-flex items-center gap-1.5 rounded-full bg-[#EBF6F3] px-3.5 py-1.5 text-xs font-bold text-[#005E50]"
+                >
+                    <MapPin class="h-3.5 w-3.5 shrink-0 text-[#007B69]" />
+                    <span>{{ activeHub.name }}{{ activeHub.zone_note ? ` · ${activeHub.zone_note}` : '' }}</span>
+                </div>
+                <div v-else-if="hubs.length > 1" class="flex items-center gap-2">
+                    <MapPin class="h-4 w-4 shrink-0 text-[#007B69]" />
+                    <select
+                        v-model.number="selectedHubId"
+                        class="rounded-full border border-[#DCE3E0] bg-white px-4 py-1.5 text-xs font-bold text-[#005E50] outline-none focus:border-[#007B69]"
+                    >
+                        <option v-for="h in hubs" :key="h.id" :value="h.id">
+                            Ambil di: {{ h.name }}{{ h.zone_note ? ` (${h.zone_note})` : '' }}
+                        </option>
+                    </select>
+                </div>
+                <span class="inline-flex items-center gap-1 text-xs font-medium text-[#60706D]">
+                    <Clock class="h-3.5 w-3.5 text-[#007B69]" />
+                    Gratis antar runner ke titik Hub
+                </span>
+            </div>
+
+            <!-- Search Bar -->
+            <div class="w-full max-w-xs">
+                <div class="flex h-10 items-center gap-2 rounded-full border border-black/[0.08] bg-white px-3.5 shadow-2xs focus-within:border-[#007B69]/40">
+                    <Search class="h-3.5 w-3.5 shrink-0 text-[#7A8885]" />
+                    <input
+                        v-model="searchQuery"
+                        type="text"
+                        placeholder="Cari menu atau booth..."
+                        class="h-full w-full border-0 bg-transparent p-0 text-xs font-medium text-[#14201E] placeholder-[#8E9A97] outline-none focus:ring-0"
+                    />
+                    <button v-if="searchQuery" type="button" @click="searchQuery = ''" class="cursor-pointer rounded-full p-0.5 text-[#7D8A87] hover:bg-[#F3F5F4]">
+                        <X class="h-3 w-3" />
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Category Chips -->
+        <div v-if="categories.length > 1" class="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+            <button
+                v-for="cat in categories"
+                :key="cat"
+                type="button"
+                @click="selectedCategory = cat"
+                :class="[
+                    'shrink-0 cursor-pointer rounded-full px-4 py-1.5 text-xs font-bold transition',
+                    selectedCategory === cat
+                        ? 'bg-[#007B69] text-white shadow-xs'
+                        : 'bg-[#F3F5F4] text-[#3F514E] hover:bg-[#E7ECEA]',
+                ]"
+            >
+                {{ cat }}
+            </button>
+        </div>
+
+        <div v-if="!fbSalesOpen" class="flex items-center gap-2 rounded-2xl bg-rose-50 px-4 py-3.5 text-xs font-bold text-rose-700 ring-1 ring-rose-200">
+            <TriangleAlert class="h-4 w-4 shrink-0" />
+            <span>Pemesanan Bazar F&amp;B saat ini sedang ditutup oleh panitia.</span>
+        </div>
+
+        <!-- Main Split: Menu Directory & Sticky Checkout Summary -->
+        <div class="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
+            <!-- Left: Tenants List -->
+            <div class="space-y-9 lg:col-span-7 xl:col-span-8">
+                <div v-if="filteredTenants.length === 0" class="rounded-3xl bg-white py-12 text-center ring-1 ring-black/[0.05]">
+                    <Store class="mx-auto h-9 w-9 text-[#9AA6A3]" />
+                    <div class="mt-2 text-sm font-bold text-[#14201E]">Menu atau booth belum ditemukan</div>
+                    <p class="mt-1 text-xs text-[#6E7C79]">Coba ubah pencarian atau kategori booth di atas.</p>
+                </div>
+
+                <div
+                    v-for="t in filteredTenants"
+                    :key="t.id"
+                    class="rounded-3xl bg-white p-5 text-[#14201E] shadow-[0_6px_26px_rgba(16,42,35,0.04)] ring-1 ring-black/[0.05] sm:p-6"
+                >
+                    <div class="flex items-center justify-between gap-3 border-b border-[#EEF1EF] pb-3.5">
+                        <div class="flex min-w-0 items-center gap-3.5">
+                            <img
+                                :src="tenantAvatar(t.name)"
+                                :alt="t.name"
+                                class="h-12 w-12 shrink-0 rounded-xl bg-[#F5F4F0] object-cover ring-1 ring-black/[0.06]"
+                            />
+                            <div class="min-w-0">
+                                <div class="truncate text-sm font-extrabold text-[#14201E] sm:text-base">{{ t.name }}</div>
+                                <div class="text-xs font-medium text-[#6E7C79]">
+                                    {{ t.booth_number || 'Booth Bazar' }} <span v-if="t.category">· {{ t.category }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <span
+                            :class="[
+                                'inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold',
+                                t.is_open ? 'bg-[#E6F4F1] text-[#007B69]' : 'bg-rose-50 text-rose-600',
+                            ]"
+                        >
+                            <span :class="['h-1.5 w-1.5 rounded-full', t.is_open ? 'bg-[#007B69]' : 'bg-rose-500']" />
+                            {{ t.is_open ? 'Buka' : 'Tutup' }}
+                        </span>
+                    </div>
+
+                    <div class="divide-y divide-[#F2F4F3] pl-12 sm:pl-16">
+                        <div
+                            v-for="m in t.menu_items"
+                            :key="m.id"
+                            class="flex items-center justify-between gap-3.5 py-3.5"
+                        >
+                            <div class="flex min-w-0 items-center gap-3.5">
+                                <div class="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#F5F4F0] ring-1 ring-black/[0.05] sm:h-16 sm:w-16">
+                                    <img
+                                        :src="menuPhoto(m.name, t.name)"
+                                        :alt="m.name"
+                                        class="h-full w-full object-cover"
+                                    />
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="truncate text-xs font-bold text-[#14201E] sm:text-sm">{{ m.name }}</div>
+                                    <div v-if="m.description" class="mt-0.5 truncate text-[11px] text-[#7D8A87]">{{ m.description }}</div>
+                                    <div class="mt-1 flex flex-wrap items-center gap-2">
+                                        <span class="text-xs font-extrabold tabular-nums text-[#006858]">
+                                            {{ formatRupiah(m.price) }}
+                                        </span>
+                                        <span v-if="!m.is_available" class="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-600">
+                                            Habis
+                                        </span>
+                                        <span v-else-if="m.stock_qty !== null" class="text-[10px] font-medium text-[#7D8A87]">
+                                            · Stok {{ m.stock_qty }}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div v-if="t.is_open && m.is_available && fbSalesOpen" class="shrink-0">
+                                <div v-if="(cart[m.id] || 0) > 0" class="inline-flex items-center gap-2 rounded-full bg-[#F3F5F4] p-1">
+                                    <button
+                                        type="button"
+                                        @click="addQty(m.id, -1, m.stock_qty)"
+                                        class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white text-[#14201E] shadow-2xs transition hover:bg-[#007B69] hover:text-white"
+                                    >
+                                        <Minus class="h-3.5 w-3.5" />
+                                    </button>
+                                    <span class="w-5 text-center text-xs font-extrabold tabular-nums text-[#14201E]">
+                                        {{ cart[m.id] }}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        @click="addQty(m.id, 1, m.stock_qty)"
+                                        class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white text-[#14201E] shadow-2xs transition hover:bg-[#007B69] hover:text-white"
+                                    >
+                                        <Plus class="h-3.5 w-3.5" />
+                                    </button>
+                                </div>
+
+                                <button
+                                    v-else
+                                    type="button"
+                                    @click="addQty(m.id, 1, m.stock_qty)"
+                                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#EBF6F3] px-4 py-1.5 text-xs font-bold text-[#006858] transition hover:bg-[#007B69] hover:text-white"
+                                >
+                                    <Plus class="h-3.5 w-3.5" />
+                                    <span>Tambah</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right (Desktop Sticky): Checkout Panel -->
+            <div class="hidden lg:block lg:col-span-5 xl:col-span-4">
+                <div class="sticky top-24 rounded-3xl bg-white/95 p-6 text-[#14201E] shadow-[0_20px_56px_rgba(16,42,35,0.08)] ring-1 ring-black/[0.06] sm:p-7">
+                    <div class="flex items-center justify-between border-b border-[#F0EFEA] pb-4">
+                        <div>
+                            <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">
+                                {{ activeHub ? `Kirim ke ${activeHub.name}` : 'Checkout Bazar' }}
+                            </span>
+                            <h3 class="mt-0.5 text-base font-extrabold text-[#14201E]">
+                                Keranjang Pesanan
+                            </h3>
+                        </div>
+                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-[#EBF6F3] text-[#007B69]">
+                            <ShoppingBag class="h-4 w-4" />
+                        </span>
+                    </div>
+
+                    <div v-if="cartItemsList.length === 0" class="py-8 text-center">
+                        <UtensilsCrossed class="mx-auto h-8 w-8 text-[#B5C0BD]" />
+                        <p class="mt-2 text-xs font-semibold text-[#60706D]">Keranjang Anda masih kosong</p>
+                        <p class="mt-0.5 text-[11px] text-[#8E9A97]">Klik <strong>+ Tambah</strong> di menu pilihan Anda.</p>
+                    </div>
+
+                    <form v-else @submit.prevent="submitOrder" class="mt-4 space-y-4">
+                        <div class="max-h-52 space-y-2.5 overflow-y-auto pr-1">
+                            <div
+                                v-for="item in cartItemsList"
+                                :key="item.menu_item_id"
+                                class="flex items-center justify-between gap-2 text-xs"
+                            >
+                                <div class="min-w-0">
+                                    <div class="truncate font-bold text-[#14201E]">{{ item.qty }}× {{ item.name }}</div>
+                                    <div class="text-[10px] text-[#7D8A87]">{{ item.boothNumber }} · {{ item.tenantName }}</div>
+                                </div>
+                                <span class="shrink-0 font-extrabold tabular-nums text-[#14201E]">
+                                    {{ formatRupiah(item.lineTotal) }}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="space-y-3 border-t border-[#F0EFEA] pt-4">
+                            <template v-if="!portalToken">
+                                <div>
+                                    <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Nama Pemesan</label>
+                                    <input
+                                        v-model="form.name"
+                                        type="text"
+                                        required
+                                        placeholder="Nama lengkap Anda"
+                                        class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2.5 text-sm text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white"
+                                    />
+                                    <p v-if="form.errors.name" class="mt-1 text-xs font-semibold text-rose-600">{{ form.errors.name }}</p>
+                                </div>
+                                <div>
+                                    <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Nomor Telepon Aktif</label>
+                                    <input
+                                        v-model="form.phone"
+                                        type="tel"
+                                        required
+                                        placeholder="0812xxxxxxxx"
+                                        class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2.5 text-sm text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white"
+                                    />
+                                    <p v-if="form.errors.phone" class="mt-1 text-xs font-semibold text-rose-600">{{ form.errors.phone }}</p>
+                                </div>
+                            </template>
+
+                            <div>
+                                <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Catatan Tambahan (Opsional)</label>
+                                <input
+                                    v-model="form.buyer_note"
+                                    type="text"
+                                    placeholder="Contoh: es terpisah, tidak pedas"
+                                    class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2.5 text-sm text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white"
+                                />
+                            </div>
+
+                            <!-- Voucher Bazar VVIP -->
+                            <div class="rounded-2xl bg-[#FDF9EE] p-3.5 ring-1 ring-[#EFE2BD]">
+                                <label class="block text-[11px] font-extrabold uppercase tracking-wider text-[#9A6E14]">
+                                    Voucher Bazar VVIP (Rp 25.000)
+                                </label>
+                                <div v-if="activeVouchers.length > 0" class="mt-2 flex flex-wrap gap-1.5">
+                                    <button
+                                        v-for="v in activeVouchers"
+                                        :key="v.id"
+                                        type="button"
+                                        @click="voucherInput = voucherInput.toUpperCase() === v.code ? '' : v.code"
+                                        :class="[
+                                            'cursor-pointer rounded-full px-2.5 py-1 font-mono text-[11px] font-bold transition',
+                                            voucherInput.toUpperCase() === v.code
+                                                ? 'bg-[#064E3B] text-[#F2C24E]'
+                                                : 'bg-white text-[#9A6E14] ring-1 ring-[#E4D5AA] hover:bg-[#FAF1D4]',
+                                        ]"
+                                    >
+                                        {{ v.code }} · {{ formatRupiah(v.amount) }}
+                                    </button>
+                                </div>
+                                <input
+                                    v-model="voucherInput"
+                                    type="text"
+                                    placeholder="Kode voucher VVIP (opsional, mis. VCR-...)"
+                                    class="mt-2 w-full rounded-xl border border-[#E6D9B5] bg-white px-3 py-2 font-mono text-xs uppercase text-[#14201E] outline-none focus:border-[#9A6E14]"
+                                />
+                                <p v-if="form.errors.voucher_code" class="mt-1 text-xs font-bold text-rose-600">{{ form.errors.voucher_code }}</p>
+                            </div>
+                        </div>
+
+                        <p v-if="form.errors.items || form.errors.hub_id" class="text-xs font-bold text-rose-600">
+                            {{ form.errors.items || form.errors.hub_id }}
+                        </p>
+
+                        <div class="space-y-1.5 border-t border-[#F0EFEA] pt-4">
+                            <div v-if="voucherDiscount > 0 || runnerFeeAmount > 0 || qrisFeeAmount > 0" class="flex justify-between text-xs text-[#60706D]">
+                                <span>Subtotal ({{ cartCount }} item)</span>
+                                <span class="tabular-nums">{{ formatRupiah(cartTotal) }}</span>
+                            </div>
+                            <div v-if="runnerFeeAmount > 0" class="flex justify-between text-xs text-[#60706D]">
+                                <span>Biaya Runner Bazar</span>
+                                <span class="tabular-nums">{{ formatRupiah(runnerFeeAmount) }}</span>
+                            </div>
+                            <div v-if="voucherDiscount > 0" class="flex justify-between text-xs font-bold text-[#9A6E14]">
+                                <span>Voucher VVIP ({{ voucherInput.trim().toUpperCase() }})</span>
+                                <span class="tabular-nums">-{{ formatRupiah(voucherDiscount) }}</span>
+                            </div>
+                            <div v-if="qrisFeeAmount > 0" class="flex justify-between text-xs text-[#60706D]">
+                                <span>Biaya Layanan QRIS ({{ formatPercentLabel(qrisFeePercent) }})</span>
+                                <span class="tabular-nums">{{ formatRupiah(qrisFeeAmount) }}</span>
+                            </div>
+                            <div class="flex items-end justify-between pt-1">
+                                <div>
+                                    <div class="text-[11px] font-medium text-[#60706D]">{{ voucherDiscount > 0 || runnerFeeAmount > 0 || qrisFeeAmount > 0 ? 'Total Bayar' : `Total (${cartCount} item)` }}</div>
+                                    <div class="text-2xl font-extrabold tabular-nums text-[#005E50]">
+                                        {{ payableTotal === 0 && voucherDiscount > 0 ? 'Rp 0 (Gratis)' : formatRupiah(payableTotal) }}
+                                    </div>
+                                </div>
+                                <span class="text-[11px] font-bold text-[#7D8A87]">{{ payableTotal === 0 && voucherDiscount > 0 ? 'Pakai Voucher' : 'Bayar QRIS' }}</span>
+                            </div>
+                        </div>
+
+                        <button
+                            type="submit"
+                            :disabled="form.processing"
+                            class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#007B69] px-6 py-3.5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] disabled:opacity-50"
+                        >
+                            <Sparkles class="h-4 w-4 text-[#F2C24E]" />
+                            <span>
+                                {{
+                                    form.processing
+                                        ? 'Memproses Pesanan...'
+                                        : payableTotal === 0 && voucherDiscount > 0
+                                          ? 'Pesan Sekarang (Lunas Voucher)'
+                                          : `Checkout ${formatRupiah(payableTotal)}`
+                                }}
+                            </span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mobile & Tablet Floating Cart Bar -->
+        <div v-if="cartCount > 0" class="fixed inset-x-0 bottom-16 z-40 px-4 lg:hidden">
+            <button
+                type="button"
+                @click="showMobileCheckout = true"
+                class="mx-auto flex w-full max-w-xl cursor-pointer items-center justify-between rounded-full bg-[#007B69] px-5 py-3 text-white shadow-[0_14px_34px_rgba(0,94,80,0.28)]"
+            >
+                <div class="flex items-center gap-2.5">
+                    <span class="flex h-8 w-8 items-center justify-center rounded-full bg-white/15">
+                        <ShoppingBag class="h-4 w-4 text-[#F2C24E]" />
+                    </span>
+                    <div class="text-left">
+                        <div class="text-xs font-extrabold">{{ cartCount }} Item di Keranjang</div>
+                        <div v-if="activeHub" class="text-[10px] text-white/80">Kirim ke {{ activeHub.name }}</div>
+                    </div>
+                </div>
+                <div class="text-xs font-extrabold tabular-nums text-[#F2C24E]">{{ formatRupiah(cartTotal) }} →</div>
+            </button>
+        </div>
+
+        <!-- Mobile Checkout Sheet Modal -->
+        <div
+            v-if="showMobileCheckout"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs lg:hidden"
+            @click.self="showMobileCheckout = false"
+        >
+            <div class="w-full max-w-md rounded-3xl bg-white p-6 text-[#14201E] shadow-2xl">
+                <div class="flex items-start justify-between">
+                    <div>
+                        <div class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">Ringkasan Pesanan</div>
+                        <h3 class="mt-0.5 text-base font-extrabold text-[#14201E]">
+                            {{ activeHub ? `Kirim ke ${activeHub.name}` : 'Checkout Bazar' }}
+                        </h3>
+                    </div>
+                    <button type="button" @click="showMobileCheckout = false" class="cursor-pointer rounded-full p-1 text-[#6E7C79] hover:bg-[#F3F5F4]">
+                        <X class="h-5 w-5" />
+                    </button>
+                </div>
+
+                <div class="mt-4 max-h-48 space-y-2.5 overflow-y-auto rounded-2xl bg-[#FAFBF9] p-3.5 text-xs ring-1 ring-black/[0.04]">
+                    <div v-for="item in cartItemsList" :key="item.menu_item_id" class="flex justify-between gap-2">
+                        <div>
+                            <span class="font-bold text-[#14201E]">{{ item.qty }}× {{ item.name }}</span>
+                            <div class="text-[10px] text-[#7D8A87]">{{ item.tenantName }}</div>
+                        </div>
+                        <span class="font-extrabold tabular-nums text-[#14201E]">{{ formatRupiah(item.lineTotal) }}</span>
+                    </div>
+                    <div v-if="runnerFeeAmount > 0" class="flex justify-between text-xs text-[#60706D]">
+                        <span>Biaya Runner Bazar</span>
+                        <span class="tabular-nums">{{ formatRupiah(runnerFeeAmount) }}</span>
+                    </div>
+                    <div v-if="voucherDiscount > 0" class="flex justify-between text-xs font-bold text-[#9A6E14]">
+                        <span>Voucher VVIP</span>
+                        <span class="tabular-nums">-{{ formatRupiah(voucherDiscount) }}</span>
+                    </div>
+                    <div v-if="qrisFeeAmount > 0" class="flex justify-between text-xs text-[#60706D]">
+                        <span>Biaya Layanan QRIS ({{ formatPercentLabel(qrisFeePercent) }})</span>
+                        <span class="tabular-nums">{{ formatRupiah(qrisFeeAmount) }}</span>
+                    </div>
+                    <div class="flex justify-between border-t border-[#E6ECE9] pt-2 text-sm font-extrabold">
+                        <span>Total Bayar</span>
+                        <span class="text-[#006858]">{{ formatRupiah(payableTotal) }}</span>
+                    </div>
+                </div>
+
+                <form @submit.prevent="submitOrder" class="mt-4 space-y-3">
+                    <template v-if="!portalToken">
+                        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                            <div>
+                                <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Nama Pemesan</label>
+                                <input v-model="form.name" type="text" required class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3 py-2 text-xs text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white" />
+                            </div>
+                            <div>
+                                <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Nomor Telepon</label>
+                                <input v-model="form.phone" type="tel" required placeholder="0812xxxxxxxx" class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3 py-2 text-xs text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white" />
+                            </div>
+                        </div>
+                    </template>
+
+                    <div>
+                        <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Voucher Bazar VVIP (Opsional)</label>
+                        <div v-if="activeVouchers.length > 0" class="mb-1.5 flex flex-wrap gap-1.5">
+                            <button
+                                v-for="v in activeVouchers"
+                                :key="v.id"
+                                type="button"
+                                @click="voucherInput = voucherInput.toUpperCase() === v.code ? '' : v.code"
+                                :class="[
+                                    'cursor-pointer rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold',
+                                    voucherInput.toUpperCase() === v.code ? 'bg-[#064E3B] text-[#F2C24E]' : 'bg-[#FDF9EE] text-[#9A6E14] ring-1 ring-[#E4D5AA]',
+                                ]"
+                            >
+                                {{ v.code }}
+                            </button>
+                        </div>
+                        <input v-model="voucherInput" type="text" placeholder="Kode voucher VCR-..." class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3 py-2 font-mono text-xs uppercase text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white" />
+                        <p v-if="form.errors.voucher_code" class="mt-1 text-xs font-bold text-rose-600">{{ form.errors.voucher_code }}</p>
+                    </div>
+
+                    <div>
+                        <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Catatan Tambahan (Opsional)</label>
+                        <input v-model="form.buyer_note" type="text" placeholder="Contoh: es terpisah, tidak pedas" class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3 py-2 text-xs text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white" />
+                    </div>
+
+                    <p v-if="form.errors.items || form.errors.hub_id" class="text-xs font-bold text-rose-600">
+                        {{ form.errors.items || form.errors.hub_id }}
+                    </p>
+
+                    <button
+                        type="submit"
+                        :disabled="form.processing"
+                        class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#007B69] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#006153] disabled:opacity-50"
+                    >
+                        <Sparkles class="h-4 w-4 text-[#F2C24E]" />
+                        <span>
+                            {{
+                                form.processing
+                                    ? 'Memproses...'
+                                    : payableTotal === 0 && voucherDiscount > 0
+                                      ? 'Pesan Sekarang (Lunas Voucher)'
+                                      : `Bayar ${formatRupiah(payableTotal)}`
+                            }}
+                        </span>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</template>

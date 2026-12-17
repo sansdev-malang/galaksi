@@ -1,0 +1,2623 @@
+<script setup lang="ts">
+import AppLayout from '@/layouts/AppLayout.vue';
+import { formatRupiah } from '@/lib/galaksiFormat';
+import { Head, router, useForm } from '@inertiajs/vue3';
+import { useEchoPublic } from '@laravel/echo-vue';
+import axios from 'axios';
+import {
+    AlertTriangle,
+    Award,
+    Bike,
+    Camera,
+    CheckCircle2,
+    Crown,
+    KeyRound,
+    MapPin,
+    Plus,
+    Save,
+    Search,
+    Send,
+    ShieldCheck,
+    Sliders,
+    Ticket,
+    Trash2,
+    Upload,
+    UtensilsCrossed,
+} from 'lucide-vue-next';
+import { computed, reactive, ref, watch } from 'vue';
+
+interface Props {
+    initialSection: string;
+    event: {
+        id: number;
+        code: string;
+        name: string;
+        tagline: string | null;
+        description: string | null;
+        start_at: string | null;
+        end_at: string | null;
+        venue_name: string | null;
+        venue_address: string | null;
+        ticket_sales_open: boolean;
+        fb_sales_open: boolean;
+        fb_commission_percent: number;
+        qris_fee_percent: number;
+        fb_runner_fee: number;
+        payment_expiry_minutes: number;
+        auto_complete_hub_minutes: number;
+    };
+    stats: {
+        tickets_sold: number;
+        tickets_checked_in: number;
+        ticket_revenue: number;
+        vvip_donation_total: number;
+        fb_orders_active: number;
+        fb_gross: number;
+        fb_commission: number;
+        runner_fee_total: number;
+        qris_fee_total: number;
+    };
+    tiers: Array<{
+        id: number;
+        code: string;
+        name: string;
+        level: number;
+        pricing_type: 'fixed' | 'donation';
+        price: number;
+        kk_upgrade_price: number;
+        public_price: number;
+        min_price: number;
+        is_public_purchasable: boolean;
+        quota: number;
+        sold_count: number;
+        reserved_count: number;
+        available_quota: number;
+        checked_in_count: number;
+        default_hub_id: number | null;
+        allow_checkin_upgrade: boolean;
+        is_active: boolean;
+    }>;
+    upgradeRules: Array<{
+        id: number;
+        from_name: string | null;
+        to_name: string | null;
+        calculation_mode: 'diff_plus_fee' | 'fixed_amount';
+        upgrade_fee: number;
+        fixed_upgrade_price: number | null;
+        is_active: boolean;
+    }>;
+    families: Array<{
+        id: number;
+        kk_number: string;
+        access_code: string;
+        parent_name: string;
+        phone: string | null;
+        children: Array<{ name: string; unit: string; class_name?: string }>;
+        max_free_tickets: number;
+        claimed_count: number;
+        is_active: boolean;
+    }>;
+    vvipSeatStats: {
+        available: number;
+        held: number;
+        sold: number;
+    };
+    vvipSeats: Array<{
+        id: number;
+        seat_code: string;
+        row_label: string;
+        seat_number: number;
+        side: string;
+        status: 'AVAILABLE' | 'HELD' | 'SOLD';
+        ticket_code: string | null;
+        holder_name: string | null;
+    }>;
+    ticketOrders: Array<{
+        id: number;
+        order_number: string;
+        channel: string;
+        buyer_name: string;
+        buyer_phone: string;
+        portal_token: string | null;
+        kk_number: string | null;
+        tickets_count: number;
+        tier_summary: string;
+        seat_codes: string[];
+        total_amount: number;
+        status: string;
+        payment_code: string | null;
+        payment_gateway: string | null;
+        created_at: string | null;
+        paid_at: string | null;
+    }>;
+    issuedTickets: Array<{
+        id: number;
+        ticket_code: string;
+        holder_name: string;
+        holder_phone: string | null;
+        portal_token: string | null;
+        channel: string;
+        tier_name: string | null;
+        initial_tier_name: string | null;
+        wristband_color: string | null;
+        seat_code: string | null;
+        total_paid_amount: number;
+        status: string;
+        checked_in_at: string | null;
+        created_at: string | null;
+    }>;
+    ticketUpgrades: Array<{
+        id: number;
+        upgrade_number: string;
+        ticket_code: string | null;
+        holder_name: string | null;
+        from_tier: string | null;
+        to_tier: string | null;
+        total_amount: number;
+        status: string;
+        payment_code: string | null;
+        paid_at: string | null;
+        fulfilled_at: string | null;
+    }>;
+    hubs: Array<{ id: number; code: string; name: string; zone_note: string | null; is_active: boolean }>;
+    tenants: Array<{
+        id: number;
+        code: string;
+        name: string;
+        category: string | null;
+        booth_number: string | null;
+        is_open: boolean;
+        is_active: boolean;
+        operator_email: string | null;
+        menu_items: Array<{ id: number; name: string; description?: string | null; image_path?: string | null; price: number; stock_qty: number | null; is_available: boolean }>;
+    }>;
+    runners: Array<{
+        id: number;
+        code: string;
+        name: string | null;
+        email: string | null;
+        phone: string | null;
+        zone_note: string | null;
+        availability_status: string;
+        completed_deliveries_count: number;
+    }>;
+    liveFoodOrders: Array<{
+        id: number;
+        order_number: string;
+        status: string;
+        status_label: string;
+        subtotal_amount: number;
+        tenant_name: string | null;
+        hub_name: string | null;
+        buyer_name: string | null;
+        runner_name: string | null;
+        paid_at: string | null;
+        items_count: number;
+        is_delayed: boolean;
+    }>;
+    tenantSettlement: Array<{
+        tenant_id: number;
+        tenant_name: string | null;
+        booth_number: string | null;
+        total_orders: number;
+        gross: number;
+        commission: number;
+        net_payout: number;
+    }>;
+    sponsors: Array<{
+        id: number;
+        name: string;
+        tier_type: 'main' | 'partner';
+        role_label: string | null;
+        image_path: string;
+        website_url: string | null;
+        sort_order: number;
+        is_active: boolean;
+    }>;
+    sponsorInquiries: Array<{
+        id: number;
+        brand_name: string;
+        pic_name: string;
+        contact_info: string;
+        support_type: string;
+        notes: string | null;
+        status: string;
+        created_at: string | null;
+    }>;
+    coverages: Array<{
+        id: number;
+        title: string;
+        media_type: 'photo' | 'video' | 'article';
+        category: string | null;
+        media_url: string | null;
+        thumbnail_url: string | null;
+        summary: string | null;
+        published_label: string | null;
+        is_featured: boolean;
+        sort_order: number;
+        is_active: boolean;
+    }>;
+    cms: {
+        organizer_name: string;
+        open_gate_label: string;
+        event_date_label: string;
+        parent_dialog_title: string;
+        parent_dialog_body: string;
+        parent_dialog_button: string;
+        promo_cards: Array<{ title: string; subtitle: string; href: string; image: string }>;
+        rundown_items: Array<{ time: string; title: string; desc: string }>;
+        venue_guides: Array<{ key: string; title: string; desc: string; badgeClass: string }>;
+        tier_notes: Record<string, string>;
+        bazar_eyebrow: string;
+        bazar_heading: string;
+        bazar_subheading: string;
+        bazar_zones: Array<{ code: string; title: string; booths: string; dotClass: string }>;
+        eticket_headline: string;
+        eticket_subheadline: string;
+        infobooth_headline: string;
+        infobooth_subheadline: string;
+        liputan_eyebrow: string;
+        liputan_headline: string;
+        liputan_subheadline: string;
+        livestream_title: string;
+        livestream_status: string;
+        livestream_url: string;
+        livestream_is_live: boolean;
+        social_links: Array<{ platform: string; label: string; url: string }>;
+        sponsor_hero_eyebrow: string;
+        sponsor_hero_title: string;
+        sponsor_hero_desc: string;
+        sponsor_impacts: Array<{ key: string; title: string; desc: string; badgeClass: string }>;
+    };
+    envSettings: Record<string, string | boolean | undefined>;
+}
+
+const props = defineProps<Props>();
+
+const sectionAliases: Record<string, string> = {
+    event: 'eticket',
+    tenants: 'bazar',
+    cms: 'landing',
+};
+
+const sectionTitles: Record<string, string> = {
+    overview: 'Monitor Live Order',
+    'ticket-sales': 'Sisa Kursi & Transaksi Tiket',
+    eticket: 'Kelas, Harga & Konten e-Ticket',
+    families: 'Wali Murid (KK)',
+    bazar: 'Tenant, Menu & Info Booth',
+    logistics: 'Hub, Runner & Komisi F&B',
+    landing: 'Beranda, Jadwal & Rundown',
+    coverages: 'Liputan, Foto & Video',
+    sponsors: 'Sponsor & Mitra',
+    integrations: 'Integrasi & .env',
+    finance: 'Rekap Keuangan F&B',
+};
+
+const sectionDescriptions: Record<string, string> = {
+    overview: 'Pantau pesanan bazar F&B aktif beserta progres runner secara real-time.',
+    'ticket-sales': 'Cek status pembayaran transaksi, daftar e-Ticket, upgrade kelas, dan denah VVIP.',
+    eticket: 'Atur kuota kursi, harga publik & KK, aturan upgrade, dan teks halaman e-Ticket.',
+    families: 'Kelola data Nomor Kartu Keluarga Wali Murid SAANS dan kuota 2 tiket Festival gratis.',
+    bazar: 'Setujui pendaftaran tenant baru, kelola daftar menu, gambar produk, dan Info Booth.',
+    logistics: 'Atur titik pengambilan Hub Bazar, daftar kurir runner, dan persentase komisi.',
+    landing: 'Edit informasi acara, rundown, promo card beranda, dan akun media sosial resmi.',
+    coverages: 'Publikasikan foto, video highlight, artikel berita, serta tautan Live Streaming.',
+    sponsors: 'Kelola logo sponsor & mitra resmi serta tindak lanjut pengajuan sponsor masuk.',
+    integrations: 'Atur mode Sandbox/Production WINPAY SNAP API, WhatsApp Fonnte, Reverb, & .env.',
+    finance: 'Pantau omzet kotor bazar, komisi panitia, dan hak bersih masing-masing tenant.',
+};
+
+const activeSection = computed(() => {
+    const raw = props.initialSection || 'overview';
+    return sectionAliases[raw] ?? raw;
+});
+const activeSectionLabel = computed(() => sectionTitles[activeSection.value] || 'Monitor Live Order');
+const activeSectionDesc = computed(() => sectionDescriptions[activeSection.value] || '');
+
+useEchoPublic(`admin.event.${props.event.id}`, '.food-order.updated', () => {
+    router.reload({ only: ['stats', 'liveFoodOrders', 'tenantSettlement'] });
+});
+
+// Ticket Sales Filter & Sub-view
+const ticketSalesTab = ref<'orders' | 'tickets' | 'upgrades' | 'vvip'>('orders');
+const ticketSearch = ref('');
+const ticketStatusFilter = ref<'all' | 'paid' | 'pending_payment' | 'expired'>('all');
+
+const filteredTicketOrders = computed(() => {
+    const q = ticketSearch.value.trim().toLowerCase();
+    return props.ticketOrders.filter((o) => {
+        if (ticketStatusFilter.value !== 'all' && o.status !== ticketStatusFilter.value) {
+            return false;
+        }
+        if (!q) return true;
+        return (
+            o.order_number.toLowerCase().includes(q) ||
+            o.buyer_name.toLowerCase().includes(q) ||
+            o.buyer_phone.toLowerCase().includes(q) ||
+            (o.payment_code || '').toLowerCase().includes(q) ||
+            (o.kk_number || '').toLowerCase().includes(q)
+        );
+    });
+});
+
+const filteredIssuedTickets = computed(() => {
+    const q = ticketSearch.value.trim().toLowerCase();
+    if (!q) return props.issuedTickets;
+    return props.issuedTickets.filter(
+        (t) =>
+            t.ticket_code.toLowerCase().includes(q) ||
+            t.holder_name.toLowerCase().includes(q) ||
+            (t.holder_phone || '').toLowerCase().includes(q) ||
+            (t.seat_code || '').toLowerCase().includes(q) ||
+            (t.tier_name || '').toLowerCase().includes(q),
+    );
+});
+
+const filteredTicketUpgrades = computed(() => {
+    const q = ticketSearch.value.trim().toLowerCase();
+    if (!q) return props.ticketUpgrades;
+    return props.ticketUpgrades.filter(
+        (u) =>
+            u.upgrade_number.toLowerCase().includes(q) ||
+            (u.ticket_code || '').toLowerCase().includes(q) ||
+            (u.holder_name || '').toLowerCase().includes(q),
+    );
+});
+
+function channelLabel(ch: string): string {
+    switch (ch) {
+        case 'kk_claim':
+            return 'Klaim Wali Murid (KK)';
+        case 'kk_vvip':
+            return 'KK Seat Map VVIP';
+        case 'vvip':
+            return 'VVIP Wali Murid';
+        default:
+            return 'Umum / Publik';
+    }
+}
+
+// Event Settings Form
+const eventForm = useForm({
+    name: props.event.name,
+    tagline: props.event.tagline || '',
+    description: props.event.description || '',
+    start_at: props.event.start_at || '',
+    end_at: props.event.end_at || '',
+    venue_name: props.event.venue_name || '',
+    venue_address: props.event.venue_address || '',
+    ticket_sales_open: props.event.ticket_sales_open,
+    fb_sales_open: props.event.fb_sales_open,
+    fb_commission_percent: props.event.fb_commission_percent,
+    qris_fee_percent: props.event.qris_fee_percent ?? 0.7,
+    fb_runner_fee: props.event.fb_runner_fee ?? 2000,
+    payment_expiry_minutes: props.event.payment_expiry_minutes,
+    auto_complete_hub_minutes: props.event.auto_complete_hub_minutes,
+});
+
+function saveEvent() {
+    eventForm.post('/admin/event', { preserveScroll: true });
+}
+
+// Editable copies of tiers & upgrade rules
+const tierEdits = reactive(props.tiers.map((t) => ({ ...t })));
+const ruleEdits = reactive(props.upgradeRules.map((r) => ({ ...r })));
+
+function saveTier(t: (typeof tierEdits)[number]) {
+    router.post(`/admin/tiers/${t.id}`, t, { preserveScroll: true });
+}
+
+function saveRule(r: (typeof ruleEdits)[number]) {
+    router.post(`/admin/upgrade-rules/${r.id}`, r, { preserveScroll: true });
+}
+
+// Hub Form
+const hubForm = useForm({ code: '', name: '', zone_note: '' });
+function createHub() {
+    hubForm.post('/admin/hubs', {
+        preserveScroll: true,
+        onSuccess: () => hubForm.reset(),
+    });
+}
+function toggleHub(id: number) {
+    router.post(`/admin/hubs/${id}/toggle`, {}, { preserveScroll: true });
+}
+
+// Tenant Form
+const tenantForm = useForm({
+    name: '',
+    category: 'Makanan Berat',
+    booth_number: '',
+    operator_name: '',
+    operator_email: '',
+    operator_password: 'password',
+});
+function createTenant() {
+    tenantForm.post('/admin/tenants', {
+        preserveScroll: true,
+        onSuccess: () => tenantForm.reset('name', 'booth_number', 'operator_name', 'operator_email'),
+    });
+}
+function approveTenant(tenantId: number) {
+    router.post(`/admin/tenants/${tenantId}/approve`, {}, { preserveScroll: true });
+}
+
+// Add & Edit Menu Item per tenant
+const menuForms = reactive<Record<number, { name: string; price: number; stock_qty: number | null; description: string; image_path: string }>>({});
+function ensureMenuForm(tenantId: number) {
+    if (!menuForms[tenantId]) {
+        menuForms[tenantId] = { name: '', price: 20000, stock_qty: null, description: '', image_path: '' };
+    }
+    return menuForms[tenantId];
+}
+function createMenuItem(tenantId: number) {
+    const f = ensureMenuForm(tenantId);
+    router.post(`/admin/tenants/${tenantId}/menu-items`, f, {
+        preserveScroll: true,
+        onSuccess: () => {
+            menuForms[tenantId] = { name: '', price: 20000, stock_qty: null, description: '', image_path: '' };
+        },
+    });
+}
+function saveMenuItem(m: { id: number; name: string; price: number; stock_qty: number | null; description?: string | null; image_path?: string | null }) {
+    router.post(
+        `/admin/menu-items/${m.id}/update`,
+        {
+            name: m.name,
+            price: m.price,
+            stock_qty: m.stock_qty,
+            description: m.description ?? '',
+            image_path: m.image_path ?? '',
+        },
+        { preserveScroll: true },
+    );
+}
+function toggleMenuItem(menuId: number) {
+    router.post(`/admin/menu-items/${menuId}/toggle`, {}, { preserveScroll: true });
+}
+
+// Runner Form
+const runnerForm = useForm({
+    name: '',
+    email: '',
+    phone: '',
+    password: 'password',
+    zone_note: 'Semua Area',
+});
+function createRunner() {
+    runnerForm.post('/admin/runners', {
+        preserveScroll: true,
+        onSuccess: () => runnerForm.reset('name', 'email', 'phone'),
+    });
+}
+
+// Family (KK) Form
+const familyForm = useForm({
+    kk_number: '',
+    access_code: 'SALEH26',
+    parent_name: '',
+    phone: '',
+    children_note: '',
+    max_free_tickets: 2,
+});
+function createFamily() {
+    familyForm.post('/admin/families', {
+        preserveScroll: true,
+        onSuccess: () => familyForm.reset('kk_number', 'parent_name', 'phone', 'children_note'),
+    });
+}
+
+function updateSponsorStatus(id: number, status: string) {
+    router.post(`/admin/sponsors/inquiries/${id}/status`, { status }, { preserveScroll: true });
+}
+
+// Media Upload Helper
+const uploadingField = ref<string | null>(null);
+async function uploadMediaFile(event: Event, folder: 'cms' | 'sponsors' | 'menus' | 'coverages', key: string, onUrl: (url: string) => void) {
+    const target = event.target as HTMLInputElement;
+    const file = target.files?.[0];
+    if (!file) return;
+    uploadingField.value = key;
+    try {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('folder', folder);
+        const res = await axios.post<{ url: string }>('/admin/cms/upload', fd, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        onUrl(res.data.url);
+    } finally {
+        uploadingField.value = null;
+        target.value = '';
+    }
+}
+
+// CMS Form
+const cmsForm = useForm({
+    organizer_name: props.cms.organizer_name,
+    open_gate_label: props.cms.open_gate_label,
+    event_date_label: props.cms.event_date_label,
+    parent_dialog_title: props.cms.parent_dialog_title,
+    parent_dialog_body: props.cms.parent_dialog_body,
+    parent_dialog_button: props.cms.parent_dialog_button,
+    promo_cards: props.cms.promo_cards.map((c) => ({ ...c })),
+    rundown_items: props.cms.rundown_items.map((r) => ({ ...r })),
+    venue_guides: props.cms.venue_guides.map((g) => ({ ...g })),
+    tier_notes: { ...props.cms.tier_notes },
+    bazar_eyebrow: props.cms.bazar_eyebrow,
+    bazar_heading: props.cms.bazar_heading,
+    bazar_subheading: props.cms.bazar_subheading,
+    bazar_zones: props.cms.bazar_zones.map((z) => ({ ...z })),
+    eticket_headline: props.cms.eticket_headline,
+    eticket_subheadline: props.cms.eticket_subheadline,
+    infobooth_headline: props.cms.infobooth_headline,
+    infobooth_subheadline: props.cms.infobooth_subheadline,
+    liputan_eyebrow: props.cms.liputan_eyebrow,
+    liputan_headline: props.cms.liputan_headline,
+    liputan_subheadline: props.cms.liputan_subheadline,
+    livestream_title: props.cms.livestream_title,
+    livestream_status: props.cms.livestream_status,
+    livestream_url: props.cms.livestream_url,
+    livestream_is_live: Boolean(props.cms.livestream_is_live),
+    social_links: (props.cms.social_links || []).map((s) => ({ ...s })),
+    sponsor_hero_eyebrow: props.cms.sponsor_hero_eyebrow,
+    sponsor_hero_title: props.cms.sponsor_hero_title,
+    sponsor_hero_desc: props.cms.sponsor_hero_desc,
+    sponsor_impacts: props.cms.sponsor_impacts.map((s) => ({ ...s })),
+});
+
+function addRundownItem() {
+    cmsForm.rundown_items.push({ time: '10.00 WIB', title: 'Sesi Baru', desc: 'Deskripsi acara' });
+}
+function removeRundownItem(idx: number) {
+    cmsForm.rundown_items.splice(idx, 1);
+}
+function addBazarZone() {
+    cmsForm.bazar_zones.push({ code: 'Zona Baru', title: 'Aneka Kuliner', booths: 'E-01 s/d E-04', dotClass: 'bg-[#007B69]' });
+}
+function removeBazarZone(idx: number) {
+    cmsForm.bazar_zones.splice(idx, 1);
+}
+function addSocialLink() {
+    cmsForm.social_links.push({ platform: 'Instagram', label: '@akunbaru', url: 'https://instagram.com/' });
+}
+function removeSocialLink(idx: number) {
+    cmsForm.social_links.splice(idx, 1);
+}
+function saveCms() {
+    cmsForm.post('/admin/cms', { preserveScroll: true });
+}
+
+// Sponsor Manager
+const sponsorForm = useForm({
+    name: '',
+    tier_type: 'partner' as 'main' | 'partner',
+    role_label: 'Collaboration Partner',
+    image_path: '',
+    website_url: '',
+    sort_order: props.sponsors.length + 1,
+});
+const sponsorEdits = reactive(props.sponsors.map((s) => ({ ...s })));
+watch(
+    () => props.sponsors,
+    (next) => {
+        sponsorEdits.splice(0, sponsorEdits.length, ...next.map((s) => ({ ...s })));
+    },
+    { deep: true },
+);
+function createSponsor() {
+    sponsorForm.post('/admin/sponsors', {
+        preserveScroll: true,
+        onSuccess: () => sponsorForm.reset('name', 'image_path', 'website_url'),
+    });
+}
+function saveSponsorRow(s: (typeof sponsorEdits)[number]) {
+    router.post(`/admin/sponsors/${s.id}/update`, s, { preserveScroll: true });
+}
+function deleteSponsorRow(id: number, name: string) {
+    if (!window.confirm(`Hapus logo sponsor "${name}"?`)) return;
+    router.post(`/admin/sponsors/${id}/delete`, {}, { preserveScroll: true });
+}
+
+// Coverages / Liputan Manager
+const coverageForm = useForm({
+    title: '',
+    media_type: 'photo' as 'photo' | 'video' | 'article',
+    category: 'Pentas Seni',
+    media_url: '',
+    thumbnail_url: '',
+    summary: '',
+    published_label: 'Dokumentasi',
+    is_featured: false,
+    sort_order: (props.coverages?.length || 0) + 1,
+});
+const coverageEdits = reactive((props.coverages || []).map((c) => ({ ...c })));
+watch(
+    () => props.coverages,
+    (next) => {
+        coverageEdits.splice(0, coverageEdits.length, ...(next || []).map((c) => ({ ...c })));
+    },
+    { deep: true },
+);
+function createCoverage() {
+    coverageForm.post('/admin/coverages', {
+        preserveScroll: true,
+        onSuccess: () => coverageForm.reset('title', 'media_url', 'thumbnail_url', 'summary', 'is_featured'),
+    });
+}
+function saveCoverageRow(c: (typeof coverageEdits)[number]) {
+    router.post(`/admin/coverages/${c.id}/update`, c, { preserveScroll: true });
+}
+function deleteCoverageRow(id: number, title: string) {
+    if (!window.confirm(`Hapus item liputan "${title}"?`)) return;
+    router.post(`/admin/coverages/${id}/delete`, {}, { preserveScroll: true });
+}
+
+// .env & Integrations Forms (Per-section independent forms)
+const WINPAY_SANDBOX_URL = 'https://sandbox-snap.winpay.id';
+const WINPAY_PRODUCTION_URL = 'https://snap.winpay.id';
+const WINPAY_SANDBOX_PUBLIC_KEY =
+    'MIGeMA0GCSqGSIb3DQEBAQUAA4GMADCBiAKBgHGK10J1oBbCD75Wy8P5rL8zzCz9lpHZ7OIHVaO4vlX0tjpKD887ldaTLl4Vdhc6I88OHscV/ijQ7OQ07IpWLAoSm7VKpuiUDt9xUx9dCHAIrH6DDNOI95z2b6jxwh81ZTC+LCDsEb5b797dmxa7Kv8kABjoNt8JR33E9p3d7uzrAgMBAAE=';
+
+const syncEnvFile = ref(true);
+
+const appEnvForm = useForm({
+    app_name: String(props.envSettings.app_name ?? 'GALAKSI'),
+    app_url: String(props.envSettings.app_url ?? 'https://galaksi.test'),
+    app_locale: String(props.envSettings.app_locale ?? 'id'),
+    app_debug: props.envSettings.app_debug === true || props.envSettings.app_debug === 'true',
+    sync_env_file: true,
+});
+
+const winpayEnvForm = useForm({
+    payment_driver: String(props.envSettings.payment_driver ?? 'manual_sim'),
+    winpay_env: String(props.envSettings.winpay_env ?? 'sandbox'),
+    winpay_base_url: String(props.envSettings.winpay_base_url ?? WINPAY_SANDBOX_URL),
+    winpay_merchant_id: String(props.envSettings.winpay_merchant_id ?? ''),
+    winpay_partner_id: String(props.envSettings.winpay_partner_id ?? ''),
+    winpay_channel_id: String(props.envSettings.winpay_channel_id ?? 'WEB'),
+    winpay_terminal_id: String(props.envSettings.winpay_terminal_id ?? ''),
+    winpay_sub_merchant_id: String(props.envSettings.winpay_sub_merchant_id ?? ''),
+    winpay_secret_key: '',
+    winpay_private_key: '',
+    winpay_private_key_path: String(props.envSettings.winpay_private_key_path ?? ''),
+    winpay_public_key: String(props.envSettings.winpay_public_key ?? ''),
+    winpay_sandbox_base_url: String(props.envSettings.winpay_sandbox_base_url ?? WINPAY_SANDBOX_URL),
+    winpay_sandbox_merchant_id: String(props.envSettings.winpay_sandbox_merchant_id ?? ''),
+    winpay_sandbox_partner_id: String(props.envSettings.winpay_sandbox_partner_id ?? ''),
+    winpay_sandbox_private_key: '',
+    winpay_sandbox_public_key: String(props.envSettings.winpay_sandbox_public_key ?? ''),
+    winpay_production_base_url: String(props.envSettings.winpay_production_base_url ?? WINPAY_PRODUCTION_URL),
+    winpay_production_merchant_id: String(props.envSettings.winpay_production_merchant_id ?? ''),
+    winpay_production_partner_id: String(props.envSettings.winpay_production_partner_id ?? ''),
+    winpay_production_private_key: '',
+    winpay_production_public_key: String(props.envSettings.winpay_production_public_key ?? ''),
+    qris_fee_percent: Number(props.event.qris_fee_percent ?? 0.7),
+    sync_env_file: true,
+});
+
+const waEnvForm = useForm({
+    whatsapp_driver: String(props.envSettings.whatsapp_driver ?? 'log'),
+    fonnte_token: '',
+    fonnte_endpoint: String(props.envSettings.fonnte_endpoint ?? 'https://api.fonnte.com/send'),
+    sync_env_file: true,
+});
+
+const realtimeEnvForm = useForm({
+    broadcast_connection: String(props.envSettings.broadcast_connection ?? 'reverb'),
+    reverb_app_id: String(props.envSettings.reverb_app_id ?? ''),
+    reverb_app_key: String(props.envSettings.reverb_app_key ?? ''),
+    reverb_app_secret: '',
+    reverb_host: String(props.envSettings.reverb_host ?? 'localhost'),
+    reverb_port: Number(props.envSettings.reverb_port ?? 8080),
+    reverb_scheme: String(props.envSettings.reverb_scheme ?? 'http'),
+    vapid_subject: String(props.envSettings.vapid_subject ?? 'mailto:panitia@galaksi.saans.sch.id'),
+    vapid_public_key: String(props.envSettings.vapid_public_key ?? ''),
+    vapid_private_key: '',
+    sync_env_file: true,
+});
+
+const generatedMerchantPublicKey = ref('');
+const generatingRsa = ref(false);
+const copiedCallback = ref(false);
+const testingWinpay = ref(false);
+
+const isWinpayProduction = computed(() => winpayEnvForm.winpay_env === 'production');
+
+const activeWinpayBaseUrl = computed({
+    get: () => (isWinpayProduction.value ? winpayEnvForm.winpay_production_base_url : winpayEnvForm.winpay_sandbox_base_url),
+    set: (val: string) => {
+        if (isWinpayProduction.value) {
+            winpayEnvForm.winpay_production_base_url = val;
+        } else {
+            winpayEnvForm.winpay_sandbox_base_url = val;
+        }
+        winpayEnvForm.winpay_base_url = val;
+    },
+});
+
+const activeWinpayMerchantId = computed({
+    get: () => (isWinpayProduction.value ? winpayEnvForm.winpay_production_merchant_id : winpayEnvForm.winpay_sandbox_merchant_id),
+    set: (val: string) => {
+        if (isWinpayProduction.value) {
+            winpayEnvForm.winpay_production_merchant_id = val;
+        } else {
+            winpayEnvForm.winpay_sandbox_merchant_id = val;
+        }
+        winpayEnvForm.winpay_merchant_id = val;
+    },
+});
+
+const activeWinpayPartnerId = computed({
+    get: () => (isWinpayProduction.value ? winpayEnvForm.winpay_production_partner_id : winpayEnvForm.winpay_sandbox_partner_id),
+    set: (val: string) => {
+        if (isWinpayProduction.value) {
+            winpayEnvForm.winpay_production_partner_id = val;
+        } else {
+            winpayEnvForm.winpay_sandbox_partner_id = val;
+        }
+        winpayEnvForm.winpay_partner_id = val;
+    },
+});
+
+const activeWinpayPrivateKey = computed({
+    get: () => (isWinpayProduction.value ? winpayEnvForm.winpay_production_private_key : winpayEnvForm.winpay_sandbox_private_key),
+    set: (val: string) => {
+        if (isWinpayProduction.value) {
+            winpayEnvForm.winpay_production_private_key = val;
+        } else {
+            winpayEnvForm.winpay_sandbox_private_key = val;
+        }
+        winpayEnvForm.winpay_private_key = val;
+    },
+});
+
+const activeWinpayPublicKey = computed({
+    get: () => (isWinpayProduction.value ? winpayEnvForm.winpay_production_public_key : winpayEnvForm.winpay_sandbox_public_key),
+    set: (val: string) => {
+        if (isWinpayProduction.value) {
+            winpayEnvForm.winpay_production_public_key = val;
+        } else {
+            winpayEnvForm.winpay_sandbox_public_key = val;
+        }
+        winpayEnvForm.winpay_public_key = val;
+    },
+});
+
+const activeWinpayPrivateKeyConfigured = computed(() =>
+    Boolean(isWinpayProduction.value ? props.envSettings.winpay_production_private_key_configured : props.envSettings.winpay_sandbox_private_key_configured),
+);
+
+function setWinpayEnv(mode: 'sandbox' | 'production') {
+    winpayEnvForm.winpay_env = mode;
+    if (mode === 'production') {
+        if (!winpayEnvForm.winpay_production_base_url) {
+            winpayEnvForm.winpay_production_base_url = WINPAY_PRODUCTION_URL;
+        }
+        winpayEnvForm.winpay_base_url = winpayEnvForm.winpay_production_base_url || WINPAY_PRODUCTION_URL;
+        winpayEnvForm.winpay_merchant_id = winpayEnvForm.winpay_production_merchant_id;
+        winpayEnvForm.winpay_partner_id = winpayEnvForm.winpay_production_partner_id;
+        winpayEnvForm.winpay_public_key = winpayEnvForm.winpay_production_public_key;
+    } else {
+        if (!winpayEnvForm.winpay_sandbox_base_url) {
+            winpayEnvForm.winpay_sandbox_base_url = WINPAY_SANDBOX_URL;
+        }
+        winpayEnvForm.winpay_base_url = winpayEnvForm.winpay_sandbox_base_url || WINPAY_SANDBOX_URL;
+        winpayEnvForm.winpay_merchant_id = winpayEnvForm.winpay_sandbox_merchant_id;
+        winpayEnvForm.winpay_partner_id = winpayEnvForm.winpay_sandbox_partner_id;
+        winpayEnvForm.winpay_public_key = winpayEnvForm.winpay_sandbox_public_key;
+    }
+}
+
+function arrayBufferToPem(buffer: ArrayBuffer, label: 'PUBLIC KEY' | 'PRIVATE KEY'): string {
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+    for (let i = 0; i < bytes.byteLength; i++) {
+        binary += String.fromCharCode(bytes[i]);
+    }
+    const base64 = window.btoa(binary);
+    const wrapped = base64.match(/.{1,64}/g)?.join('\n') || base64;
+    return `-----BEGIN ${label}-----\n${wrapped}\n-----END ${label}-----`;
+}
+
+async function generateMerchantRsaKeys() {
+    if (!window.crypto?.subtle) {
+        window.alert('Browser Anda tidak mendukung WebCrypto API. Gunakan OpenSSL atau cryptotools.net/rsagen.');
+        return;
+    }
+    generatingRsa.value = true;
+    try {
+        const pair = await window.crypto.subtle.generateKey(
+            {
+                name: 'RSASSA-PKCS1-v1_5',
+                modulusLength: 2048,
+                publicExponent: new Uint8Array([1, 0, 1]),
+                hash: 'SHA-256',
+            },
+            true,
+            ['sign', 'verify'],
+        );
+        const [privDer, pubDer] = await Promise.all([
+            window.crypto.subtle.exportKey('pkcs8', pair.privateKey),
+            window.crypto.subtle.exportKey('spki', pair.publicKey),
+        ]);
+        activeWinpayPrivateKey.value = arrayBufferToPem(privDer, 'PRIVATE KEY');
+        generatedMerchantPublicKey.value = arrayBufferToPem(pubDer, 'PUBLIC KEY');
+    } finally {
+        generatingRsa.value = false;
+    }
+}
+
+function copyText(text: string) {
+    navigator.clipboard?.writeText(text);
+    copiedCallback.value = true;
+    setTimeout(() => {
+        copiedCallback.value = false;
+    }, 1600);
+}
+
+function saveAppEnv() {
+    appEnvForm.sync_env_file = syncEnvFile.value;
+    appEnvForm.post('/admin/env-settings', { preserveScroll: true });
+}
+
+function saveWinpayEnv() {
+    winpayEnvForm.sync_env_file = syncEnvFile.value;
+    winpayEnvForm.winpay_base_url = activeWinpayBaseUrl.value;
+    winpayEnvForm.winpay_merchant_id = activeWinpayMerchantId.value;
+    winpayEnvForm.winpay_partner_id = activeWinpayPartnerId.value;
+    winpayEnvForm.winpay_public_key = activeWinpayPublicKey.value;
+    winpayEnvForm.post('/admin/env-settings', {
+        preserveScroll: true,
+        onSuccess: () => {
+            eventForm.qris_fee_percent = winpayEnvForm.qris_fee_percent;
+            winpayEnvForm.reset('winpay_secret_key', 'winpay_private_key', 'winpay_sandbox_private_key', 'winpay_production_private_key');
+        },
+    });
+}
+
+function testWinpayConfig() {
+    testingWinpay.value = true;
+    router.post(
+        '/admin/env-settings/test-winpay',
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                testingWinpay.value = false;
+            },
+        },
+    );
+}
+
+function saveWaEnv() {
+    waEnvForm.sync_env_file = syncEnvFile.value;
+    waEnvForm.post('/admin/env-settings', {
+        preserveScroll: true,
+        onSuccess: () => waEnvForm.reset('fonnte_token'),
+    });
+}
+
+function saveRealtimeEnv() {
+    realtimeEnvForm.sync_env_file = syncEnvFile.value;
+    realtimeEnvForm.post('/admin/env-settings', {
+        preserveScroll: true,
+        onSuccess: () => realtimeEnvForm.reset('reverb_app_secret', 'vapid_private_key'),
+    });
+}
+const waTestForm = useForm({
+    phone: '',
+    message: 'Tes notifikasi WhatsApp dari Panel Admin GALAKSI 2027.',
+});
+function sendWaTest() {
+    waTestForm.post('/admin/env-settings/test-wa', { preserveScroll: true });
+}
+</script>
+
+<template>
+    <Head :title="`${activeSectionLabel} — Admin Panel GALAKSI`" />
+
+    <AppLayout :breadcrumbs="[{ title: 'Admin Panel', href: '/admin' }, { title: activeSectionLabel, href: `/admin?tab=${activeSection}` }]">
+        <div class="w-full space-y-5 p-4 sm:p-6">
+            <!-- Section Header Banner -->
+            <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card px-5 py-4 shadow-xs">
+                <div>
+                    <div class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">
+                        Admin GALAKSI 2027
+                    </div>
+                    <h1 class="mt-0.5 text-lg font-black tracking-tight text-foreground sm:text-xl">
+                        {{ activeSectionLabel }}
+                    </h1>
+                    <p v-if="activeSectionDesc" class="mt-0.5 text-xs text-muted-foreground">
+                        {{ activeSectionDesc }}
+                    </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <a
+                        v-if="activeSection === 'coverages'"
+                        href="/liputan"
+                        target="_blank"
+                        class="rounded-full bg-secondary px-3.5 py-1.5 text-[11px] font-bold text-secondary-foreground hover:bg-primary hover:text-primary-foreground"
+                    >
+                        Lihat Halaman /liputan ↗
+                    </a>
+                    <a
+                        v-else-if="activeSection === 'bazar'"
+                        href="/info-booth"
+                        target="_blank"
+                        class="rounded-full bg-secondary px-3.5 py-1.5 text-[11px] font-bold text-secondary-foreground hover:bg-primary hover:text-primary-foreground"
+                    >
+                        Lihat Denah Info Booth ↗
+                    </a>
+                    <a
+                        v-else-if="activeSection === 'sponsors'"
+                        href="/sponsor"
+                        target="_blank"
+                        class="rounded-full bg-secondary px-3.5 py-1.5 text-[11px] font-bold text-secondary-foreground hover:bg-primary hover:text-primary-foreground"
+                    >
+                        Lihat Halaman /sponsor ↗
+                    </a>
+                    <a
+                        v-else-if="activeSection === 'eticket' || activeSection === 'ticket-sales'"
+                        href="/e-ticket"
+                        target="_blank"
+                        class="rounded-full bg-secondary px-3.5 py-1.5 text-[11px] font-bold text-secondary-foreground hover:bg-primary hover:text-primary-foreground"
+                    >
+                        Lihat Halaman /e-ticket ↗
+                    </a>
+                </div>
+            </div>
+
+            <!-- SECTION 1: OVERVIEW & LIVE ORDER BOARD -->
+            <div v-if="activeSection === 'overview'" class="space-y-5">
+                <div class="grid grid-cols-2 gap-3 lg:grid-cols-6">
+                    <div class="rounded-2xl border bg-card p-4 shadow-xs">
+                        <div class="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground"><Ticket class="h-3.5 w-3.5" /> Tiket Terisi</div>
+                        <div class="mt-1 text-xl font-black">{{ stats.tickets_sold }}</div>
+                        <div class="text-[10px] text-muted-foreground">Check-in: {{ stats.tickets_checked_in }}</div>
+                    </div>
+                    <div class="rounded-2xl border bg-card p-4 shadow-xs">
+                        <div class="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground"><Crown class="h-3.5 w-3.5 text-amber-500" /> Pemasukan VVIP</div>
+                        <div class="mt-1 text-base font-black text-amber-600 dark:text-amber-300">{{ formatRupiah(stats.vvip_donation_total) }}</div>
+                    </div>
+                    <div class="rounded-2xl border bg-card p-4 shadow-xs">
+                        <div class="text-[11px] font-semibold text-muted-foreground">Total Tiket + Upgrade</div>
+                        <div class="mt-1 text-base font-black text-primary">{{ formatRupiah(stats.ticket_revenue) }}</div>
+                    </div>
+                    <div class="rounded-2xl border bg-card p-4 shadow-xs">
+                        <div class="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground"><UtensilsCrossed class="h-3.5 w-3.5" /> Order F&amp;B Aktif</div>
+                        <div class="mt-1 text-xl font-black text-cyan-600 dark:text-cyan-400">{{ stats.fb_orders_active }}</div>
+                    </div>
+                    <div class="rounded-2xl border bg-card p-4 shadow-xs">
+                        <div class="text-[11px] font-semibold text-muted-foreground">Omzet Kotor F&amp;B</div>
+                        <div class="mt-1 text-base font-black">{{ formatRupiah(stats.fb_gross) }}</div>
+                    </div>
+                    <div class="rounded-2xl border bg-card p-4 shadow-xs">
+                        <div class="text-[11px] font-semibold text-muted-foreground">Komisi Panitia ({{ event.fb_commission_percent }}%)</div>
+                        <div class="mt-1 text-base font-black text-emerald-600 dark:text-emerald-400">{{ formatRupiah(stats.fb_commission) }}</div>
+                    </div>
+                </div>
+
+                <div class="rounded-2xl border bg-card p-5 shadow-xs">
+                    <div class="mb-3 flex items-center justify-between">
+                        <h2 class="text-sm font-black">Monitor Live Order Bazar F&amp;B</h2>
+                        <span class="text-[11px] text-muted-foreground">Tanda peringatan muncul jika order menunggu > 5 menit</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead>
+                                <tr class="border-b text-[11px] uppercase text-muted-foreground">
+                                    <th class="pb-2 pr-3">Order</th>
+                                    <th class="pb-2 pr-3">Tenant</th>
+                                    <th class="pb-2 pr-3">Hub Tujuan</th>
+                                    <th class="pb-2 pr-3">Pemesan</th>
+                                    <th class="pb-2 pr-3">Runner</th>
+                                    <th class="pb-2 pr-3">Nominal</th>
+                                    <th class="pb-2">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y">
+                                <tr v-for="o in liveFoodOrders" :key="o.id">
+                                    <td class="py-2.5 pr-3 font-mono font-bold">
+                                        {{ o.order_number }}
+                                        <span class="block text-[10px] font-normal text-muted-foreground">{{ o.paid_at }} • {{ o.items_count }} item</span>
+                                    </td>
+                                    <td class="py-2.5 pr-3 font-semibold">{{ o.tenant_name }}</td>
+                                    <td class="py-2.5 pr-3">{{ o.hub_name }}</td>
+                                    <td class="py-2.5 pr-3">{{ o.buyer_name }}</td>
+                                    <td class="py-2.5 pr-3">{{ o.runner_name || '-' }}</td>
+                                    <td class="py-2.5 pr-3 font-bold">{{ formatRupiah(o.subtotal_amount) }}</td>
+                                    <td class="py-2.5">
+                                        <span
+                                            :class="[
+                                                'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold',
+                                                o.is_delayed ? 'bg-rose-500/20 text-rose-500' : 'bg-primary/10 text-primary',
+                                            ]"
+                                        >
+                                            <AlertTriangle v-if="o.is_delayed" class="h-3 w-3" />
+                                            {{ o.status_label }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr v-if="liveFoodOrders.length === 0">
+                                    <td colspan="7" class="py-6 text-center text-muted-foreground">Belum ada transaksi F&amp;B masuk.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECTION 1B: SISA KURSI PER KELAS & TRANSAKSI TIKET -->
+            <div v-else-if="activeSection === 'ticket-sales'" class="space-y-6">
+                <!-- Sisa Kursi per Kelas Tiket -->
+                <div class="space-y-3 rounded-2xl border bg-card p-5 shadow-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-sm font-black">Sisa Kursi &amp; Ketersediaan Masing-Masing Kelas Tiket</h2>
+                            <p class="text-[11px] text-muted-foreground">Total kuota, terjual lunas, di-hold checkout, check-in gate, dan sisa kursi siap beli.</p>
+                        </div>
+                        <span class="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
+                            Total Pemasukan Tiket + Upgrade: {{ formatRupiah(stats.ticket_revenue) }}
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <div v-for="t in tiers" :key="t.id" class="space-y-2 rounded-xl border bg-muted/20 p-4">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-black">{{ t.name }}</span>
+                                <span class="rounded-full bg-background px-2 py-0.5 font-mono text-[10px] font-bold text-muted-foreground">{{ t.code }}</span>
+                            </div>
+                            <div class="flex items-baseline justify-between">
+                                <div>
+                                    <div class="text-[10px] font-semibold uppercase text-muted-foreground">Sisa Kursi</div>
+                                    <div class="text-2xl font-black text-primary">{{ t.available_quota }}</div>
+                                </div>
+                                <div class="text-right text-[11px] text-muted-foreground">
+                                    <div>Kuota: <strong class="text-foreground">{{ t.quota }}</strong></div>
+                                    <div>Terjual: <strong class="text-emerald-600">{{ t.sold_count }}</strong> · Hold: <strong class="text-amber-600">{{ t.reserved_count }}</strong></div>
+                                    <div>Check-in: <strong class="text-foreground">{{ t.checked_in_count }}</strong></div>
+                                </div>
+                            </div>
+                            <div class="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                                <div
+                                    class="h-full rounded-full bg-primary transition-all"
+                                    :style="{ width: `${Math.min(100, t.quota > 0 ? Math.round(((t.sold_count + t.reserved_count) / t.quota) * 100) : 0)}%` }"
+                                />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Transaksi Tiket, Daftar e-Ticket, Upgrade & Denah VVIP -->
+                <div class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex flex-wrap gap-1.5">
+                            <button
+                                v-for="sub in [
+                                    { id: 'orders', label: `Transaksi Order (${ticketOrders.length})` },
+                                    { id: 'tickets', label: `e-Ticket Terbit (${issuedTickets.length})` },
+                                    { id: 'upgrades', label: `Riwayat Upgrade (${ticketUpgrades.length})` },
+                                    { id: 'vvip', label: `Status Kursi VVIP (${vvipSeatStats.available}/${vvipSeats.length})` },
+                                ] as const"
+                                :key="sub.id"
+                                type="button"
+                                @click="ticketSalesTab = sub.id"
+                                :class="[
+                                    'cursor-pointer rounded-xl px-3.5 py-2 text-xs font-extrabold transition',
+                                    ticketSalesTab === sub.id ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground',
+                                ]"
+                            >
+                                {{ sub.label }}
+                            </button>
+                        </div>
+
+                        <div v-if="ticketSalesTab !== 'vvip'" class="flex flex-wrap items-center gap-2">
+                            <select
+                                v-if="ticketSalesTab === 'orders'"
+                                v-model="ticketStatusFilter"
+                                class="h-9 rounded-xl border bg-background px-3 text-xs font-bold"
+                            >
+                                <option value="all">Semua Status</option>
+                                <option value="paid">Lunas (Paid)</option>
+                                <option value="pending_payment">Menunggu Bayar</option>
+                                <option value="expired">Kedaluwarsa</option>
+                            </select>
+                            <div class="relative">
+                                <Search class="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                                <input
+                                    v-model="ticketSearch"
+                                    type="text"
+                                    placeholder="Cari order / kode GLK / nama / HP..."
+                                    class="h-9 w-64 rounded-xl border bg-background pl-8 pr-3 text-xs"
+                                />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sub 1: Transaksi Order Tiket -->
+                    <div v-if="ticketSalesTab === 'orders'" class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead>
+                                <tr class="border-b text-[11px] uppercase text-muted-foreground">
+                                    <th class="pb-2 pr-3">Order &amp; Waktu</th>
+                                    <th class="pb-2 pr-3">Pembeli</th>
+                                    <th class="pb-2 pr-3">Jalur</th>
+                                    <th class="pb-2 pr-3">Kelas &amp; Kursi</th>
+                                    <th class="pb-2 pr-3">Nominal</th>
+                                    <th class="pb-2 pr-3">Pembayaran</th>
+                                    <th class="pb-2">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y">
+                                <tr v-for="o in filteredTicketOrders" :key="o.id">
+                                    <td class="py-2.5 pr-3">
+                                        <div class="font-mono font-bold">{{ o.order_number }}</div>
+                                        <div class="text-[10px] text-muted-foreground">{{ o.created_at }}</div>
+                                    </td>
+                                    <td class="py-2.5 pr-3">
+                                        <div class="font-bold">{{ o.buyer_name }}</div>
+                                        <div class="text-[11px] text-muted-foreground">{{ o.buyer_phone }}</div>
+                                        <div v-if="o.kk_number" class="font-mono text-[10px] text-amber-600">KK: {{ o.kk_number }}</div>
+                                    </td>
+                                    <td class="py-2.5 pr-3 text-[11px] font-semibold">{{ channelLabel(o.channel) }}</td>
+                                    <td class="py-2.5 pr-3">
+                                        <div class="font-semibold">{{ o.tier_summary }}</div>
+                                        <div v-if="o.seat_codes.length > 0" class="text-[10px] font-bold text-amber-600">
+                                            Kursi: {{ o.seat_codes.join(', ') }}
+                                        </div>
+                                    </td>
+                                    <td class="py-2.5 pr-3 font-black text-primary">
+                                        {{ o.total_amount === 0 ? 'Gratis' : formatRupiah(o.total_amount) }}
+                                    </td>
+                                    <td class="py-2.5 pr-3">
+                                        <a
+                                            v-if="o.payment_code"
+                                            :href="`/payments/${o.payment_code}`"
+                                            target="_blank"
+                                            class="font-mono text-[11px] font-bold text-primary hover:underline"
+                                        >
+                                            {{ o.payment_code }}
+                                        </a>
+                                        <span v-else class="text-[11px] text-muted-foreground">-</span>
+                                        <div v-if="o.paid_at" class="text-[10px] text-muted-foreground">Lunas {{ o.paid_at }}</div>
+                                    </td>
+                                    <td class="py-2.5">
+                                        <span
+                                            :class="[
+                                                'rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase',
+                                                o.status === 'paid'
+                                                    ? 'bg-emerald-500/15 text-emerald-700'
+                                                    : o.status === 'pending_payment'
+                                                      ? 'bg-amber-500/15 text-amber-700'
+                                                      : 'bg-muted text-muted-foreground',
+                                            ]"
+                                        >
+                                            {{ o.status === 'paid' ? 'Lunas' : o.status === 'pending_payment' ? 'Pending' : o.status }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr v-if="filteredTicketOrders.length === 0">
+                                    <td colspan="7" class="py-8 text-center text-muted-foreground">Belum ada transaksi pembelian/klaim tiket.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Sub 2: Daftar e-Ticket Terbit -->
+                    <div v-else-if="ticketSalesTab === 'tickets'" class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead>
+                                <tr class="border-b text-[11px] uppercase text-muted-foreground">
+                                    <th class="pb-2 pr-3">Kode e-Ticket</th>
+                                    <th class="pb-2 pr-3">Pemegang</th>
+                                    <th class="pb-2 pr-3">Kelas Aktif</th>
+                                    <th class="pb-2 pr-3">Kursi</th>
+                                    <th class="pb-2 pr-3">Nilai Total</th>
+                                    <th class="pb-2">Status Check-in</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y">
+                                <tr v-for="tk in filteredIssuedTickets" :key="tk.id">
+                                    <td class="py-2.5 pr-3">
+                                        <div class="font-mono font-bold text-primary">{{ tk.ticket_code }}</div>
+                                        <div class="text-[10px] text-muted-foreground">{{ tk.created_at }}</div>
+                                    </td>
+                                    <td class="py-2.5 pr-3">
+                                        <div class="font-bold">{{ tk.holder_name }}</div>
+                                        <div class="text-[11px] text-muted-foreground">{{ tk.holder_phone || '-' }}</div>
+                                    </td>
+                                    <td class="py-2.5 pr-3">
+                                        <div class="font-bold">{{ tk.tier_name }}</div>
+                                        <div v-if="tk.initial_tier_name && tk.initial_tier_name !== tk.tier_name" class="text-[10px] text-amber-600">
+                                            Awal: {{ tk.initial_tier_name }} (Upgrade)
+                                        </div>
+                                    </td>
+                                    <td class="py-2.5 pr-3 font-mono font-bold text-amber-600">{{ tk.seat_code || '-' }}</td>
+                                    <td class="py-2.5 pr-3 font-bold">{{ tk.total_paid_amount === 0 ? 'Gratis' : formatRupiah(tk.total_paid_amount) }}</td>
+                                    <td class="py-2.5">
+                                        <span
+                                            :class="[
+                                                'rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase',
+                                                tk.status === 'checked_in'
+                                                    ? 'bg-emerald-500/15 text-emerald-700'
+                                                    : tk.status === 'active'
+                                                      ? 'bg-sky-500/15 text-sky-700'
+                                                      : 'bg-amber-500/15 text-amber-700',
+                                            ]"
+                                        >
+                                            {{ tk.status === 'checked_in' ? `Check-in (${tk.checked_in_at})` : tk.status === 'active' ? 'Aktif' : tk.status }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr v-if="filteredIssuedTickets.length === 0">
+                                    <td colspan="6" class="py-8 text-center text-muted-foreground">Belum ada e-Ticket yang diterbitkan.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Sub 3: Riwayat Upgrade Kelas -->
+                    <div v-else-if="ticketSalesTab === 'upgrades'" class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead>
+                                <tr class="border-b text-[11px] uppercase text-muted-foreground">
+                                    <th class="pb-2 pr-3">No. Upgrade</th>
+                                    <th class="pb-2 pr-3">Tiket &amp; Pemegang</th>
+                                    <th class="pb-2 pr-3">Perubahan Kelas</th>
+                                    <th class="pb-2 pr-3">Tambahan Biaya</th>
+                                    <th class="pb-2 pr-3">Status</th>
+                                    <th class="pb-2">Tukar Gelang</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y">
+                                <tr v-for="u in filteredTicketUpgrades" :key="u.id">
+                                    <td class="py-2.5 pr-3 font-mono font-bold">{{ u.upgrade_number }}</td>
+                                    <td class="py-2.5 pr-3">
+                                        <div class="font-mono font-bold text-primary">{{ u.ticket_code }}</div>
+                                        <div class="text-[11px] text-muted-foreground">{{ u.holder_name }}</div>
+                                    </td>
+                                    <td class="py-2.5 pr-3 font-semibold">{{ u.from_tier }} → {{ u.to_tier }}</td>
+                                    <td class="py-2.5 pr-3 font-bold">{{ formatRupiah(u.total_amount) }}</td>
+                                    <td class="py-2.5 pr-3">
+                                        <span
+                                            :class="[
+                                                'rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase',
+                                                u.status === 'paid' ? 'bg-emerald-500/15 text-emerald-700' : 'bg-amber-500/15 text-amber-700',
+                                            ]"
+                                        >
+                                            {{ u.status === 'paid' ? `Lunas (${u.paid_at})` : u.status }}
+                                        </span>
+                                    </td>
+                                    <td class="py-2.5 text-[11px] text-muted-foreground">
+                                        {{ u.fulfilled_at ? `Sudah ditukar (${u.fulfilled_at})` : 'Belum tukar gelang' }}
+                                    </td>
+                                </tr>
+                                <tr v-if="filteredTicketUpgrades.length === 0">
+                                    <td colspan="6" class="py-8 text-center text-muted-foreground">Belum ada transaksi upgrade kelas.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Sub 4: Status Semua Kursi VVIP Auditorium -->
+                    <div v-else class="space-y-3">
+                        <div class="flex flex-wrap items-center gap-3 text-xs font-semibold">
+                            <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-emerald-500/20 ring-1 ring-emerald-500" /> Tersedia ({{ vvipSeatStats.available }})</span>
+                            <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-amber-500/25 ring-1 ring-amber-500" /> Sedang Hold Checkout ({{ vvipSeatStats.held }})</span>
+                            <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-rose-500/20 ring-1 ring-rose-500" /> Terjual ({{ vvipSeatStats.sold }})</span>
+                        </div>
+                        <div class="grid grid-cols-4 gap-2 sm:grid-cols-8 lg:grid-cols-13">
+                            <div
+                                v-for="seat in vvipSeats"
+                                :key="seat.id"
+                                :title="seat.holder_name ? `${seat.seat_code}: ${seat.holder_name} (${seat.ticket_code})` : seat.seat_code"
+                                :class="[
+                                    'rounded-lg border px-2 py-1.5 text-center text-[11px] font-bold',
+                                    seat.status === 'AVAILABLE'
+                                        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700'
+                                        : seat.status === 'HELD'
+                                          ? 'border-amber-500/50 bg-amber-500/15 text-amber-700'
+                                          : 'border-rose-500/40 bg-rose-500/15 text-rose-700',
+                                ]"
+                            >
+                                <div>{{ seat.seat_code }}</div>
+                                <div class="truncate text-[9px] font-normal opacity-80">{{ seat.ticket_code || seat.status }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECTION 2: E-TICKET (KELAS, HARGA, KUOTA, UPGRADE & KONTEN /e-ticket) -->
+            <div v-else-if="activeSection === 'eticket'" class="space-y-6">
+                <!-- Ringkasan Sisa Kursi Cepat -->
+                <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    <div v-for="t in tiers" :key="t.id" class="rounded-2xl border bg-card p-4 shadow-xs">
+                        <div class="flex items-center justify-between text-xs font-bold">
+                            <span>{{ t.name }}</span>
+                            <span class="font-mono text-[10px] text-muted-foreground">{{ t.code }}</span>
+                        </div>
+                        <div class="mt-1 flex items-baseline justify-between">
+                            <span class="text-xl font-black text-primary">Sisa {{ t.available_quota }}</span>
+                            <span class="text-[11px] text-muted-foreground">Terjual {{ t.sold_count }} / {{ t.quota }}</span>
+                        </div>
+                    </div>
+                </div>
+                <form @submit.prevent="saveEvent" class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="text-sm font-black">Status Penjualan Tiket &amp; Batas Waktu Bayar</h2>
+                        <button type="submit" :disabled="eventForm.processing" class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground">
+                            Simpan Status Tiket
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                        <div class="flex items-center gap-3 rounded-xl border bg-muted/20 px-4 py-3">
+                            <label class="flex cursor-pointer items-center gap-2 text-xs font-bold">
+                                <input v-model="eventForm.ticket_sales_open" type="checkbox" class="rounded" /> Buka Penjualan &amp; Klaim e-Ticket
+                            </label>
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Batas Bayar QRIS Tiket (Menit)</label>
+                            <input v-model.number="eventForm.payment_expiry_minutes" type="number" min="5" max="120" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                        </div>
+                        <div class="flex items-center gap-2 rounded-xl border bg-muted/30 px-4 py-2.5 text-xs font-bold">
+                            <Crown class="h-4 w-4 text-amber-500" />
+                            <span>Seat Map VVIP: Tersedia {{ vvipSeatStats.available }} · Hold {{ vvipSeatStats.held }} · Terjual {{ vvipSeatStats.sold }}</span>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- Ticket Tiers -->
+                <div class="rounded-2xl border bg-card p-5 shadow-xs">
+                    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="text-sm font-black">Pengaturan Kelas Tiket, Harga KK/Publik &amp; Kuota</h2>
+                    </div>
+                    <div class="space-y-3">
+                        <div v-for="t in tierEdits" :key="t.id" class="grid grid-cols-2 items-end gap-3 rounded-xl border p-3.5 md:grid-cols-8">
+                            <div class="col-span-2 md:col-span-1">
+                                <div class="text-[10px] font-bold uppercase text-muted-foreground">Tier {{ t.code }}</div>
+                                <input v-model="t.name" type="text" class="mt-1 w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold" />
+                            </div>
+                            <template v-if="t.pricing_type === 'fixed'">
+                                <div>
+                                    <label class="text-[10px] font-bold text-muted-foreground">Harga Dasar</label>
+                                    <input v-model.number="t.price" type="number" class="mt-1 w-full rounded-lg border bg-background px-2 py-1.5 text-xs font-bold" />
+                                </div>
+                                <div>
+                                    <label class="text-[10px] font-bold text-amber-600 dark:text-amber-300">Harga Upgrade KK</label>
+                                    <input v-model.number="t.kk_upgrade_price" type="number" class="mt-1 w-full rounded-lg border bg-background px-2 py-1.5 text-xs font-bold" />
+                                </div>
+                                <div>
+                                    <label class="text-[10px] font-bold text-cyan-600 dark:text-cyan-300">Harga Umum</label>
+                                    <input v-model.number="t.public_price" type="number" class="mt-1 w-full rounded-lg border bg-background px-2 py-1.5 text-xs font-bold" />
+                                </div>
+                            </template>
+                            <div v-else class="col-span-2 md:col-span-3">
+                                <label class="text-[10px] font-bold text-amber-500">Nominal Min. VVIP (2 Kursi Seat Map)</label>
+                                <input v-model.number="t.min_price" type="number" class="mt-1 w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold" />
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-bold text-muted-foreground">Kuota (Terisi: {{ t.sold_count }})</label>
+                                <input v-model.number="t.quota" type="number" class="mt-1 w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold" />
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-bold text-muted-foreground">Hub Rekomendasi</label>
+                                <select v-model="t.default_hub_id" class="mt-1 w-full rounded-lg border bg-background px-2 py-1.5 text-xs">
+                                    <option v-for="h in hubs" :key="h.id" :value="h.id">{{ h.name }}</option>
+                                </select>
+                            </div>
+                            <div class="flex flex-col gap-1 text-[10px] font-semibold">
+                                <label class="flex items-center gap-1.5"><input v-model="t.is_public_purchasable" type="checkbox" /> Dijual ke Umum</label>
+                                <label class="flex items-center gap-1.5"><input v-model="t.allow_checkin_upgrade" type="checkbox" /> Upgrade pasca check-in</label>
+                                <label class="flex items-center gap-1.5"><input v-model="t.is_active" type="checkbox" /> Aktif</label>
+                            </div>
+                            <button type="button" @click="saveTier(t)" class="cursor-pointer rounded-xl bg-primary px-3 py-2 text-xs font-black text-primary-foreground">
+                                Simpan
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Upgrade Rules -->
+                <div class="rounded-2xl border bg-card p-5 shadow-xs">
+                    <h2 class="mb-3 text-sm font-black">Aturan Biaya Upgrade Kelas (Selisih Harga / Fee / Flat)</h2>
+                    <div class="space-y-2.5">
+                        <div v-for="r in ruleEdits" :key="r.id" class="grid grid-cols-2 items-center gap-3 rounded-xl border p-3 md:grid-cols-6">
+                            <div class="col-span-2 text-xs font-extrabold md:col-span-1">
+                                {{ r.from_name }} → {{ r.to_name }}
+                            </div>
+                            <select v-model="r.calculation_mode" class="rounded-lg border bg-background px-2.5 py-1.5 text-xs font-semibold">
+                                <option value="diff_plus_fee">Selisih Harga + Fee</option>
+                                <option value="fixed_amount">Tarif Upgrade Flat</option>
+                            </select>
+                            <div>
+                                <label class="text-[10px] text-muted-foreground">Biaya Tambahan (upgrade_fee)</label>
+                                <input v-model.number="r.upgrade_fee" type="number" class="w-full rounded-lg border bg-background px-2.5 py-1 text-xs font-bold" />
+                            </div>
+                            <div>
+                                <label class="text-[10px] text-muted-foreground">Nominal Flat (Jika Mode Flat)</label>
+                                <input v-model.number="r.fixed_upgrade_price" type="number" class="w-full rounded-lg border bg-background px-2.5 py-1 text-xs font-bold" />
+                            </div>
+                            <label class="flex items-center gap-1.5 text-xs font-semibold">
+                                <input v-model="r.is_active" type="checkbox" /> Aktif
+                            </label>
+                            <button type="button" @click="saveRule(r)" class="cursor-pointer rounded-xl bg-primary px-3 py-2 text-xs font-black text-primary-foreground">
+                                Simpan Rule
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Konten Halaman & Catatan Kursi /e-ticket -->
+                <div class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="text-sm font-black">Konten Halaman e-Ticket (`/e-ticket`) &amp; Catatan Posisi Kursi</h2>
+                        <button type="button" @click="saveCms" :disabled="cmsForm.processing" class="cursor-pointer rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white">
+                            {{ cmsForm.processing ? 'Menyimpan...' : 'Simpan Konten e-Ticket' }}
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Judul Utama Halaman `/e-ticket`</label>
+                            <input v-model="cmsForm.eticket_headline" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Subjudul Halaman `/e-ticket`</label>
+                            <input v-model="cmsForm.eticket_subheadline" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                        <div v-for="code in ['FESTIVAL', 'VIP2', 'VIP1', 'VVIP']" :key="code">
+                            <label class="mb-1 block text-[11px] font-bold text-muted-foreground">Catatan Posisi Kursi {{ code }}</label>
+                            <input v-model="cmsForm.tier_notes[code]" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECTION 2B: FAMILIES (KK WALI MURID) -->
+            <div v-else-if="activeSection === 'families'" class="space-y-6">
+                <form @submit.prevent="createFamily" class="space-y-3 rounded-2xl border bg-card p-5 shadow-xs">
+                    <h2 class="flex items-center gap-2 text-sm font-black"><Plus class="h-4 w-4 text-primary" /> Tambah / Perbarui Data KK Wali Murid</h2>
+                    <div class="grid grid-cols-1 gap-3 md:grid-cols-6">
+                        <input v-model="familyForm.kk_number" type="text" required placeholder="Nomor KK (Cth: KK-SALEH05)" class="rounded-xl border bg-background px-3 py-2 text-xs font-mono" />
+                        <input v-model="familyForm.access_code" type="text" required placeholder="Kode Akses (Cth: SALEH26)" class="rounded-xl border bg-background px-3 py-2 text-xs font-mono" />
+                        <input v-model="familyForm.parent_name" type="text" required placeholder="Nama Orang Tua / Wali" class="rounded-xl border bg-background px-3 py-2 text-xs" />
+                        <input v-model="familyForm.phone" type="text" placeholder="No. WA" class="rounded-xl border bg-background px-3 py-2 text-xs" />
+                        <input v-model="familyForm.children_note" type="text" placeholder="Nama Anak / Unit" class="rounded-xl border bg-background px-3 py-2 text-xs" />
+                        <button type="submit" :disabled="familyForm.processing" class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground">
+                            + Simpan KK
+                        </button>
+                    </div>
+                </form>
+
+                <div class="rounded-2xl border bg-card p-5 shadow-xs">
+                    <h2 class="mb-3 text-sm font-black">Daftar KK Wali Murid ({{ families.length }})</h2>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead>
+                                <tr class="border-b text-[11px] uppercase text-muted-foreground">
+                                    <th class="pb-2 pr-3">Nomor KK</th>
+                                    <th class="pb-2 pr-3">Kode Akses</th>
+                                    <th class="pb-2 pr-3">Nama Wali</th>
+                                    <th class="pb-2 pr-3">WA</th>
+                                    <th class="pb-2 pr-3">Anak / Unit</th>
+                                    <th class="pb-2">Hak Tiket</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y">
+                                <tr v-for="fam in families" :key="fam.id">
+                                    <td class="py-2.5 pr-3 font-mono font-bold">{{ fam.kk_number }}</td>
+                                    <td class="py-2.5 pr-3 font-mono text-amber-600 dark:text-amber-300">{{ fam.access_code }}</td>
+                                    <td class="py-2.5 pr-3 font-semibold">{{ fam.parent_name }}</td>
+                                    <td class="py-2.5 pr-3">{{ fam.phone || '-' }}</td>
+                                    <td class="py-2.5 pr-3 text-muted-foreground">
+                                        {{ fam.children.map((c) => `${c.name} (${c.unit})`).join(', ') || '-' }}
+                                    </td>
+                                    <td class="py-2.5 font-bold">
+                                        {{ fam.claimed_count }} / {{ fam.max_free_tickets }} terpakai
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECTION 3: INFO BOOTH & BAZAR (TENANT, MENU, & KONTEN /info-booth) -->
+            <div v-else-if="activeSection === 'bazar'" class="space-y-6">
+                <form @submit.prevent="createTenant" class="space-y-3 rounded-2xl border bg-card p-5 shadow-xs">
+                    <h2 class="flex items-center gap-2 text-sm font-black"><Plus class="h-4 w-4 text-primary" /> Daftarkan Tenant Bazar F&amp;B Baru</h2>
+                    <div class="grid grid-cols-1 gap-3 md:grid-cols-6">
+                        <input v-model="tenantForm.name" type="text" required placeholder="Nama Tenant / Usaha" class="rounded-xl border bg-background px-3 py-2 text-xs" />
+                        <input v-model="tenantForm.booth_number" type="text" required placeholder="No. Booth (Cth: C-02)" class="rounded-xl border bg-background px-3 py-2 text-xs" />
+                        <input v-model="tenantForm.category" type="text" placeholder="Kategori" class="rounded-xl border bg-background px-3 py-2 text-xs" />
+                        <input v-model="tenantForm.operator_name" type="text" required placeholder="Nama Kasir" class="rounded-xl border bg-background px-3 py-2 text-xs" />
+                        <input v-model="tenantForm.operator_email" type="email" required placeholder="Email Login Kasir" class="rounded-xl border bg-background px-3 py-2 text-xs" />
+                        <button type="submit" :disabled="tenantForm.processing" class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground">
+                            + Tambah Tenant
+                        </button>
+                    </div>
+                </form>
+
+                <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                    <div v-for="t in tenants" :key="t.id" class="space-y-3 rounded-2xl border bg-card p-5 shadow-xs">
+                        <div class="flex items-start justify-between">
+                            <div>
+                                <h3 class="text-sm font-black">{{ t.name }} ({{ t.booth_number }})</h3>
+                                <div class="text-[11px] text-muted-foreground">Login Kasir: {{ t.operator_email || '-' }} • {{ t.category }}</div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button
+                                    v-if="!t.is_active"
+                                    type="button"
+                                    @click="approveTenant(t.id)"
+                                    class="cursor-pointer rounded-full bg-amber-500 px-2.5 py-0.5 text-[10px] font-black text-slate-950 transition hover:brightness-105"
+                                >
+                                    Setujui &amp; Aktifkan
+                                </button>
+                                <span
+                                    :class="[
+                                        'rounded-full px-2.5 py-0.5 text-[10px] font-bold',
+                                        !t.is_active
+                                            ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
+                                            : t.is_open
+                                              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                                              : 'bg-rose-500/15 text-rose-500',
+                                    ]"
+                                >
+                                    {{ !t.is_active ? 'Menunggu Verifikasi' : t.is_open ? 'Buka' : 'Tutup' }}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2 rounded-xl border bg-muted/20 p-3">
+                            <div v-for="m in t.menu_items" :key="m.id" class="flex flex-wrap items-center gap-2 border-b pb-2 text-xs last:border-b-0 last:pb-0">
+                                <img
+                                    v-if="m.image_path"
+                                    :src="m.image_path"
+                                    :alt="m.name"
+                                    class="h-8 w-8 rounded-lg object-cover ring-1 ring-black/10"
+                                />
+                                <input v-model="m.name" type="text" class="min-w-[120px] flex-1 rounded-lg border bg-background px-2 py-1 text-xs font-bold" />
+                                <input v-model.number="m.price" type="number" step="500" class="w-24 rounded-lg border bg-background px-2 py-1 text-xs font-bold" />
+                                <input v-model="m.image_path" type="text" placeholder="URL foto menu" class="w-36 rounded-lg border bg-background px-2 py-1 text-[11px]" />
+                                <label class="inline-flex cursor-pointer items-center gap-1 rounded-lg border bg-background px-2 py-1 text-[10px] font-bold hover:bg-muted">
+                                    <Upload class="h-3 w-3" />
+                                    <span>{{ uploadingField === `menu-${m.id}` ? '...' : 'Foto' }}</span>
+                                    <input
+                                        type="file"
+                                        accept="image/*"
+                                        class="hidden"
+                                        @change="uploadMediaFile($event, 'menus', `menu-${m.id}`, (url) => { m.image_path = url; })"
+                                    />
+                                </label>
+                                <button
+                                    type="button"
+                                    @click="saveMenuItem(m)"
+                                    class="cursor-pointer rounded-lg bg-primary px-2.5 py-1 text-[10px] font-bold text-primary-foreground"
+                                >
+                                    Simpan
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="toggleMenuItem(m.id)"
+                                    :class="['cursor-pointer rounded-lg px-2 py-1 text-[10px] font-bold', m.is_available ? 'bg-emerald-500/15 text-emerald-600' : 'bg-rose-500/15 text-rose-500']"
+                                >
+                                    {{ m.is_available ? 'Tersedia' : 'Habis' }}
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Quick Add Menu -->
+                        <form @submit.prevent="createMenuItem(t.id)" class="flex flex-wrap items-center gap-2">
+                            <input v-model="ensureMenuForm(t.id).name" type="text" required placeholder="Nama menu baru" class="min-w-[130px] flex-1 rounded-xl border bg-background px-3 py-1.5 text-xs" />
+                            <input v-model.number="ensureMenuForm(t.id).price" type="number" min="500" step="500" required placeholder="Harga" class="w-24 rounded-xl border bg-background px-3 py-1.5 text-xs font-bold" />
+                            <input v-model.number="ensureMenuForm(t.id).stock_qty" type="number" min="0" placeholder="Stok" class="w-16 rounded-xl border bg-background px-2.5 py-1.5 text-xs" />
+                            <input v-model="ensureMenuForm(t.id).image_path" type="text" placeholder="URL foto (opsional)" class="w-36 rounded-xl border bg-background px-2.5 py-1.5 text-xs" />
+                            <label class="inline-flex cursor-pointer items-center gap-1 rounded-xl border bg-background px-2.5 py-1.5 text-[11px] font-bold hover:bg-muted">
+                                <Upload class="h-3 w-3" />
+                                <span>{{ uploadingField === `new-menu-${t.id}` ? '...' : 'Upload' }}</span>
+                                <input
+                                    type="file"
+                                    accept="image/*"
+                                    class="hidden"
+                                    @change="uploadMediaFile($event, 'menus', `new-menu-${t.id}`, (url) => { ensureMenuForm(t.id).image_path = url; })"
+                                />
+                            </label>
+                            <button type="submit" class="cursor-pointer rounded-xl bg-primary px-3 py-1.5 text-xs font-black text-primary-foreground">
+                                + Menu
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Konten Halaman Info Booth & Denah Zona -->
+                <div class="space-y-5 rounded-2xl border bg-card p-5 shadow-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="text-sm font-black">Konten Seksi Bazar, Halaman `/info-booth` &amp; Denah Zona</h2>
+                        <button type="button" @click="saveCms" :disabled="cmsForm.processing" class="cursor-pointer rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white">
+                            {{ cmsForm.processing ? 'Menyimpan...' : 'Simpan Konten Info Booth' }}
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Eyebrow Bazar</label>
+                            <input v-model="cmsForm.bazar_eyebrow" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Judul Bazar di Beranda</label>
+                            <input v-model="cmsForm.bazar_heading" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="mb-1 block text-xs font-bold">Subjudul Bazar di Beranda</label>
+                            <input v-model="cmsForm.bazar_subheading" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Headline Halaman `/info-booth`</label>
+                            <input v-model="cmsForm.infobooth_headline" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Deskripsi Halaman `/info-booth`</label>
+                            <input v-model="cmsForm.infobooth_subheadline" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                        </div>
+                    </div>
+
+                    <div class="space-y-3 border-t pt-4">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-xs font-black uppercase tracking-wider text-muted-foreground">Denah Zona Booth (`/info-booth`)</h3>
+                            <button type="button" @click="addBazarZone" class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">
+                                <Plus class="h-3.5 w-3.5" /> Zona
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                            <div v-for="(z, idx) in cmsForm.bazar_zones" :key="idx" class="flex items-center gap-2 rounded-xl border p-3">
+                                <input v-model="z.code" type="text" placeholder="Zona A" class="w-24 rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold" />
+                                <input v-model="z.title" type="text" placeholder="Kategori Zona" class="flex-1 rounded-lg border bg-background px-2.5 py-1.5 text-xs" />
+                                <input v-model="z.booths" type="text" placeholder="A-01 s/d A-06" class="w-28 rounded-lg border bg-background px-2.5 py-1.5 text-xs" />
+                                <button type="button" @click="removeBazarZone(idx)" class="cursor-pointer rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10">
+                                    <Trash2 class="h-3.5 w-3.5" />
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECTION 4: HUB, RUNNER, BIAYA & KOMISI F&B -->
+            <div v-else-if="activeSection === 'logistics'" class="space-y-6">
+                <form @submit.prevent="saveEvent" class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="text-sm font-black">Pengaturan Bazar F&amp;B, Biaya Runner, Biaya QRIS &amp; Auto-Complete Hub</h2>
+                        <button type="submit" :disabled="eventForm.processing" class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground">
+                            {{ eventForm.processing ? 'Menyimpan...' : 'Simpan Pengaturan Bazar' }}
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 gap-4 md:grid-cols-5">
+                        <div class="flex items-center gap-3 rounded-xl border bg-muted/20 px-4 py-3">
+                            <label class="flex cursor-pointer items-center gap-2 text-xs font-bold">
+                                <input v-model="eventForm.fb_sales_open" type="checkbox" class="rounded" /> Buka Pemesanan Bazar F&amp;B
+                            </label>
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Biaya Runner Bazar (Rp / Transaksi)</label>
+                            <input v-model.number="eventForm.fb_runner_fee" type="number" step="500" min="0" max="500000" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Biaya Layanan QRIS (%)</label>
+                            <input v-model.number="eventForm.qris_fee_percent" type="number" step="0.05" min="0" max="20" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Komisi F&amp;B Seragam (%)</label>
+                            <input v-model.number="eventForm.fb_commission_percent" type="number" step="0.5" min="0" max="100" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Auto-Complete Order di Hub (Menit)</label>
+                            <input v-model.number="eventForm.auto_complete_hub_minutes" type="number" min="5" max="240" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                        </div>
+                    </div>
+                </form>
+
+                <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                    <!-- Hubs -->
+                    <div class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                        <h2 class="flex items-center gap-2 text-sm font-black"><MapPin class="h-4 w-4 text-primary" /> Titik Hub Pengantaran</h2>
+                        <form @submit.prevent="createHub" class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                            <input v-model="hubForm.code" type="text" required placeholder="Kode (HUB-TIMUR)" class="rounded-xl border bg-background px-3 py-2 text-xs" />
+                            <input v-model="hubForm.name" type="text" required placeholder="Nama Hub" class="rounded-xl border bg-background px-3 py-2 text-xs" />
+                            <button type="submit" class="cursor-pointer rounded-xl bg-primary px-3 py-2 text-xs font-black text-primary-foreground">+ Tambah Hub</button>
+                        </form>
+                        <div class="divide-y">
+                            <div v-for="h in hubs" :key="h.id" class="flex items-center justify-between py-2.5 text-xs">
+                                <div>
+                                    <div class="font-bold">{{ h.name }} ({{ h.code }})</div>
+                                    <div class="text-[11px] text-muted-foreground">{{ h.zone_note }}</div>
+                                </div>
+                                <button
+                                    type="button"
+                                    @click="toggleHub(h.id)"
+                                    :class="['cursor-pointer rounded-lg px-2.5 py-1 text-[10px] font-bold', h.is_active ? 'bg-emerald-500/15 text-emerald-600' : 'bg-muted text-muted-foreground']"
+                                >
+                                    {{ h.is_active ? 'Aktif' : 'Nonaktif' }}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Runners -->
+                    <div class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                        <h2 class="flex items-center gap-2 text-sm font-black"><Bike class="h-4 w-4 text-amber-500" /> Daftar Runner (Kurir Event)</h2>
+                        <form @submit.prevent="createRunner" class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <input v-model="runnerForm.name" type="text" required placeholder="Nama Runner" class="rounded-xl border bg-background px-3 py-2 text-xs" />
+                            <input v-model="runnerForm.phone" type="text" required placeholder="No. WA" class="rounded-xl border bg-background px-3 py-2 text-xs" />
+                            <input v-model="runnerForm.email" type="email" required placeholder="Email Login Runner" class="rounded-xl border bg-background px-3 py-2 text-xs" />
+                            <button type="submit" class="cursor-pointer rounded-xl bg-primary px-3 py-2 text-xs font-black text-primary-foreground">+ Tambah Runner</button>
+                        </form>
+                        <div class="divide-y">
+                            <div v-for="r in runners" :key="r.id" class="flex items-center justify-between py-2.5 text-xs">
+                                <div>
+                                    <div class="font-bold">{{ r.name }} ({{ r.code }})</div>
+                                    <div class="text-[11px] text-muted-foreground">{{ r.email }} • {{ r.phone }} • {{ r.completed_deliveries_count }} pengantaran</div>
+                                </div>
+                                <span class="rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-bold uppercase text-primary">{{ r.availability_status }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECTION 4A: BERANDA, JADWAL ACARA, RUNDOWN & VENUE -->
+            <div v-else-if="activeSection === 'landing'" class="space-y-6">
+                <form @submit.prevent="saveEvent" class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="text-sm font-black">Identitas Acara, Jadwal Countdown &amp; Venue Utama</h2>
+                        <button type="submit" :disabled="eventForm.processing" class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground">
+                            Simpan Info Event
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Nama Event</label>
+                            <input v-model="eventForm.name" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="mb-1 block text-xs font-bold">Tagline Event</label>
+                            <input v-model="eventForm.tagline" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Waktu Mulai (Countdown)</label>
+                            <input v-model="eventForm.start_at" type="datetime-local" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Waktu Selesai</label>
+                            <input v-model="eventForm.end_at" type="datetime-local" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Nama Lokasi / Venue</label>
+                            <input v-model="eventForm.venue_name" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                        </div>
+                        <div class="md:col-span-3">
+                            <label class="mb-1 block text-xs font-bold">Alamat Venue Lengkap</label>
+                            <input v-model="eventForm.venue_address" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                        </div>
+                    </div>
+                </form>
+
+                <div class="space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-card px-5 py-3.5 shadow-xs">
+                        <span class="text-sm font-black">Konten Visual Beranda (Header, Promo Cards, Rundown &amp; Panduan)</span>
+                        <button
+                            type="button"
+                            @click="saveCms"
+                            :disabled="cmsForm.processing"
+                            class="cursor-pointer rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white shadow-xs hover:bg-emerald-500 disabled:opacity-50"
+                        >
+                            {{ cmsForm.processing ? 'Menyimpan...' : 'Simpan Konten Beranda' }}
+                        </button>
+                    </div>
+
+                    <div class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                        <h3 class="text-sm font-black">Identitas Header, Tanggal &amp; Dialog Wali Murid</h3>
+                        <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+                            <div>
+                                <label class="mb-1 block text-xs font-bold">Nama Lembaga / Sub-brand Header</label>
+                                <input v-model="cmsForm.organizer_name" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                            </div>
+                            <div>
+                                <label class="mb-1 block text-xs font-bold">Teks Tanggal Acara</label>
+                                <input v-model="cmsForm.event_date_label" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                            </div>
+                            <div>
+                                <label class="mb-1 block text-xs font-bold">Label Jam Open Gate</label>
+                                <input v-model="cmsForm.open_gate_label" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                            </div>
+                            <div>
+                                <label class="mb-1 block text-xs font-bold">Judul Dialog Wali Murid</label>
+                                <input v-model="cmsForm.parent_dialog_title" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                            </div>
+                            <div>
+                                <label class="mb-1 block text-xs font-bold">Isi Pesan Dialog Wali Murid</label>
+                                <input v-model="cmsForm.parent_dialog_body" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                            </div>
+                            <div>
+                                <label class="mb-1 block text-xs font-bold">Teks Tombol Dialog</label>
+                                <input v-model="cmsForm.parent_dialog_button" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                        <h3 class="text-sm font-black">3 Kartu Sorotan Utama (Hero Image Cards)</h3>
+                        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                            <div v-for="(card, idx) in cmsForm.promo_cards" :key="idx" class="space-y-2.5 rounded-xl border p-3.5">
+                                <div class="text-[11px] font-extrabold uppercase text-primary">Kartu #{{ idx + 1 }}</div>
+                                <input v-model="card.title" type="text" placeholder="Judul kartu" class="w-full rounded-lg border bg-background px-3 py-1.5 text-xs font-bold" />
+                                <input v-model="card.subtitle" type="text" placeholder="Subjudul" class="w-full rounded-lg border bg-background px-3 py-1.5 text-xs" />
+                                <input v-model="card.href" type="text" placeholder="Link tujuan (/e-ticket)" class="w-full rounded-lg border bg-background px-3 py-1.5 font-mono text-xs" />
+                                <div class="flex items-center gap-2">
+                                    <input v-model="card.image" type="text" placeholder="Path / URL gambar" class="min-w-0 flex-1 rounded-lg border bg-background px-2.5 py-1.5 text-[11px]" />
+                                    <label class="inline-flex cursor-pointer items-center gap-1 rounded-lg border bg-background px-2.5 py-1.5 text-[11px] font-bold hover:bg-muted">
+                                        <Upload class="h-3 w-3" />
+                                        <span>{{ uploadingField === `promo-${idx}` ? '...' : 'Upload' }}</span>
+                                        <input type="file" accept="image/*" class="hidden" @change="uploadMediaFile($event, 'cms', `promo-${idx}`, (url) => { card.image = url; })" />
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                        <div class="space-y-3 rounded-2xl border bg-card p-5 shadow-xs">
+                            <div class="flex items-center justify-between">
+                                <h3 class="text-sm font-black">Rangkaian Acara (Rundown Timeline)</h3>
+                                <button type="button" @click="addRundownItem" class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">
+                                    <Plus class="h-3.5 w-3.5" /> Sesi
+                                </button>
+                            </div>
+                            <div v-for="(item, idx) in cmsForm.rundown_items" :key="idx" class="space-y-2 rounded-xl border p-3">
+                                <div class="flex items-center gap-2">
+                                    <input v-model="item.time" type="text" placeholder="07.30 WIB" class="w-28 rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold" />
+                                    <input v-model="item.title" type="text" placeholder="Judul Sesi" class="flex-1 rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold" />
+                                    <button type="button" @click="removeRundownItem(idx)" class="cursor-pointer rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10">
+                                        <Trash2 class="h-3.5 w-3.5" />
+                                    </button>
+                                </div>
+                                <input v-model="item.desc" type="text" placeholder="Deskripsi singkat" class="w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs" />
+                            </div>
+                        </div>
+
+                        <div class="space-y-3 rounded-2xl border bg-card p-5 shadow-xs">
+                            <h3 class="text-sm font-black">Panduan Venue (3 Kolom Bawah)</h3>
+                            <div v-for="(g, idx) in cmsForm.venue_guides" :key="idx" class="space-y-2 rounded-xl border p-3">
+                                <input v-model="g.title" type="text" class="w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold" />
+                                <input v-model="g.desc" type="text" class="w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECTION 4B-2: LIPUTAN, FOTO & VIDEO (/liputan) -->
+            <div v-else-if="activeSection === 'coverages'" class="space-y-6">
+                <!-- Tambah Item Liputan Baru -->
+                <form @submit.prevent="createCoverage" class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="flex items-center gap-2 text-sm font-black"><Camera class="h-4 w-4 text-primary" /> Tambah Foto, Video atau Berita Liputan</h2>
+                        <a href="/liputan" target="_blank" class="text-xs font-bold text-primary hover:underline">Lihat Halaman Liputan →</a>
+                    </div>
+                    <div class="grid grid-cols-1 gap-3 md:grid-cols-6">
+                        <div class="md:col-span-3">
+                            <label class="mb-1 block text-xs font-bold">Judul Liputan / Momen</label>
+                            <input v-model="coverageForm.title" type="text" required placeholder="Contoh: Aftermovie Pentas Talenta GALAKSI 2027" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Tipe Media</label>
+                            <select v-model="coverageForm.media_type" class="w-full rounded-xl border bg-background px-2.5 py-2 text-xs font-bold">
+                                <option value="photo">Foto</option>
+                                <option value="video">Video (YouTube / MP4)</option>
+                                <option value="article">Berita &amp; Liputan</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Kategori</label>
+                            <input v-model="coverageForm.category" type="text" placeholder="Pentas Seni / Bazar" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Label Waktu / Edisi</label>
+                            <input v-model="coverageForm.published_label" type="text" placeholder="Sorotan Utama" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                        </div>
+
+                        <div class="md:col-span-3">
+                            <label class="mb-1 block text-xs font-bold">URL Media (Upload Foto/Video MP4 atau Link YouTube)</label>
+                            <div class="flex gap-1.5">
+                                <input v-model="coverageForm.media_url" type="text" placeholder="https://youtube.com/... atau upload" class="min-w-0 flex-1 rounded-xl border bg-background px-3 py-2 text-xs" />
+                                <label class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border bg-background px-2.5 py-2 text-[11px] font-bold hover:bg-muted">
+                                    <Upload class="h-3.5 w-3.5" />
+                                    <span>{{ uploadingField === 'new-cov-media' ? '...' : 'Upload' }}</span>
+                                    <input type="file" accept="image/*,video/mp4,video/webm,video/quicktime" class="hidden" @change="uploadMediaFile($event, 'coverages', 'new-cov-media', (url) => { coverageForm.media_url = url; if (coverageForm.media_type === 'photo' && !coverageForm.thumbnail_url) coverageForm.thumbnail_url = url; })" />
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="md:col-span-3">
+                            <label class="mb-1 block text-xs font-bold">Thumbnail / Cover Gambar (Opsional untuk Video)</label>
+                            <div class="flex gap-1.5">
+                                <input v-model="coverageForm.thumbnail_url" type="text" placeholder="/images/galaksi/..." class="min-w-0 flex-1 rounded-xl border bg-background px-3 py-2 text-xs" />
+                                <label class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border bg-background px-2.5 py-2 text-[11px] font-bold hover:bg-muted">
+                                    <Upload class="h-3.5 w-3.5" />
+                                    <span>{{ uploadingField === 'new-cov-thumb' ? '...' : 'Cover' }}</span>
+                                    <input type="file" accept="image/*" class="hidden" @change="uploadMediaFile($event, 'coverages', 'new-cov-thumb', (url) => { coverageForm.thumbnail_url = url; })" />
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="md:col-span-4">
+                            <label class="mb-1 block text-xs font-bold">Ringkasan / Cerita Liputan</label>
+                            <textarea v-model="coverageForm.summary" rows="2" placeholder="Ceritakan momen atau rilis kegiatan..." class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                        </div>
+
+                        <div class="flex flex-col justify-between gap-2 md:col-span-2">
+                            <div class="flex items-center gap-4 pt-2">
+                                <label class="flex cursor-pointer items-center gap-1.5 text-xs font-bold">
+                                    <input v-model="coverageForm.is_featured" type="checkbox" class="rounded" /> Jadikan Sorotan Utama
+                                </label>
+                                <input v-model.number="coverageForm.sort_order" type="number" min="1" title="Urutan" class="w-16 rounded-xl border bg-background px-2 py-1.5 text-center text-xs font-bold" />
+                            </div>
+                            <button type="submit" :disabled="coverageForm.processing" class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground">
+                                + Publikasikan Liputan
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- Daftar Item Liputan -->
+                <div class="space-y-3 rounded-2xl border bg-card p-5 shadow-xs">
+                    <h2 class="text-sm font-black">Daftar Publikasi Liputan ({{ coverageEdits.length }})</h2>
+                    <div class="space-y-3">
+                        <div v-for="cv in coverageEdits" :key="cv.id" class="space-y-2.5 rounded-xl border p-3.5">
+                            <div class="grid grid-cols-1 items-center gap-2.5 md:grid-cols-12">
+                                <div class="flex items-center gap-2.5 md:col-span-4">
+                                    <img :src="cv.thumbnail_url || cv.media_url || '/images/galaksi/promo-festival.jpg'" :alt="cv.title" class="h-11 w-16 shrink-0 rounded-lg border object-cover" />
+                                    <input v-model="cv.title" type="text" class="min-w-0 flex-1 rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold" />
+                                </div>
+                                <div class="md:col-span-2">
+                                    <select v-model="cv.media_type" class="w-full rounded-lg border bg-background px-2 py-1.5 text-xs font-bold">
+                                        <option value="photo">Foto</option>
+                                        <option value="video">Video</option>
+                                        <option value="article">Liputan</option>
+                                    </select>
+                                </div>
+                                <div class="md:col-span-2">
+                                    <input v-model="cv.category" type="text" placeholder="Kategori" class="w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs" />
+                                </div>
+                                <div class="flex items-center gap-1.5 md:col-span-2">
+                                    <input v-model="cv.media_url" type="text" placeholder="URL Media" class="min-w-0 flex-1 rounded-lg border bg-background px-2 py-1.5 text-[11px]" />
+                                    <label class="inline-flex cursor-pointer items-center rounded-lg border bg-background px-2 py-1.5 text-[10px] font-bold hover:bg-muted">
+                                        <Upload class="h-3 w-3" />
+                                        <input type="file" accept="image/*,video/mp4,video/webm,video/quicktime" class="hidden" @change="uploadMediaFile($event, 'coverages', `cv-${cv.id}`, (url) => { cv.media_url = url; if (cv.media_type === 'photo') cv.thumbnail_url = url; })" />
+                                    </label>
+                                </div>
+                                <div class="flex items-center justify-end gap-1.5 md:col-span-2">
+                                    <input v-model.number="cv.sort_order" type="number" min="1" title="Urutan" class="w-12 rounded-lg border bg-background px-1.5 py-1.5 text-center text-xs font-bold" />
+                                    <button type="button" @click="saveCoverageRow(cv)" class="cursor-pointer rounded-lg bg-primary px-2.5 py-1.5 text-[11px] font-bold text-primary-foreground">
+                                        Simpan
+                                    </button>
+                                    <button type="button" @click="deleteCoverageRow(cv.id, cv.title)" class="cursor-pointer rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10">
+                                        <Trash2 class="h-3.5 w-3.5" />
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 items-center gap-2.5 md:grid-cols-12">
+                                <input v-model="cv.summary" type="text" placeholder="Ringkasan..." class="rounded-lg border bg-background px-2.5 py-1.5 text-xs md:col-span-6" />
+                                <input v-model="cv.published_label" type="text" placeholder="Label waktu/edisi" class="rounded-lg border bg-background px-2.5 py-1.5 text-xs md:col-span-2" />
+                                <div class="flex items-center gap-4 md:col-span-4">
+                                    <label class="flex cursor-pointer items-center gap-1.5 text-[11px] font-bold">
+                                        <input v-model="cv.is_featured" type="checkbox" /> Sorotan Utama
+                                    </label>
+                                    <label class="flex cursor-pointer items-center gap-1.5 text-[11px] font-bold">
+                                        <input v-model="cv.is_active" type="checkbox" /> Tampil Publik
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Streaming & Akun Sosial Media + Teks Header Halaman Liputan -->
+                <div class="space-y-5 rounded-2xl border bg-card p-5 shadow-xs">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-sm font-black">Live Streaming, Akun Sosmed &amp; Teks Halaman Liputan (`/liputan`)</h2>
+                        <button type="button" @click="saveCms" :disabled="cmsForm.processing" class="cursor-pointer rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-black text-white">
+                            Simpan Pengaturan Liputan
+                        </button>
+                    </div>
+
+                    <!-- Live Streaming Info -->
+                    <div class="space-y-3 rounded-xl border p-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-black">Informasi Link Live Streaming</span>
+                            <label class="flex cursor-pointer items-center gap-2 text-xs font-bold text-rose-600">
+                                <input v-model="cmsForm.livestream_is_live" type="checkbox" class="rounded" />
+                                <span>Tandai Sedang LIVE Sekarang</span>
+                            </label>
+                        </div>
+                        <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+                            <div>
+                                <label class="mb-1 block text-[11px] font-bold">Judul Siaran Langsung</label>
+                                <input v-model="cmsForm.livestream_title" type="text" placeholder="Siaran Langsung GALAKSI 2027" class="w-full rounded-lg border bg-background px-3 py-2 text-xs font-bold" />
+                            </div>
+                            <div>
+                                <label class="mb-1 block text-[11px] font-bold">Jadwal / Keterangan Status</label>
+                                <input v-model="cmsForm.livestream_status" type="text" placeholder="Sabtu, 16 Januari 2027 · 07.30 WIB" class="w-full rounded-lg border bg-background px-3 py-2 text-xs" />
+                            </div>
+                            <div>
+                                <label class="mb-1 block text-[11px] font-bold">Link URL Live Streaming (YouTube Live / Kanal)</label>
+                                <input v-model="cmsForm.livestream_url" type="url" placeholder="https://youtube.com/live/..." class="w-full rounded-lg border bg-background px-3 py-2 text-xs" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Akun Sosial Media -->
+                    <div class="space-y-3 rounded-xl border p-4">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-black">Akun-Akun Sosial Media Resmi</span>
+                            <button type="button" @click="addSocialLink" class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">
+                                <Plus class="h-3 w-3" /> Tambah Sosmed
+                            </button>
+                        </div>
+                        <div v-for="(soc, idx) in cmsForm.social_links" :key="idx" class="grid grid-cols-1 items-center gap-2 md:grid-cols-12">
+                            <input v-model="soc.platform" type="text" placeholder="Platform (Instagram/YouTube/TikTok)" class="rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold md:col-span-3" />
+                            <input v-model="soc.label" type="text" placeholder="@username / Nama Kanal" class="rounded-lg border bg-background px-2.5 py-1.5 text-xs md:col-span-4" />
+                            <input v-model="soc.url" type="url" placeholder="https://..." class="rounded-lg border bg-background px-2.5 py-1.5 text-xs md:col-span-4" />
+                            <button type="button" @click="removeSocialLink(idx)" class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-rose-500 hover:bg-rose-500/10 md:col-span-1">
+                                <Trash2 class="h-3.5 w-3.5" />
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Teks Header -->
+                    <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                        <input v-model="cmsForm.liputan_eyebrow" type="text" placeholder="Eyebrow" class="rounded-xl border bg-background px-3 py-2 text-xs" />
+                        <input v-model="cmsForm.liputan_headline" type="text" placeholder="Headline Liputan" class="rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                        <textarea v-model="cmsForm.liputan_subheadline" rows="2" placeholder="Subheadline Liputan" class="rounded-xl border bg-background px-3 py-2 text-xs md:col-span-2" />
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECTION 4B: SPONSOR & MITRA (LOGOS CRUD, PAGE COPY, & INQUIRIES) -->
+            <div v-else-if="activeSection === 'sponsors'" class="space-y-6">
+                <!-- Tambah Sponsor Logo -->
+                <form @submit.prevent="createSponsor" class="space-y-3 rounded-2xl border bg-card p-5 shadow-xs">
+                    <h2 class="flex items-center gap-2 text-sm font-black"><Plus class="h-4 w-4 text-primary" /> Tambah Logo Sponsor / Mitra Baru</h2>
+                    <div class="grid grid-cols-1 gap-3 md:grid-cols-6">
+                        <input v-model="sponsorForm.name" type="text" required placeholder="Nama Brand / Sponsor" class="rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                        <select v-model="sponsorForm.tier_type" class="rounded-xl border bg-background px-3 py-2 text-xs font-bold">
+                            <option value="main">Sponsor Utama</option>
+                            <option value="partner">Collaboration Partner</option>
+                        </select>
+                        <input v-model="sponsorForm.role_label" type="text" placeholder="Peran (mis. Sponsor Utama)" class="rounded-xl border bg-background px-3 py-2 text-xs" />
+                        <div class="flex items-center gap-1.5 md:col-span-2">
+                            <input v-model="sponsorForm.image_path" type="text" required placeholder="/images/... atau upload" class="min-w-0 flex-1 rounded-xl border bg-background px-3 py-2 text-xs" />
+                            <label class="inline-flex cursor-pointer items-center gap-1 rounded-xl border bg-background px-3 py-2 text-xs font-bold hover:bg-muted">
+                                <Upload class="h-3.5 w-3.5" />
+                                <span>{{ uploadingField === 'new-sponsor' ? '...' : 'Upload' }}</span>
+                                <input type="file" accept="image/*" class="hidden" @change="uploadMediaFile($event, 'sponsors', 'new-sponsor', (url) => { sponsorForm.image_path = url; })" />
+                            </label>
+                        </div>
+                        <button type="submit" :disabled="sponsorForm.processing" class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground">
+                            + Tambah Sponsor
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Daftar Sponsor Logo Aktif -->
+                <div class="space-y-3 rounded-2xl border bg-card p-5 shadow-xs">
+                    <h2 class="text-sm font-black">Daftar Logo Sponsor &amp; Partner ({{ sponsorEdits.length }})</h2>
+                    <div class="space-y-2.5">
+                        <div v-for="sp in sponsorEdits" :key="sp.id" class="grid grid-cols-1 items-center gap-2.5 rounded-xl border p-3 md:grid-cols-12">
+                            <div class="flex items-center gap-2 md:col-span-3">
+                                <img :src="sp.image_path" :alt="sp.name" class="h-10 w-12 shrink-0 rounded-lg border bg-white object-contain p-1" />
+                                <input v-model="sp.name" type="text" class="min-w-0 flex-1 rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold" />
+                            </div>
+                            <div class="md:col-span-2">
+                                <select v-model="sp.tier_type" class="w-full rounded-lg border bg-background px-2 py-1.5 text-xs font-bold">
+                                    <option value="main">Sponsor Utama</option>
+                                    <option value="partner">Partner</option>
+                                </select>
+                            </div>
+                            <div class="md:col-span-2">
+                                <input v-model="sp.role_label" type="text" placeholder="Label Peran" class="w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs" />
+                            </div>
+                            <div class="flex items-center gap-1.5 md:col-span-3">
+                                <input v-model="sp.image_path" type="text" class="min-w-0 flex-1 rounded-lg border bg-background px-2 py-1.5 text-[11px]" />
+                                <label class="inline-flex cursor-pointer items-center rounded-lg border bg-background px-2 py-1.5 text-[10px] font-bold hover:bg-muted">
+                                    <Upload class="h-3 w-3" />
+                                    <input type="file" accept="image/*" class="hidden" @change="uploadMediaFile($event, 'sponsors', `sp-${sp.id}`, (url) => { sp.image_path = url; })" />
+                                </label>
+                                <input v-model.number="sp.sort_order" type="number" min="1" class="w-12 rounded-lg border bg-background px-1.5 py-1.5 text-center text-xs font-bold" />
+                            </div>
+                            <div class="flex items-center justify-end gap-1.5 md:col-span-2">
+                                <label class="flex cursor-pointer items-center gap-1 text-[11px] font-bold">
+                                    <input v-model="sp.is_active" type="checkbox" /> Aktif
+                                </label>
+                                <button type="button" @click="saveSponsorRow(sp)" class="cursor-pointer rounded-lg bg-primary px-2.5 py-1.5 text-[11px] font-bold text-primary-foreground">
+                                    Simpan
+                                </button>
+                                <button type="button" @click="deleteSponsorRow(sp.id, sp.name)" class="cursor-pointer rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10">
+                                    <Trash2 class="h-3.5 w-3.5" />
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Teks Halaman Sponsor -->
+                <div class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-sm font-black">Konten Halaman Sponsor (`/sponsor`)</h2>
+                        <button type="button" @click="saveCms" :disabled="cmsForm.processing" class="cursor-pointer rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-black text-white">
+                            Simpan Teks Sponsor
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                        <input v-model="cmsForm.sponsor_hero_eyebrow" type="text" placeholder="Eyebrow" class="rounded-xl border bg-background px-3 py-2 text-xs" />
+                        <input v-model="cmsForm.sponsor_hero_title" type="text" placeholder="Headline Halaman Sponsor" class="rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                        <textarea v-model="cmsForm.sponsor_hero_desc" rows="2" class="rounded-xl border bg-background px-3 py-2 text-xs md:col-span-2" />
+                    </div>
+                    <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+                        <div v-for="(imp, idx) in cmsForm.sponsor_impacts" :key="idx" class="space-y-2 rounded-xl border p-3">
+                            <input v-model="imp.title" type="text" class="w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold" />
+                            <textarea v-model="imp.desc" rows="2" class="w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabel Pengajuan Sponsor Masuk -->
+                <div class="rounded-2xl border bg-card p-5 shadow-xs">
+                    <div class="mb-3 flex items-center justify-between">
+                        <h2 class="flex items-center gap-2 text-sm font-black">
+                            <Award class="h-4 w-4 text-amber-500" /> Pengajuan Sponsor &amp; Kemitraan ({{ sponsorInquiries.length }})
+                        </h2>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead>
+                                <tr class="border-b text-[11px] uppercase text-muted-foreground">
+                                    <th class="pb-2 pr-3">Tanggal</th>
+                                    <th class="pb-2 pr-3">Brand / Instansi</th>
+                                    <th class="pb-2 pr-3">PIC &amp; Kontak</th>
+                                    <th class="pb-2 pr-3">Kategori</th>
+                                    <th class="pb-2 pr-3">Catatan</th>
+                                    <th class="pb-2">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y">
+                                <tr v-for="s in sponsorInquiries" :key="s.id">
+                                    <td class="py-2.5 pr-3 text-muted-foreground">{{ s.created_at }}</td>
+                                    <td class="py-2.5 pr-3 font-bold">{{ s.brand_name }}</td>
+                                    <td class="py-2.5 pr-3">
+                                        <div class="font-semibold">{{ s.pic_name }}</div>
+                                        <div class="text-[11px] text-muted-foreground">{{ s.contact_info }}</div>
+                                    </td>
+                                    <td class="py-2.5 pr-3">{{ s.support_type }}</td>
+                                    <td class="max-w-xs py-2.5 pr-3 text-muted-foreground">{{ s.notes || '-' }}</td>
+                                    <td class="py-2.5">
+                                        <select
+                                            :value="s.status"
+                                            @change="updateSponsorStatus(s.id, ($event.target as HTMLSelectElement).value)"
+                                            class="rounded-lg border bg-background px-2.5 py-1 text-xs font-bold"
+                                        >
+                                            <option value="new">Baru</option>
+                                            <option value="contacted">Dihubungi</option>
+                                            <option value="confirmed">Terkonfirmasi</option>
+                                            <option value="archived">Arsip</option>
+                                        </select>
+                                    </td>
+                                </tr>
+                                <tr v-if="sponsorInquiries.length === 0">
+                                    <td colspan="6" class="py-6 text-center text-muted-foreground">Belum ada pengajuan sponsor masuk dari halaman publik.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECTION 4C: INTEGRASI & KONFIGURASI .ENV (PER-SECTION SAVE) -->
+            <div v-else-if="activeSection === 'integrations'" class="space-y-6">
+                <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card px-5 py-3.5 shadow-xs">
+                    <div>
+                        <div class="text-xs font-black">Mode Sinkronisasi Server</div>
+                        <div class="text-[11px] text-muted-foreground">Setiap blok integrasi di bawah menyimpan secara terpisah dengan tombol Simpannya masing-masing.</div>
+                    </div>
+                    <label class="flex cursor-pointer items-center gap-2 rounded-xl border bg-muted/30 px-3 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                        <input v-model="syncEnvFile" type="checkbox" class="rounded" />
+                        <span>Sinkronkan juga ke file `.env` server</span>
+                    </label>
+                </div>
+
+                <!-- 1. App & Domain -->
+                <form @submit.prevent="saveAppEnv" class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="flex items-center gap-2 text-sm font-black"><Sliders class="h-4 w-4 text-primary" /> Konfigurasi Aplikasi &amp; Domain (`.env`)</h2>
+                        <button type="submit" :disabled="appEnvForm.processing" class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground shadow-xs">
+                            <Save class="h-3.5 w-3.5" />
+                            <span>{{ appEnvForm.processing ? 'Menyimpan...' : 'Simpan Aplikasi & Domain' }}</span>
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">APP_NAME</label>
+                            <input v-model="appEnvForm.app_name" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="mb-1 block text-xs font-bold">APP_URL</label>
+                            <input v-model="appEnvForm.app_url" type="url" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                        </div>
+                        <div class="flex items-center gap-4 pt-5">
+                            <select v-model="appEnvForm.app_locale" class="rounded-xl border bg-background px-3 py-2 text-xs font-bold">
+                                <option value="id">Bahasa: ID</option>
+                                <option value="en">Language: EN</option>
+                            </select>
+                            <label class="flex cursor-pointer items-center gap-1.5 text-xs font-bold">
+                                <input v-model="appEnvForm.app_debug" type="checkbox" class="rounded" /> Debug Mode
+                            </label>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- 2. WINPAY SNAP API (Asymmetric RSA-SHA256) -->
+                <form @submit.prevent="saveWinpayEnv" class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-black">Payment Gateway QRIS (WINPAY SNAP API)</h3>
+                            <p class="text-[11px] text-muted-foreground">
+                                Sesuai standar <code class="font-mono">docs.winpay.id/category/snap-api</code> — Asymmetric Without Get Token (RSA-SHA256). Kredensial Sandbox &amp; Production tersimpan terpisah.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span
+                                :class="[
+                                    'rounded-full px-3 py-1 text-[11px] font-bold',
+                                    winpayEnvForm.payment_driver === 'winpay' ? 'bg-emerald-500/15 text-emerald-700' : 'bg-amber-500/15 text-amber-700',
+                                ]"
+                            >
+                                {{ winpayEnvForm.payment_driver === 'winpay' ? `WINPAY Aktif (${isWinpayProduction ? 'Production' : 'Sandbox'})` : 'Mode Simulasi Lokal (manual_sim)' }}
+                            </span>
+                            <button
+                                type="button"
+                                :disabled="testingWinpay"
+                                @click="testWinpayConfig"
+                                class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border bg-background px-3 py-2 text-xs font-bold hover:bg-muted"
+                            >
+                                <ShieldCheck class="h-3.5 w-3.5 text-emerald-600" />
+                                <span>{{ testingWinpay ? 'Menguji...' : 'Uji Signature RSA' }}</span>
+                            </button>
+                            <button type="submit" :disabled="winpayEnvForm.processing" class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground shadow-xs">
+                                <Save class="h-3.5 w-3.5" />
+                                <span>{{ winpayEnvForm.processing ? 'Menyimpan...' : 'Simpan Payment WINPAY' }}</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Quick Sandbox vs Production Environment Selector -->
+                    <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/40 p-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-xs font-bold">Mode WINPAY:</span>
+                            <button
+                                type="button"
+                                @click="setWinpayEnv('sandbox')"
+                                :class="[
+                                    'cursor-pointer rounded-lg px-3 py-1.5 text-xs font-extrabold transition',
+                                    !isWinpayProduction
+                                        ? 'bg-amber-500 text-slate-950 shadow-xs'
+                                        : 'border bg-background text-muted-foreground hover:text-foreground',
+                                ]"
+                            >
+                                Sandbox (sandbox-snap.winpay.id)
+                            </button>
+                            <button
+                                type="button"
+                                @click="setWinpayEnv('production')"
+                                :class="[
+                                    'cursor-pointer rounded-lg px-3 py-1.5 text-xs font-extrabold transition',
+                                    isWinpayProduction
+                                        ? 'bg-emerald-600 text-white shadow-xs'
+                                        : 'border bg-background text-muted-foreground hover:text-foreground',
+                                ]"
+                            >
+                                Production (snap.winpay.id)
+                            </button>
+                        </div>
+
+                        <div class="flex items-center gap-2 text-[11px]">
+                            <span class="font-semibold text-muted-foreground">Callback URL:</span>
+                            <code class="rounded bg-background px-2 py-1 font-mono text-[11px] font-bold">
+                                {{ `${String(appEnvForm.app_url || '').replace(/\/$/, '')}/webhooks/winpay` }}
+                            </code>
+                            <button
+                                type="button"
+                                @click="copyText(`${String(appEnvForm.app_url || '').replace(/\/$/, '')}/webhooks/winpay`)"
+                                class="cursor-pointer rounded-md border bg-background px-2 py-1 text-[10px] font-bold hover:bg-muted"
+                            >
+                                {{ copiedCallback ? 'Disalin' : 'Salin' }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">PAYMENT_DRIVER</label>
+                            <select v-model="winpayEnvForm.payment_driver" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold">
+                                <option value="manual_sim">manual_sim (Simulasi Lokal)</option>
+                                <option value="winpay">winpay (WINPAY SNAP QRIS)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Biaya Layanan QRIS (%)</label>
+                            <input v-model.number="winpayEnvForm.qris_fee_percent" type="number" step="0.05" min="0" max="20" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">
+                                Merchant ID ({{ isWinpayProduction ? 'Production' : 'Sandbox' }})
+                            </label>
+                            <input v-model="activeWinpayMerchantId" type="text" placeholder="Contoh: 123456" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">
+                                Partner ID / X-PARTNER-ID ({{ isWinpayProduction ? 'Production' : 'Sandbox' }})
+                            </label>
+                            <input v-model="activeWinpayPartnerId" type="text" placeholder="Client Key UUID dari WINPAY" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="mb-1 block text-xs font-bold">Base URL ({{ isWinpayProduction ? 'Production' : 'Sandbox' }})</label>
+                            <input v-model="activeWinpayBaseUrl" type="text" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">CHANNEL-ID</label>
+                            <input v-model="winpayEnvForm.winpay_channel_id" type="text" placeholder="WEB" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Terminal ID (Opsional)</label>
+                            <input v-model="winpayEnvForm.winpay_terminal_id" type="text" placeholder="Mis. A01" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="mb-1 block text-xs font-bold">Sub Merchant ID (Opsional)</label>
+                            <input v-model="winpayEnvForm.winpay_sub_merchant_id" type="text" placeholder="Kosongkan jika tidak menggunakan aggregator" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="mb-1 block text-xs font-bold">Path File `.pem` Private Key (Opsional)</label>
+                            <input v-model="winpayEnvForm.winpay_private_key_path" type="text" placeholder="storage/app/winpay_private.pem" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                        </div>
+                    </div>
+
+                    <!-- Merchant Private Key + WINPAY Public Key -->
+                    <div class="grid grid-cols-1 gap-4 border-t pt-4 md:grid-cols-2">
+                        <div class="space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <label class="text-xs font-bold">
+                                    RSA Private Key Merchant ({{ isWinpayProduction ? 'Production' : 'Sandbox' }})
+                                    <span v-if="activeWinpayPrivateKeyConfigured" class="text-[10px] text-emerald-600">(Tersimpan)</span>
+                                </label>
+                                <button
+                                    type="button"
+                                    :disabled="generatingRsa"
+                                    @click="generateMerchantRsaKeys"
+                                    class="cursor-pointer rounded-lg bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary hover:bg-primary/20"
+                                >
+                                    {{ generatingRsa ? 'Membuat...' : 'Generate RSA Key Pair 2048-bit' }}
+                                </button>
+                            </div>
+                            <textarea
+                                v-model="activeWinpayPrivateKey"
+                                rows="4"
+                                placeholder="Tempel isi RSA Private Key (PEM PKCS#1 / PKCS#8 atau base64), kosongkan bila tidak ingin mengubah key tersimpan."
+                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-[11px]"
+                            />
+                            <div v-if="generatedMerchantPublicKey" class="space-y-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[11px] font-extrabold text-emerald-700">Public Key Merchant Anda (Daftarkan di Dashboard WINPAY):</span>
+                                    <button type="button" @click="copyText(generatedMerchantPublicKey)" class="cursor-pointer rounded bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                                        Salin Public Key
+                                    </button>
+                                </div>
+                                <textarea readonly :value="generatedMerchantPublicKey" rows="3" class="w-full rounded-lg border bg-background px-2.5 py-1.5 font-mono text-[10px]" />
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <label class="text-xs font-bold">
+                                    WINPAY Public Key ({{ isWinpayProduction ? 'Production' : 'Sandbox' }} — Callback Verification)
+                                </label>
+                                <button
+                                    v-if="!isWinpayProduction"
+                                    type="button"
+                                    @click="activeWinpayPublicKey = WINPAY_SANDBOX_PUBLIC_KEY"
+                                    class="cursor-pointer rounded-lg bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-700 hover:bg-amber-500/25"
+                                >
+                                    Isi Public Key Sandbox WINPAY
+                                </button>
+                            </div>
+                            <textarea
+                                v-model="activeWinpayPublicKey"
+                                rows="4"
+                                placeholder="Tempel Public Key WINPAY (PEM atau base64). Mode Sandbox otomatis fallback ke Public Key Sandbox WINPAY bila kosong; Production wajib isi Public Key dari WINPAY."
+                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-[11px]"
+                            />
+                            <p class="text-[11px] leading-relaxed text-muted-foreground">
+                                Mendukung callback di <code class="font-mono">/webhooks/winpay</code> dan <code class="font-mono">/v1.0/qr/qr-mpm-notify</code> (<code class="font-mono">SHA256withRSA</code>), serta query status <code class="font-mono">/v1.0/qr/qr-mpm-query</code>.
+                            </p>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- 3. Fonnte WhatsApp -->
+                <form @submit.prevent="saveWaEnv" class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h3 class="text-sm font-black">Notifikasi WhatsApp (Fonnte)</h3>
+                        <button type="submit" :disabled="waEnvForm.processing" class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground shadow-xs">
+                            <Save class="h-3.5 w-3.5" />
+                            <span>{{ waEnvForm.processing ? 'Menyimpan...' : 'Simpan WhatsApp' }}</span>
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">WHATSAPP_DRIVER</label>
+                            <select v-model="waEnvForm.whatsapp_driver" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold">
+                                <option value="log">log (Simpan ke Log Database Saja)</option>
+                                <option value="fonnte">fonnte (Kirim WA Live via Fonnte)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">
+                                FONNTE_TOKEN
+                                <span v-if="envSettings.fonnte_token_configured" class="text-[10px] text-emerald-600">(Tersimpan {{ envSettings.fonnte_token_preview }})</span>
+                            </label>
+                            <input v-model="waEnvForm.fonnte_token" type="password" placeholder="Isi token API Fonnte" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">FONNTE_ENDPOINT</label>
+                            <input v-model="waEnvForm.fonnte_endpoint" type="url" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                        </div>
+                    </div>
+                </form>
+
+                <!-- 4. Reverb & Web Push VAPID -->
+                <form @submit.prevent="saveRealtimeEnv" class="space-y-4 rounded-2xl border bg-card p-5 shadow-xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h3 class="flex items-center gap-2 text-sm font-black"><KeyRound class="h-4 w-4 text-amber-500" /> Real-Time Laravel Reverb &amp; Web Push PWA (VAPID)</h3>
+                        <button type="submit" :disabled="realtimeEnvForm.processing" class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground shadow-xs">
+                            <Save class="h-3.5 w-3.5" />
+                            <span>{{ realtimeEnvForm.processing ? 'Menyimpan...' : 'Simpan Realtime & Push' }}</span>
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">BROADCAST_CONNECTION</label>
+                            <select v-model="realtimeEnvForm.broadcast_connection" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold">
+                                <option value="reverb">reverb</option>
+                                <option value="log">log</option>
+                                <option value="null">null</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">REVERB_APP_ID</label>
+                            <input v-model="realtimeEnvForm.reverb_app_id" type="text" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">REVERB_APP_KEY</label>
+                            <input v-model="realtimeEnvForm.reverb_app_key" type="text" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">
+                                REVERB_APP_SECRET
+                                <span v-if="envSettings.reverb_app_secret_configured" class="text-[10px] text-emerald-600">({{ envSettings.reverb_app_secret_preview }})</span>
+                            </label>
+                            <input v-model="realtimeEnvForm.reverb_app_secret" type="password" placeholder="Kosongkan agar tetap sama" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">REVERB_HOST</label>
+                            <input v-model="realtimeEnvForm.reverb_host" type="text" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">REVERB_PORT</label>
+                            <input v-model.number="realtimeEnvForm.reverb_port" type="number" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">REVERB_SCHEME</label>
+                            <select v-model="realtimeEnvForm.reverb_scheme" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold">
+                                <option value="http">http</option>
+                                <option value="https">https</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">VAPID_SUBJECT</label>
+                            <input v-model="realtimeEnvForm.vapid_subject" type="text" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="mb-1 block text-xs font-bold">VAPID_PUBLIC_KEY</label>
+                            <input v-model="realtimeEnvForm.vapid_public_key" type="text" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="mb-1 block text-xs font-bold">
+                                VAPID_PRIVATE_KEY
+                                <span v-if="envSettings.vapid_private_key_configured" class="text-[10px] text-emerald-600">(Tersimpan {{ envSettings.vapid_private_key_preview }})</span>
+                            </label>
+                            <input v-model="realtimeEnvForm.vapid_private_key" type="password" placeholder="Kosongkan agar tetap sama" class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs" />
+                        </div>
+                    </div>
+                </form>
+
+                <!-- Quick Test WhatsApp -->
+                <form @submit.prevent="sendWaTest" class="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-5 shadow-xs">
+                    <div class="min-w-[180px]">
+                        <div class="text-xs font-black">Uji Kirim Pesan WhatsApp (Fonnte)</div>
+                        <div class="text-[11px] text-muted-foreground">Menguji driver WhatsApp aktif saat ini.</div>
+                    </div>
+                    <input v-model="waTestForm.phone" type="text" required placeholder="No. WA Tujuan (0812...)" class="w-48 rounded-xl border bg-background px-3 py-2 text-xs" />
+                    <input v-model="waTestForm.message" type="text" class="min-w-[200px] flex-1 rounded-xl border bg-background px-3 py-2 text-xs" />
+                    <button type="submit" :disabled="waTestForm.processing" class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white">
+                        <Send class="h-3.5 w-3.5" />
+                        <span>Kirim Tes WA</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- SECTION 5: FINANCE & TENANT SETTLEMENT -->
+            <div v-else class="space-y-4">
+                <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                    <div class="rounded-2xl border bg-card p-4 shadow-xs">
+                        <div class="text-[11px] font-semibold text-muted-foreground">Omzet Menu Bazar (Bruto)</div>
+                        <div class="mt-1 text-lg font-black tabular-nums">{{ formatRupiah(stats.fb_gross) }}</div>
+                    </div>
+                    <div class="rounded-2xl border bg-card p-4 shadow-xs">
+                        <div class="text-[11px] font-semibold text-muted-foreground">Komisi Panitia ({{ event.fb_commission_percent }}%)</div>
+                        <div class="mt-1 text-lg font-black text-emerald-600 tabular-nums">{{ formatRupiah(stats.fb_commission) }}</div>
+                    </div>
+                    <div class="rounded-2xl border bg-card p-4 shadow-xs">
+                        <div class="text-[11px] font-semibold text-muted-foreground">Total Biaya Runner Bazar</div>
+                        <div class="mt-1 text-lg font-black text-amber-600 tabular-nums">{{ formatRupiah(stats.runner_fee_total) }}</div>
+                    </div>
+                    <div class="rounded-2xl border bg-card p-4 shadow-xs">
+                        <div class="text-[11px] font-semibold text-muted-foreground">Total Biaya Layanan QRIS ({{ event.qris_fee_percent }}%)</div>
+                        <div class="mt-1 text-lg font-black text-slate-700 tabular-nums dark:text-slate-200">{{ formatRupiah(stats.qris_fee_total) }}</div>
+                    </div>
+                </div>
+                <div class="rounded-2xl border bg-card p-5 shadow-xs">
+                    <h2 class="mb-3 text-sm font-black">Rekap Keuangan &amp; Settlement Tenant (Komisi Seragam {{ event.fb_commission_percent }}%)</h2>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead>
+                            <tr class="border-b text-[11px] uppercase text-muted-foreground">
+                                <th class="pb-2 pr-3">Tenant</th>
+                                <th class="pb-2 pr-3">Booth</th>
+                                <th class="pb-2 pr-3">Total Order</th>
+                                <th class="pb-2 pr-3">Omzet Kotor</th>
+                                <th class="pb-2 pr-3">Komisi Panitia</th>
+                                <th class="pb-2">Hak Bersih Tenant</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y">
+                            <tr v-for="row in tenantSettlement" :key="row.tenant_id">
+                                <td class="py-2.5 pr-3 font-bold">{{ row.tenant_name }}</td>
+                                <td class="py-2.5 pr-3">{{ row.booth_number }}</td>
+                                <td class="py-2.5 pr-3">{{ row.total_orders }}</td>
+                                <td class="py-2.5 pr-3">{{ formatRupiah(row.gross) }}</td>
+                                <td class="py-2.5 pr-3 text-emerald-600 dark:text-emerald-400">{{ formatRupiah(row.commission) }}</td>
+                                <td class="py-2.5 font-black text-primary">{{ formatRupiah(row.net_payout) }}</td>
+                            </tr>
+                            <tr v-if="tenantSettlement.length === 0">
+                                <td colspan="6" class="py-6 text-center text-muted-foreground">Belum ada transaksi F&amp;B terbayar.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                </div>
+            </div>
+        </div>
+    </AppLayout>
+</template>

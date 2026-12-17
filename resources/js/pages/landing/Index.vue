@@ -1,0 +1,1050 @@
+<script setup lang="ts">
+import PublicLayout from '@/layouts/PublicLayout.vue';
+import { formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import {
+    Armchair,
+    ArrowRight,
+    Calendar,
+    ChevronRight,
+    Clock,
+    Crown,
+    KeyRound,
+    MapPin,
+    QrCode,
+    Search,
+    Ticket,
+    TriangleAlert,
+    X,
+} from 'lucide-vue-next';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+
+defineOptions({ layout: PublicLayout });
+
+interface TierItem {
+    id: number;
+    code: string;
+    name: string;
+    level: number;
+    pricing_type: 'fixed' | 'donation';
+    price: number;
+    kk_upgrade_price: number;
+    public_price: number;
+    min_price: number;
+    quota: number;
+    available_quota: number;
+    wristband_color: string | null;
+    benefits: string[];
+    is_public_purchasable: boolean;
+    default_hub: string | null;
+}
+
+interface HubItem {
+    id: number;
+    code: string;
+    name: string;
+    zone_note: string | null;
+}
+
+interface MenuPreviewItem {
+    id: number;
+    name: string;
+    price: number;
+    description?: string | null;
+    image?: string;
+    note?: string;
+}
+
+interface TenantPreview {
+    id: number;
+    name: string;
+    category: string | null;
+    booth_number: string | null;
+    description: string | null;
+    is_open: boolean;
+    menu_preview: MenuPreviewItem[];
+}
+
+interface SponsorItem {
+    id?: number;
+    name: string;
+    tier_type?: string;
+    role_label?: string | null;
+    image_path: string;
+    website_url?: string | null;
+}
+
+interface CmsContent {
+    organizer_name?: string;
+    open_gate_label?: string;
+    event_date_label?: string;
+    parent_dialog_title?: string;
+    parent_dialog_body?: string;
+    parent_dialog_button?: string;
+    promo_cards?: Array<{ title: string; subtitle: string; href: string; image: string }>;
+    rundown_items?: Array<{ time: string; title: string; desc: string }>;
+    venue_guides?: Array<{ key: string; title: string; desc: string; badgeClass: string }>;
+    tier_notes?: Record<string, string>;
+    bazar_eyebrow?: string;
+    bazar_heading?: string;
+    bazar_subheading?: string;
+}
+
+interface Props {
+    event?: {
+        id: number;
+        name: string;
+        tagline: string | null;
+        start_at?: string | null;
+        venue_name?: string | null;
+    };
+    tiers?: TierItem[];
+    vvipStats?: {
+        available: number;
+        total: number;
+    };
+    hubs?: HubItem[];
+    tenants?: TenantPreview[];
+    sponsors?: {
+        main?: SponsorItem[];
+        partner?: SponsorItem[];
+    };
+    cms?: CmsContent;
+}
+
+const props = defineProps<Partial<Props>>();
+
+const defaultEvent = {
+    name: 'GALAKSI 2027',
+    tagline: 'Gelaran Aktualisasi Talenta, Seni dan Prestasi',
+    start_at: '2027-01-16T08:00:00+07:00',
+    venue_name: 'Graha Cakrawala UM',
+};
+
+const staticEvent = computed(() => ({
+    name: props.event?.name || defaultEvent.name,
+    tagline: props.event?.tagline || defaultEvent.tagline,
+    start_at: props.event?.start_at || defaultEvent.start_at,
+    venue_name: props.event?.venue_name || defaultEvent.venue_name,
+}));
+
+const staticVvipStats = computed(() => ({
+    available: props.vvipStats?.available ?? 104,
+    total: props.vvipStats?.total ?? 104,
+}));
+
+const fallbackTiers: TierItem[] = [
+    {
+        id: 1,
+        code: 'FESTIVAL',
+        name: 'Festival (Tribun)',
+        level: 1,
+        pricing_type: 'fixed',
+        price: 50000,
+        kk_upgrade_price: 0,
+        public_price: 50000,
+        min_price: 0,
+        quota: 600,
+        available_quota: 597,
+        wristband_color: 'emerald',
+        benefits: [],
+        is_public_purchasable: true,
+        default_hub: 'Hub Plaza Utama',
+    },
+    {
+        id: 2,
+        code: 'VIP2',
+        name: 'VIP 2 (Biru Safir)',
+        level: 2,
+        pricing_type: 'fixed',
+        price: 100000,
+        kk_upgrade_price: 75000,
+        public_price: 100000,
+        min_price: 100000,
+        quota: 200,
+        available_quota: 198,
+        wristband_color: 'sky',
+        benefits: [],
+        is_public_purchasable: true,
+        default_hub: 'Hub Sayap Barat VIP',
+    },
+    {
+        id: 3,
+        code: 'VIP1',
+        name: 'VIP 1 (Merah Marun)',
+        level: 3,
+        pricing_type: 'fixed',
+        price: 125000,
+        kk_upgrade_price: 100000,
+        public_price: 125000,
+        min_price: 125000,
+        quota: 200,
+        available_quota: 200,
+        wristband_color: 'violet',
+        benefits: [],
+        is_public_purchasable: true,
+        default_hub: 'Hub Sayap Barat VIP',
+    },
+    {
+        id: 4,
+        code: 'VVIP',
+        name: 'VVIP (Auditorium)',
+        level: 4,
+        pricing_type: 'donation',
+        price: 500000,
+        kk_upgrade_price: 500000,
+        public_price: 500000,
+        min_price: 500000,
+        quota: 104,
+        available_quota: 104,
+        wristband_color: 'amber',
+        benefits: [],
+        is_public_purchasable: false,
+        default_hub: 'Hub Lounge VVIP',
+    },
+];
+
+const tiersList = computed<TierItem[]>(() =>
+    props.tiers && props.tiers.length > 0 ? props.tiers : fallbackTiers,
+);
+
+const fallbackHub: HubItem = {
+    id: 1,
+    code: 'HUB-UTAMA',
+    name: 'Hub Bazar Utama',
+    zone_note: 'Lobby Selatan Graha Cakrawala',
+};
+
+const singleHub = computed<HubItem>(() => {
+    if (!props.hubs || props.hubs.length === 0) return fallbackHub;
+    return (
+        props.hubs.find((h) => h.code === 'HUB-UTAMA' || h.code === 'HUB-PLAZA') ??
+        props.hubs[props.hubs.length - 1] ??
+        fallbackHub
+    );
+});
+
+const fallbackTenants: TenantPreview[] = [
+    {
+        id: 1,
+        name: 'Kopi & Matcha Bintang',
+        category: 'Minuman & Pastry',
+        booth_number: 'Booth A-01',
+        description: null,
+        is_open: true,
+        menu_preview: [
+            {
+                id: 1,
+                name: 'Es Kopi Susu Galaksi',
+                price: 22000,
+                image: '/images/galaksi/menu-kopi-susu.jpg',
+                note: 'Gula aren · Dingin',
+            },
+            {
+                id: 2,
+                name: 'Croissant Cokelat',
+                price: 25000,
+                image: '/images/galaksi/menu-croissant.jpg',
+                note: 'Hangat · Renyah',
+            },
+        ],
+    },
+    {
+        id: 2,
+        name: 'Dapur Bakmie Nusantara',
+        category: 'Makanan Berat',
+        booth_number: 'Booth B-04',
+        description: null,
+        is_open: true,
+        menu_preview: [
+            {
+                id: 3,
+                name: 'Rice Bowl Chicken Teriyaki',
+                price: 35000,
+                image: '/images/galaksi/menu-ricebowl.jpg',
+                note: 'Porsi lengkap · Favorit',
+            },
+            {
+                id: 4,
+                name: 'Dimsum Ayam Udang (4 pcs)',
+                price: 28000,
+                image: '/images/galaksi/menu-dimsum.jpg',
+                note: 'Kukus hangat · Saus spesial',
+            },
+        ],
+    },
+    {
+        id: 3,
+        name: 'Kantin Jajanan Anak Saleh',
+        category: 'Dessert & Camilan',
+        booth_number: 'Booth C-02',
+        description: null,
+        is_open: true,
+        menu_preview: [
+            {
+                id: 5,
+                name: 'Es Buah Segar Nusantara',
+                price: 18000,
+                image: '/images/galaksi/menu-es-buah.jpg',
+                note: 'Buah segar · Susu creamy',
+            },
+            {
+                id: 6,
+                name: 'Kue Lumpur & Risoles',
+                price: 15000,
+                image: '/images/galaksi/menu-kue-risoles.jpg',
+                note: 'Jajanan hangat keluarga',
+            },
+        ],
+    },
+];
+
+const tenantsList = computed<TenantPreview[]>(() =>
+    props.tenants && props.tenants.length > 0 ? props.tenants.slice(0, 3) : fallbackTenants,
+);
+
+function menuPhoto(menu: MenuPreviewItem, tenantName: string): string {
+    if (menu.image) return menu.image;
+    const lower = menu.name.toLowerCase();
+    if (lower.includes('kopi') || lower.includes('latte') || lower.includes('matcha')) return '/images/galaksi/menu-kopi-susu.jpg';
+    if (lower.includes('croissant') || lower.includes('pastry') || lower.includes('roti')) return '/images/galaksi/menu-croissant.jpg';
+    if (lower.includes('rice') || lower.includes('teriyaki') || lower.includes('bakmie') || lower.includes('nasi')) return '/images/galaksi/menu-ricebowl.jpg';
+    if (lower.includes('dimsum') || lower.includes('siomay')) return '/images/galaksi/menu-dimsum.jpg';
+    if (lower.includes('buah') || lower.includes('jus') || lower.includes('es ')) return '/images/galaksi/menu-es-buah.jpg';
+    if (lower.includes('risol') || lower.includes('kue') || lower.includes('lumpur') || lower.includes('snack')) return '/images/galaksi/menu-kue-risoles.jpg';
+    return tenantPhoto(tenantName);
+}
+
+const nowTick = ref(Date.now());
+let timerHandle: number | null = null;
+
+onMounted(() => {
+    timerHandle = window.setInterval(() => {
+        nowTick.value = Date.now();
+    }, 1000);
+});
+
+onBeforeUnmount(() => {
+    if (timerHandle) window.clearInterval(timerHandle);
+});
+
+const countdown = computed(() => {
+    const diff = Math.max(0, new Date(staticEvent.value.start_at).getTime() - nowTick.value);
+    const days = Math.floor(diff / 86400000);
+    const hours = Math.floor((diff % 86400000) / 3600000);
+    const mins = Math.floor((diff % 3600000) / 60000);
+    const secs = Math.floor((diff % 60000) / 1000);
+    return { days, hours, mins, secs };
+});
+
+const showParentDialog = ref(true);
+const showLookupModal = ref(false);
+const lookupForm = useForm({
+    query: '',
+});
+
+function submitLookup() {
+    lookupForm.post('/portal/lookup');
+}
+
+const festivalTier = computed(() => tiersList.value.find((t) => t.code === 'FESTIVAL') ?? tiersList.value[0]);
+const vip2Tier = computed(() => tiersList.value.find((t) => t.code === 'VIP2') ?? tiersList.value[1]);
+const vip1Tier = computed(() => tiersList.value.find((t) => t.code === 'VIP1') ?? tiersList.value[2]);
+
+function tierAccentColor(color?: string | null): string {
+    switch (color) {
+        case 'amber':
+            return 'bg-[#D4A024]';
+        case 'violet':
+            return 'bg-[#B91C1C]';
+        case 'sky':
+            return 'bg-[#155E95]';
+        default:
+            return 'bg-[#007B69]';
+    }
+}
+
+function tierHref(code: string): string {
+    switch (code) {
+        case 'FESTIVAL':
+            return '/e-ticket?tier=FESTIVAL';
+        case 'VIP2':
+            return '/e-ticket?tier=VIP2';
+        case 'VIP1':
+            return '/e-ticket?tier=VIP1';
+        default:
+            return '/e-ticket?tier=VVIP';
+    }
+}
+
+function tierPositionNote(code: string): string {
+    const customNote = props.cms?.tier_notes?.[code];
+    if (customNote) return customNote;
+    switch (code) {
+        case 'FESTIVAL':
+            return 'Area Tribun · Dapat dibeli umum · Wali Murid otomatis dapat 2 tiket gratis';
+        case 'VIP2':
+            return 'Tribun Sayap VIP · Sudut pandang luas ke panggung utama';
+        case 'VIP1':
+            return 'Barisan Depan VIP · Posisi terdekat menuju panggung utama';
+        default:
+            return 'Khusus Wali Murid SAANS · Pilih 2 kursi auditorium & Voucher Bazar Rp25.000/tiket';
+    }
+}
+
+const defaultPromoCards = [
+    {
+        title: 'Pentas Seni & Tiket Festival',
+        subtitle: 'Tiket Festival terbuka untuk Umum · Wali Murid otomatis dapat 2 tiket gratis',
+        href: '/e-ticket?tier=FESTIVAL',
+        image: '/images/galaksi/promo-festival.jpg?v=2',
+    },
+    {
+        title: 'Tribun VIP & Auditorium VVIP',
+        subtitle: 'VIP 1 & VIP 2 untuk Umum · Kursi VVIP khusus Wali Murid SAANS',
+        href: '/e-ticket',
+        image: '/images/galaksi/promo-vvip.jpg?v=2',
+    },
+    {
+        title: 'Bazar Kuliner GALAKSI',
+        subtitle: 'Pesan menu tenant tanpa antre lewat HP',
+        href: '/bazar',
+        image: '/images/galaksi/promo-bazar.jpg',
+    },
+];
+
+const promoCards = computed(() =>
+    props.cms?.promo_cards && props.cms.promo_cards.length > 0 ? props.cms.promo_cards : defaultPromoCards,
+);
+
+const rundownItems = computed(() =>
+    props.cms?.rundown_items && props.cms.rundown_items.length > 0
+        ? props.cms.rundown_items
+        : [
+              {
+                  time: '07.30 WIB',
+                  title: 'Open Gate & Bazar Kuliner',
+                  desc: 'Registrasi QR e-Ticket dan pembukaan seluruh booth kuliner.',
+              },
+              {
+                  time: '08.30 WIB',
+                  title: 'Opening & Tari Kolosal',
+                  desc: 'Pembukaan resmi GALAKSI 2027 beserta parade talenta pembuka.',
+              },
+              {
+                  time: '09.30 WIB',
+                  title: 'Pentas Talenta Seni & Prestasi',
+                  desc: 'Penampilan kolaborasi siswa PAUD, SD, hingga SMP SAANS.',
+              },
+              {
+                  time: '12.00 WIB',
+                  title: 'Puncak Apresiasi & Penutup',
+                  desc: 'Penganugerahan karya prestasi siswa dan penutupan acara.',
+              },
+          ],
+);
+
+const venueGuides = computed(() =>
+    props.cms?.venue_guides && props.cms.venue_guides.length > 0
+        ? props.cms.venue_guides
+        : [
+              {
+                  key: 'lokasi',
+                  title: 'Lokasi & Area Parkir',
+                  desc: 'Graha Cakrawala UM, Jl. Cakrawala Malang. Area parkir tersedia di halaman selatan gedung.',
+                  badgeClass: 'bg-[#E3F4F0] text-[#007B69]',
+              },
+              {
+                  key: 'gate',
+                  title: 'Waktu Open Gate',
+                  desc: 'Gerbang dibuka pukul 07.30 WIB. Disarankan hadir 30 menit sebelum sesi pembukaan.',
+                  badgeClass: 'bg-[#FCF2DC] text-[#B87D14]',
+              },
+              {
+                  key: 'checkin',
+                  title: 'Check-in QR e-Ticket',
+                  desc: 'Tunjukkan QR e-Ticket di HP Anda saat masuk untuk pemindaian cepat dan penukaran gelang.',
+                  badgeClass: 'bg-[#E8F3FC] text-[#155E95]',
+              },
+          ],
+);
+
+const mainSponsors = computed<SponsorItem[]>(() =>
+    props.sponsors?.main && props.sponsors.main.length > 0
+        ? props.sponsors.main
+        : [
+              { name: 'PROFAST', image_path: '/images/galaksi/sponsors/sponsor-profast.png' },
+              { name: 'Vauza Tamma Abadi', image_path: '/images/galaksi/sponsors/sponsor-vauza.jpg' },
+          ],
+);
+
+const partnerSponsors = computed<SponsorItem[]>(() =>
+    props.sponsors?.partner && props.sponsors.partner.length > 0
+        ? props.sponsors.partner
+        : [
+              { name: 'Arle', image_path: '/images/galaksi/sponsors/partner-arle.jpg' },
+              { name: 'SACLA Official 1', image_path: '/images/galaksi/sponsors/partner-sacla-1.jpg' },
+              { name: 'SACLA Official 2', image_path: '/images/galaksi/sponsors/partner-sacla-2.jpg' },
+              { name: 'SACLA Official 3', image_path: '/images/galaksi/sponsors/partner-sacla-3.jpg' },
+              { name: 'SACLA Official', image_path: '/images/galaksi/sponsors/partner-sacla-4.jpg' },
+              { name: 'Mitra UMKM 1', image_path: '/images/galaksi/sponsors/partner-umkm-1.jpg' },
+              { name: 'Mitra UMKM 2', image_path: '/images/galaksi/sponsors/partner-umkm-2.jpg' },
+              { name: 'Mitra UMKM 3', image_path: '/images/galaksi/sponsors/partner-umkm-3.jpg' },
+              { name: 'Mitra UMKM 4', image_path: '/images/galaksi/sponsors/partner-umkm-4.jpg' },
+              { name: 'Jeruk Bahagia', image_path: '/images/galaksi/sponsors/partner-jeruk-bahagia.png' },
+          ],
+);
+
+function tenantPhoto(name: string): string {
+    const lower = name.toLowerCase();
+    if (lower.includes('kopi') || lower.includes('matcha') || lower.includes('cafe')) {
+        return '/images/galaksi/tenant-kopi.jpg';
+    }
+    if (lower.includes('bakmie') || lower.includes('dapur') || lower.includes('nasi') || lower.includes('dimsum')) {
+        return '/images/galaksi/tenant-bakmie.jpg';
+    }
+    return '/images/galaksi/promo-bazar.jpg';
+}
+</script>
+
+<template>
+    <Head title="GALAKSI 2027 - SAANS" />
+
+    <!-- MAIN UNIFIED PAGE BODY -->
+    <main class="relative z-10 w-full">
+            <!-- Hero Area (Seamless Inside Top Gradient, Fills Full Screen Cleanly) -->
+            <div class="relative mx-auto flex w-full max-w-[1520px] flex-col justify-between px-4 pb-10 pt-6 sm:px-8 sm:pt-8 lg:min-h-[calc(100vh-72px)] lg:px-14 lg:pb-12 lg:pt-10">
+                <!-- Floating Emerald Toast Notification (Desktop Top-Right Overlay) -->
+                <div
+                    v-if="showParentDialog"
+                    class="hidden lg:block lg:fixed lg:right-8 lg:top-20 lg:z-30 lg:w-[275px]"
+                >
+                    <div class="rounded-2xl bg-[#064E3B]/75 p-4 text-left text-white shadow-[0_18px_42px_rgba(4,40,32,0.16)] ring-1 ring-white/25 backdrop-blur-xl">
+                        <div class="flex items-start justify-between gap-2">
+                            <span class="text-[11px] font-extrabold tracking-wide text-[#F2C24E]">
+                                {{ cms?.parent_dialog_title || 'Wali Murid SAANS?' }}
+                            </span>
+                            <button
+                                type="button"
+                                @click="showParentDialog = false"
+                                aria-label="Tutup dialog"
+                                class="-mr-1 -mt-1 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-white/70 transition hover:bg-white/15 hover:text-white"
+                            >
+                                <X class="h-3.5 w-3.5" />
+                            </button>
+                        </div>
+                        <p class="mt-1 text-xs leading-relaxed text-white/90">
+                            {{ cms?.parent_dialog_body || 'Wali Murid otomatis dapat 2 tiket Festival gratis & akses Kursi VVIP.' }}
+                        </p>
+                        <div class="mt-3 pt-0.5">
+                            <Link
+                                href="/parent/login"
+                                class="inline-flex w-full items-center justify-center rounded-full bg-[#F2C24E] px-4 py-1.5 text-[11px] font-extrabold text-[#052920] shadow-xs transition hover:brightness-105"
+                            >
+                                {{ cms?.parent_dialog_button || 'Login Wali Murid' }}
+                            </Link>
+                        </div>
+                    </div>
+                </div>
+                <!-- Centerpiece -->
+                <div class="mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center text-center">
+                    <img
+                        src="/images/logo-galaksi.png"
+                        alt="Emblem Resmi GALAKSI Sekolah Alam Anak Saleh"
+                        class="h-24 w-24 object-contain drop-shadow-[0_12px_24px_rgba(142,101,18,0.16)] sm:h-28 sm:w-28 lg:h-32 lg:w-32"
+                    />
+
+                    <h1 class="text-galaksi-gold mt-4 max-w-4xl text-lg font-bold tracking-[-0.01em] sm:text-2xl lg:text-[27px] lg:leading-snug">
+                        {{ staticEvent.tagline }}
+                    </h1>
+
+                    <!-- Event Date & Sleek Frosted Countdown Capsule -->
+                    <div class="mt-2.5 flex flex-col items-center gap-2 sm:flex-row sm:gap-3">
+                        <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4D5E5A] sm:text-[13px]">
+                            <Calendar class="h-3.5 w-3.5 text-[#007B69]" />
+                            {{ cms?.event_date_label || 'Sabtu, 16 Januari 2027' }}
+                        </span>
+
+                        <div class="inline-flex items-center divide-x divide-[#E8E2D4] rounded-full bg-white/80 px-1.5 py-1 shadow-[0_4px_14px_rgba(16,42,35,0.04)] ring-1 ring-black/[0.05] backdrop-blur-sm">
+                            <div
+                                v-for="(val, label) in { Hari: countdown.days, Jam: countdown.hours, Menit: countdown.mins, Detik: countdown.secs }"
+                                :key="label"
+                                class="flex items-baseline gap-1 px-2.5 sm:px-3"
+                            >
+                                <span class="text-xs font-extrabold tabular-nums text-[#006858] sm:text-[13px]">
+                                    {{ String(val).padStart(2, '0') }}
+                                </span>
+                                <span class="text-[10px] font-medium text-[#7D8A87]">{{ label }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Refined Fixed-Height Compact Search Pill -->
+                    <form @submit.prevent="submitLookup" class="mt-5 w-full max-w-sm sm:max-w-md">
+                        <div class="flex h-11 items-center gap-2 rounded-full border border-black/[0.07] bg-white/95 pl-4 pr-1.5 shadow-[0_6px_20px_rgba(16,42,35,0.05)] backdrop-blur-sm transition-all duration-200 focus-within:border-[#007B69]/40 focus-within:bg-white focus-within:shadow-[0_10px_28px_rgba(0,123,105,0.10)] sm:h-12 sm:pl-5 sm:pr-2">
+                            <Search class="h-4 w-4 shrink-0 text-[#7A8885]" />
+                            <input
+                                v-model="lookupForm.query"
+                                type="text"
+                                @input="lookupForm.clearErrors('query')"
+                                placeholder="Cari e-Ticket Anda"
+                                class="h-full w-full border-0 bg-transparent p-0 text-xs font-medium text-[#14201E] placeholder-[#8E9A97] shadow-none outline-none focus:ring-0 sm:text-[13px]"
+                            />
+                            <button
+                                type="submit"
+                                :disabled="lookupForm.processing || lookupForm.query.trim().length === 0"
+                                :class="[
+                                    'flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#007B69] px-4 text-xs font-bold text-white transition-all duration-200 hover:bg-[#006153] sm:h-8',
+                                    lookupForm.query.trim().length > 0 ? 'opacity-100' : 'pointer-events-none opacity-0',
+                                ]"
+                            >
+                                Cari
+                            </button>
+                        </div>
+
+                        <div v-if="lookupForm.errors.query" class="mt-2.5 flex justify-center">
+                            <div class="inline-flex max-w-full items-center gap-2 rounded-full bg-[#FFF7ED] py-1.5 pl-3.5 pr-2 text-[11px] font-semibold text-[#9A4D10] shadow-2xs ring-1 ring-[#F4D9BA] sm:whitespace-nowrap">
+                                <TriangleAlert class="h-3.5 w-3.5 shrink-0 text-[#D97706]" />
+                                <span class="truncate">{{ lookupForm.errors.query }}</span>
+                                <button
+                                    type="button"
+                                    @click="lookupForm.clearErrors('query')"
+                                    aria-label="Tutup pesan"
+                                    class="flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#B45309] transition hover:bg-[#FDE6CC]"
+                                >
+                                    <X class="h-3 w-3" />
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+
+                    <!-- Mobile & Tablet: Compact App Squircle Shortcuts (< 1024px) -->
+                    <div class="mt-7 grid w-full max-w-md grid-cols-4 gap-2 sm:max-w-lg sm:gap-5 lg:hidden">
+                        <Link href="/e-ticket?tier=FESTIVAL" class="group flex flex-col items-center gap-1">
+                            <div class="flex h-13 w-13 items-center justify-center rounded-2xl bg-[#E3F4F0] text-[#007B69] transition group-hover:bg-[#007B69] group-hover:text-white sm:h-14 sm:w-14">
+                                <Ticket class="h-5 w-5" />
+                            </div>
+                            <span class="text-[11px] font-bold text-[#14201E]">Tiket Festival</span>
+                            <span class="text-[10px] font-semibold text-[#007B69]">Sisa {{ festivalTier.available_quota }}</span>
+                        </Link>
+
+                        <Link href="/e-ticket?tier=VIP2" class="group flex flex-col items-center gap-1">
+                            <div class="flex h-13 w-13 items-center justify-center rounded-2xl bg-[#E8F3FC] text-[#155E95] transition group-hover:bg-[#155E95] group-hover:text-white sm:h-14 sm:w-14">
+                                <Ticket class="h-5 w-5" />
+                            </div>
+                            <span class="text-[11px] font-bold text-[#14201E]">VIP 2 Umum</span>
+                            <span class="text-[10px] font-semibold text-[#155E95]">Sisa {{ vip2Tier.available_quota }}</span>
+                        </Link>
+
+                        <Link href="/e-ticket?tier=VIP1" class="group flex flex-col items-center gap-1">
+                            <div class="flex h-13 w-13 items-center justify-center rounded-2xl bg-[#FDECEC] text-[#B91C1C] transition group-hover:bg-[#B91C1C] group-hover:text-white sm:h-14 sm:w-14">
+                                <Ticket class="h-5 w-5" />
+                            </div>
+                            <span class="text-[11px] font-bold text-[#14201E]">VIP 1 Umum</span>
+                            <span class="text-[10px] font-semibold text-[#B91C1C]">Sisa {{ vip1Tier.available_quota }}</span>
+                        </Link>
+
+                        <Link href="/e-ticket?tier=VVIP" class="group flex flex-col items-center gap-1">
+                            <div class="flex h-13 w-13 items-center justify-center rounded-2xl bg-[#FCF2DC] text-[#B87D14] transition group-hover:bg-[#C88A1E] group-hover:text-white sm:h-14 sm:w-14">
+                                <Armchair class="h-5 w-5" />
+                            </div>
+                            <span class="text-[11px] font-bold text-[#14201E]">Kursi VVIP</span>
+                            <span class="text-[10px] font-semibold text-[#B87D14]">Wali Murid · {{ staticVvipStats.available }}</span>
+                        </Link>
+                    </div>
+
+                    <!-- Desktop: Unified Frosted Horizontal Action Dock (>= 1024px) -->
+                    <div class="mt-7 hidden w-full max-w-4xl grid-cols-4 divide-x divide-[#EAE7DE] rounded-2xl bg-white/85 p-1.5 shadow-[0_12px_36px_rgba(0,94,80,0.06)] ring-1 ring-black/[0.05] backdrop-blur-md lg:grid">
+                        <Link
+                            href="/e-ticket?tier=FESTIVAL"
+                            class="group flex items-center gap-3 rounded-xl px-4 py-2.5 text-left transition hover:bg-[#F3FAF8]"
+                        >
+                            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E3F4F0] text-[#007B69] transition group-hover:bg-[#007B69] group-hover:text-white">
+                                <Ticket class="h-5 w-5" />
+                            </div>
+                            <div class="min-w-0">
+                                <div class="truncate text-xs font-extrabold text-[#14201E]">Tiket Festival</div>
+                                <div class="truncate text-[11px] font-medium text-[#60706D]">Sisa {{ festivalTier.available_quota }} kursi</div>
+                            </div>
+                        </Link>
+
+                        <Link
+                            href="/e-ticket?tier=VIP2"
+                            class="group flex items-center gap-3 rounded-xl px-4 py-2.5 text-left transition hover:bg-[#F3F8FD]"
+                        >
+                            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8F3FC] text-[#155E95] transition group-hover:bg-[#155E95] group-hover:text-white">
+                                <Ticket class="h-5 w-5" />
+                            </div>
+                            <div class="min-w-0">
+                                <div class="truncate text-xs font-extrabold text-[#14201E]">VIP 2 (Umum)</div>
+                                <div class="truncate text-[11px] font-medium text-[#60706D]">Sisa {{ vip2Tier.available_quota }} kursi</div>
+                            </div>
+                        </Link>
+
+                        <Link
+                            href="/e-ticket?tier=VIP1"
+                            class="group flex items-center gap-3 rounded-xl px-4 py-2.5 text-left transition hover:bg-[#FEF4F4]"
+                        >
+                            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FDECEC] text-[#B91C1C] transition group-hover:bg-[#B91C1C] group-hover:text-white">
+                                <Ticket class="h-5 w-5" />
+                            </div>
+                            <div class="min-w-0">
+                                <div class="truncate text-xs font-extrabold text-[#14201E]">VIP 1 (Umum)</div>
+                                <div class="truncate text-[11px] font-medium text-[#60706D]">Sisa {{ vip1Tier.available_quota }} kursi</div>
+                            </div>
+                        </Link>
+
+                        <Link
+                            href="/e-ticket?tier=VVIP"
+                            class="group flex items-center gap-3 rounded-xl px-4 py-2.5 text-left transition hover:bg-[#FDF9EE]"
+                        >
+                            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FCF2DC] text-[#B87D14] transition group-hover:bg-[#C88A1E] group-hover:text-white">
+                                <Armchair class="h-5 w-5" />
+                            </div>
+                            <div class="min-w-0">
+                                <div class="truncate text-xs font-extrabold text-[#14201E]">Kursi VVIP</div>
+                                <div class="truncate text-[11px] font-medium text-[#60706D]">Wali Murid · {{ staticVvipStats.available }}/{{ staticVvipStats.total }} kursi</div>
+                            </div>
+                        </Link>
+                    </div>
+                </div>
+
+                <!-- Integrated Clean Editorial Image Cards (Info Unified Inside Image, No Pill Clutter) -->
+                <div id="jalur" class="mt-9 w-full lg:mt-11">
+                    <div class="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 lg:grid-cols-3 lg:gap-6">
+                        <Link
+                            v-for="(card, idx) in promoCards"
+                            :key="card.title + idx"
+                            :href="card.href"
+                            :class="[
+                                'group relative flex h-48 min-w-[78%] shrink-0 snap-center items-end overflow-hidden rounded-2xl text-white shadow-[0_12px_30px_rgba(16,42,35,0.10)] sm:h-52 sm:min-w-0 lg:h-56',
+                                idx === 0 ? 'bg-[#0B251F]' : idx === 1 ? 'bg-[#0D2136]' : 'bg-[#2E1B0C] sm:col-span-2 lg:col-span-1',
+                            ]"
+                        >
+                            <img
+                                :src="card.image"
+                                :alt="card.title"
+                                class="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105"
+                            />
+                            <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
+                            <div class="relative z-10 flex w-full items-end justify-between gap-3 p-4 sm:p-5">
+                                <div class="min-w-0">
+                                    <div class="truncate text-sm font-bold leading-snug sm:text-base">
+                                        {{ card.title }}
+                                    </div>
+                                    <div class="mt-0.5 truncate text-xs text-white/80">
+                                        {{ card.subtitle }}
+                                    </div>
+                                </div>
+                                <ArrowRight class="mb-0.5 h-4 w-4 shrink-0 text-white/80 transition group-hover:translate-x-1 group-hover:text-[#F2C24E]" />
+                            </div>
+                        </Link>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Seamless Content Area: Rundown, Perbedaan Kelas Kursi & Panduan Venue -->
+            <div id="kuota" class="mx-auto w-full max-w-[1520px] px-4 py-10 sm:px-8 lg:px-14 lg:py-14">
+                <div class="mb-8 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+                    <div>
+                        <span class="block text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">Panduan Acara</span>
+                        <h2 class="text-galaksi-gold mt-0.5 inline-block text-lg font-extrabold tracking-tight sm:text-2xl">
+                            Rangkaian Acara, Pilihan Kursi &amp; Info Venue
+                        </h2>
+                    </div>
+                    <span class="text-xs font-semibold text-[#60706D]">
+                        {{ cms?.event_date_label || 'Sabtu, 16 Januari 2027' }} · {{ staticEvent.venue_name }}
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-14">
+                    <!-- 1. Rangkaian Acara (Clean Editorial Timeline) -->
+                    <div class="lg:col-span-5">
+                        <h3 class="mb-5 text-xs font-extrabold uppercase tracking-[0.14em] text-[#006858]">
+                            Rangkaian Acara
+                        </h3>
+
+                        <div class="relative space-y-5 pl-6 before:absolute before:bottom-2 before:left-[5px] before:top-2 before:w-px before:bg-[#E4EAE7]">
+                            <div
+                                v-for="(item, idx) in rundownItems"
+                                :key="item.time"
+                                class="relative"
+                            >
+                                <span
+                                    :class="[
+                                        'absolute -left-6 top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-white',
+                                        idx === 0 ? 'bg-[#007B69]' : idx === rundownItems.length - 1 ? 'bg-[#D4A024]' : 'bg-[#8FBDB4]',
+                                    ]"
+                                />
+                                <div class="text-[11px] font-extrabold tabular-nums text-[#007B69]">{{ item.time }}</div>
+                                <div class="mt-0.5 text-sm font-bold text-[#14201E]">{{ item.title }}</div>
+                                <p class="mt-0.5 text-xs leading-relaxed text-[#5C6B68]">{{ item.desc }}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 2. Perbedaan Kelas & Posisi Kursi (Clean List Without Progress Bars) -->
+                    <div class="lg:col-span-7">
+                        <h3 class="mb-3 text-xs font-extrabold uppercase tracking-[0.14em] text-[#006858]">
+                            Pilihan Kelas &amp; Posisi Kursi
+                        </h3>
+
+                        <div class="divide-y divide-[#EEF1EF]">
+                            <Link
+                                v-for="tier in tiersList"
+                                :key="tier.id"
+                                :href="tierHref(tier.code)"
+                                class="group flex items-center justify-between gap-4 py-3.5 transition first:pt-1.5 last:pb-1.5"
+                            >
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span :class="['h-2.5 w-2.5 shrink-0 rounded-full', tierAccentColor(tier.wristband_color)]" />
+                                        <span class="text-sm font-extrabold text-[#14201E] transition group-hover:text-[#007B69]">
+                                            {{ tier.name }}
+                                        </span>
+                                        <Crown v-if="tier.pricing_type === 'donation'" class="h-3.5 w-3.5 shrink-0 text-[#D4A024]" />
+                                        <span class="text-[11px] font-medium text-[#7D8A87]">
+                                            · {{ wristbandLabel(tier.wristband_color) }}
+                                        </span>
+                                    </div>
+                                    <p class="mt-1 pl-[18px] text-xs text-[#546460]">
+                                        {{ tierPositionNote(tier.code) }}
+                                    </p>
+                                </div>
+
+                                <div class="flex shrink-0 items-center gap-3 text-right">
+                                    <div>
+                                        <template v-if="tier.code === 'FESTIVAL'">
+                                            <div class="text-xs font-extrabold tabular-nums text-[#14201E]">{{ formatRupiah(tier.public_price > 0 ? tier.public_price : 50000) }}</div>
+                                            <div class="text-[11px] text-[#007B69]">Umum · 2 Gratis Wali Murid</div>
+                                        </template>
+                                        <template v-else-if="tier.pricing_type === 'donation'">
+                                            <div class="text-xs font-extrabold tabular-nums text-[#9A6E14]">Min. {{ formatRupiah(tier.min_price) }}</div>
+                                            <div class="text-[11px] text-[#7D8A87]">Khusus Wali Murid · 2 kursi</div>
+                                        </template>
+                                        <template v-else>
+                                            <div class="text-xs font-extrabold tabular-nums text-[#14201E]">{{ formatRupiah(tier.public_price) }}</div>
+                                            <div class="text-[11px] text-[#7D8A87]">Tiket Umum · per kursi</div>
+                                        </template>
+                                    </div>
+                                    <ChevronRight class="h-4 w-4 text-[#A3AEAB] transition group-hover:translate-x-0.5 group-hover:text-[#007B69]" />
+                                </div>
+                            </Link>
+                        </div>
+
+                        <p class="mt-3 text-[11px] text-[#60706D]">
+                            * Wali Murid SAANS otomatis mendapat 2 tiket Festival gratis, tarif khusus VIP 2 ({{ formatRupiah(vip2Tier.kk_upgrade_price) }}) &amp; VIP 1 ({{ formatRupiah(vip1Tier.kk_upgrade_price) }}), serta akses Kursi VVIP setelah <Link href="/parent/login" class="font-bold text-[#007B69] underline-offset-2 hover:underline">Login Wali Murid</Link>.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 3. Info Venue & Panduan Hari-H -->
+                <div class="mt-10 grid grid-cols-1 gap-6 border-t border-[#F0EFEA] pt-8 sm:grid-cols-3 lg:gap-10">
+                    <div
+                        v-for="guide in venueGuides"
+                        :key="guide.key"
+                        class="flex items-start gap-3.5"
+                    >
+                        <div :class="['flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', guide.badgeClass]">
+                            <MapPin v-if="guide.key === 'lokasi'" class="h-4 w-4" />
+                            <Clock v-else-if="guide.key === 'gate'" class="h-4 w-4" />
+                            <QrCode v-else class="h-4 w-4" />
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-xs font-extrabold text-[#14201E] sm:text-[13px]">{{ guide.title }}</div>
+                            <p class="mt-0.5 text-xs leading-relaxed text-[#5C6B68]">{{ guide.desc }}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Seamless Content Area: Bazar F&B & Single Hub -->
+            <div id="bazar" class="mx-auto w-full max-w-[1520px] px-4 py-10 sm:px-8 lg:px-14 lg:py-14">
+                <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+                    <div>
+                        <span class="block text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#C84B31]">{{ cms?.bazar_eyebrow || 'Expo Kuliner GALAKSI' }}</span>
+                        <h2 class="text-galaksi-gold mt-0.5 inline-block text-lg font-extrabold tracking-tight sm:text-2xl">
+                            {{ cms?.bazar_heading || 'Bazar F&B & Kuliner' }}
+                        </h2>
+                        <p class="mt-0.5 text-xs text-[#546460] sm:text-sm">
+                            {{ cms?.bazar_subheading || 'Pesan menu favorit lewat HP tanpa perlu mengantre di booth.' }}
+                        </p>
+                        <div id="hubs" class="mt-3 flex flex-wrap items-center gap-2.5">
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-[#EBF6F3] px-3.5 py-1.5 text-xs font-bold text-[#005E50]">
+                                <MapPin class="h-3.5 w-3.5 shrink-0 text-[#007B69]" />
+                                {{ singleHub.name }} · {{ singleHub.zone_note }}
+                            </span>
+                            <Link
+                                href="/info-booth"
+                                class="inline-flex items-center gap-1 rounded-full bg-[#FAF6EC] px-3.5 py-1.5 text-xs font-bold text-[#9A6E14] ring-1 ring-[#EAE0C8] transition hover:bg-[#F5ECD5]"
+                            >
+                                Denah &amp; Info Booth Kosong →
+                            </Link>
+                        </div>
+                    </div>
+                    <Link
+                        href="/bazar"
+                        class="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full bg-[#007B69] px-5 py-2.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#006153]"
+                    >
+                        <span>Lihat Semua Menu</span>
+                        <ChevronRight class="h-4 w-4" />
+                    </Link>
+                </div>
+
+                <!-- Seamless Photographic Tenant & Menu Showcase -->
+                <div class="mt-8 grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3 lg:gap-10">
+                    <div v-for="tenant in tenantsList" :key="tenant.id">
+                        <div class="flex items-center justify-between gap-3 border-b border-[#EEF1EF] pb-3.5">
+                            <div class="flex min-w-0 items-center gap-3">
+                                <img
+                                    :src="tenantPhoto(tenant.name)"
+                                    :alt="tenant.name"
+                                    class="h-11 w-11 shrink-0 rounded-xl object-cover ring-1 ring-black/[0.06]"
+                                />
+                                <div class="min-w-0">
+                                    <div class="truncate text-sm font-extrabold text-[#14201E]">{{ tenant.name }}</div>
+                                    <div class="text-[11px] font-medium text-[#6E7C79]">{{ tenant.booth_number }} · {{ tenant.category }}</div>
+                                </div>
+                            </div>
+                            <span
+                                :class="[
+                                    'inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold',
+                                    tenant.is_open ? 'bg-[#E6F4F1] text-[#007B69]' : 'bg-rose-50 text-rose-600',
+                                ]"
+                            >
+                                <span :class="['h-1.5 w-1.5 rounded-full', tenant.is_open ? 'bg-[#007B69]' : 'bg-rose-500']" />
+                                {{ tenant.is_open ? 'Buka' : 'Tutup' }}
+                            </span>
+                        </div>
+
+                        <div class="divide-y divide-[#F2F4F3] pl-14">
+                            <Link
+                                v-for="menu in tenant.menu_preview"
+                                :key="menu.id"
+                                href="/bazar"
+                                class="group/menu flex items-center justify-between gap-3 py-3 transition"
+                            >
+                                <div class="flex min-w-0 items-center gap-3">
+                                    <div class="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-[#F5F4F0] ring-1 ring-black/[0.05] sm:h-14 sm:w-14">
+                                        <img
+                                            :src="menuPhoto(menu, tenant.name)"
+                                            :alt="menu.name"
+                                            class="h-full w-full object-cover transition duration-500 group-hover/menu:scale-105"
+                                        />
+                                    </div>
+                                    <div class="min-w-0">
+                                        <div class="truncate text-xs font-bold text-[#14201E] transition group-hover/menu:text-[#007B69] sm:text-[13px]">
+                                            {{ menu.name }}
+                                        </div>
+                                        <div class="mt-0.5 truncate text-[11px] text-[#7D8A87]">
+                                            {{ menu.note || menu.description || tenant.category || 'Tersedia di bazar' }}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="flex shrink-0 items-center gap-2.5">
+                                    <span class="text-xs font-extrabold tabular-nums text-[#14201E] sm:text-[13px]">
+                                        {{ formatRupiah(menu.price) }}
+                                    </span>
+                                    <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#F3F6F5] text-[#5C6B68] transition group-hover/menu:bg-[#007B69] group-hover/menu:text-white">
+                                        <ChevronRight class="h-3.5 w-3.5" />
+                                    </span>
+                                </div>
+                            </Link>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Seamless Sponsor Area (Pure Logos, Zero Pills/Badges) -->
+            <div id="sponsor" class="mx-auto w-full max-w-[1520px] px-4 py-10 sm:px-8 lg:px-14 lg:py-14">
+                <div class="text-center">
+                    <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">Sponsored By</span>
+                </div>
+
+                <!-- Main Sponsors -->
+                <div class="mt-5 flex flex-wrap items-center justify-center gap-8 sm:gap-14">
+                    <img
+                        v-for="sponsor in mainSponsors"
+                        :key="sponsor.name"
+                        :src="sponsor.image_path"
+                        :alt="sponsor.name"
+                        class="h-14 w-auto max-w-[190px] object-contain transition duration-300 hover:scale-105 sm:h-16"
+                    />
+                </div>
+
+                <!-- Collaboration Partners -->
+                <div class="mt-8 text-center">
+                    <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#7D8A87]">
+                        Collaboration Partners
+                    </div>
+                    <div class="mx-auto mt-5 flex max-w-4xl flex-wrap items-center justify-center gap-5 sm:gap-7">
+                        <img
+                            v-for="partner in partnerSponsors"
+                            :key="partner.name"
+                            :src="partner.image_path"
+                            :alt="partner.name"
+                            class="h-11 w-auto max-w-[115px] rounded-lg object-contain transition duration-300 hover:scale-105 sm:h-12"
+                        />
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Clean Lookup Modal -->
+        <div
+            v-if="showLookupModal"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs"
+            @click.self="showLookupModal = false"
+        >
+            <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+                <div class="flex items-start justify-between">
+                    <div>
+                        <h3 class="text-base font-extrabold text-[#14201E]">Cek e-Ticket Saya</h3>
+                        <p class="mt-0.5 text-xs text-[#5C6B68]">
+                            Masukkan Kode e-Ticket (mis. GLK-XXXXXX) atau Email Anda.
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        @click="showLookupModal = false"
+                        class="cursor-pointer rounded-lg p-1 text-[#6E7C79] hover:bg-[#F3F4F6]"
+                    >
+                        <X class="h-5 w-5" />
+                    </button>
+                </div>
+
+                <form @submit.prevent="submitLookup" class="mt-4 space-y-3">
+                    <input
+                        v-model="lookupForm.query"
+                        type="text"
+                        required
+                        @input="lookupForm.clearErrors('query')"
+                        placeholder="Contoh: GLK-AB12CD"
+                        class="w-full rounded-xl border border-[#E2E4E3] bg-[#F8F9FA] px-3.5 py-2.5 text-sm text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white"
+                    />
+                    <div v-if="lookupForm.errors.query" class="flex items-center justify-between gap-2 rounded-xl bg-[#FFF7ED] px-3 py-2 text-xs font-semibold text-[#9A4D10] ring-1 ring-[#F4D9BA]">
+                        <div class="flex min-w-0 items-center gap-1.5">
+                            <TriangleAlert class="h-3.5 w-3.5 shrink-0 text-[#D97706]" />
+                            <span class="truncate">{{ lookupForm.errors.query }}</span>
+                        </div>
+                        <button
+                            type="button"
+                            @click="lookupForm.clearErrors('query')"
+                            aria-label="Tutup pesan"
+                            class="flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#B45309] hover:bg-[#FDE6CC]"
+                        >
+                            <X class="h-3 w-3" />
+                        </button>
+                    </div>
+                    <button
+                        type="submit"
+                        :disabled="lookupForm.processing"
+                        class="w-full cursor-pointer rounded-xl bg-[#007B69] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#006153] disabled:opacity-50"
+                    >
+                        {{ lookupForm.processing ? 'Mencari...' : 'Buka Portal Tiket Saya' }}
+                    </button>
+                </form>
+            </div>
+        </div>
+</template>

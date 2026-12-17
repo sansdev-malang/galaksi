@@ -1,0 +1,554 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\FoodOrderStatus;
+use App\Enums\PaymentStatus;
+use App\Enums\TicketStatus;
+use App\Models\BazarVoucher;
+use App\Models\Buyer;
+use App\Models\Event;
+use App\Models\Family;
+use App\Models\FoodOrder;
+use App\Models\FoodPaymentBatch;
+use App\Models\Hub;
+use App\Models\Payment;
+use App\Models\Tenant;
+use App\Models\Ticket;
+use App\Models\TicketOrder;
+use App\Models\TicketUpgrade;
+use App\Services\Fnb\FoodOrderWorkflowService;
+use App\Services\Settings\SiteSettingService;
+use App\Services\Ticketing\TicketPurchaseService;
+use App\Services\Ticketing\TicketUpgradeService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class BuyerPortalController extends Controller
+{
+    public function showLogin(): Response
+    {
+        $isLocal = app()->environment('local', 'testing');
+        $familyPhones = $isLocal ? Family::pluck('phone')->filter()->all() : [];
+
+        $demoTickets = $isLocal
+            ? Ticket::with(['buyer:id,name,email,phone', 'currentTier:id,name'])
+                ->whereNull('family_id')
+                ->latest()
+                ->limit(3)
+                ->get()
+                ->map(fn (Ticket $t) => [
+                    'ticket_code' => $t->ticket_code,
+                    'holder_name' => $t->holder_name,
+                    'tier_name' => $t->currentTier?->name,
+                    'query' => $t->ticket_code,
+                ])
+            : collect();
+
+        $demoBuyers = $isLocal
+            ? Buyer::when(! empty($familyPhones), fn ($q) => $q->whereNotIn('phone', $familyPhones))
+                ->orderBy('id')
+                ->limit(3)
+                ->get(['name', 'phone', 'email'])
+                ->map(fn (Buyer $b) => [
+                    'name' => $b->name,
+                    'phone' => $b->phone,
+                    'email' => $b->email,
+                    'query' => $b->phone,
+                ])
+            : collect();
+
+        $demoAccounts = $isLocal
+            ? \App\Models\User::where('role', \App\Enums\UserRole::BUYER)
+                ->where('is_active', true)
+                ->orderBy('id')
+                ->limit(4)
+                ->get(['name', 'email'])
+                ->map(fn ($u) => [
+                    'name' => $u->name,
+                    'email' => $u->email,
+                    'role' => 'Pembeli / Akun Umum',
+                ])
+            : collect();
+
+        return Inertia::render('buyer/Login', [
+            'demoTickets' => $demoTickets,
+            'demoBuyers' => $demoBuyers,
+            'demoAccounts' => $demoAccounts,
+            'canResetPassword' => \Illuminate\Support\Facades\Route::has('password.request'),
+        ]);
+    }
+
+    public function logout(Request $request): RedirectResponse
+    {
+        $request->session()->forget('buyer_portal_id');
+
+        if ($request->user()?->hasRole(\App\Enums\UserRole::BUYER)) {
+            \Illuminate\Support\Facades\Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
+
+        return redirect()->route('home');
+    }
+
+    public function lookup(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'query' => 'required|string|max:120',
+        ], [
+            'query.required' => 'Silakan masukkan kode e-Ticket Anda.',
+        ]);
+
+        $raw = trim($validated['query']);
+        $digits = preg_replace('/\D+/', '', $raw) ?? '';
+        if (str_starts_with($digits, '62')) {
+            $digits = '0' . substr($digits, 2);
+        }
+
+        $ticket = Ticket::where('ticket_code', strtoupper($raw))->with('buyer')->first();
+        $buyer = $ticket?->buyer ?? Buyer::query()
+            ->when($digits !== '' && strlen($digits) >= 8, fn ($q) => $q->where('phone', $digits))
+            ->orWhere('email', strtolower($raw))
+            ->first();
+
+        if (! $buyer) {
+            return back()->withErrors([
+                'query' => 'e-Ticket tidak ditemukan. Periksa kembali kode tiket Anda.',
+            ]);
+        }
+
+        $request->session()->forget('parent_family_id');
+        $request->session()->put('buyer_portal_id', $buyer->id);
+
+        return redirect()->route('buyer.portal', $buyer->portal_token);
+    }
+
+    public function show(
+        Request $request,
+        string $token,
+        TicketUpgradeService $upgradeService,
+        SiteSettingService $siteSettings,
+        TicketPurchaseService $purchaseService,
+    ): Response {
+        $buyer = Buyer::where('portal_token', $token)->firstOrFail();
+        $request->session()->put('buyer_portal_id', $buyer->id);
+        $event = Event::where('is_active', true)->first();
+        if ($event) {
+            $purchaseService->releaseExpiredTicketHolds($event->id);
+        }
+        $cms = $siteSettings->getCmsContent();
+
+        // Only treat as Wali Murid when actively authenticated in parent_family_id session
+        $parentFamilyId = $request->session()->get('parent_family_id');
+        $linkedFamily = $parentFamilyId
+            ? Family::whereKey($parentFamilyId)->where('is_active', true)->first()
+            : null;
+
+        $tickets = Ticket::where(function ($q) use ($buyer, $linkedFamily) {
+            $q->where('buyer_id', $buyer->id);
+            if ($linkedFamily) {
+                $q->orWhere('family_id', $linkedFamily->id);
+            }
+        })
+            ->where('status', '!=', TicketStatus::CANCELLED->value)
+            ->whereHas('order', fn ($q) => $q->where('status', '!=', 'in_cart'))
+            ->with([
+                'event:id,name,start_at,venue_name',
+                'order:id,paid_at,created_at',
+                'currentTier',
+                'initialTier:id,name',
+                'bazarVoucher:id,ticket_id,code,amount,status,used_at',
+                'upgrades' => fn ($q) => $q->with(['fromTier:id,name', 'toTier:id,name', 'payment:id,payable_type,payable_id,payment_code,status'])->latest(),
+            ])
+            ->latest()
+            ->get()
+            ->map(function (Ticket $ticket) use ($upgradeService) {
+                $pendingUpgrade = $ticket->upgrades->firstWhere('status', 'pending_payment');
+
+                return [
+                    'id' => $ticket->id,
+                    'ticket_code' => $ticket->ticket_code,
+                    'qr_token' => $ticket->qr_token,
+                    'holder_name' => $ticket->holder_name,
+                    'holder_phone' => $ticket->holder_phone,
+                    'seat_code' => $ticket->seat_code,
+                    'channel' => $ticket->channel,
+                    'status' => $ticket->status->value,
+                    'checked_in_at' => $ticket->checked_in_at?->format('d M Y, H:i'),
+                    'purchased_at' => ($ticket->order?->paid_at ?? $ticket->created_at)?->timezone('Asia/Jakarta')->format('d M Y, H:i') . ' WIB',
+                    'initial_tier_name' => $ticket->initialTier?->name,
+                    'total_paid_amount' => $ticket->total_paid_amount,
+                    'bazar_voucher' => $ticket->bazarVoucher ? [
+                        'id' => $ticket->bazarVoucher->id,
+                        'code' => $ticket->bazarVoucher->code,
+                        'amount' => $ticket->bazarVoucher->amount,
+                        'status' => $ticket->bazarVoucher->status,
+                        'used_at' => $ticket->bazarVoucher->used_at?->format('d M Y, H:i'),
+                    ] : null,
+                    'current_tier' => [
+                        'id' => $ticket->currentTier->id,
+                        'code' => $ticket->currentTier->code,
+                        'name' => $ticket->currentTier->name,
+                        'level' => $ticket->currentTier->level,
+                        'wristband_color' => $ticket->currentTier->wristband_color,
+                        'benefits' => $ticket->currentTier->benefits ?? [],
+                        'allow_checkin_upgrade' => $ticket->currentTier->allow_checkin_upgrade,
+                    ],
+                    'upgrade_targets' => $upgradeService->availableTargets($ticket),
+                    'pending_upgrade_payment_code' => $pendingUpgrade?->payment?->payment_code,
+                    'paid_upgrades' => $ticket->upgrades
+                        ->where('status', 'paid')
+                        ->values()
+                        ->map(fn (TicketUpgrade $u) => [
+                            'id' => $u->id,
+                            'upgrade_number' => $u->upgrade_number,
+                            'from_tier' => $u->fromTier?->name,
+                            'to_tier' => $u->toTier?->name,
+                            'total_amount' => $u->total_amount,
+                            'paid_at' => $u->paid_at?->format('d M Y, H:i'),
+                            'fulfilled_at' => $u->fulfilled_at?->format('d M Y, H:i'),
+                        ]),
+                ];
+            });
+
+        $hubs = $event ? Hub::where('event_id', $event->id)->where('is_active', true)->orderBy('sort_order')->get(['id', 'code', 'name', 'zone_note']) : collect();
+
+        $tenants = $event
+            ? Tenant::where('event_id', $event->id)
+                ->where('is_active', true)
+                ->with(['menuItems' => fn ($q) => $q->orderBy('sort_order')])
+                ->orderBy('name')
+                ->get()
+                ->map(fn (Tenant $t) => [
+                    'id' => $t->id,
+                    'name' => $t->name,
+                    'category' => $t->category,
+                    'booth_number' => $t->booth_number,
+                    'description' => $t->description,
+                    'is_open' => $t->is_open,
+                    'menu_items' => $t->menuItems->map(fn ($m) => [
+                        'id' => $m->id,
+                        'name' => $m->name,
+                        'description' => $m->description,
+                        'price' => $m->price,
+                        'stock_qty' => $m->stock_qty,
+                        'is_available' => $m->is_available,
+                    ]),
+                ])
+            : collect();
+
+        $foodOrders = FoodOrder::where('buyer_id', $buyer->id)
+            ->with(['tenant:id,name,booth_number', 'hub:id,name,zone_note', 'runner.user:id,name', 'items', 'batch.payment:id,payable_type,payable_id,payment_code,status'])
+            ->latest()
+            ->get()
+            ->map(fn (FoodOrder $o) => [
+                'id' => $o->id,
+                'order_number' => $o->order_number,
+                'pickup_pin' => $o->pickup_pin,
+                'status' => $o->status->value,
+                'status_label' => $o->status->label(),
+                'subtotal_amount' => $o->subtotal_amount,
+                'buyer_note' => $o->buyer_note,
+                'rejection_reason' => $o->rejection_reason,
+                'tenant_name' => $o->tenant?->name,
+                'booth_number' => $o->tenant?->booth_number,
+                'hub_name' => $o->hub?->name,
+                'runner_name' => $o->runner?->user?->name,
+                'pending_payment_code' => $o->status === FoodOrderStatus::PENDING_PAYMENT ? $o->batch?->payment?->payment_code : null,
+                'created_at' => $o->created_at?->format('d M, H:i'),
+                'arrived_at_hub_at' => $o->arrived_at_hub_at?->format('H:i'),
+                'completed_at' => $o->completed_at?->format('H:i'),
+                'items' => $o->items->map(fn ($i) => [
+                    'id' => $i->id,
+                    'name' => $i->item_name_snapshot,
+                    'qty' => $i->qty,
+                    'unit_price' => $i->unit_price_snapshot,
+                    'line_total' => $i->line_total,
+                ]),
+            ]);
+
+        $vouchers = BazarVoucher::where('buyer_id', $buyer->id)
+            ->with('ticket:id,ticket_code,seat_code')
+            ->latest()
+            ->get()
+            ->map(fn (BazarVoucher $v) => [
+                'id' => $v->id,
+                'code' => $v->code,
+                'amount' => $v->amount,
+                'status' => $v->status,
+                'ticket_code' => $v->ticket?->ticket_code,
+                'seat_code' => $v->ticket?->seat_code,
+                'used_at' => $v->used_at?->format('d M Y, H:i'),
+            ]);
+
+        $ticketOrderIds = TicketOrder::where(function ($q) use ($buyer, $linkedFamily) {
+            $q->where('buyer_id', $buyer->id);
+            if ($linkedFamily) {
+                $q->orWhere('family_id', $linkedFamily->id);
+            }
+        })->pluck('id');
+
+        $foodBatchIds = FoodPaymentBatch::where('buyer_id', $buyer->id)->pluck('id');
+        $upgradeIds = TicketUpgrade::whereHas('ticket', fn ($q) => $q->where('buyer_id', $buyer->id))->pluck('id');
+
+        $buyerPayments = Payment::query()
+            ->where(function ($q) use ($ticketOrderIds, $foodBatchIds, $upgradeIds) {
+                $hasCondition = false;
+                if ($ticketOrderIds->isNotEmpty()) {
+                    $q->orWhere(fn ($sub) => $sub->where('payable_type', TicketOrder::class)->whereIn('payable_id', $ticketOrderIds));
+                    $hasCondition = true;
+                }
+                if ($foodBatchIds->isNotEmpty()) {
+                    $q->orWhere(fn ($sub) => $sub->where('payable_type', FoodPaymentBatch::class)->whereIn('payable_id', $foodBatchIds));
+                    $hasCondition = true;
+                }
+                if ($upgradeIds->isNotEmpty()) {
+                    $q->orWhere(fn ($sub) => $sub->where('payable_type', TicketUpgrade::class)->whereIn('payable_id', $upgradeIds));
+                    $hasCondition = true;
+                }
+                if (! $hasCondition) {
+                    $q->whereRaw('1 = 0');
+                }
+            })
+            ->latest('id')
+            ->limit(10)
+            ->get()
+            ->map(function (Payment $p) {
+                $typeLabel = match ($p->payable_type) {
+                    TicketOrder::class => 'Pembelian e-Ticket',
+                    FoodPaymentBatch::class => 'Pesanan Bazar F&B',
+                    TicketUpgrade::class => 'Upgrade Kursi / Tiket',
+                    default => 'Transaksi GALAKSI',
+                };
+
+                $isExpired = $p->status === PaymentStatus::PENDING && $p->expires_at && $p->expires_at->isPast();
+
+                return [
+                    'id' => $p->id,
+                    'payment_code' => $p->payment_code,
+                    'type_label' => $typeLabel,
+                    'amount' => (int) ($p->amount ?? 0),
+                    'status' => $isExpired ? PaymentStatus::EXPIRED->value : $p->status->value,
+                    'expires_at' => $p->expires_at?->timezone('Asia/Jakarta')->format('d M Y, H:i') . ($p->expires_at ? ' WIB' : ''),
+                    'paid_at' => $p->paid_at?->timezone('Asia/Jakarta')->format('d M Y, H:i') . ($p->paid_at ? ' WIB' : ''),
+                    'created_at' => $p->created_at?->timezone('Asia/Jakarta')->format('d M Y, H:i') . ($p->created_at ? ' WIB' : ''),
+                ];
+            });
+
+        $pendingPayments = $buyerPayments->where('status', PaymentStatus::PENDING->value)->values();
+        $recentPayments = $buyerPayments->take(5)->values();
+
+        $cartOrders = TicketOrder::where('buyer_id', $buyer->id)
+            ->where('status', 'in_cart')
+            ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->with(['tickets.currentTier:id,name,code,wristband_color'])
+            ->latest()
+            ->get()
+            ->map(function (TicketOrder $order) use ($event) {
+                $qrisFee = $event ? $event->calculateQrisFee((int) $order->total_amount) : (int) $order->qris_fee_amount;
+                $items = $order->tickets
+                    ->groupBy('current_tier_id')
+                    ->map(function ($group) {
+                        /** @var Ticket $first */
+                        $first = $group->first();
+
+                        return [
+                            'tier_name' => $first->currentTier?->name ?? 'Tiket',
+                            'tier_code' => $first->currentTier?->code ?? 'FESTIVAL',
+                            'qty' => $group->count(),
+                            'unit_price' => (int) $first->initial_paid_amount,
+                            'subtotal' => (int) $group->sum('initial_paid_amount'),
+                        ];
+                    })
+                    ->values();
+
+                return [
+                    'id' => $order->id,
+                    'order_number' => $order->order_number,
+                    'ticket_count' => $order->tickets->count(),
+                    'total_amount' => (int) $order->total_amount,
+                    'qris_fee_amount' => $qrisFee,
+                    'payable_amount' => (int) $order->total_amount + $qrisFee,
+                    'expires_at' => $order->expires_at?->toIso8601String(),
+                    'items' => $items,
+                ];
+            });
+
+        $venueName = $event?->venue_name ?? 'Graha Cakrawala, Universitas Negeri Malang';
+        $venueAddress = $event?->venue_address ?? 'Jl. Ambarawa, Sumbersari, Kec. Lowokwaru, Kota Malang';
+
+        return Inertia::render('buyer/Portal', [
+            'buyer' => [
+                'name' => $buyer->name,
+                'phone' => $buyer->phone,
+                'email' => $buyer->email,
+                'portal_token' => $buyer->portal_token,
+                'default_hub_id' => $buyer->default_hub_id ?? $hubs->first()?->id,
+            ],
+            'linkedFamily' => $linkedFamily ? [
+                'parent_name' => $linkedFamily->parent_name,
+                'kk_number' => $linkedFamily->kk_number,
+                'max_free_tickets' => (int) $linkedFamily->max_free_tickets,
+                'claimed_count' => (int) $linkedFamily->claimed_count,
+                'remaining_quota' => $linkedFamily->remainingQuota(),
+                'is_parent_session' => $request->session()->get('parent_family_id') === $linkedFamily->id,
+            ] : null,
+            'event' => $event ? [
+                'id' => $event->id,
+                'name' => $event->name,
+                'tagline' => $event->tagline,
+                'start_at' => $event->start_at?->toIso8601String(),
+                'end_at' => $event->end_at?->toIso8601String(),
+                'venue_name' => $venueName,
+                'venue_address' => $venueAddress,
+                'venue_maps_url' => 'https://www.google.com/maps/search/?api=1&query=' . urlencode($venueName . ' ' . $venueAddress),
+                'event_date_label' => $cms['event_date_label'] ?? 'Sabtu, 16 Januari 2027',
+                'open_gate_label' => $cms['open_gate_label'] ?? 'Open Gate 07.30 WIB',
+                'ticket_sales_open' => $event->ticket_sales_open,
+                'fb_sales_open' => $event->fb_sales_open,
+            ] : null,
+            'rundown' => array_values($cms['rundown_items'] ?? []),
+            'venueGuides' => array_values($cms['venue_guides'] ?? []),
+            'initialTab' => $request->query('tab', $tickets->isEmpty() && $foodOrders->isNotEmpty() ? 'orders' : 'tickets'),
+            'tickets' => $tickets,
+            'vouchers' => $vouchers,
+            'hubs' => $hubs,
+            'tenants' => $tenants,
+            'foodOrders' => $foodOrders,
+            'cartOrders' => $cartOrders,
+            'pendingPayments' => $pendingPayments,
+            'recentPayments' => $recentPayments,
+            'feeSettings' => $event?->feeSettingsSummary() ?? ['qris_fee_percent' => 0.7, 'fb_runner_fee' => 2000],
+        ]);
+    }
+
+    public function checkoutCart(string $token, TicketOrder $ticketOrder, TicketPurchaseService $purchaseService): RedirectResponse
+    {
+        $buyer = Buyer::where('portal_token', $token)->firstOrFail();
+        abort_unless($ticketOrder->buyer_id === $buyer->id, 403);
+
+        $result = $purchaseService->checkoutCartHold($ticketOrder);
+
+        return redirect()->route('payments.show', $result['payment']->payment_code);
+    }
+
+    public function cancelCart(string $token, TicketOrder $ticketOrder, TicketPurchaseService $purchaseService): RedirectResponse
+    {
+        $buyer = Buyer::where('portal_token', $token)->firstOrFail();
+        abort_unless($ticketOrder->buyer_id === $buyer->id, 403);
+
+        $purchaseService->cancelCartHold($ticketOrder);
+
+        return redirect()->route('buyer.portal', $buyer->portal_token)
+            ->with('success', 'Keranjang tiket dibatalkan dan kuota kursi telah dikembalikan.');
+    }
+
+    public function upgrade(Request $request, string $token, Ticket $ticket, TicketUpgradeService $upgradeService): RedirectResponse
+    {
+        $buyer = Buyer::where('portal_token', $token)->firstOrFail();
+        abort_unless($ticket->buyer_id === $buyer->id, 403);
+
+        $validated = $request->validate([
+            'to_tier_id' => 'required|integer|exists:ticket_tiers,id',
+            'custom_amount' => 'nullable|integer|min:0',
+        ]);
+
+        $result = $upgradeService->createUpgradePayment(
+            $ticket,
+            (int) $validated['to_tier_id'],
+            isset($validated['custom_amount']) ? (int) $validated['custom_amount'] : null
+        );
+
+        return redirect()->route('payments.show', $result['payment']->payment_code);
+    }
+
+    public function completeOrder(string $token, FoodOrder $foodOrder, FoodOrderWorkflowService $workflow): RedirectResponse
+    {
+        $buyer = Buyer::where('portal_token', $token)->firstOrFail();
+        abort_unless($foodOrder->buyer_id === $buyer->id, 403);
+
+        $workflow->buyerComplete($foodOrder, $buyer);
+
+        return redirect()->route('buyer.portal', ['token' => $token, 'tab' => 'orders'])
+            ->with('success', "Terima kasih! Pesanan {$foodOrder->order_number} selesai.");
+    }
+
+    public function showProfile(Request $request, TicketPurchaseService $purchaseService): Response|RedirectResponse
+    {
+        $user = $request->user();
+        $buyer = $purchaseService->resolveVisitorBuyer($request);
+        $parentFamilyId = $request->session()->get('parent_family_id');
+        $linkedFamily = $parentFamilyId
+            ? Family::whereKey($parentFamilyId)->where('is_active', true)->first()
+            : null;
+
+        if (! $buyer && ! $user && ! $linkedFamily) {
+            return redirect()->route('login.roles');
+        }
+
+        $portalHref = $linkedFamily
+            ? route('parent.dashboard')
+            : ($buyer ? route('buyer.portal', $buyer->portal_token) : route('home'));
+
+        return Inertia::render('buyer/Profile', [
+            'profile' => [
+                'name' => $user?->name ?? $buyer?->name ?? $linkedFamily?->parent_name ?? '',
+                'phone' => $buyer?->phone ?? $user?->phone ?? $linkedFamily?->phone ?? '',
+                'email' => $user?->email ?? $buyer?->email ?? $linkedFamily?->email ?? '',
+            ],
+            'hasPasswordLogin' => $user !== null,
+            'portalHref' => $portalHref,
+            'roleLabel' => $linkedFamily ? "Wali Murid · KK {$linkedFamily->kk_number}" : ($user?->role?->label() ?? 'Pembeli Tiket / Akun Umum'),
+        ]);
+    }
+
+    public function updateProfile(Request $request, TicketPurchaseService $purchaseService): RedirectResponse
+    {
+        $user = $request->user();
+        $buyer = $purchaseService->resolveVisitorBuyer($request);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'phone' => ['required', 'string', 'min:9', 'max:30'],
+            'email' => array_filter([
+                $user ? 'required' : 'nullable',
+                'string',
+                'lowercase',
+                'email',
+                'max:150',
+                $user ? Rule::unique(\App\Models\User::class)->ignore($user->id) : null,
+            ]),
+        ]);
+
+        $digits = preg_replace('/\D+/', '', (string) $validated['phone']) ?? '';
+        if (str_starts_with($digits, '62')) {
+            $digits = '0' . substr($digits, 2);
+        }
+
+        if ($user) {
+            $user->fill([
+                'name' => trim($validated['name']),
+                'phone' => $digits,
+                'email' => $validated['email'] ?? $user->email,
+            ]);
+            if ($user->isDirty('email')) {
+                $user->email_verified_at = null;
+            }
+            $user->save();
+        }
+
+        if ($buyer) {
+            $buyer->update([
+                'name' => trim($validated['name']),
+                'phone' => $digits ?: $buyer->phone,
+                'email' => $validated['email'] ?? $buyer->email,
+            ]);
+        }
+
+        return redirect()->route('buyer.profile')->with('success', 'Profil & informasi akun berhasil diperbarui.');
+    }
+}

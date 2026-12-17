@@ -1,0 +1,1147 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\FoodOrderStatus;
+use App\Enums\TicketStatus;
+use App\Enums\UserRole;
+use App\Models\Coverage;
+use App\Models\Event;
+use App\Models\Family;
+use App\Models\FoodOrder;
+use App\Models\FoodPaymentBatch;
+use App\Models\Hub;
+use App\Models\MenuItem;
+use App\Models\Payment;
+use App\Models\Runner;
+use App\Models\Sponsor;
+use App\Models\SponsorInquiry;
+use App\Models\Tenant;
+use App\Models\Ticket;
+use App\Models\TicketOrder;
+use App\Models\TicketTier;
+use App\Models\TicketUpgrade;
+use App\Models\TicketUpgradeRule;
+use App\Models\User;
+use App\Models\VvipSeat;
+use App\Services\Notification\FonnteWhatsappService;
+use App\Services\Payment\WinpayDriver;
+use App\Services\Settings\SiteSettingService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class AdminController extends Controller
+{
+    public function dashboard(Request $request): Response
+    {
+        $event = Event::where('is_active', true)->first();
+        $user = $request->user();
+
+        if (! $event) {
+            return Inertia::render('Dashboard', [
+                'role' => $user?->role?->value ?? 'admin',
+                'event' => null,
+                'summary' => [
+                    'tickets_sold' => 0,
+                    'tickets_checked_in' => 0,
+                    'ticket_revenue' => 0,
+                    'vvip_available' => 0,
+                    'vvip_total' => 0,
+                    'fb_orders_active' => 0,
+                    'fb_gross' => 0,
+                    'fb_commission' => 0,
+                    'pending_tenants' => 0,
+                    'active_tenants' => 0,
+                    'online_runners' => 0,
+                    'new_sponsor_inquiries' => 0,
+                    'active_sponsors' => 0,
+                ],
+                'tiers' => [],
+                'integrations' => [
+                    'payment_driver' => config('services.winpay.driver', 'manual_sim'),
+                    'whatsapp_driver' => config('services.fonnte.driver', 'log'),
+                    'broadcast_connection' => config('broadcasting.default', 'reverb'),
+                ],
+            ]);
+        }
+
+        $tiers = TicketTier::where('event_id', $event->id)
+            ->orderBy('level')
+            ->get()
+            ->map(function (TicketTier $t) use ($event) {
+                $checkedIn = Ticket::where('event_id', $event->id)
+                    ->where('current_tier_id', $t->id)
+                    ->where('status', TicketStatus::CHECKED_IN)
+                    ->count();
+
+                return [
+                    'id' => $t->id,
+                    'code' => $t->code,
+                    'name' => $t->name,
+                    'wristband_color' => $t->wristband_color,
+                    'quota' => $t->quota,
+                    'sold_count' => $t->sold_count,
+                    'reserved_count' => $t->reserved_count,
+                    'available_quota' => $t->availableQuota(),
+                    'checked_in_count' => $checkedIn,
+                ];
+            });
+
+        $ticketGross = (int) TicketOrder::where('event_id', $event->id)->where('status', 'paid')->sum('total_amount');
+        $upgradeGross = (int) TicketUpgrade::whereHas('ticket', fn ($q) => $q->where('event_id', $event->id))
+            ->where('status', 'paid')
+            ->sum('total_amount');
+
+        $fbPaidStatuses = [
+            FoodOrderStatus::WAITING_TENANT->value,
+            FoodOrderStatus::PREPARING->value,
+            FoodOrderStatus::READY_FOR_PICKUP->value,
+            FoodOrderStatus::CLAIMED_BY_RUNNER->value,
+            FoodOrderStatus::ON_DELIVERY->value,
+            FoodOrderStatus::ARRIVED_AT_HUB->value,
+            FoodOrderStatus::COMPLETED->value,
+        ];
+
+        $fbActiveCount = FoodOrder::where('event_id', $event->id)
+            ->whereIn('status', [
+                FoodOrderStatus::WAITING_TENANT->value,
+                FoodOrderStatus::PREPARING->value,
+                FoodOrderStatus::READY_FOR_PICKUP->value,
+                FoodOrderStatus::CLAIMED_BY_RUNNER->value,
+                FoodOrderStatus::ON_DELIVERY->value,
+                FoodOrderStatus::ARRIVED_AT_HUB->value,
+            ])
+            ->count();
+
+        $fbGross = (int) FoodOrder::where('event_id', $event->id)->whereIn('status', $fbPaidStatuses)->sum('subtotal_amount');
+        $fbCommission = (int) FoodOrder::where('event_id', $event->id)->whereIn('status', $fbPaidStatuses)->sum('commission_amount');
+        $runnerFeeTotal = (int) FoodPaymentBatch::where('event_id', $event->id)->where('status', 'paid')->sum('runner_fee_amount');
+        $qrisFeeTotal = (int) Payment::where('status', 'paid')->sum('qris_fee_amount');
+
+        return Inertia::render('Dashboard', [
+            'role' => $user?->role?->value ?? 'admin',
+            'event' => [
+                'id' => $event->id,
+                'name' => $event->name,
+                'venue_name' => $event->venue_name,
+                'ticket_sales_open' => $event->ticket_sales_open,
+                'fb_sales_open' => $event->fb_sales_open,
+            ],
+            'summary' => [
+                'tickets_sold' => $tiers->sum('sold_count'),
+                'tickets_checked_in' => $tiers->sum('checked_in_count'),
+                'ticket_revenue' => $ticketGross + $upgradeGross,
+                'vvip_available' => VvipSeat::where('event_id', $event->id)->where('status', 'AVAILABLE')->count(),
+                'vvip_total' => VvipSeat::where('event_id', $event->id)->count(),
+                'fb_orders_active' => $fbActiveCount,
+                'fb_gross' => $fbGross,
+                'fb_commission' => $fbCommission,
+                'pending_tenants' => Tenant::where('event_id', $event->id)->where('is_active', false)->count(),
+                'active_tenants' => Tenant::where('event_id', $event->id)->where('is_active', true)->count(),
+                'online_runners' => Runner::where('event_id', $event->id)->where('availability_status', '!=', 'offline')->count(),
+                'new_sponsor_inquiries' => SponsorInquiry::where('event_id', $event->id)->where('status', 'new')->count(),
+                'active_sponsors' => Sponsor::where('event_id', $event->id)->where('is_active', true)->count(),
+            ],
+            'tiers' => $tiers,
+            'integrations' => [
+                'payment_driver' => config('services.winpay.driver', 'manual_sim'),
+                'whatsapp_driver' => config('services.fonnte.driver', 'log'),
+                'broadcast_connection' => config('broadcasting.default', 'reverb'),
+            ],
+        ]);
+    }
+
+    public function index(Request $request, SiteSettingService $siteSettings): Response
+    {
+        $event = Event::where('is_active', true)->firstOrFail();
+
+        $tiers = TicketTier::where('event_id', $event->id)
+            ->with('defaultHub:id,name')
+            ->orderBy('level')
+            ->get()
+            ->map(function (TicketTier $t) use ($event) {
+                $checkedIn = Ticket::where('event_id', $event->id)
+                    ->where('current_tier_id', $t->id)
+                    ->where('status', TicketStatus::CHECKED_IN)
+                    ->count();
+
+                return [
+                    'id' => $t->id,
+                    'code' => $t->code,
+                    'name' => $t->name,
+                    'level' => $t->level,
+                    'pricing_type' => $t->pricing_type,
+                    'price' => $t->price,
+                    'kk_upgrade_price' => $t->kk_upgrade_price,
+                    'public_price' => $t->public_price,
+                    'min_price' => $t->min_price,
+                    'is_public_purchasable' => $t->is_public_purchasable,
+                    'quota' => $t->quota,
+                    'sold_count' => $t->sold_count,
+                    'reserved_count' => $t->reserved_count,
+                    'available_quota' => $t->availableQuota(),
+                    'checked_in_count' => $checkedIn,
+                    'default_hub_id' => $t->default_hub_id,
+                    'wristband_color' => $t->wristband_color,
+                    'allow_checkin_upgrade' => $t->allow_checkin_upgrade,
+                    'is_active' => $t->is_active,
+                ];
+            });
+
+        $upgradeRules = TicketUpgradeRule::where('event_id', $event->id)
+            ->with(['fromTier:id,name,level', 'toTier:id,name,level'])
+            ->get()
+            ->sortBy(fn ($r) => ($r->fromTier?->level ?? 0) * 10 + ($r->toTier?->level ?? 0))
+            ->values()
+            ->map(fn (TicketUpgradeRule $r) => [
+                'id' => $r->id,
+                'from_tier_id' => $r->from_tier_id,
+                'to_tier_id' => $r->to_tier_id,
+                'from_name' => $r->fromTier?->name,
+                'to_name' => $r->toTier?->name,
+                'calculation_mode' => $r->calculation_mode,
+                'upgrade_fee' => $r->upgrade_fee,
+                'fixed_upgrade_price' => $r->fixed_upgrade_price,
+                'is_active' => $r->is_active,
+            ]);
+
+        $hubs = Hub::where('event_id', $event->id)->orderBy('sort_order')->get();
+
+        $tenants = Tenant::where('event_id', $event->id)
+            ->with(['user:id,name,email', 'menuItems' => fn ($q) => $q->orderBy('sort_order')])
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Tenant $t) => [
+                'id' => $t->id,
+                'code' => $t->code,
+                'name' => $t->name,
+                'category' => $t->category,
+                'booth_number' => $t->booth_number,
+                'description' => $t->description,
+                'is_open' => $t->is_open,
+                'is_active' => $t->is_active,
+                'operator_email' => $t->user?->email,
+                'menu_items' => $t->menuItems->map(fn (MenuItem $m) => [
+                    'id' => $m->id,
+                    'name' => $m->name,
+                    'description' => $m->description,
+                    'image_path' => $m->image_path,
+                    'price' => $m->price,
+                    'stock_qty' => $m->stock_qty,
+                    'is_available' => $m->is_available,
+                ]),
+            ]);
+
+        $runners = Runner::where('event_id', $event->id)
+            ->with('user:id,name,email')
+            ->withCount(['foodOrders as completed_deliveries_count' => fn ($q) => $q->whereIn('status', [FoodOrderStatus::ARRIVED_AT_HUB, FoodOrderStatus::COMPLETED])])
+            ->orderBy('code')
+            ->get()
+            ->map(fn (Runner $r) => [
+                'id' => $r->id,
+                'code' => $r->code,
+                'name' => $r->user?->name,
+                'email' => $r->user?->email,
+                'phone' => $r->phone,
+                'zone_note' => $r->zone_note,
+                'availability_status' => $r->availability_status,
+                'completed_deliveries_count' => $r->completed_deliveries_count,
+            ]);
+
+        $liveFoodOrders = FoodOrder::where('event_id', $event->id)
+            ->where('status', '!=', FoodOrderStatus::PENDING_PAYMENT->value)
+            ->with(['tenant:id,name,booth_number', 'hub:id,name', 'buyer:id,name,phone', 'runner.user:id,name', 'items'])
+            ->latest()
+            ->limit(40)
+            ->get()
+            ->map(fn (FoodOrder $o) => [
+                'id' => $o->id,
+                'order_number' => $o->order_number,
+                'status' => $o->status->value,
+                'status_label' => $o->status->label(),
+                'subtotal_amount' => $o->subtotal_amount,
+                'commission_amount' => $o->commission_amount,
+                'tenant_net_amount' => $o->tenant_net_amount,
+                'tenant_name' => $o->tenant?->name,
+                'hub_name' => $o->hub?->name,
+                'buyer_name' => $o->buyer?->name,
+                'runner_name' => $o->runner?->user?->name,
+                'paid_at' => $o->paid_at?->format('H:i'),
+                'items_count' => $o->items->sum('qty'),
+                'is_delayed' => in_array($o->status, [FoodOrderStatus::WAITING_TENANT, FoodOrderStatus::READY_FOR_PICKUP], true)
+                    && ($o->ready_at ?? $o->paid_at)?->lt(now()->subMinutes(5)),
+            ]);
+
+        $ticketGross = (int) TicketOrder::where('event_id', $event->id)->where('status', 'paid')->sum('total_amount');
+        $upgradeGross = (int) TicketUpgrade::whereHas('ticket', fn ($q) => $q->where('event_id', $event->id))
+            ->where('status', 'paid')
+            ->sum('total_amount');
+        $vvipTierId = $tiers->firstWhere('pricing_type', 'donation')['id'] ?? null;
+        $vvipTotal = $vvipTierId
+            ? (int) Ticket::where('event_id', $event->id)->where('current_tier_id', $vvipTierId)->whereIn('status', [TicketStatus::ACTIVE, TicketStatus::CHECKED_IN])->sum('total_paid_amount')
+            : 0;
+
+        $fbPaidStatuses = [
+            FoodOrderStatus::WAITING_TENANT->value,
+            FoodOrderStatus::PREPARING->value,
+            FoodOrderStatus::READY_FOR_PICKUP->value,
+            FoodOrderStatus::CLAIMED_BY_RUNNER->value,
+            FoodOrderStatus::ON_DELIVERY->value,
+            FoodOrderStatus::ARRIVED_AT_HUB->value,
+            FoodOrderStatus::COMPLETED->value,
+        ];
+
+        $fbGross = (int) FoodOrder::where('event_id', $event->id)->whereIn('status', $fbPaidStatuses)->sum('subtotal_amount');
+        $fbCommission = (int) FoodOrder::where('event_id', $event->id)->whereIn('status', $fbPaidStatuses)->sum('commission_amount');
+        $runnerFeeTotal = (int) FoodPaymentBatch::where('event_id', $event->id)->where('status', 'paid')->sum('runner_fee_amount');
+        $qrisFeeTotal = (int) Payment::where('status', 'paid')->sum('qris_fee_amount');
+
+        $tenantSettlement = FoodOrder::where('event_id', $event->id)
+            ->whereIn('status', $fbPaidStatuses)
+            ->selectRaw('tenant_id, COUNT(*) as total_orders, SUM(subtotal_amount) as gross, SUM(commission_amount) as commission, SUM(tenant_net_amount) as net_payout')
+            ->groupBy('tenant_id')
+            ->with('tenant:id,name,booth_number')
+            ->get()
+            ->map(fn ($row) => [
+                'tenant_id' => $row->tenant_id,
+                'tenant_name' => $row->tenant?->name,
+                'booth_number' => $row->tenant?->booth_number,
+                'total_orders' => (int) $row->total_orders,
+                'gross' => (int) $row->gross,
+                'commission' => (int) $row->commission,
+                'net_payout' => (int) $row->net_payout,
+            ]);
+
+        $families = Family::where('event_id', $event->id)
+            ->orderBy('id', 'desc')
+            ->limit(100)
+            ->get()
+            ->map(fn (Family $f) => [
+                'id' => $f->id,
+                'kk_number' => $f->kk_number,
+                'access_code' => $f->access_code,
+                'parent_name' => $f->parent_name,
+                'phone' => $f->phone,
+                'children' => $f->children ?? [],
+                'max_free_tickets' => $f->max_free_tickets,
+                'claimed_count' => $f->claimed_count,
+                'is_active' => $f->is_active,
+            ]);
+
+        $vvipSeatStats = [
+            'available' => VvipSeat::where('event_id', $event->id)->where('status', 'AVAILABLE')->count(),
+            'held' => VvipSeat::where('event_id', $event->id)->where('status', 'HELD')->count(),
+            'sold' => VvipSeat::where('event_id', $event->id)->where('status', 'SOLD')->count(),
+        ];
+
+        $vvipSeats = VvipSeat::where('event_id', $event->id)
+            ->with('ticket:id,ticket_code,holder_name')
+            ->orderBy('row_label')
+            ->orderBy('seat_number')
+            ->get()
+            ->map(fn (VvipSeat $s) => [
+                'id' => $s->id,
+                'seat_code' => $s->seat_code,
+                'row_label' => $s->row_label,
+                'seat_number' => $s->seat_number,
+                'side' => $s->side,
+                'status' => $s->status,
+                'ticket_code' => $s->ticket?->ticket_code,
+                'holder_name' => $s->ticket?->holder_name,
+            ]);
+
+        $ticketOrders = TicketOrder::where('event_id', $event->id)
+            ->with([
+                'buyer:id,name,phone,email,portal_token',
+                'family:id,kk_number,parent_name',
+                'payment:id,payable_type,payable_id,payment_code,gateway,status,paid_at',
+                'tickets:id,ticket_order_id,initial_tier_id,current_tier_id,ticket_code,seat_code,status',
+                'tickets.currentTier:id,name,code',
+            ])
+            ->latest()
+            ->limit(150)
+            ->get()
+            ->map(function (TicketOrder $o) {
+                $tierSummary = $o->tickets
+                    ->groupBy(fn ($t) => $t->currentTier?->name ?? '-')
+                    ->map(fn ($group, $tierName) => "{$tierName} ({$group->count()})")
+                    ->values()
+                    ->implode(', ');
+
+                return [
+                    'id' => $o->id,
+                    'order_number' => $o->order_number,
+                    'channel' => $o->channel,
+                    'buyer_name' => $o->buyer?->name ?? $o->family?->parent_name ?? '-',
+                    'buyer_phone' => $o->buyer?->phone ?? '-',
+                    'portal_token' => $o->buyer?->portal_token,
+                    'kk_number' => $o->family?->kk_number,
+                    'tickets_count' => $o->tickets->count(),
+                    'tier_summary' => $tierSummary ?: '-',
+                    'seat_codes' => $o->tickets->pluck('seat_code')->filter()->values()->all(),
+                    'total_amount' => (int) $o->total_amount,
+                    'status' => $o->status,
+                    'payment_code' => $o->payment?->payment_code,
+                    'payment_gateway' => $o->payment?->gateway,
+                    'created_at' => $o->created_at?->format('d M Y, H:i'),
+                    'paid_at' => $o->paid_at?->format('d M Y, H:i'),
+                ];
+            });
+
+        $issuedTickets = Ticket::where('event_id', $event->id)
+            ->with([
+                'buyer:id,name,phone,portal_token',
+                'currentTier:id,name,code,wristband_color',
+                'initialTier:id,name',
+            ])
+            ->latest()
+            ->limit(200)
+            ->get()
+            ->map(fn (Ticket $t) => [
+                'id' => $t->id,
+                'ticket_code' => $t->ticket_code,
+                'holder_name' => $t->holder_name,
+                'holder_phone' => $t->holder_phone ?? $t->buyer?->phone,
+                'portal_token' => $t->buyer?->portal_token,
+                'channel' => $t->channel,
+                'tier_name' => $t->currentTier?->name,
+                'initial_tier_name' => $t->initialTier?->name,
+                'wristband_color' => $t->currentTier?->wristband_color,
+                'seat_code' => $t->seat_code,
+                'total_paid_amount' => (int) $t->total_paid_amount,
+                'status' => $t->status->value,
+                'checked_in_at' => $t->checked_in_at?->format('d M Y, H:i'),
+                'created_at' => $t->created_at?->format('d M Y, H:i'),
+            ]);
+
+        $ticketUpgrades = TicketUpgrade::whereHas('ticket', fn ($q) => $q->where('event_id', $event->id))
+            ->with([
+                'ticket:id,ticket_code,holder_name,seat_code',
+                'fromTier:id,name',
+                'toTier:id,name',
+                'payment:id,payable_type,payable_id,payment_code,status',
+            ])
+            ->latest()
+            ->limit(100)
+            ->get()
+            ->map(fn (TicketUpgrade $u) => [
+                'id' => $u->id,
+                'upgrade_number' => $u->upgrade_number,
+                'ticket_code' => $u->ticket?->ticket_code,
+                'holder_name' => $u->ticket?->holder_name,
+                'from_tier' => $u->fromTier?->name,
+                'to_tier' => $u->toTier?->name,
+                'total_amount' => (int) $u->total_amount,
+                'status' => $u->status,
+                'payment_code' => $u->payment?->payment_code,
+                'paid_at' => $u->paid_at?->format('d M Y, H:i'),
+                'fulfilled_at' => $u->fulfilled_at?->format('d M Y, H:i'),
+            ]);
+
+        $sponsors = Sponsor::where('event_id', $event->id)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (Sponsor $s) => [
+                'id' => $s->id,
+                'name' => $s->name,
+                'tier_type' => $s->tier_type,
+                'role_label' => $s->role_label,
+                'image_path' => $s->image_path,
+                'website_url' => $s->website_url,
+                'sort_order' => $s->sort_order,
+                'is_active' => $s->is_active,
+            ]);
+
+        $sponsorInquiries = SponsorInquiry::where('event_id', $event->id)
+            ->latest()
+            ->limit(100)
+            ->get()
+            ->map(fn (SponsorInquiry $s) => [
+                'id' => $s->id,
+                'brand_name' => $s->brand_name,
+                'pic_name' => $s->pic_name,
+                'contact_info' => $s->contact_info,
+                'support_type' => $s->support_type,
+                'notes' => $s->notes,
+                'status' => $s->status,
+                'created_at' => $s->created_at?->format('d M Y, H:i'),
+            ]);
+
+        $coverages = Coverage::where('event_id', $event->id)
+            ->orderByDesc('is_featured')
+            ->orderBy('sort_order')
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (Coverage $c) => [
+                'id' => $c->id,
+                'title' => $c->title,
+                'media_type' => $c->media_type,
+                'category' => $c->category,
+                'media_url' => $c->media_url,
+                'thumbnail_url' => $c->thumbnail_url,
+                'summary' => $c->summary,
+                'published_label' => $c->published_label,
+                'is_featured' => $c->is_featured,
+                'sort_order' => $c->sort_order,
+                'is_active' => $c->is_active,
+            ]);
+
+        return Inertia::render('admin/Index', [
+            'initialSection' => $request->query('tab', 'overview'),
+            'event' => [
+                'id' => $event->id,
+                'code' => $event->code,
+                'name' => $event->name,
+                'tagline' => $event->tagline,
+                'description' => $event->description,
+                'start_at' => $event->start_at?->format('Y-m-d\TH:i'),
+                'end_at' => $event->end_at?->format('Y-m-d\TH:i'),
+                'venue_name' => $event->venue_name,
+                'venue_address' => $event->venue_address,
+                'ticket_sales_open' => $event->ticket_sales_open,
+                'fb_sales_open' => $event->fb_sales_open,
+                'fb_commission_percent' => (float) $event->fb_commission_percent,
+                'qris_fee_percent' => (float) ($event->qris_fee_percent ?? 0.7),
+                'fb_runner_fee' => (int) ($event->fb_runner_fee ?? 0),
+                'payment_expiry_minutes' => $event->payment_expiry_minutes,
+                'auto_complete_hub_minutes' => $event->auto_complete_hub_minutes,
+            ],
+            'stats' => [
+                'tickets_sold' => $tiers->sum('sold_count'),
+                'tickets_checked_in' => $tiers->sum('checked_in_count'),
+                'ticket_revenue' => $ticketGross + $upgradeGross,
+                'vvip_donation_total' => $vvipTotal,
+                'fb_orders_active' => $liveFoodOrders->whereNotIn('status', [FoodOrderStatus::COMPLETED->value, FoodOrderStatus::REJECTED_BY_TENANT->value, FoodOrderStatus::CANCELLED->value])->count(),
+                'fb_gross' => $fbGross,
+                'fb_commission' => $fbCommission,
+                'runner_fee_total' => $runnerFeeTotal,
+                'qris_fee_total' => $qrisFeeTotal,
+            ],
+            'tiers' => $tiers,
+            'upgradeRules' => $upgradeRules,
+            'families' => $families,
+            'vvipSeatStats' => $vvipSeatStats,
+            'vvipSeats' => $vvipSeats,
+            'ticketOrders' => $ticketOrders,
+            'issuedTickets' => $issuedTickets,
+            'ticketUpgrades' => $ticketUpgrades,
+            'hubs' => $hubs,
+            'tenants' => $tenants,
+            'runners' => $runners,
+            'liveFoodOrders' => $liveFoodOrders,
+            'tenantSettlement' => $tenantSettlement,
+            'sponsors' => $sponsors,
+            'sponsorInquiries' => $sponsorInquiries,
+            'coverages' => $coverages,
+            'cms' => $siteSettings->getCmsContent(),
+            'envSettings' => $siteSettings->getEnvValuesForAdmin(),
+        ]);
+    }
+
+    public function updateEvent(Request $request): RedirectResponse
+    {
+        $event = Event::where('is_active', true)->firstOrFail();
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:150',
+            'tagline' => 'nullable|string|max:255',
+            'description' => 'nullable|string|max:1000',
+            'start_at' => 'nullable|date',
+            'end_at' => 'nullable|date',
+            'venue_name' => 'nullable|string|max:255',
+            'venue_address' => 'nullable|string',
+            'ticket_sales_open' => 'boolean',
+            'fb_sales_open' => 'boolean',
+            'fb_commission_percent' => 'required|numeric|min:0|max:100',
+            'qris_fee_percent' => 'nullable|numeric|min:0|max:20',
+            'fb_runner_fee' => 'nullable|integer|min:0|max:500000',
+            'payment_expiry_minutes' => 'required|integer|min:5|max:120',
+            'auto_complete_hub_minutes' => 'required|integer|min:5|max:240',
+        ]);
+
+        if (! array_key_exists('qris_fee_percent', $validated) || $validated['qris_fee_percent'] === null) {
+            unset($validated['qris_fee_percent']);
+        }
+        if (! array_key_exists('fb_runner_fee', $validated) || $validated['fb_runner_fee'] === null) {
+            unset($validated['fb_runner_fee']);
+        }
+
+        $event->update($validated);
+
+        return back()->with('success', 'Pengaturan Event GALAKSI tersimpan.');
+    }
+
+    public function updateTier(Request $request, TicketTier $tier): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:100',
+            'price' => 'required|integer|min:0',
+            'kk_upgrade_price' => 'nullable|integer|min:0',
+            'public_price' => 'nullable|integer|min:0',
+            'min_price' => 'required|integer|min:0',
+            'quota' => 'required|integer|min:0',
+            'default_hub_id' => 'nullable|integer|exists:hubs,id',
+            'allow_checkin_upgrade' => 'boolean',
+            'is_public_purchasable' => 'boolean',
+            'is_active' => 'boolean',
+        ]);
+
+        $tier->update($validated);
+
+        return back()->with('success', "Tier {$tier->name} diperbarui.");
+    }
+
+    public function updateUpgradeRule(Request $request, TicketUpgradeRule $rule): RedirectResponse
+    {
+        $validated = $request->validate([
+            'calculation_mode' => 'required|string|in:diff_plus_fee,fixed_amount',
+            'upgrade_fee' => 'required|integer|min:0',
+            'fixed_upgrade_price' => 'nullable|integer|min:0',
+            'is_active' => 'boolean',
+        ]);
+
+        $rule->update($validated);
+
+        return back()->with('success', 'Aturan upgrade kelas diperbarui.');
+    }
+
+    public function storeHub(Request $request): RedirectResponse
+    {
+        $event = Event::where('is_active', true)->firstOrFail();
+
+        $validated = $request->validate([
+            'code' => 'required|string|max:30',
+            'name' => 'required|string|max:120',
+            'zone_note' => 'nullable|string|max:255',
+        ]);
+
+        Hub::create([
+            'event_id' => $event->id,
+            'code' => strtoupper(trim($validated['code'])),
+            'name' => trim($validated['name']),
+            'zone_note' => $validated['zone_note'] ?? null,
+            'sort_order' => Hub::where('event_id', $event->id)->count() + 1,
+            'is_active' => true,
+        ]);
+
+        return back()->with('success', 'Titik Hub baru ditambahkan.');
+    }
+
+    public function toggleHub(Hub $hub): RedirectResponse
+    {
+        $hub->update(['is_active' => ! $hub->is_active]);
+
+        return back()->with('success', "Status {$hub->name} diperbarui.");
+    }
+
+    public function storeTenant(Request $request): RedirectResponse
+    {
+        $event = Event::where('is_active', true)->firstOrFail();
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:120',
+            'category' => 'nullable|string|max:80',
+            'booth_number' => 'required|string|max:40',
+            'operator_name' => 'required|string|max:120',
+            'operator_email' => 'required|email|max:150|unique:users,email',
+            'operator_password' => 'required|string|min:6',
+        ]);
+
+        DB::transaction(function () use ($event, $validated) {
+            $user = User::create([
+                'name' => $validated['operator_name'],
+                'email' => strtolower($validated['operator_email']),
+                'password' => $validated['operator_password'],
+                'role' => UserRole::TENANT,
+                'is_active' => true,
+            ]);
+
+            Tenant::create([
+                'event_id' => $event->id,
+                'user_id' => $user->id,
+                'code' => 'TNT-' . strtoupper(Str::random(4)),
+                'name' => $validated['name'],
+                'category' => $validated['category'] ?: 'Kuliner',
+                'booth_number' => $validated['booth_number'],
+                'is_open' => true,
+                'is_active' => true,
+            ]);
+        });
+
+        return back()->with('success', "Tenant {$validated['name']} beserta akun kasir berhasil didaftarkan.");
+    }
+
+    public function approveTenant(Request $request, Tenant $tenant): RedirectResponse
+    {
+        $validated = $request->validate([
+            'booth_number' => 'nullable|string|max:40',
+        ]);
+
+        DB::transaction(function () use ($tenant, $validated) {
+            if (! empty($validated['booth_number'])) {
+                $boothNumber = trim($validated['booth_number']);
+            } elseif ($tenant->booth_number === 'Menunggu Penempatan') {
+                $boothNumber = 'Booth ' . Str::after($tenant->code, 'TNT-');
+            } elseif (preg_match('/^([A-Z]+-\d{2,3})\s*\(Menunggu ACC\)$/i', $tenant->booth_number, $m)) {
+                $boothNumber = 'Booth ' . strtoupper($m[1]);
+            } else {
+                $boothNumber = $tenant->booth_number;
+            }
+
+            $tenant->update([
+                'booth_number' => $boothNumber,
+                'is_active' => true,
+                'is_open' => true,
+            ]);
+
+            $tenant->user?->update(['is_active' => true]);
+        });
+
+        return back()->with('success', "Tenant {$tenant->name} disetujui dan diaktifkan.");
+    }
+
+    public function storeMenuItem(Request $request, Tenant $tenant): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:120',
+            'price' => 'required|integer|min:500',
+            'stock_qty' => 'nullable|integer|min:0',
+            'description' => 'nullable|string|max:255',
+            'image_path' => 'nullable|string|max:255',
+        ]);
+
+        MenuItem::create([
+            'tenant_id' => $tenant->id,
+            'name' => $validated['name'],
+            'price' => $validated['price'],
+            'stock_qty' => $validated['stock_qty'],
+            'description' => $validated['description'] ?? null,
+            'image_path' => ! empty($validated['image_path']) ? trim($validated['image_path']) : null,
+            'is_available' => true,
+            'sort_order' => $tenant->menuItems()->count() + 1,
+        ]);
+
+        return back()->with('success', "Menu {$validated['name']} ditambahkan ke {$tenant->name}.");
+    }
+
+    public function updateMenuItem(Request $request, MenuItem $menuItem): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:120',
+            'price' => 'required|integer|min:500',
+            'stock_qty' => 'nullable|integer|min:0',
+            'description' => 'nullable|string|max:255',
+            'image_path' => 'nullable|string|max:255',
+        ]);
+
+        $menuItem->update([
+            'name' => trim($validated['name']),
+            'price' => (int) $validated['price'],
+            'stock_qty' => $validated['stock_qty'],
+            'description' => ! empty($validated['description']) ? trim($validated['description']) : null,
+            'image_path' => ! empty($validated['image_path']) ? trim($validated['image_path']) : null,
+        ]);
+
+        return back()->with('success', "Menu {$menuItem->name} berhasil diperbarui.");
+    }
+
+    public function toggleMenuItem(MenuItem $menuItem): RedirectResponse
+    {
+        $menuItem->update(['is_available' => ! $menuItem->is_available]);
+
+        return back()->with('success', "Menu {$menuItem->name} diperbarui.");
+    }
+
+    public function storeRunner(Request $request): RedirectResponse
+    {
+        $event = Event::where('is_active', true)->firstOrFail();
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:120',
+            'email' => 'required|email|max:150|unique:users,email',
+            'phone' => 'required|string|max:30',
+            'password' => 'required|string|min:6',
+            'zone_note' => 'nullable|string|max:120',
+        ]);
+
+        DB::transaction(function () use ($event, $validated) {
+            $user = User::create([
+                'name' => $validated['name'],
+                'email' => strtolower($validated['email']),
+                'phone' => $validated['phone'],
+                'password' => $validated['password'],
+                'role' => UserRole::RUNNER,
+                'is_active' => true,
+            ]);
+
+            Runner::create([
+                'event_id' => $event->id,
+                'user_id' => $user->id,
+                'code' => 'RNR-' . str_pad((string) (Runner::where('event_id', $event->id)->count() + 1), 2, '0', STR_PAD_LEFT),
+                'phone' => $validated['phone'],
+                'zone_note' => $validated['zone_note'] ?? 'Semua Area',
+                'availability_status' => 'offline',
+            ]);
+        });
+
+        return back()->with('success', "Runner {$validated['name']} berhasil didaftarkan.");
+    }
+
+    public function storeFamily(Request $request): RedirectResponse
+    {
+        $event = Event::where('is_active', true)->firstOrFail();
+
+        $validated = $request->validate([
+            'kk_number' => 'required|string|max:32',
+            'access_code' => 'required|string|max:32',
+            'parent_name' => 'required|string|max:120',
+            'phone' => 'nullable|string|max:30',
+            'children_note' => 'nullable|string|max:255',
+            'max_free_tickets' => 'required|integer|min:1|max:5',
+        ]);
+
+        $children = [];
+        if (! empty($validated['children_note'])) {
+            $children[] = [
+                'name' => trim($validated['children_note']),
+                'unit' => 'SAANS',
+                'class_name' => 'Siswa Aktif',
+            ];
+        }
+
+        Family::updateOrCreate(
+            ['event_id' => $event->id, 'kk_number' => trim($validated['kk_number'])],
+            [
+                'access_code' => strtoupper(trim($validated['access_code'])),
+                'parent_name' => trim($validated['parent_name']),
+                'phone' => $validated['phone'] ?? null,
+                'children' => $children,
+                'max_free_tickets' => $validated['max_free_tickets'],
+                'is_active' => true,
+            ]
+        );
+
+        return back()->with('success', "Data KK {$validated['parent_name']} tersimpan.");
+    }
+
+    public function updateSponsorStatus(Request $request, SponsorInquiry $sponsorInquiry): RedirectResponse
+    {
+        $validated = $request->validate([
+            'status' => 'required|string|in:new,contacted,confirmed,archived',
+        ]);
+
+        $sponsorInquiry->update(['status' => $validated['status']]);
+
+        return back()->with('success', "Status kemitraan {$sponsorInquiry->brand_name} diperbarui.");
+    }
+
+    public function updateCms(Request $request, SiteSettingService $siteSettings): RedirectResponse
+    {
+        $validated = $request->validate([
+            'organizer_name' => 'nullable|string|max:120',
+            'open_gate_label' => 'nullable|string|max:80',
+            'event_date_label' => 'nullable|string|max:120',
+            'parent_dialog_title' => 'nullable|string|max:100',
+            'parent_dialog_body' => 'nullable|string|max:255',
+            'parent_dialog_button' => 'nullable|string|max:60',
+            'promo_cards' => 'nullable|array|max:6',
+            'promo_cards.*.title' => 'required|string|max:120',
+            'promo_cards.*.subtitle' => 'nullable|string|max:255',
+            'promo_cards.*.href' => 'required|string|max:255',
+            'promo_cards.*.image' => 'required|string|max:255',
+            'rundown_items' => 'nullable|array|max:15',
+            'rundown_items.*.time' => 'required|string|max:50',
+            'rundown_items.*.title' => 'required|string|max:150',
+            'rundown_items.*.desc' => 'nullable|string|max:300',
+            'venue_guides' => 'nullable|array|max:6',
+            'venue_guides.*.key' => 'nullable|string|max:40',
+            'venue_guides.*.title' => 'required|string|max:120',
+            'venue_guides.*.desc' => 'nullable|string|max:350',
+            'venue_guides.*.badgeClass' => 'nullable|string|max:120',
+            'tier_notes' => 'nullable|array',
+            'bazar_eyebrow' => 'nullable|string|max:100',
+            'bazar_heading' => 'nullable|string|max:150',
+            'bazar_subheading' => 'nullable|string|max:255',
+            'bazar_zones' => 'nullable|array|max:12',
+            'bazar_zones.*.code' => 'required|string|max:40',
+            'bazar_zones.*.title' => 'required|string|max:100',
+            'bazar_zones.*.booths' => 'required|string|max:80',
+            'bazar_zones.*.dotClass' => 'nullable|string|max:80',
+            'eticket_headline' => 'nullable|string|max:150',
+            'eticket_subheadline' => 'nullable|string|max:255',
+            'infobooth_headline' => 'nullable|string|max:150',
+            'infobooth_subheadline' => 'nullable|string|max:350',
+            'liputan_eyebrow' => 'nullable|string|max:100',
+            'liputan_headline' => 'nullable|string|max:180',
+            'liputan_subheadline' => 'nullable|string|max:400',
+            'livestream_title' => 'nullable|string|max:180',
+            'livestream_status' => 'nullable|string|max:180',
+            'livestream_url' => 'nullable|string|max:500',
+            'livestream_is_live' => 'nullable|boolean',
+            'social_links' => 'nullable|array|max:10',
+            'social_links.*.platform' => 'required|string|max:40',
+            'social_links.*.label' => 'required|string|max:100',
+            'social_links.*.url' => 'required|string|max:500',
+            'sponsor_hero_eyebrow' => 'nullable|string|max:100',
+            'sponsor_hero_title' => 'nullable|string|max:180',
+            'sponsor_hero_desc' => 'nullable|string|max:500',
+            'sponsor_impacts' => 'nullable|array|max:6',
+            'sponsor_impacts.*.key' => 'nullable|string|max:40',
+            'sponsor_impacts.*.title' => 'required|string|max:120',
+            'sponsor_impacts.*.desc' => 'nullable|string|max:350',
+            'sponsor_impacts.*.badgeClass' => 'nullable|string|max:120',
+        ]);
+
+        $siteSettings->saveCmsContent($validated);
+
+        return back()->with('success', 'Konten halaman publik berhasil disimpan dan langsung live.');
+    }
+
+    public function uploadMedia(Request $request): JsonResponse
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:jpg,jpeg,png,webp,svg,mp4,webm,mov|max:25600',
+            'folder' => 'nullable|string|in:cms,sponsors,menus,coverages',
+        ]);
+
+        $folder = $request->input('folder', 'cms');
+        $targetDir = public_path("images/galaksi/uploads/{$folder}");
+        if (! is_dir($targetDir)) {
+            mkdir($targetDir, 0755, true);
+        }
+
+        $file = $request->file('file');
+        $ext = strtolower($file->getClientOriginalExtension() ?: 'png');
+        $filename = now()->format('YmdHis') . '-' . Str::random(6) . '.' . $ext;
+        $file->move($targetDir, $filename);
+
+        return response()->json([
+            'url' => "/images/galaksi/uploads/{$folder}/{$filename}",
+        ]);
+    }
+
+    public function storeSponsor(Request $request): RedirectResponse
+    {
+        $event = Event::where('is_active', true)->firstOrFail();
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:120',
+            'tier_type' => 'required|string|in:main,partner',
+            'role_label' => 'nullable|string|max:120',
+            'image_path' => 'required|string|max:255',
+            'website_url' => 'nullable|string|max:255',
+            'sort_order' => 'nullable|integer|min:1|max:999',
+        ]);
+
+        Sponsor::create([
+            'event_id' => $event->id,
+            'name' => trim($validated['name']),
+            'tier_type' => $validated['tier_type'],
+            'role_label' => ! empty($validated['role_label']) ? trim($validated['role_label']) : null,
+            'image_path' => trim($validated['image_path']),
+            'website_url' => ! empty($validated['website_url']) ? trim($validated['website_url']) : null,
+            'sort_order' => $validated['sort_order'] ?? (Sponsor::where('event_id', $event->id)->count() + 1),
+            'is_active' => true,
+        ]);
+
+        return back()->with('success', "Sponsor {$validated['name']} berhasil ditambahkan.");
+    }
+
+    public function updateSponsor(Request $request, Sponsor $sponsor): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:120',
+            'tier_type' => 'required|string|in:main,partner',
+            'role_label' => 'nullable|string|max:120',
+            'image_path' => 'required|string|max:255',
+            'website_url' => 'nullable|string|max:255',
+            'sort_order' => 'required|integer|min:1|max:999',
+            'is_active' => 'boolean',
+        ]);
+
+        $sponsor->update($validated);
+
+        return back()->with('success', "Data sponsor {$sponsor->name} diperbarui.");
+    }
+
+    public function destroySponsor(Sponsor $sponsor): RedirectResponse
+    {
+        $name = $sponsor->name;
+        $sponsor->delete();
+
+        return back()->with('success', "Sponsor {$name} dihapus.");
+    }
+
+    public function storeCoverage(Request $request): RedirectResponse
+    {
+        $event = Event::where('is_active', true)->firstOrFail();
+
+        $validated = $request->validate([
+            'title' => 'required|string|max:160',
+            'media_type' => 'required|string|in:photo,video,article',
+            'category' => 'nullable|string|max:80',
+            'media_url' => 'nullable|string|max:500',
+            'thumbnail_url' => 'nullable|string|max:500',
+            'summary' => 'nullable|string|max:2000',
+            'published_label' => 'nullable|string|max:60',
+            'is_featured' => 'boolean',
+            'sort_order' => 'nullable|integer|min:1|max:999',
+        ]);
+
+        Coverage::create([
+            'event_id' => $event->id,
+            'title' => trim($validated['title']),
+            'media_type' => $validated['media_type'],
+            'category' => ! empty($validated['category']) ? trim($validated['category']) : 'Liputan Acara',
+            'media_url' => ! empty($validated['media_url']) ? trim($validated['media_url']) : null,
+            'thumbnail_url' => ! empty($validated['thumbnail_url']) ? trim($validated['thumbnail_url']) : null,
+            'summary' => ! empty($validated['summary']) ? trim($validated['summary']) : null,
+            'published_label' => ! empty($validated['published_label']) ? trim($validated['published_label']) : 'Dokumentasi',
+            'is_featured' => (bool) ($validated['is_featured'] ?? false),
+            'sort_order' => $validated['sort_order'] ?? (Coverage::where('event_id', $event->id)->count() + 1),
+            'is_active' => true,
+        ]);
+
+        return back()->with('success', "Item liputan \"{$validated['title']}\" berhasil dipublikasikan.");
+    }
+
+    public function updateCoverage(Request $request, Coverage $coverage): RedirectResponse
+    {
+        $validated = $request->validate([
+            'title' => 'required|string|max:160',
+            'media_type' => 'required|string|in:photo,video,article',
+            'category' => 'nullable|string|max:80',
+            'media_url' => 'nullable|string|max:500',
+            'thumbnail_url' => 'nullable|string|max:500',
+            'summary' => 'nullable|string|max:2000',
+            'published_label' => 'nullable|string|max:60',
+            'is_featured' => 'boolean',
+            'sort_order' => 'required|integer|min:1|max:999',
+            'is_active' => 'boolean',
+        ]);
+
+        $coverage->update([
+            'title' => trim($validated['title']),
+            'media_type' => $validated['media_type'],
+            'category' => ! empty($validated['category']) ? trim($validated['category']) : 'Liputan Acara',
+            'media_url' => ! empty($validated['media_url']) ? trim($validated['media_url']) : null,
+            'thumbnail_url' => ! empty($validated['thumbnail_url']) ? trim($validated['thumbnail_url']) : null,
+            'summary' => ! empty($validated['summary']) ? trim($validated['summary']) : null,
+            'published_label' => ! empty($validated['published_label']) ? trim($validated['published_label']) : null,
+            'is_featured' => (bool) ($validated['is_featured'] ?? false),
+            'sort_order' => (int) $validated['sort_order'],
+            'is_active' => (bool) ($validated['is_active'] ?? true),
+        ]);
+
+        return back()->with('success', "Liputan \"{$coverage->title}\" diperbarui.");
+    }
+
+    public function destroyCoverage(Coverage $coverage): RedirectResponse
+    {
+        $title = $coverage->title;
+        $coverage->delete();
+
+        return back()->with('success', "Liputan \"{$title}\" dihapus.");
+    }
+
+    public function updateEnvSettings(Request $request, SiteSettingService $siteSettings): RedirectResponse
+    {
+        $validated = $request->validate([
+            'app_name' => 'sometimes|required|string|max:80',
+            'app_url' => 'sometimes|required|url|max:200',
+            'app_locale' => 'sometimes|required|string|in:id,en',
+            'app_debug' => 'sometimes|boolean',
+            'payment_driver' => 'sometimes|required|string|in:manual_sim,winpay',
+            'winpay_env' => 'nullable|string|in:sandbox,production',
+            'winpay_base_url' => 'nullable|string|max:255',
+            'winpay_merchant_id' => 'nullable|string|max:120',
+            'winpay_partner_id' => 'nullable|string|max:120',
+            'winpay_channel_id' => 'nullable|string|max:40',
+            'winpay_terminal_id' => 'nullable|string|max:40',
+            'winpay_sub_merchant_id' => 'nullable|string|max:60',
+            'winpay_secret_key' => 'nullable|string|max:255',
+            'winpay_private_key' => 'nullable|string|max:6000',
+            'winpay_private_key_path' => 'nullable|string|max:255',
+            'winpay_public_key' => 'nullable|string|max:4000',
+            'winpay_sandbox_base_url' => 'nullable|string|max:255',
+            'winpay_sandbox_merchant_id' => 'nullable|string|max:120',
+            'winpay_sandbox_partner_id' => 'nullable|string|max:120',
+            'winpay_sandbox_private_key' => 'nullable|string|max:6000',
+            'winpay_sandbox_public_key' => 'nullable|string|max:4000',
+            'winpay_production_base_url' => 'nullable|string|max:255',
+            'winpay_production_merchant_id' => 'nullable|string|max:120',
+            'winpay_production_partner_id' => 'nullable|string|max:120',
+            'winpay_production_private_key' => 'nullable|string|max:6000',
+            'winpay_production_public_key' => 'nullable|string|max:4000',
+            'qris_fee_percent' => 'sometimes|nullable|numeric|min:0|max:20',
+            'whatsapp_driver' => 'sometimes|required|string|in:log,fonnte',
+            'fonnte_token' => 'nullable|string|max:255',
+            'fonnte_endpoint' => 'nullable|url|max:255',
+            'broadcast_connection' => 'sometimes|required|string|in:reverb,log,null',
+            'reverb_app_id' => 'nullable|string|max:60',
+            'reverb_app_key' => 'nullable|string|max:120',
+            'reverb_app_secret' => 'nullable|string|max:120',
+            'reverb_host' => 'nullable|string|max:120',
+            'reverb_port' => 'nullable|integer|min:1|max:65535',
+            'reverb_scheme' => 'nullable|string|in:http,https',
+            'vapid_subject' => 'nullable|string|max:180',
+            'vapid_public_key' => 'nullable|string|max:255',
+            'vapid_private_key' => 'nullable|string|max:255',
+            'sync_env_file' => 'sometimes|boolean',
+        ]);
+
+        if (array_key_exists('qris_fee_percent', $validated) && $validated['qris_fee_percent'] !== null) {
+            $activeEvent = Event::where('is_active', true)->first();
+            $activeEvent?->update(['qris_fee_percent' => $validated['qris_fee_percent']]);
+        }
+        unset($validated['qris_fee_percent']);
+
+        $syncEnv = (bool) ($validated['sync_env_file'] ?? true);
+        unset($validated['sync_env_file']);
+
+        $siteSettings->saveEnvSettings($validated, $syncEnv);
+
+        return back()->with('success', 'Pengaturan integrasi & konfigurasi .env berhasil disimpan.');
+    }
+
+    public function testWinpayConfig(WinpayDriver $winpay): RedirectResponse
+    {
+        try {
+            $result = $winpay->selfTestSignature();
+            $modeLabel = strtoupper($result['mode']);
+            $partnerBadge = $result['partner_id_present'] ? 'Partner ID terisi' : 'Partner ID masih kosong';
+            $pubBadge = $result['public_key_valid'] ? 'Public Key valid' : 'Public Key belum valid';
+
+            return back()->with(
+                'success',
+                "Uji RSA Signature WINPAY ({$modeLabel}) berhasil! Signature prefix: {$result['sample_signature_prefix']} ({$partnerBadge}, {$pubBadge})."
+            );
+        } catch (\Throwable $e) {
+            return back()->withErrors(['winpay_test' => $e->getMessage()]);
+        }
+    }
+
+    public function sendTestWhatsapp(Request $request, FonnteWhatsappService $fonnte): RedirectResponse
+    {
+        $validated = $request->validate([
+            'phone' => 'required|string|min:9|max:30',
+            'message' => 'nullable|string|max:400',
+        ]);
+
+        $msg = trim((string) ($validated['message'] ?? '')) ?: 'Tes notifikasi WhatsApp dari Panel Admin GALAKSI 2027. Koneksi berhasil!';
+        $fonnte->send($validated['phone'], $msg, 'admin.test', $request->user());
+
+        $driver = config('services.fonnte.driver', 'log');
+        $info = $driver === 'fonnte'
+            ? "Pesan tes dikirim via Fonnte API ke {$validated['phone']}."
+            : "Mode WHATSAPP_DRIVER={$driver}: pesan dicatat di Log Notifikasi (aktifkan driver Fonnte & isi token untuk kirim WA real).";
+
+        return back()->with('success', $info);
+    }
+}

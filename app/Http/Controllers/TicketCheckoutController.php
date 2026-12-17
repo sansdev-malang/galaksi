@@ -1,0 +1,444 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\PaymentStatus;
+use App\Enums\TicketStatus;
+use App\Enums\UserRole;
+use App\Models\Event;
+use App\Models\Family;
+use App\Models\FoodPaymentBatch;
+use App\Models\Payment;
+use App\Models\Ticket;
+use App\Models\TicketOrder;
+use App\Models\TicketTier;
+use App\Models\TicketUpgrade;
+use App\Models\User;
+use App\Models\VvipSeat;
+use App\Services\Payment\PaymentFulfillmentService;
+use App\Services\Settings\SiteSettingService;
+use App\Services\Ticketing\TicketPurchaseService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class TicketCheckoutController extends Controller
+{
+    public function showETicketCenter(Request $request, SiteSettingService $siteSettings, TicketPurchaseService $purchaseService): Response
+    {
+        $event = Event::where('is_active', true)->first();
+        if ($event) {
+            $purchaseService->releaseExpiredTicketHolds($event->id);
+        }
+
+        $tiers = $event
+            ? TicketTier::where('event_id', $event->id)
+                ->where('is_active', true)
+                ->whereIn('code', ['FESTIVAL', 'VIP2', 'VIP1', 'VVIP'])
+                ->orderBy('level')
+                ->get()
+                ->map(fn (TicketTier $t) => [
+                    'id' => $t->id,
+                    'code' => $t->code,
+                    'name' => $t->name,
+                    'public_price' => (int) ($t->public_price > 0 ? $t->public_price : $t->price),
+                    'kk_upgrade_price' => (int) $t->kk_upgrade_price,
+                    'min_price' => (int) $t->min_price,
+                    'is_public_purchasable' => $t->is_public_purchasable,
+                    'quota' => $t->quota,
+                    'available_quota' => $t->availableQuota(),
+                    'wristband_color' => $t->wristband_color,
+                    'benefits' => $t->benefits ?? [],
+                ])
+            : collect();
+
+        $vvipSeatsPreview = $event
+            ? VvipSeat::where('event_id', $event->id)
+                ->orderBy('row_label')
+                ->orderBy('seat_number')
+                ->limit(12)
+                ->get(['id', 'seat_code', 'status'])
+            : collect();
+
+        $visitorBuyer = $purchaseService->resolveVisitorBuyer($request);
+        $parentFamilyId = $request->session()->get('parent_family_id');
+        $linkedFamily = $parentFamilyId
+            ? Family::whereKey($parentFamilyId)->where('is_active', true)->first()
+            : null;
+
+        $myTickets = collect();
+        $activeCartCount = 0;
+
+        if ($visitorBuyer || $linkedFamily) {
+            $myTickets = Ticket::where(function ($q) use ($visitorBuyer, $linkedFamily) {
+                if ($visitorBuyer) {
+                    $q->where('buyer_id', $visitorBuyer->id);
+                }
+                if ($linkedFamily) {
+                    $visitorBuyer
+                        ? $q->orWhere('family_id', $linkedFamily->id)
+                        : $q->where('family_id', $linkedFamily->id);
+                }
+            })
+                ->where('status', '!=', TicketStatus::CANCELLED->value)
+                ->whereHas('order', fn ($q) => $q->where('status', '!=', 'in_cart'))
+                ->with(['currentTier:id,code,name,wristband_color', 'order:id,paid_at,created_at', 'bazarVoucher:id,ticket_id,code,amount,status'])
+                ->latest()
+                ->get()
+                ->map(fn (Ticket $t) => $this->formatDigitalTicket($t));
+
+            if ($visitorBuyer) {
+                $activeCartCount = TicketOrder::where('buyer_id', $visitorBuyer->id)
+                    ->where('status', 'in_cart')
+                    ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+                    ->count();
+            }
+        }
+
+        $searchQuery = trim((string) $request->query('q', ''));
+        $searchedTickets = collect();
+        if ($searchQuery !== '') {
+            $digits = preg_replace('/\D+/', '', $searchQuery) ?? '';
+            if (str_starts_with($digits, '62')) {
+                $digits = '0' . substr($digits, 2);
+            }
+
+            $searchedTickets = Ticket::query()
+                ->where('status', '!=', TicketStatus::CANCELLED->value)
+                ->whereHas('order', fn ($q) => $q->where('status', '!=', 'in_cart'))
+                ->where(function ($q) use ($searchQuery, $digits) {
+                    $q->where('ticket_code', strtoupper($searchQuery));
+                    if ($digits !== '' && strlen($digits) >= 8) {
+                        $q->orWhere('holder_phone', $digits)
+                            ->orWhereHas('buyer', fn ($bq) => $bq->where('phone', $digits));
+                    }
+                })
+                ->with(['currentTier:id,code,name,wristband_color', 'order:id,paid_at,created_at', 'bazarVoucher:id,ticket_id,code,amount,status'])
+                ->latest()
+                ->limit(10)
+                ->get()
+                ->map(fn (Ticket $t) => $this->formatDigitalTicket($t));
+        }
+
+        $demoBuyerAccounts = app()->environment('local', 'testing')
+            ? User::where('role', UserRole::BUYER)
+                ->where('is_active', true)
+                ->orderBy('id')
+                ->limit(3)
+                ->get(['name', 'email'])
+                ->map(fn (User $u) => ['name' => $u->name, 'email' => $u->email])
+            : collect();
+
+        return Inertia::render('tickets/ETicket', [
+            'initialTab' => $request->query('tab') === 'my' ? 'my' : 'order',
+            'initialTier' => strtoupper((string) $request->query('tier', '')),
+            'initialQuery' => (string) $request->query('q', ''),
+            'isParentLoggedIn' => $request->session()->has('parent_family_id'),
+            'myTickets' => $myTickets,
+            'searchedTickets' => $searchedTickets,
+            'activeCartCount' => $activeCartCount,
+            'portalUrl' => $visitorBuyer ? route('buyer.portal', $visitorBuyer->portal_token) : null,
+            'demoBuyerAccounts' => $demoBuyerAccounts,
+            'event' => [
+                'id' => $event?->id ?? 1,
+                'name' => $event?->name ?? 'GALAKSI 2027',
+                'tagline' => $event?->tagline ?? 'Gelaran Aktualisasi Talenta, Seni dan Prestasi',
+                'venue_name' => $event?->venue_name ?? 'Graha Cakrawala UM',
+                'ticket_sales_open' => $event?->ticket_sales_open ?? true,
+            ],
+            'tiers' => $tiers,
+            'vvipSeatsPreview' => $vvipSeatsPreview,
+            'cms' => $siteSettings->getCmsContent(),
+            'feeSettings' => $event?->feeSettingsSummary() ?? ['qris_fee_percent' => 0.7, 'fb_runner_fee' => 2000],
+        ]);
+    }
+
+    private function formatDigitalTicket(Ticket $t): array
+    {
+        return [
+            'id' => $t->id,
+            'code' => $t->ticket_code,
+            'qrToken' => $t->qr_token,
+            'holderName' => $t->holder_name,
+            'holderPhone' => $t->holder_phone ?? '',
+            'tierCode' => $t->currentTier?->code ?? 'FESTIVAL',
+            'tierName' => $t->currentTier?->name ?? 'Festival',
+            'wristbandColor' => $t->currentTier?->wristband_color ?? 'emerald',
+            'seatLabel' => $t->seat_code ? "Kursi Auditorium {$t->seat_code}" : ($t->currentTier?->name ?? 'Area Tribun'),
+            'gateLabel' => $t->currentTier?->code === 'VVIP' ? 'Lounge VVIP Selatan · 07.30 WIB' : ($t->currentTier?->code === 'VIP1' || $t->currentTier?->code === 'VIP2' ? 'Gate VIP Selatan · 07.30 WIB' : 'Gate Utama Timur · 07.30 WIB'),
+            'status' => $t->status->value,
+            'checkedInAt' => $t->checked_in_at?->timezone('Asia/Jakarta')->format('d M Y, H:i') . ($t->checked_in_at ? ' WIB' : ''),
+            'paidAmount' => (int) $t->total_paid_amount,
+            'issuedAt' => ($t->order?->paid_at ?? $t->created_at)?->timezone('Asia/Jakarta')->format('d M Y, H:i') . ' WIB',
+            'hasVoucher' => $t->bazarVoucher !== null,
+            'voucherCode' => $t->bazarVoucher?->code,
+        ];
+    }
+
+    public function showPublic(): Response
+    {
+        $event = Event::where('is_active', true)->firstOrFail();
+
+        $publicTiers = TicketTier::where('event_id', $event->id)
+            ->where('is_active', true)
+            ->where('is_public_purchasable', true)
+            ->orderByDesc('level')
+            ->get()
+            ->map(fn (TicketTier $t) => [
+                'id' => $t->id,
+                'code' => $t->code,
+                'name' => $t->name,
+                'price' => (int) ($t->public_price > 0 ? $t->public_price : $t->price),
+                'available_quota' => $t->availableQuota(),
+                'wristband_color' => $t->wristband_color,
+                'benefits' => $t->benefits ?? [],
+            ]);
+
+        return Inertia::render('tickets/PublicCheckout', [
+            'event' => [
+                'id' => $event->id,
+                'name' => $event->name,
+                'ticket_sales_open' => $event->ticket_sales_open,
+            ],
+            'tiers' => $publicTiers,
+            'feeSettings' => $event->feeSettingsSummary(),
+        ]);
+    }
+
+    public function storePublic(Request $request, TicketPurchaseService $purchaseService): RedirectResponse
+    {
+        $validated = $request->validate([
+            'quantities' => 'required|array|min:1',
+            'quantities.*' => 'required|integer|min:0|max:5',
+            'name' => 'required|string|max:120',
+            'phone' => 'required|string|min:9|max:30',
+            'email' => 'nullable|email|max:150',
+        ]);
+
+        $event = Event::where('is_active', true)->firstOrFail();
+        $existingBuyer = $purchaseService->resolveVisitorBuyer(
+            $request,
+            $validated['phone'],
+            $validated['name'],
+            $validated['email'] ?? null,
+        );
+        $result = $purchaseService->createPublicMultiOrder($event, $validated['quantities'], $validated, $existingBuyer);
+        $request->session()->put('buyer_portal_id', $result['buyer']->id);
+
+        return redirect()->route('payments.show', $result['payment']->payment_code);
+    }
+
+    public function storePublicCart(Request $request, TicketPurchaseService $purchaseService): RedirectResponse
+    {
+        $validated = $request->validate([
+            'quantities' => 'required|array|min:1',
+            'quantities.*' => 'required|integer|min:0|max:5',
+            'name' => 'nullable|string|max:120',
+            'phone' => 'nullable|string|max:30',
+            'email' => 'nullable|email|max:150',
+        ]);
+
+        $event = Event::where('is_active', true)->firstOrFail();
+        $buyer = $purchaseService->resolveVisitorBuyer(
+            $request,
+            $validated['phone'] ?? null,
+            $validated['name'] ?? null,
+            $validated['email'] ?? null,
+        );
+        abort_unless($buyer !== null, 403);
+
+        $purchaseService->createCartHold($event, $validated['quantities'], $buyer, $validated);
+
+        return redirect()->route('buyer.portal', $buyer->portal_token)
+            ->with('success', 'Tiket masuk ke keranjang Anda selama 5 menit. Silakan lanjutkan pembayaran QRIS atau batalkan.');
+    }
+
+    public function store(Request $request, TicketPurchaseService $purchaseService): RedirectResponse
+    {
+        $validated = $request->validate([
+            'tier_id' => 'required|integer|exists:ticket_tiers,id',
+            'qty' => 'required|integer|min:1|max:10',
+            'donation_amount' => 'nullable|integer|min:0',
+            'name' => 'required|string|max:120',
+            'phone' => 'required|string|min:9|max:30',
+            'email' => 'nullable|email|max:150',
+        ]);
+
+        $event = Event::where('is_active', true)->firstOrFail();
+        $existingBuyer = $purchaseService->resolveVisitorBuyer(
+            $request,
+            $validated['phone'],
+            $validated['name'],
+            $validated['email'] ?? null,
+        );
+        $result = $purchaseService->createOrder($event, $validated, $existingBuyer);
+        $request->session()->put('buyer_portal_id', $result['buyer']->id);
+
+        return redirect()->route('payments.show', $result['payment']->payment_code);
+    }
+
+    public function showPayment(string $paymentCode): Response
+    {
+        $payment = Payment::where('payment_code', $paymentCode)
+            ->with('payable')
+            ->firstOrFail();
+
+        $portalToken = null;
+        $summaryTitle = 'Pembayaran GALAKSI';
+        $summaryLines = [];
+        $backToParent = false;
+
+        $payable = $payment->payable;
+        $event = Event::where('is_active', true)->first();
+        $qrisPctLabel = rtrim(rtrim(number_format((float) ($event?->qris_fee_percent ?? 0.7), 2, ',', '.'), '0'), ',') . '%';
+        $qrisFeeFormatted = $payment->qris_fee_amount > 0
+            ? 'Rp ' . number_format((int) $payment->qris_fee_amount, 0, ',', '.')
+            : null;
+
+        if ($payable instanceof TicketOrder) {
+            $payable->load(['buyer', 'tickets.currentTier', 'family']);
+            $portalToken = $payable->buyer?->portal_token;
+            $backToParent = $payable->family_id !== null && session('parent_family_id') === $payable->family_id;
+            $firstTier = $payable->tickets->first()?->currentTier?->name ?? 'Tiket';
+            $seatList = $payable->tickets->pluck('seat_code')->filter()->implode(', ');
+            $summaryTitle = $payable->channel === 'kk_vvip'
+                ? 'War Ticket Kursi VVIP'
+                : ($payable->channel === 'kk_claim' ? 'Klaim & Upgrade Tiket KK' : "Pembelian Tiket {$firstTier}");
+            $summaryLines = array_filter([
+                'No. Order' => $payable->order_number,
+                'Pemesan' => $payable->family?->parent_name ?? $payable->buyer?->name,
+                'Jumlah Tiket' => $payable->tickets->count() . ' tiket',
+                'Kursi VVIP' => $seatList ?: null,
+                'Harga Tiket' => $qrisFeeFormatted ? 'Rp ' . number_format((int) $payable->total_amount, 0, ',', '.') : null,
+                "Biaya Layanan QRIS ({$qrisPctLabel})" => $qrisFeeFormatted,
+            ]);
+        } elseif ($payable instanceof TicketUpgrade) {
+            $payable->load(['ticket.buyer', 'fromTier', 'toTier']);
+            $portalToken = $payable->ticket?->buyer?->portal_token;
+            $summaryTitle = "Upgrade Tiket {$payable->ticket?->ticket_code}";
+            $summaryLines = array_filter([
+                'No. Upgrade' => $payable->upgrade_number,
+                'Dari Kelas' => $payable->fromTier?->name,
+                'Ke Kelas' => $payable->toTier?->name,
+                'Nominal Upgrade' => $qrisFeeFormatted ? 'Rp ' . number_format((int) $payable->total_amount, 0, ',', '.') : null,
+                "Biaya Layanan QRIS ({$qrisPctLabel})" => $qrisFeeFormatted,
+            ]);
+        } elseif ($payable instanceof FoodPaymentBatch) {
+            $payable->load(['buyer', 'hub', 'foodOrders.tenant', 'voucher']);
+            $portalToken = $payable->buyer?->portal_token;
+            $summaryTitle = 'Order Bazar F&B GALAKSI';
+            $summaryLines = array_filter([
+                'No. Batch' => $payable->batch_number,
+                'Pemesan' => $payable->buyer?->name,
+                'Hub Antar' => $payable->hub?->name,
+                'Jumlah Booth' => $payable->foodOrders->count() . ' tenant',
+                'Subtotal Menu' => 'Rp ' . number_format((int) $payable->gross_amount, 0, ',', '.'),
+                'Biaya Runner Bazar' => $payable->runner_fee_amount > 0 ? 'Rp ' . number_format((int) $payable->runner_fee_amount, 0, ',', '.') : null,
+                'Voucher Bazar VVIP' => $payable->voucher_discount_amount > 0 ? '-Rp ' . number_format((int) $payable->voucher_discount_amount, 0, ',', '.') . ($payable->voucher ? " ({$payable->voucher->code})" : '') : null,
+                "Biaya Layanan QRIS ({$qrisPctLabel})" => $qrisFeeFormatted,
+            ]);
+        }
+
+        $portalUrl = $backToParent
+            ? route('parent.dashboard')
+            : ($portalToken ? route('buyer.portal', $portalToken) : route('home'));
+
+        return Inertia::render('payment/Show', [
+            'payment' => [
+                'payment_code' => $payment->payment_code,
+                'gateway' => $payment->gateway,
+                'method' => $payment->method,
+                'amount' => $payment->amount,
+                'status' => $payment->status->value,
+                'qr_string' => $payment->qr_string,
+                'payment_url' => $payment->payment_url,
+                'expires_at' => $payment->expires_at?->toIso8601String(),
+                'paid_at' => $payment->paid_at?->toIso8601String(),
+            ],
+            'summary' => [
+                'title' => $summaryTitle,
+                'lines' => $summaryLines,
+            ],
+            'portalUrl' => $portalUrl,
+            'canSimulate' => app()->environment('local', 'testing') && $payment->gateway === 'manual_sim' && $payment->status === PaymentStatus::PENDING,
+        ]);
+    }
+
+    public function simulatePaid(string $paymentCode, PaymentFulfillmentService $fulfillment): RedirectResponse
+    {
+        abort_unless(app()->environment('local', 'testing'), 403);
+
+        $payment = Payment::where('payment_code', $paymentCode)->firstOrFail();
+        if ($payment->gateway !== 'manual_sim') {
+            abort(403, 'Simulasi hanya tersedia untuk gateway manual_sim.');
+        }
+
+        $paidPayment = $fulfillment->markPaid($payment, ['simulated_at' => now()->toIso8601String()]);
+        $payable = $paidPayment->payable;
+
+        if ($payable instanceof TicketOrder && $payable->family_id && session('parent_family_id') === $payable->family_id) {
+            return redirect()->route('parent.dashboard')->with('success', 'Pembayaran berhasil! Tiket & QR Gelang Anda sudah aktif.');
+        }
+
+        $token = match (true) {
+            $payable instanceof TicketOrder => $payable->buyer?->portal_token,
+            $payable instanceof TicketUpgrade => $payable->ticket?->buyer?->portal_token,
+            $payable instanceof FoodPaymentBatch => $payable->buyer?->portal_token,
+            default => null,
+        };
+
+        if ($token) {
+            $params = $payable instanceof FoodPaymentBatch ? ['token' => $token, 'tab' => 'orders'] : ['token' => $token];
+
+            return redirect()->route('buyer.portal', $params)->with('success', 'Pembayaran berhasil dikonfirmasi!');
+        }
+
+        return back()->with('success', 'Pembayaran berhasil dikonfirmasi.');
+    }
+
+    public function checkPaymentStatus(string $paymentCode, PaymentFulfillmentService $fulfillment): RedirectResponse
+    {
+        $payment = Payment::where('payment_code', $paymentCode)->firstOrFail();
+
+        if ($payment->status === PaymentStatus::PENDING && $payment->gateway === 'winpay') {
+            $driver = PaymentFulfillmentService::resolveGateway('winpay');
+            if (method_exists($driver, 'queryQrisStatus')) {
+                $status = $driver->queryQrisStatus($payment);
+                if ($status && ! empty($status['is_paid'])) {
+                    $fulfillment->markPaid($payment, $status['raw_payload'] ?? []);
+
+                    return back()->with('success', 'Pembayaran WINPAY berhasil diverifikasi!');
+                }
+            }
+        }
+
+        return back();
+    }
+
+    public function winpayWebhook(Request $request, PaymentFulfillmentService $fulfillment): JsonResponse
+    {
+        $driver = PaymentFulfillmentService::resolveGateway('winpay');
+        $parsed = $driver->parseWebhook($request);
+
+        if (! $parsed['valid']) {
+            return response()->json(['responseCode' => '4015200', 'responseMessage' => 'Invalid Signature'], 401);
+        }
+
+        $payment = Payment::query()
+            ->when($parsed['payment_code'], fn ($q, $c) => $q->where('payment_code', $c))
+            ->when(! $parsed['payment_code'] && $parsed['external_id'], fn ($q, $e) => $q->where('external_id', $e))
+            ->first();
+
+        if (! $payment) {
+            return response()->json(['responseCode' => '4045200', 'responseMessage' => 'Transaction Not Found'], 404);
+        }
+
+        if ($parsed['is_paid']) {
+            $fulfillment->markPaid($payment, $parsed['raw_payload']);
+        }
+
+        return response()->json(['responseCode' => '2005200', 'responseMessage' => 'success']);
+    }
+}

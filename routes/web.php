@@ -1,0 +1,182 @@
+<?php
+
+use App\Enums\UserRole;
+use App\Http\Controllers\AdminController;
+use App\Http\Controllers\BazarController;
+use App\Http\Controllers\BuyerPortalController;
+use App\Http\Controllers\CoverageController;
+use App\Http\Controllers\GateCheckInController;
+use App\Http\Controllers\HubPortalController;
+use App\Http\Controllers\LandingController;
+use App\Http\Controllers\ParentPortalController;
+use App\Http\Controllers\PushSubscriptionController;
+use App\Http\Controllers\RunnerPortalController;
+use App\Http\Controllers\SponsorController;
+use App\Http\Controllers\TenantPortalController;
+use App\Http\Controllers\TicketCheckoutController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', [LandingController::class, 'index'])->name('home');
+
+// Public Ticketing, e-Ticket Center, WINPAY, Bazar F&B, & Buyer Magic Portal
+Route::get('/e-ticket', [TicketCheckoutController::class, 'showETicketCenter'])->name('tickets.center');
+Route::get('/tickets/public', [TicketCheckoutController::class, 'showPublic'])->name('tickets.public');
+
+Route::middleware('visitor.auth')->group(function () {
+    Route::post('/tickets/public/checkout', [TicketCheckoutController::class, 'storePublic'])->name('tickets.public.checkout');
+    Route::post('/tickets/public/cart', [TicketCheckoutController::class, 'storePublicCart'])->name('tickets.public.cart');
+    Route::post('/tickets/checkout', [TicketCheckoutController::class, 'store'])->name('tickets.checkout');
+    Route::get('/payments/{paymentCode}', [TicketCheckoutController::class, 'showPayment'])->name('payments.show');
+    Route::post('/payments/{paymentCode}/check-status', [TicketCheckoutController::class, 'checkPaymentStatus'])->name('payments.check-status');
+    Route::post('/payments/{paymentCode}/simulate-paid', [TicketCheckoutController::class, 'simulatePaid'])->name('payments.simulate-paid');
+    Route::post('/bazar/checkout', [BazarController::class, 'checkout'])->name('bazar.checkout');
+    Route::post('/my/{token}/cart/{ticketOrder}/checkout', [BuyerPortalController::class, 'checkoutCart'])->name('buyer.cart-checkout');
+    Route::post('/my/{token}/cart/{ticketOrder}/cancel', [BuyerPortalController::class, 'cancelCart'])->name('buyer.cart-cancel');
+    Route::post('/my/{token}/tickets/{ticket}/upgrade', [BuyerPortalController::class, 'upgrade'])->name('buyer.ticket-upgrade');
+    Route::post('/my/{token}/orders/{foodOrder}/complete', [BuyerPortalController::class, 'completeOrder'])->name('buyer.order-complete');
+    Route::get('/profil', [BuyerPortalController::class, 'showProfile'])->name('buyer.profile');
+    Route::patch('/profil', [BuyerPortalController::class, 'updateProfile'])->name('buyer.profile.update');
+});
+
+Route::post('/webhooks/winpay/{path?}', [TicketCheckoutController::class, 'winpayWebhook'])->where('path', '.*')->name('webhooks.winpay');
+Route::post('/v1.0/qr/qr-mpm-notify', [TicketCheckoutController::class, 'winpayWebhook'])->name('webhooks.winpay.snap-notify');
+
+// Jalur Internal Wali Murid (KK) & War Ticket VVIP Seat Map
+Route::prefix('parent')->name('parent.')->group(function () {
+    Route::get('/login', [ParentPortalController::class, 'showLogin'])->name('login');
+    Route::post('/login', [ParentPortalController::class, 'login'])->name('login.submit');
+    Route::post('/logout', [ParentPortalController::class, 'logout'])->name('logout');
+    Route::get('/dashboard', [ParentPortalController::class, 'dashboard'])->name('dashboard');
+    Route::post('/redeem-festival', [ParentPortalController::class, 'redeemFestival'])->name('redeem-festival');
+    Route::get('/vvip', [ParentPortalController::class, 'vvipSeatMap'])->name('vvip');
+    Route::post('/vvip/hold', [ParentPortalController::class, 'holdVvip'])->name('vvip.hold');
+});
+
+Route::get('/bazar', [BazarController::class, 'index'])->name('bazar.index');
+Route::get('/info-booth', [BazarController::class, 'infoBooth'])->name('bazar.info-booth');
+Route::get('/daftar-tenant', [BazarController::class, 'showTenantRegister'])->name('tenant.register');
+Route::post('/daftar-tenant', [BazarController::class, 'storeTenantRegister'])->name('tenant.register.store');
+Route::get('/liputan', [CoverageController::class, 'index'])->name('coverage.index');
+Route::get('/sponsor', [SponsorController::class, 'index'])->name('sponsor.index');
+Route::post('/sponsor/inquiries', [SponsorController::class, 'store'])->name('sponsor.inquiries.store');
+
+Route::get('/buyer/login', [BuyerPortalController::class, 'showLogin'])->name('buyer.login');
+Route::post('/buyer/logout', [BuyerPortalController::class, 'logout'])->name('buyer.logout');
+Route::post('/portal/lookup', [BuyerPortalController::class, 'lookup'])->name('buyer.lookup');
+Route::get('/my/{token}', [BuyerPortalController::class, 'show'])->name('buyer.portal');
+
+Route::post('/push/subscribe', [PushSubscriptionController::class, 'store'])->name('push.subscribe');
+
+// Authenticated Operator Portals
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('dashboard', function (Request $request) {
+        $user = $request->user();
+
+        if ($user?->hasRole(UserRole::GATE_OFFICER)) {
+            return redirect()->route('gate.index');
+        }
+        if ($user?->hasRole(UserRole::HUB_OFFICER)) {
+            return redirect()->route('hub.index');
+        }
+        if ($user?->hasRole(UserRole::TENANT)) {
+            return redirect()->route('tenant.index');
+        }
+        if ($user?->hasRole(UserRole::RUNNER)) {
+            return redirect()->route('runner.index');
+        }
+        if ($user?->hasRole(UserRole::BUYER)) {
+            $buyer = \App\Models\Buyer::where('email', strtolower((string) $user->email))->first();
+            if (! $buyer) {
+                $buyer = \App\Models\Buyer::create([
+                    'name' => $user->name,
+                    'phone' => $user->phone ?: '0800' . random_int(10000000, 99999999),
+                    'email' => strtolower((string) $user->email),
+                    'portal_token' => 'BYR-' . strtoupper(\Illuminate\Support\Str::random(12)),
+                    'default_hub_id' => \App\Models\Hub::where('is_active', true)->value('id'),
+                ]);
+            }
+            $request->session()->put('buyer_portal_id', $buyer->id);
+
+            return redirect()->route('buyer.portal', $buyer->portal_token);
+        }
+
+        return app(AdminController::class)->dashboard($request);
+    })->name('dashboard');
+
+    Route::middleware(['role:super_admin,admin'])
+        ->prefix('admin')
+        ->name('admin.')
+        ->group(function () {
+            Route::get('/', [AdminController::class, 'index'])->name('index');
+            Route::post('/event', [AdminController::class, 'updateEvent'])->name('event.update');
+            Route::post('/tiers/{tier}', [AdminController::class, 'updateTier'])->name('tiers.update');
+            Route::post('/upgrade-rules/{rule}', [AdminController::class, 'updateUpgradeRule'])->name('upgrade-rules.update');
+            Route::post('/hubs', [AdminController::class, 'storeHub'])->name('hubs.store');
+            Route::post('/hubs/{hub}/toggle', [AdminController::class, 'toggleHub'])->name('hubs.toggle');
+            Route::post('/tenants', [AdminController::class, 'storeTenant'])->name('tenants.store');
+            Route::post('/tenants/{tenant}/approve', [AdminController::class, 'approveTenant'])->name('tenants.approve');
+            Route::post('/tenants/{tenant}/menu-items', [AdminController::class, 'storeMenuItem'])->name('tenants.menu.store');
+            Route::post('/menu-items/{menuItem}/update', [AdminController::class, 'updateMenuItem'])->name('menu.update');
+            Route::post('/menu-items/{menuItem}/toggle', [AdminController::class, 'toggleMenuItem'])->name('menu.toggle');
+            Route::post('/runners', [AdminController::class, 'storeRunner'])->name('runners.store');
+            Route::post('/families', [AdminController::class, 'storeFamily'])->name('families.store');
+            Route::post('/cms', [AdminController::class, 'updateCms'])->name('cms.update');
+            Route::post('/cms/upload', [AdminController::class, 'uploadMedia'])->name('cms.upload');
+            Route::post('/sponsors', [AdminController::class, 'storeSponsor'])->name('sponsors.store');
+            Route::post('/sponsors/{sponsor}/update', [AdminController::class, 'updateSponsor'])->name('sponsors.update');
+            Route::post('/sponsors/{sponsor}/delete', [AdminController::class, 'destroySponsor'])->name('sponsors.destroy');
+            Route::post('/sponsors/inquiries/{sponsorInquiry}/status', [AdminController::class, 'updateSponsorStatus'])->name('sponsors.status');
+            Route::post('/coverages', [AdminController::class, 'storeCoverage'])->name('coverages.store');
+            Route::post('/coverages/{coverage}/update', [AdminController::class, 'updateCoverage'])->name('coverages.update');
+            Route::post('/coverages/{coverage}/delete', [AdminController::class, 'destroyCoverage'])->name('coverages.destroy');
+            Route::post('/env-settings', [AdminController::class, 'updateEnvSettings'])->name('env.update');
+            Route::post('/env-settings/test-winpay', [AdminController::class, 'testWinpayConfig'])->name('env.test-winpay');
+            Route::post('/env-settings/test-wa', [AdminController::class, 'sendTestWhatsapp'])->name('env.test-wa');
+        });
+
+    Route::middleware(['role:super_admin,admin,gate_officer,hub_officer'])
+        ->prefix('gate')
+        ->name('gate.')
+        ->group(function () {
+            Route::get('/', [GateCheckInController::class, 'index'])->name('index');
+            Route::post('/lookup', [GateCheckInController::class, 'lookup'])->name('lookup');
+            Route::post('/verify', [GateCheckInController::class, 'verify'])->name('verify');
+        });
+
+    Route::middleware(['role:super_admin,admin,hub_officer,gate_officer'])
+        ->prefix('hub')
+        ->name('hub.')
+        ->group(function () {
+            Route::get('/', [HubPortalController::class, 'index'])->name('index');
+            Route::post('/orders/{foodOrder}/handover', [HubPortalController::class, 'handover'])->name('orders.handover');
+        });
+
+    Route::middleware(['role:super_admin,admin,tenant'])
+        ->prefix('tenant')
+        ->name('tenant.')
+        ->group(function () {
+            Route::get('/', [TenantPortalController::class, 'index'])->name('index');
+            Route::post('/toggle-open', [TenantPortalController::class, 'toggleOpen'])->name('toggle-open');
+            Route::post('/orders/{foodOrder}/confirm', [TenantPortalController::class, 'confirm'])->name('orders.confirm');
+            Route::post('/orders/{foodOrder}/reject', [TenantPortalController::class, 'reject'])->name('orders.reject');
+            Route::post('/orders/{foodOrder}/ready', [TenantPortalController::class, 'ready'])->name('orders.ready');
+            Route::post('/menu-items', [TenantPortalController::class, 'storeMenuItem'])->name('menu.store');
+            Route::post('/menu-items/{menuItem}/update', [TenantPortalController::class, 'updateMenuItem'])->name('menu.update');
+            Route::post('/menu-items/{menuItem}/toggle', [TenantPortalController::class, 'toggleMenuAvailability'])->name('menu.toggle');
+        });
+
+    Route::middleware(['role:super_admin,admin,runner'])
+        ->prefix('runner')
+        ->name('runner.')
+        ->group(function () {
+            Route::get('/', [RunnerPortalController::class, 'index'])->name('index');
+            Route::post('/toggle-status', [RunnerPortalController::class, 'toggleStatus'])->name('toggle-status');
+            Route::post('/orders/{foodOrder}/claim', [RunnerPortalController::class, 'claim'])->name('orders.claim');
+            Route::post('/orders/{foodOrder}/pickup', [RunnerPortalController::class, 'pickup'])->name('orders.pickup');
+            Route::post('/orders/{foodOrder}/arrive', [RunnerPortalController::class, 'arrive'])->name('orders.arrive');
+        });
+});
+
+require __DIR__.'/settings.php';
+require __DIR__.'/auth.php';

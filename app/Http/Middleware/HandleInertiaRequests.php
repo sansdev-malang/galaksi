@@ -1,0 +1,131 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Models\Buyer;
+use App\Models\Event;
+use App\Models\Family;
+use App\Services\Settings\SiteSettingService;
+use Illuminate\Foundation\Inspiring;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
+use Inertia\Middleware;
+
+class HandleInertiaRequests extends Middleware
+{
+    /**
+     * The root template that's loaded on the first page visit.
+     *
+     * @see https://inertiajs.com/server-side-setup#root-template
+     *
+     * @var string
+     */
+    protected $rootView = 'app';
+
+    /**
+     * Determines the current asset version.
+     *
+     * @see https://inertiajs.com/asset-versioning
+     */
+    public function version(Request $request): ?string
+    {
+        return parent::version($request);
+    }
+
+    /**
+     * Define the props that are shared by default.
+     *
+     * @see https://inertiajs.com/shared-data
+     *
+     * @return array<string, mixed>
+     */
+    public function share(Request $request): array
+    {
+        [$message, $author] = str(Inspiring::quotes()->random())->explode('-');
+
+        $user = $request->user();
+
+        return array_merge(parent::share($request), [
+            ...parent::share($request),
+            'name' => config('app.name'),
+            'quote' => ['message' => trim($message), 'author' => trim($author)],
+            'auth' => [
+                'user' => $user ? array_merge($user->toArray(), [
+                    'role_label' => $user->role?->label() ?? 'Panitia',
+                ]) : null,
+                'parentFamily' => function () use ($request) {
+                    $familyId = $request->session()->get('parent_family_id');
+                    if (! $familyId) {
+                        return null;
+                    }
+                    try {
+                        if (! Schema::hasTable('families')) {
+                            return null;
+                        }
+                        $family = Family::whereKey($familyId)
+                            ->where('is_active', true)
+                            ->first(['id', 'parent_name', 'kk_number']);
+
+                        return $family ? [
+                            'id' => $family->id,
+                            'parent_name' => $family->parent_name,
+                            'kk_number' => $family->kk_number,
+                        ] : null;
+                    } catch (\Throwable) {
+                        return null;
+                    }
+                },
+                'buyer' => function () use ($request) {
+                    $buyerId = $request->session()->get('buyer_portal_id');
+                    if (! $buyerId) {
+                        return null;
+                    }
+                    try {
+                        if (! Schema::hasTable('buyers')) {
+                            return null;
+                        }
+                        $buyer = Buyer::find($buyerId, ['id', 'name', 'phone', 'email', 'portal_token']);
+
+                        return $buyer ? [
+                            'id' => $buyer->id,
+                            'name' => $buyer->name,
+                            'phone' => $buyer->phone,
+                            'portal_token' => $buyer->portal_token,
+                        ] : null;
+                    } catch (\Throwable) {
+                        return null;
+                    }
+                },
+            ],
+            'publicShell' => function () {
+                try {
+                    $event = Schema::hasTable('events') ? Event::where('is_active', true)->first(['name', 'tagline', 'venue_name', 'venue_address']) : null;
+                    $cms = app(SiteSettingService::class)->getCmsContent();
+
+                    return [
+                        'event_name' => $event?->name ?? 'GALAKSI 2027',
+                        'tagline' => $event?->tagline ?? 'Gelaran Aktualisasi Talenta, Seni dan Prestasi',
+                        'venue_name' => $event?->venue_name ?? 'Graha Cakrawala, Universitas Negeri Malang',
+                        'venue_address' => $event?->venue_address ?? 'Jl. Ambarawa, Sumbersari, Kec. Lowokwaru, Kota Malang',
+                        'organizer_name' => $cms['organizer_name'] ?? 'Sekolah Alam Anak Saleh',
+                        'social_links' => $cms['social_links'] ?? [],
+                    ];
+                } catch (\Throwable) {
+                    return [
+                        'event_name' => 'GALAKSI 2027',
+                        'tagline' => 'Gelaran Aktualisasi Talenta, Seni dan Prestasi',
+                        'venue_name' => 'Graha Cakrawala, Universitas Negeri Malang',
+                        'venue_address' => 'Jl. Ambarawa, Sumbersari, Kec. Lowokwaru, Kota Malang',
+                        'organizer_name' => 'Sekolah Alam Anak Saleh',
+                        'social_links' => [],
+                    ];
+                }
+            },
+            'flash' => [
+                'success' => fn () => $request->session()->get('success'),
+                'error' => fn () => $request->session()->get('error'),
+            ],
+            'vapidPublicKey' => fn () => config('services.webpush.public_key'),
+        ]);
+    }
+}

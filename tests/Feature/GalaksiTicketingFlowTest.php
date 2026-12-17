@@ -1,0 +1,508 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\PaymentStatus;
+use App\Enums\TicketStatus;
+use App\Enums\UserRole;
+use App\Models\Buyer;
+use App\Models\Family;
+use App\Models\Payment;
+use App\Models\Ticket;
+use App\Models\TicketTier;
+use App\Models\User;
+use App\Models\VvipSeat;
+use Database\Seeders\GalaksiSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class GalaksiTicketingFlowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(GalaksiSeeder::class);
+    }
+
+    public function test_public_guest_can_checkout_tickets_and_confirm_payment(): void
+    {
+        $vip2 = TicketTier::where('code', 'VIP2')->firstOrFail();
+        $vip1 = TicketTier::where('code', 'VIP1')->firstOrFail();
+
+        // Unauthenticated visitor must be redirected to login selector before checkout
+        $this->post('/tickets/public/checkout', [
+            'quantities' => [$vip2->id => 1],
+            'name' => 'Guest Belum Login',
+            'phone' => '081234567890',
+        ])->assertRedirect(route('login.roles'));
+
+        $buyerUser = User::factory()->create(['role' => UserRole::BUYER]);
+
+        $response = $this->actingAs($buyerUser)->post('/tickets/public/checkout', [
+            'quantities' => [
+                $vip2->id => 2,
+                $vip1->id => 1,
+            ],
+            'name' => 'Pengunjung Umum',
+            'phone' => '081234567890',
+            'email' => 'umum@example.test',
+        ]);
+
+        $payment = Payment::latest('id')->firstOrFail();
+        $response->assertRedirect(route('payments.show', $payment->payment_code));
+        $baseTotal = 2 * $vip2->public_price + $vip1->public_price;
+        $expectedQrisFee = (int) round($baseTotal * 0.007);
+        $this->assertEquals($expectedQrisFee, $payment->qris_fee_amount);
+        $this->assertEquals($baseTotal + $expectedQrisFee, $payment->amount);
+
+        $vip2->refresh();
+        $vip1->refresh();
+        $this->assertSame(2, $vip2->reserved_count);
+        $this->assertSame(1, $vip1->reserved_count);
+
+        $buyer = Buyer::where('phone', '081234567890')->firstOrFail();
+
+        $this->post("/payments/{$payment->payment_code}/simulate-paid")
+            ->assertRedirect(route('buyer.portal', ['token' => $buyer->portal_token]));
+
+        $payment->refresh();
+        $vip2->refresh();
+        $vip1->refresh();
+
+        $this->assertSame(PaymentStatus::PAID, $payment->status);
+        $this->assertSame(0, $vip2->reserved_count);
+        $this->assertSame(2, $vip2->sold_count);
+        $this->assertSame(0, $vip1->reserved_count);
+        $this->assertSame(1, $vip1->sold_count);
+        $this->assertSame(3, Ticket::where('status', TicketStatus::ACTIVE)->count());
+    }
+
+    public function test_parent_can_login_with_kk_and_redeem_two_free_festival_tickets(): void
+    {
+        $family = Family::where('kk_number', '3573011205120001')->firstOrFail();
+
+        $this->post('/parent/login', [
+            'kk_number' => $family->kk_number,
+            'access_code' => $family->access_code,
+        ])->assertRedirect(route('parent.dashboard'));
+
+        $this->post('/parent/redeem-festival', [
+            'slots' => ['FESTIVAL', 'FESTIVAL'],
+        ])->assertRedirect(route('parent.dashboard'));
+
+        $family->refresh();
+        $this->assertSame(2, $family->claimed_count);
+        $this->assertSame(2, Ticket::where('family_id', $family->id)->where('status', TicketStatus::ACTIVE)->count());
+    }
+
+    public function test_parent_can_hold_vvip_seats_with_minimum_amount_and_complete_payment(): void
+    {
+        $family = Family::where('kk_number', '3573011205120001')->firstOrFail();
+        $seats = VvipSeat::where('status', 'AVAILABLE')->orderBy('id')->take(2)->get();
+
+        $this->post('/parent/login', [
+            'kk_number' => $family->kk_number,
+            'access_code' => $family->access_code,
+        ]);
+
+        // Below minimum price must fail validation
+        $this->post('/parent/vvip/hold', [
+            'seat_ids' => $seats->pluck('id')->all(),
+            'donation_amount' => 100000,
+        ])->assertSessionHasErrors('donation_amount');
+
+        // Valid minimum amount holds seats then completes payment
+        $response = $this->post('/parent/vvip/hold', [
+            'seat_ids' => $seats->pluck('id')->all(),
+            'donation_amount' => 550000,
+        ]);
+
+        $payment = Payment::latest('id')->firstOrFail();
+        $response->assertRedirect(route('payments.show', $payment->payment_code));
+
+        foreach ($seats as $seat) {
+            $seat->refresh();
+            $this->assertSame('HELD', $seat->status);
+        }
+
+        $this->post("/payments/{$payment->payment_code}/simulate-paid");
+
+        foreach ($seats as $seat) {
+            $seat->refresh();
+            $this->assertSame('SOLD', $seat->status);
+            $this->assertNotNull($seat->ticket_id);
+        }
+    }
+
+    public function test_ticket_can_be_upgraded_after_checkin_and_releases_previous_tier_quota(): void
+    {
+        $vip2 = TicketTier::where('code', 'VIP2')->firstOrFail();
+        $vip1 = TicketTier::where('code', 'VIP1')->firstOrFail();
+
+        $buyerUser = User::factory()->create(['role' => UserRole::BUYER]);
+        $this->actingAs($buyerUser)->post('/tickets/public/checkout', [
+            'quantities' => [$vip2->id => 1],
+            'name' => 'Tamu Upgrade',
+            'phone' => '081299998888',
+        ]);
+
+        $initialPayment = Payment::latest('id')->firstOrFail();
+        $this->post("/payments/{$initialPayment->payment_code}/simulate-paid");
+
+        $ticket = Ticket::latest('id')->firstOrFail();
+        $buyer = Buyer::findOrFail($ticket->buyer_id);
+
+        // Officer checks ticket in at Gate
+        $gateOfficer = User::where('role', UserRole::GATE_OFFICER)->firstOrFail();
+        $this->actingAs($gateOfficer)
+            ->post('/gate/verify', [
+                'ticket_id' => $ticket->id,
+                'action' => 'main_checkin',
+                'gate_label' => 'Meja Resepsionis Utama',
+            ])
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+
+        $ticket->refresh();
+        $this->assertSame(TicketStatus::CHECKED_IN, $ticket->status);
+        $this->assertSame(1, $vip2->fresh()->sold_count);
+        $this->assertSame(0, $vip1->fresh()->sold_count);
+
+        // Visitor upgrades on mobile via Buyer Magic Portal while already checked in
+        $this->post("/my/{$buyer->portal_token}/tickets/{$ticket->id}/upgrade", [
+            'to_tier_id' => $vip1->id,
+        ]);
+
+        $upgradePayment = Payment::latest('id')->firstOrFail();
+        $this->assertNotSame($initialPayment->id, $upgradePayment->id);
+
+        $this->post("/payments/{$upgradePayment->payment_code}/simulate-paid");
+
+        $ticket->refresh();
+        $vip2->refresh();
+        $vip1->refresh();
+
+        $this->assertSame($vip1->id, $ticket->current_tier_id);
+        $this->assertSame(TicketStatus::CHECKED_IN, $ticket->status);
+        $this->assertSame(0, $vip2->sold_count);
+        $this->assertSame(1, $vip1->sold_count);
+
+        // Gate officer scans ticket again -> prompted to exchange wristband
+        $this->actingAs($gateOfficer)
+            ->post('/gate/lookup', [
+                'query' => $ticket->ticket_code,
+                'mode' => 'main_desk',
+            ])
+            ->assertOk()
+            ->assertJsonPath('ticket.verification.state', 'upgrade_exchange_pending')
+            ->assertJsonPath('ticket.verification.action_type', 'upgrade_exchange');
+
+        $this->actingAs($gateOfficer)
+            ->post('/gate/verify', [
+                'ticket_id' => $ticket->id,
+                'action' => 'upgrade_exchange',
+                'gate_label' => 'Meja Resepsionis Utama',
+            ])
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+    }
+
+    public function test_public_can_purchase_festival_ticket_and_vvip_is_parent_only(): void
+    {
+        $festival = TicketTier::where('code', 'FESTIVAL')->firstOrFail();
+        $vvip = TicketTier::where('code', 'VVIP')->firstOrFail();
+
+        $this->assertTrue($festival->is_public_purchasable);
+        $this->assertFalse($vvip->is_public_purchasable);
+
+        $this->get('/e-ticket?tier=FESTIVAL')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('tickets/ETicket')
+                ->where('initialTier', 'FESTIVAL')
+            );
+
+        // Public guest can purchase FESTIVAL ticket after logging in
+        $buyerUser = User::factory()->create(['role' => UserRole::BUYER]);
+        $response = $this->actingAs($buyerUser)->post('/tickets/public/checkout', [
+            'quantities' => [$festival->id => 2],
+            'name' => 'Penonton Festival Umum',
+            'phone' => '081377776666',
+            'email' => 'festival@example.test',
+        ]);
+
+        $payment = Payment::latest('id')->firstOrFail();
+        $response->assertRedirect(route('payments.show', $payment->payment_code));
+        $festivalBase = 2 * $festival->public_price;
+        $this->assertEquals($festivalBase + (int) round($festivalBase * 0.007), $payment->amount);
+
+        // Public guest CANNOT purchase VVIP via public endpoints
+        $this->post('/tickets/public/checkout', [
+            'quantities' => [$vvip->id => 1],
+            'name' => 'Guest Coba VVIP',
+            'phone' => '081300001111',
+        ])->assertSessionHasErrors('tiers');
+
+        $this->post('/tickets/checkout', [
+            'tier_id' => $vvip->id,
+            'qty' => 1,
+            'donation_amount' => 500000,
+            'name' => 'Guest Coba VVIP',
+            'phone' => '081300001111',
+        ])->assertSessionHasErrors('tier_id');
+    }
+
+    public function test_ticket_upgrades_only_allow_festival_to_vip_and_vip2_to_vip1(): void
+    {
+        $festival = TicketTier::where('code', 'FESTIVAL')->firstOrFail();
+        $vip2 = TicketTier::where('code', 'VIP2')->firstOrFail();
+        $vip1 = TicketTier::where('code', 'VIP1')->firstOrFail();
+        $vvip = TicketTier::where('code', 'VVIP')->firstOrFail();
+
+        // Buy 1 FESTIVAL & 1 VIP1 ticket
+        $buyerUser = User::factory()->create(['role' => UserRole::BUYER]);
+        $this->actingAs($buyerUser)->post('/tickets/public/checkout', [
+            'quantities' => [$festival->id => 1, $vip1->id => 1],
+            'name' => 'Uji Batas Upgrade',
+            'phone' => '081255554444',
+        ])->assertRedirect();
+
+        $payment = Payment::latest('id')->firstOrFail();
+        $this->post("/payments/{$payment->payment_code}/simulate-paid")->assertRedirect();
+
+        $buyer = Buyer::where('phone', '081255554444')->firstOrFail();
+        $festivalTicket = Ticket::where('buyer_id', $buyer->id)->where('current_tier_id', $festival->id)->firstOrFail();
+        $vip1Ticket = Ticket::where('buyer_id', $buyer->id)->where('current_tier_id', $vip1->id)->firstOrFail();
+
+        $upgradeService = app(\App\Services\Ticketing\TicketUpgradeService::class);
+
+        // FESTIVAL can only upgrade to VIP2 or VIP1 (not VVIP)
+        $festivalTargetCodes = $upgradeService->availableTargets($festivalTicket)->pluck('to_tier_code')->all();
+        $this->assertSame(['VIP2', 'VIP1'], $festivalTargetCodes);
+
+        // VIP1 has no upgrade targets (cannot upgrade to VVIP)
+        $this->assertSame([], $upgradeService->availableTargets($vip1Ticket)->all());
+
+        // Attempting POST upgrade to VVIP from FESTIVAL or VIP1 is rejected
+        $this->post("/my/{$buyer->portal_token}/tickets/{$festivalTicket->id}/upgrade", [
+            'to_tier_id' => $vvip->id,
+        ])->assertSessionHasErrors('to_tier_id');
+
+        $this->post("/my/{$buyer->portal_token}/tickets/{$vip1Ticket->id}/upgrade", [
+            'to_tier_id' => $vvip->id,
+        ])->assertSessionHasErrors('to_tier_id');
+
+        // Upgrading FESTIVAL -> VIP2 succeeds, and then VIP2 -> VIP1 is the only next target
+        $this->post("/my/{$buyer->portal_token}/tickets/{$festivalTicket->id}/upgrade", [
+            'to_tier_id' => $vip2->id,
+        ])->assertRedirect();
+
+        $upgradePayment = Payment::latest('id')->firstOrFail();
+        $this->post("/payments/{$upgradePayment->payment_code}/simulate-paid")->assertRedirect();
+
+        $festivalTicket->refresh();
+        $this->assertSame($vip2->id, $festivalTicket->current_tier_id);
+        $this->assertSame(['VIP1'], $upgradeService->availableTargets($festivalTicket)->pluck('to_tier_code')->all());
+    }
+
+    public function test_vvip_tickets_issue_bazar_vouchers_and_can_be_redeemed_at_food_checkout(): void
+    {
+        $family = Family::where('kk_number', '3573011205120001')->firstOrFail();
+        $seats = VvipSeat::where('status', 'AVAILABLE')->orderBy('id')->take(2)->get();
+
+        $this->post('/parent/login', [
+            'kk_number' => $family->kk_number,
+            'access_code' => $family->access_code,
+        ])->assertRedirect(route('parent.dashboard'));
+
+        $this->post('/parent/vvip/hold', [
+            'seat_ids' => $seats->pluck('id')->all(),
+            'donation_amount' => 500000,
+        ])->assertRedirect();
+
+        $vvipPayment = Payment::latest('id')->firstOrFail();
+        $this->post("/payments/{$vvipPayment->payment_code}/simulate-paid")->assertRedirect();
+
+        $buyer = Buyer::where('phone', $family->phone)->firstOrFail();
+        $vouchers = \App\Models\BazarVoucher::where('buyer_id', $buyer->id)->orderBy('id')->get();
+        $this->assertCount(2, $vouchers);
+        $this->assertSame(25000, (int) $vouchers[0]->amount);
+        $this->assertSame('active', $vouchers[0]->status);
+
+        // Portal renders both active vouchers
+        $this->get("/my/{$buyer->portal_token}")
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->has('vouchers', 2));
+
+        $hub = \App\Models\Hub::where('is_active', true)->firstOrFail();
+        $kopi = \App\Models\MenuItem::where('name', 'Es Kopi Susu Galaksi')->firstOrFail(); // 22.000
+        $croissant = \App\Models\MenuItem::where('name', 'Croissant Cokelat')->firstOrFail(); // 25.000
+
+        // 1. Order > Rp 25.000 (2x Croissant = 50.000 - 25.000 = 25.000 via QRIS)
+        $this->post('/bazar/checkout', [
+            'portal_token' => $buyer->portal_token,
+            'hub_id' => $hub->id,
+            'voucher_code' => $vouchers[0]->code,
+            'items' => [
+                ['menu_item_id' => $croissant->id, 'qty' => 2],
+            ],
+        ])->assertRedirect();
+
+        $foodPayment = Payment::latest('id')->firstOrFail();
+        // Menu 50.000 + Runner 2.000 - Voucher 25.000 = 27.000 + QRIS 0.7% (189) = 27.189
+        $this->assertSame(27189, (int) $foodPayment->amount);
+        $this->assertSame(189, (int) $foodPayment->qris_fee_amount);
+        $this->assertSame('reserved', $vouchers[0]->fresh()->status);
+
+        $this->post("/payments/{$foodPayment->payment_code}/simulate-paid")->assertRedirect();
+        $this->assertSame('used', $vouchers[0]->fresh()->status);
+
+        // Reusing already-used voucher fails
+        $this->post('/bazar/checkout', [
+            'portal_token' => $buyer->portal_token,
+            'hub_id' => $hub->id,
+            'voucher_code' => $vouchers[0]->code,
+            'items' => [
+                ['menu_item_id' => $kopi->id, 'qty' => 1],
+            ],
+        ])->assertSessionHasErrors('voucher_code');
+
+        // 2. Order <= Rp 25.000 (1x Es Kopi Susu = 22.000 -> Rp 0, instantly paid & waiting_tenant)
+        $this->post('/bazar/checkout', [
+            'portal_token' => $buyer->portal_token,
+            'hub_id' => $hub->id,
+            'voucher_code' => $vouchers[1]->code,
+            'items' => [
+                ['menu_item_id' => $kopi->id, 'qty' => 1],
+            ],
+        ])->assertRedirect(route('buyer.portal', ['token' => $buyer->portal_token, 'tab' => 'orders']));
+
+        $this->assertSame('used', $vouchers[1]->fresh()->status);
+        $freeFoodOrder = \App\Models\FoodOrder::latest('id')->firstOrFail();
+        $this->assertSame(\App\Enums\FoodOrderStatus::WAITING_TENANT, $freeFoodOrder->status);
+        $this->assertSame(22000, (int) $freeFoodOrder->subtotal_amount);
+    }
+
+    public function test_guest_popup_login_and_register_holds_cart_for_5_minutes_and_releases_on_cancel_or_expiry(): void
+    {
+        $vip1 = TicketTier::where('code', 'VIP1')->firstOrFail();
+        $initialAvailable = $vip1->availableQuota();
+
+        // 1. Register with pending_cart (2x VIP1) -> holds quota for 5 min without creating QRIS yet
+        $this->post('/register', [
+            'name' => 'Pembeli Baru Test',
+            'phone' => '081299998888',
+            'email' => 'pembelibaru@example.test',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'pending_cart' => [
+                'quantities' => [$vip1->id => 2],
+            ],
+        ])->assertRedirect();
+
+        $buyer = Buyer::where('email', 'pembelibaru@example.test')->firstOrFail();
+        $vip1->refresh();
+        $this->assertSame(2, $vip1->reserved_count);
+        $this->assertSame($initialAvailable - 2, $vip1->availableQuota());
+        $this->assertSame(0, Payment::count());
+
+        $cartOrder = \App\Models\TicketOrder::where('buyer_id', $buyer->id)->where('status', 'in_cart')->firstOrFail();
+
+        // Portal displays the active cart item
+        $this->get("/my/{$buyer->portal_token}")
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->has('cartOrders', 1));
+
+        // 2. Canceling the cart releases quota immediately
+        $this->post("/my/{$buyer->portal_token}/cart/{$cartOrder->id}/cancel")
+            ->assertRedirect(route('buyer.portal', $buyer->portal_token));
+
+        $vip1->refresh();
+        $this->assertSame(0, $vip1->reserved_count);
+        $this->assertSame('cancelled', $cartOrder->fresh()->status);
+
+        // Logout then test Login with pending_cart (3x VIP1) -> 5-minute expiry test
+        $this->post('/logout');
+
+        $buyerUser = User::factory()->create([
+            'role' => UserRole::BUYER,
+            'email' => 'pembelilama@example.test',
+        ]);
+
+        $this->post('/login', [
+            'email' => $buyerUser->email,
+            'password' => 'password',
+            'intended_role' => 'buyer',
+            'pending_cart' => [
+                'quantities' => [$vip1->id => 3],
+            ],
+        ])->assertRedirect();
+
+        $existingBuyer = Buyer::where('email', 'pembelilama@example.test')->firstOrFail();
+        $this->assertSame(3, $vip1->fresh()->reserved_count);
+
+        // After > 5 minutes, visiting /e-ticket or portal releases the hold automatically
+        $this->travel(6)->minutes();
+
+        $this->get('/e-ticket')
+            ->assertOk();
+
+        $this->assertSame(0, $vip1->fresh()->reserved_count);
+        $this->assertSame($initialAvailable, $vip1->fresh()->availableQuota());
+        $this->assertSame('expired', \App\Models\TicketOrder::where('buyer_id', $existingBuyer->id)->latest('id')->firstOrFail()->status);
+
+        // Re-adding 3 tickets to cart then checking out to QRIS reuses SAME buyer and surfaces 3 real tickets on /e-ticket?tab=my
+        $this->post('/tickets/public/cart', [
+            'quantities' => [$vip1->id => 3],
+            'name' => 'Keluarga Budi',
+            'phone' => '081377776666',
+        ])->assertRedirect(route('buyer.portal', $existingBuyer->portal_token));
+
+        $activeCart = \App\Models\TicketOrder::where('buyer_id', $existingBuyer->id)->where('status', 'in_cart')->firstOrFail();
+
+        $this->post("/my/{$existingBuyer->portal_token}/cart/{$activeCart->id}/checkout")
+            ->assertRedirect();
+
+        $payment = Payment::latest('id')->firstOrFail();
+        $this->post("/payments/{$payment->payment_code}/simulate-paid")
+            ->assertRedirect(route('buyer.portal', ['token' => $existingBuyer->portal_token]));
+
+        // Must NOT duplicate Buyer account; phone remains owned or tickets linked to existingBuyer
+        $this->assertSame(1, Buyer::where('email', 'pembelilama@example.test')->count());
+
+        $this->get('/e-ticket?tab=my')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->has('myTickets', 3));
+
+        // Mixed tier cart hold (2x Festival + 1x VIP2) works for logged-in buyer
+        $festival = TicketTier::where('code', 'FESTIVAL')->firstOrFail();
+        $vip2 = TicketTier::where('code', 'VIP2')->firstOrFail();
+        $this->post('/tickets/public/cart', [
+            'quantities' => [$festival->id => 2, $vip2->id => 1],
+        ])->assertRedirect(route('buyer.portal', $existingBuyer->portal_token));
+
+        $mixedCart = \App\Models\TicketOrder::where('buyer_id', $existingBuyer->id)->where('status', 'in_cart')->latest('id')->firstOrFail();
+        $this->assertSame(3, $mixedCart->tickets()->count());
+        $this->post("/my/{$existingBuyer->portal_token}/cart/{$mixedCart->id}/cancel");
+
+        // Guest can search real ticket by code without logging in
+        $firstTicketCode = Ticket::where('buyer_id', $existingBuyer->id)->where('status', TicketStatus::ACTIVE)->firstOrFail()->ticket_code;
+        $this->post('/logout');
+        $this->get("/e-ticket?tab=my&q={$firstTicketCode}")
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->has('searchedTickets', 1)->has('myTickets', 0));
+
+        // Logged-in buyer can view & update /profil
+        $this->actingAs($buyerUser)->get('/profil')->assertOk();
+        $this->actingAs($buyerUser)->patch('/profil', [
+            'name' => 'Pembeli Lama Update',
+            'phone' => '081399990000',
+            'email' => 'pembelilama@example.test',
+        ])->assertRedirect(route('buyer.profile'));
+
+        $this->assertSame('Pembeli Lama Update', $buyerUser->fresh()->name);
+        $this->assertSame('081399990000', $existingBuyer->fresh()->phone);
+    }
+}

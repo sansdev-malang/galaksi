@@ -1,0 +1,460 @@
+<?php
+
+namespace App\Services\Settings;
+
+use App\Models\SiteSetting;
+use Illuminate\Support\Facades\Schema;
+
+class SiteSettingService
+{
+    /**
+     * Secret setting keys that are masked in the Admin UI unless explicitly updated.
+     */
+    public const SECRET_KEYS = [
+        'winpay_secret_key',
+        'winpay_private_key',
+        'winpay_sandbox_private_key',
+        'winpay_production_private_key',
+        'fonnte_token',
+        'reverb_app_secret',
+        'vapid_private_key',
+    ];
+
+    /**
+     * Mapping between DB site_settings keys and Laravel runtime config + .env keys.
+     */
+    public const ENV_CONFIG_MAP = [
+        'app_name' => ['env' => 'APP_NAME', 'config' => 'app.name', 'group' => 'env_app'],
+        'app_url' => ['env' => 'APP_URL', 'config' => 'app.url', 'group' => 'env_app'],
+        'app_locale' => ['env' => 'APP_LOCALE', 'config' => 'app.locale', 'group' => 'env_app'],
+        'app_debug' => ['env' => 'APP_DEBUG', 'config' => 'app.debug', 'group' => 'env_app', 'type' => 'bool'],
+        'payment_driver' => ['env' => 'PAYMENT_DRIVER', 'config' => 'services.winpay.driver', 'group' => 'env_payment'],
+        'winpay_env' => ['env' => 'WINPAY_ENV', 'config' => 'services.winpay.env', 'group' => 'env_payment'],
+        'winpay_base_url' => ['env' => 'WINPAY_BASE_URL', 'config' => 'services.winpay.base_url', 'group' => 'env_payment'],
+        'winpay_merchant_id' => ['env' => 'WINPAY_MERCHANT_ID', 'config' => 'services.winpay.merchant_id', 'group' => 'env_payment'],
+        'winpay_partner_id' => ['env' => 'WINPAY_PARTNER_ID', 'config' => 'services.winpay.partner_id', 'group' => 'env_payment'],
+        'winpay_channel_id' => ['env' => 'WINPAY_CHANNEL_ID', 'config' => 'services.winpay.channel_id', 'group' => 'env_payment'],
+        'winpay_terminal_id' => ['env' => 'WINPAY_TERMINAL_ID', 'config' => 'services.winpay.terminal_id', 'group' => 'env_payment'],
+        'winpay_sub_merchant_id' => ['env' => 'WINPAY_SUB_MERCHANT_ID', 'config' => 'services.winpay.sub_merchant_id', 'group' => 'env_payment'],
+        'winpay_secret_key' => ['env' => 'WINPAY_SECRET_KEY', 'config' => 'services.winpay.secret_key', 'group' => 'env_payment'],
+        'winpay_private_key' => ['env' => 'WINPAY_PRIVATE_KEY', 'config' => 'services.winpay.private_key', 'group' => 'env_payment'],
+        'winpay_private_key_path' => ['env' => 'WINPAY_PRIVATE_KEY_PATH', 'config' => 'services.winpay.private_key_path', 'group' => 'env_payment'],
+        'winpay_public_key' => ['env' => 'WINPAY_PUBLIC_KEY', 'config' => 'services.winpay.public_key', 'group' => 'env_payment'],
+        'winpay_sandbox_base_url' => ['env' => 'WINPAY_SANDBOX_BASE_URL', 'config' => 'services.winpay.sandbox_base_url', 'group' => 'env_payment'],
+        'winpay_sandbox_merchant_id' => ['env' => 'WINPAY_SANDBOX_MERCHANT_ID', 'config' => 'services.winpay.sandbox_merchant_id', 'group' => 'env_payment'],
+        'winpay_sandbox_partner_id' => ['env' => 'WINPAY_SANDBOX_PARTNER_ID', 'config' => 'services.winpay.sandbox_partner_id', 'group' => 'env_payment'],
+        'winpay_sandbox_private_key' => ['env' => 'WINPAY_SANDBOX_PRIVATE_KEY', 'config' => 'services.winpay.sandbox_private_key', 'group' => 'env_payment'],
+        'winpay_sandbox_public_key' => ['env' => 'WINPAY_SANDBOX_PUBLIC_KEY', 'config' => 'services.winpay.sandbox_public_key', 'group' => 'env_payment'],
+        'winpay_production_base_url' => ['env' => 'WINPAY_PRODUCTION_BASE_URL', 'config' => 'services.winpay.production_base_url', 'group' => 'env_payment'],
+        'winpay_production_merchant_id' => ['env' => 'WINPAY_PRODUCTION_MERCHANT_ID', 'config' => 'services.winpay.production_merchant_id', 'group' => 'env_payment'],
+        'winpay_production_partner_id' => ['env' => 'WINPAY_PRODUCTION_PARTNER_ID', 'config' => 'services.winpay.production_partner_id', 'group' => 'env_payment'],
+        'winpay_production_private_key' => ['env' => 'WINPAY_PRODUCTION_PRIVATE_KEY', 'config' => 'services.winpay.production_private_key', 'group' => 'env_payment'],
+        'winpay_production_public_key' => ['env' => 'WINPAY_PRODUCTION_PUBLIC_KEY', 'config' => 'services.winpay.production_public_key', 'group' => 'env_payment'],
+        'whatsapp_driver' => ['env' => 'WHATSAPP_DRIVER', 'config' => 'services.fonnte.driver', 'group' => 'env_whatsapp'],
+        'fonnte_token' => ['env' => 'FONNTE_TOKEN', 'config' => 'services.fonnte.token', 'group' => 'env_whatsapp'],
+        'fonnte_endpoint' => ['env' => 'FONNTE_ENDPOINT', 'config' => 'services.fonnte.endpoint', 'group' => 'env_whatsapp'],
+        'broadcast_connection' => ['env' => 'BROADCAST_CONNECTION', 'config' => 'broadcasting.default', 'group' => 'env_realtime'],
+        'reverb_app_id' => ['env' => 'REVERB_APP_ID', 'config' => 'reverb.apps.apps.0.app_id', 'group' => 'env_realtime'],
+        'reverb_app_key' => ['env' => 'REVERB_APP_KEY', 'config' => 'reverb.apps.apps.0.key', 'group' => 'env_realtime'],
+        'reverb_app_secret' => ['env' => 'REVERB_APP_SECRET', 'config' => 'reverb.apps.apps.0.secret', 'group' => 'env_realtime'],
+        'reverb_host' => ['env' => 'REVERB_HOST', 'config' => 'reverb.servers.reverb.hostname', 'group' => 'env_realtime'],
+        'reverb_port' => ['env' => 'REVERB_PORT', 'config' => 'reverb.servers.reverb.port', 'group' => 'env_realtime'],
+        'reverb_scheme' => ['env' => 'REVERB_SCHEME', 'config' => 'reverb.apps.apps.0.options.scheme', 'group' => 'env_realtime'],
+        'vapid_subject' => ['env' => 'VAPID_SUBJECT', 'config' => 'services.webpush.subject', 'group' => 'env_realtime'],
+        'vapid_public_key' => ['env' => 'VAPID_PUBLIC_KEY', 'config' => 'services.webpush.public_key', 'group' => 'env_realtime'],
+        'vapid_private_key' => ['env' => 'VAPID_PRIVATE_KEY', 'config' => 'services.webpush.private_key', 'group' => 'env_realtime'],
+    ];
+
+    public static function defaultCms(): array
+    {
+        return [
+            'organizer_name' => 'Sekolah Alam Anak Saleh',
+            'open_gate_label' => 'Open Gate 07.30 WIB',
+            'event_date_label' => 'Sabtu, 16 Januari 2027',
+            'parent_dialog_title' => 'Wali Murid SAANS?',
+            'parent_dialog_body' => 'Wali Murid otomatis dapat 2 tiket Festival gratis & akses Kursi VVIP.',
+            'parent_dialog_button' => 'Login Wali Murid',
+            'promo_cards' => [
+                [
+                    'title' => 'Pentas Seni & Tiket Festival',
+                    'subtitle' => 'Tiket Festival terbuka untuk Umum · Wali Murid otomatis dapat 2 tiket gratis',
+                    'href' => '/e-ticket?tier=FESTIVAL',
+                    'image' => '/images/galaksi/promo-festival.jpg?v=2',
+                ],
+                [
+                    'title' => 'Tribun VIP & Auditorium VVIP',
+                    'subtitle' => 'VIP 1 & VIP 2 untuk Umum · Kursi VVIP khusus Wali Murid SAANS',
+                    'href' => '/e-ticket',
+                    'image' => '/images/galaksi/promo-vvip.jpg?v=2',
+                ],
+                [
+                    'title' => 'Bazar Kuliner GALAKSI',
+                    'subtitle' => 'Pesan menu tenant tanpa antre lewat HP',
+                    'href' => '/bazar',
+                    'image' => '/images/galaksi/promo-bazar.jpg',
+                ],
+            ],
+            'rundown_items' => [
+                [
+                    'time' => '07.30 WIB',
+                    'title' => 'Open Gate & Bazar Kuliner',
+                    'desc' => 'Registrasi QR e-Ticket dan pembukaan seluruh booth kuliner.',
+                ],
+                [
+                    'time' => '08.30 WIB',
+                    'title' => 'Opening & Tari Kolosal',
+                    'desc' => 'Pembukaan resmi GALAKSI 2027 beserta parade talenta pembuka.',
+                ],
+                [
+                    'time' => '09.30 WIB',
+                    'title' => 'Pentas Talenta Seni & Prestasi',
+                    'desc' => 'Penampilan kolaborasi siswa PAUD, SD, hingga SMP SAANS.',
+                ],
+                [
+                    'time' => '12.00 WIB',
+                    'title' => 'Puncak Apresiasi & Penutup',
+                    'desc' => 'Penganugerahan karya prestasi siswa dan penutupan acara.',
+                ],
+            ],
+            'venue_guides' => [
+                [
+                    'key' => 'lokasi',
+                    'title' => 'Lokasi & Area Parkir',
+                    'desc' => 'Graha Cakrawala UM, Jl. Cakrawala Malang. Area parkir tersedia di halaman selatan gedung.',
+                    'badgeClass' => 'bg-[#E3F4F0] text-[#007B69]',
+                ],
+                [
+                    'key' => 'gate',
+                    'title' => 'Waktu Open Gate',
+                    'desc' => 'Gerbang dibuka pukul 07.30 WIB. Disarankan hadir 30 menit sebelum sesi pembukaan.',
+                    'badgeClass' => 'bg-[#FCF2DC] text-[#B87D14]',
+                ],
+                [
+                    'key' => 'checkin',
+                    'title' => 'Check-in QR e-Ticket',
+                    'desc' => 'Tunjukkan QR e-Ticket di HP Anda saat masuk untuk pemindaian cepat dan penukaran gelang.',
+                    'badgeClass' => 'bg-[#E8F3FC] text-[#155E95]',
+                ],
+            ],
+            'tier_notes' => [
+                'FESTIVAL' => 'Area Tribun · Dapat dibeli umum · Wali Murid otomatis dapat 2 tiket gratis',
+                'VIP2' => 'Tribun Sayap VIP · Sudut pandang luas ke panggung utama',
+                'VIP1' => 'Barisan Depan VIP · Posisi terdekat menuju panggung utama',
+                'VVIP' => 'Khusus Wali Murid SAANS · Pilih 2 kursi auditorium & bonus Voucher Bazar Rp25.000/tiket',
+            ],
+            'bazar_eyebrow' => 'Expo Kuliner GALAKSI',
+            'bazar_heading' => 'Bazar F&B & Kuliner',
+            'bazar_subheading' => 'Pesan menu favorit lewat HP tanpa perlu mengantre di booth.',
+            'bazar_zones' => [
+                ['code' => 'Zona A', 'title' => 'Minuman & Pastry', 'booths' => 'A-01 s/d A-06', 'dotClass' => 'bg-[#007B69]'],
+                ['code' => 'Zona B', 'title' => 'Makanan Berat', 'booths' => 'B-01 s/d B-08', 'dotClass' => 'bg-[#C84B31]'],
+                ['code' => 'Zona C', 'title' => 'Dessert & Camilan', 'booths' => 'C-01 s/d C-06', 'dotClass' => 'bg-[#D4A024]'],
+                ['code' => 'Zona D', 'title' => 'Mitra UMKM & Karya', 'booths' => 'D-01 s/d D-08', 'dotClass' => 'bg-[#155E95]'],
+            ],
+            'eticket_headline' => 'Pesan & Kelola e-Ticket Anda',
+            'eticket_subheadline' => 'Pilih kategori kursi terbaik atau cek kembali e-Ticket beserta QR check-in yang sudah aktif.',
+            'infobooth_headline' => 'Info Booth, Denah & Pendaftaran Tenant',
+            'infobooth_subheadline' => 'Pantau ketersediaan booth per zona, cek nomor booth yang masih kosong pada denah area bazar, dan daftarkan tenant Anda langsung di sini.',
+            'liputan_eyebrow' => 'Dokumentasi & Publikasi',
+            'liputan_headline' => 'Liputan Momen & Karya GALAKSI',
+            'liputan_subheadline' => 'Kumpulan foto, video highlight, siaran langsung, serta akun media sosial resmi Gelaran Aktualisasi Talenta, Seni dan Prestasi Sekolah Alam Anak Saleh.',
+            'livestream_title' => 'Siaran Langsung Panggung Utama GALAKSI 2027',
+            'livestream_status' => 'Sabtu, 16 Januari 2027 · Mulai 07.30 WIB di Graha Cakrawala UM',
+            'livestream_url' => 'https://www.youtube.com/@sekolahalamanaksaleh',
+            'livestream_is_live' => false,
+            'social_links' => [
+                [
+                    'platform' => 'Instagram',
+                    'label' => '@sekolahalamanaksaleh',
+                    'url' => 'https://www.instagram.com/sekolahalamanaksaleh/',
+                ],
+                [
+                    'platform' => 'YouTube',
+                    'label' => 'SAANS Official TV',
+                    'url' => 'https://www.youtube.com/@sekolahalamanaksaleh',
+                ],
+                [
+                    'platform' => 'TikTok',
+                    'label' => '@saans.malang',
+                    'url' => 'https://www.tiktok.com/@saans.malang',
+                ],
+                [
+                    'platform' => 'Website Sekolah',
+                    'label' => 'saans.sch.id',
+                    'url' => 'https://saans.sch.id',
+                ],
+                [
+                    'platform' => 'Website GALAKSI',
+                    'label' => 'galaksi.saans.sch.id',
+                    'url' => 'https://galaksi.saans.sch.id',
+                ],
+            ],
+            'sponsor_hero_eyebrow' => 'Kemitraan & Kolaborasi',
+            'sponsor_hero_title' => 'Bagian dari Perjalanan Talenta Anak Saleh',
+            'sponsor_hero_desc' => 'Apresiasi mendalam bagi para sponsor dan mitra kolaborasi yang membersamai terselenggaranya Gelaran Aktualisasi Talenta, Seni dan Prestasi GALAKSI 2027 di Graha Cakrawala UM.',
+            'sponsor_impacts' => [
+                [
+                    'key' => 'audience',
+                    'title' => '1.000+ Keluarga & Publik',
+                    'desc' => 'Menjangkau wali murid lintas jenjang PAUD, SD, SMP Sekolah Alam Anak Saleh serta pengunjung umum Malang Raya.',
+                    'badgeClass' => 'bg-[#E3F4F0] text-[#007B69]',
+                ],
+                [
+                    'key' => 'exposure',
+                    'title' => 'Eksposur Panggung & Digital',
+                    'desc' => 'Penempatan logo pada LED panggung utama Graha Cakrawala UM, portal e-Ticket digital, dan publikasi resmi acara.',
+                    'badgeClass' => 'bg-[#FCF2DC] text-[#B87D14]',
+                ],
+                [
+                    'key' => 'branding',
+                    'title' => 'Apresiasi & Branding Resmi',
+                    'desc' => 'Penyebutan resmi oleh MC utama di panggung Graha Cakrawala UM, materi publikasi digital, dan dokumentasi acara.',
+                    'badgeClass' => 'bg-[#E8F3FC] text-[#155E95]',
+                ],
+            ],
+        ];
+    }
+
+    public function applyRuntimeConfigOverrides(): void
+    {
+        try {
+            if (! Schema::hasTable('site_settings')) {
+                return;
+            }
+
+            $rows = SiteSetting::whereIn('key', array_keys(self::ENV_CONFIG_MAP))->get()->keyBy('key');
+            if ($rows->isEmpty()) {
+                return;
+            }
+
+            foreach (self::ENV_CONFIG_MAP as $settingKey => $meta) {
+                $row = $rows->get($settingKey);
+                if (! $row || $row->value === null || $row->value === '') {
+                    continue;
+                }
+
+                $val = ($meta['type'] ?? 'string') === 'bool'
+                    ? filter_var($row->value, FILTER_VALIDATE_BOOLEAN)
+                    : $row->value;
+
+                config([$meta['config'] => $val]);
+            }
+
+            $reverbKey = config('reverb.apps.apps.0.key');
+            $reverbHost = config('reverb.servers.reverb.hostname');
+            $reverbPort = config('reverb.servers.reverb.port');
+            $reverbScheme = config('reverb.apps.apps.0.options.scheme');
+            config([
+                'broadcasting.connections.reverb.key' => $reverbKey,
+                'broadcasting.connections.reverb.secret' => config('reverb.apps.apps.0.secret'),
+                'broadcasting.connections.reverb.app_id' => config('reverb.apps.apps.0.app_id'),
+                'broadcasting.connections.reverb.options.host' => $reverbHost,
+                'broadcasting.connections.reverb.options.port' => $reverbPort ? (int) $reverbPort : 8080,
+                'broadcasting.connections.reverb.options.scheme' => $reverbScheme ?: 'http',
+                'broadcasting.connections.reverb.options.useTLS' => ($reverbScheme ?: 'http') === 'https',
+            ]);
+        } catch (\Throwable) {
+            // Skip safely before initial migration or during bootstrap.
+        }
+    }
+
+    public function getCmsContent(): array
+    {
+        $defaults = self::defaultCms();
+
+        try {
+            if (! Schema::hasTable('site_settings')) {
+                return $defaults;
+            }
+
+            $rows = SiteSetting::where('group', 'cms')->get()->keyBy('key');
+            foreach ($defaults as $key => $fallback) {
+                $row = $rows->get($key);
+                if (! $row || $row->value === null || $row->value === '') {
+                    continue;
+                }
+
+                if (is_array($fallback)) {
+                    $decoded = json_decode($row->value, true);
+                    if (is_array($decoded)) {
+                        $defaults[$key] = $decoded;
+                    }
+                } elseif (is_bool($fallback)) {
+                    $defaults[$key] = filter_var($row->value, FILTER_VALIDATE_BOOLEAN);
+                } else {
+                    $defaults[$key] = $row->value;
+                }
+            }
+        } catch (\Throwable) {
+            return $defaults;
+        }
+
+        return $defaults;
+    }
+
+    public function saveCmsContent(array $payload): void
+    {
+        $defaults = self::defaultCms();
+
+        foreach ($defaults as $key => $defaultVal) {
+            if (! array_key_exists($key, $payload)) {
+                continue;
+            }
+
+            $val = $payload[$key];
+            if (is_array($defaultVal)) {
+                $stored = json_encode(
+                    is_array($val) ? (array_is_list($defaultVal) ? array_values($val) : $val) : $defaultVal,
+                    JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+                );
+            } elseif (is_bool($defaultVal)) {
+                $stored = filter_var($val, FILTER_VALIDATE_BOOLEAN) ? '1' : '0';
+            } else {
+                $stored = (string) ($val ?? '');
+            }
+
+            SiteSetting::updateOrCreate(
+                ['key' => $key],
+                [
+                    'group' => 'cms',
+                    'value' => $stored,
+                    'is_secret' => false,
+                ]
+            );
+        }
+    }
+
+    public function getEnvValuesForAdmin(): array
+    {
+        $stored = Schema::hasTable('site_settings')
+            ? SiteSetting::whereIn('key', array_keys(self::ENV_CONFIG_MAP))->get()->keyBy('key')
+            : collect();
+
+        $out = [];
+        foreach (self::ENV_CONFIG_MAP as $settingKey => $meta) {
+            $dbRow = $stored->get($settingKey);
+            $raw = $dbRow?->value;
+            if ($raw === null) {
+                $configVal = config($meta['config']);
+                $raw = is_bool($configVal) ? ($configVal ? 'true' : 'false') : (string) ($configVal ?? '');
+            }
+
+            $isSecret = in_array($settingKey, self::SECRET_KEYS, true);
+            $out[$settingKey] = $isSecret ? '' : $raw;
+            if ($isSecret) {
+                $out[$settingKey . '_configured'] = trim((string) $raw) !== '';
+                $out[$settingKey . '_preview'] = trim((string) $raw) !== ''
+                    ? str_repeat('•', 8) . substr((string) $raw, -4)
+                    : '';
+            }
+        }
+
+        // Backwards-compatible fallback so legacy single-mode keys surface in the active Sandbox/Production profile
+        $activeMode = ($out['winpay_env'] ?? 'sandbox') === 'production' ? 'production' : 'sandbox';
+        foreach (['merchant_id', 'partner_id', 'public_key'] as $field) {
+            $modeKey = "winpay_{$activeMode}_{$field}";
+            $legacyKey = "winpay_{$field}";
+            if (trim((string) ($out[$modeKey] ?? '')) === '' && trim((string) ($out[$legacyKey] ?? '')) !== '') {
+                $out[$modeKey] = $out[$legacyKey];
+            }
+        }
+        if (! ($out["winpay_{$activeMode}_private_key_configured"] ?? false) && ($out['winpay_private_key_configured'] ?? false)) {
+            $out["winpay_{$activeMode}_private_key_configured"] = true;
+            $out["winpay_{$activeMode}_private_key_preview"] = $out['winpay_private_key_preview'] ?? '';
+        }
+
+        return $out;
+    }
+
+    public function saveEnvSettings(array $input, bool $syncEnvFile = true): void
+    {
+        $envPairs = [];
+
+        foreach (self::ENV_CONFIG_MAP as $settingKey => $meta) {
+            if (! array_key_exists($settingKey, $input)) {
+                continue;
+            }
+
+            $isSecret = in_array($settingKey, self::SECRET_KEYS, true);
+            $val = $input[$settingKey];
+
+            if ($isSecret && trim((string) $val) === '') {
+                // Keep existing secret if Admin left the password field blank.
+                continue;
+            }
+
+            $normalized = ($meta['type'] ?? 'string') === 'bool'
+                ? (filter_var($val, FILTER_VALIDATE_BOOLEAN) ? 'true' : 'false')
+                : trim((string) ($val ?? ''));
+
+            SiteSetting::updateOrCreate(
+                ['key' => $settingKey],
+                [
+                    'group' => $meta['group'],
+                    'value' => $normalized,
+                    'is_secret' => $isSecret,
+                ]
+            );
+
+            $envPairs[$meta['env']] = $normalized;
+            if ($settingKey === 'reverb_app_key') {
+                $envPairs['VITE_REVERB_APP_KEY'] = '${REVERB_APP_KEY}';
+            } elseif ($settingKey === 'vapid_public_key') {
+                $envPairs['VITE_VAPID_PUBLIC_KEY'] = '${VAPID_PUBLIC_KEY}';
+            }
+        }
+
+        if ($syncEnvFile && ! app()->environment('testing')) {
+            $this->syncDotEnvFile($envPairs);
+        }
+
+        $this->applyRuntimeConfigOverrides();
+    }
+
+    private function syncDotEnvFile(array $pairs): void
+    {
+        if (empty($pairs)) {
+            return;
+        }
+
+        $envPath = base_path('.env');
+        if (! is_file($envPath) || ! is_writable($envPath)) {
+            return;
+        }
+
+        $content = (string) file_get_contents($envPath);
+
+        foreach ($pairs as $envKey => $rawVal) {
+            $formatted = $this->formatEnvValue($rawVal);
+            $pattern = "/^" . preg_quote($envKey, '/') . "=.*$/m";
+            $line = "{$envKey}={$formatted}";
+
+            if (preg_match($pattern, $content)) {
+                $content = (string) preg_replace($pattern, str_replace('$', '\$', $line), $content, 1);
+            } else {
+                $content = rtrim($content) . "\n{$line}\n";
+            }
+        }
+
+        file_put_contents($envPath, $content);
+    }
+
+    private function formatEnvValue(string $value): string
+    {
+        if ($value === '') {
+            return '';
+        }
+
+        if (str_contains($value, '${')) {
+            return '"' . $value . '"';
+        }
+
+        if (preg_match('/[\s#"\\\\$\r\n]/', $value)) {
+            $escaped = str_replace(['\\', '"', "\r\n", "\r", "\n"], ['\\\\', '\\"', '\n', '\n', '\n'], $value);
+
+            return '"' . $escaped . '"';
+        }
+
+        return $value;
+    }
+}

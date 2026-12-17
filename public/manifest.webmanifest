@@ -1,0 +1,16 @@
+{
+  "name": "GALAKSI 2027 — Sekolah Alam Anak Saleh",
+  "short_name": "GALAKSI 2027",
+  "description": "Gelaran Aktualisasi Talenta, Seni, dan Prestasi — Ticketing, Upgrade Kelas, Bazar F&B, Tenant, Runner & Gate",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#007B69",
+  "icons": [
+    {
+      "src": "/images/logo-galaksi.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

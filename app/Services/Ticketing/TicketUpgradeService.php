@@ -1,0 +1,213 @@
+<?php
+
+namespace App\Services\Ticketing;
+
+use App\Enums\PaymentStatus;
+use App\Enums\TicketStatus;
+use App\Models\Payment;
+use App\Models\Ticket;
+use App\Models\TicketTier;
+use App\Models\TicketUpgrade;
+use App\Models\TicketUpgradeRule;
+use App\Services\Payment\PaymentFulfillmentService;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+class TicketUpgradeService
+{
+    private const ALLOWED_UPGRADE_PATHS = [
+        'FESTIVAL' => ['VIP2', 'VIP1'],
+        'VIP2' => ['VIP1'],
+    ];
+
+    public static function isAllowedUpgradePath(?string $fromCode, ?string $toCode): bool
+    {
+        if (! $fromCode || ! $toCode) {
+            return false;
+        }
+
+        return in_array($toCode, self::ALLOWED_UPGRADE_PATHS[$fromCode] ?? [], true);
+    }
+
+    public function availableTargets(Ticket $ticket): Collection
+    {
+        $ticket->loadMissing(['currentTier', 'event']);
+        $current = $ticket->currentTier;
+
+        if (! in_array($ticket->status, [TicketStatus::ACTIVE, TicketStatus::CHECKED_IN], true)) {
+            return collect();
+        }
+
+        if ($ticket->status === TicketStatus::CHECKED_IN && ! $current->allow_checkin_upgrade) {
+            return collect();
+        }
+
+        return TicketUpgradeRule::with('toTier')
+            ->where('event_id', $ticket->event_id)
+            ->where('from_tier_id', $current->id)
+            ->where('is_active', true)
+            ->get()
+            ->filter(fn (TicketUpgradeRule $r) => $r->toTier && $r->toTier->is_active && $r->toTier->level > $current->level && self::isAllowedUpgradePath($current->code, $r->toTier->code))
+            ->sortBy(fn (TicketUpgradeRule $r) => $r->toTier->level)
+            ->map(function (TicketUpgradeRule $rule) use ($ticket) {
+                $calc = $rule->calculateUpgradeMinimum((int) $ticket->total_paid_amount, $ticket->family_id !== null);
+
+                return [
+                    'rule_id' => $rule->id,
+                    'to_tier_id' => $rule->to_tier_id,
+                    'to_tier_name' => $rule->toTier->name,
+                    'to_tier_code' => $rule->toTier->code,
+                    'to_tier_level' => $rule->toTier->level,
+                    'wristband_color' => $rule->toTier->wristband_color,
+                    'is_donation' => $rule->toTier->isDonation(),
+                    'available_quota' => $rule->toTier->availableQuota(),
+                    'calculation_mode' => $rule->calculation_mode,
+                    'base_diff' => $calc['base_diff'],
+                    'upgrade_fee' => $calc['upgrade_fee'],
+                    'min_total' => $calc['min_total'],
+                ];
+            })
+            ->values();
+    }
+
+    public function createUpgradePayment(Ticket $ticket, int $toTierId, ?int $customAmount = null): array
+    {
+        return DB::transaction(function () use ($ticket, $toTierId, $customAmount) {
+            /** @var Ticket $lockedTicket */
+            $lockedTicket = Ticket::whereKey($ticket->id)->lockForUpdate()->firstOrFail();
+            $lockedTicket->load(['currentTier', 'event']);
+
+            if (! in_array($lockedTicket->status, [TicketStatus::ACTIVE, TicketStatus::CHECKED_IN], true)) {
+                throw ValidationException::withMessages(['to_tier_id' => 'Hanya tiket aktif atau sudah check-in yang dapat di-upgrade.']);
+            }
+
+            if ($lockedTicket->status === TicketStatus::CHECKED_IN && ! $lockedTicket->currentTier->allow_checkin_upgrade) {
+                throw ValidationException::withMessages(['to_tier_id' => 'Tier saat ini tidak mengizinkan upgrade setelah check-in.']);
+            }
+
+            // Expire any stale pending upgrade payment on this ticket cleanly.
+            $existingPending = TicketUpgrade::where('ticket_id', $lockedTicket->id)
+                ->where('status', 'pending_payment')
+                ->lockForUpdate()
+                ->first();
+            if ($existingPending) {
+                if ($existingPending->expires_at && $existingPending->expires_at->isFuture()) {
+                    $existingPayment = $existingPending->payment;
+                    if ($existingPayment && $existingPayment->status === PaymentStatus::PENDING) {
+                        return [
+                            'upgrade' => $existingPending,
+                            'payment' => $existingPayment,
+                            'reused' => true,
+                        ];
+                    }
+                }
+                $this->releasePendingUpgrade($existingPending);
+            }
+
+            /** @var TicketTier $toTier */
+            $toTier = TicketTier::whereKey($toTierId)->where('is_active', true)->lockForUpdate()->firstOrFail();
+
+            if ($toTier->level <= $lockedTicket->currentTier->level) {
+                throw ValidationException::withMessages(['to_tier_id' => 'Tujuan upgrade harus lebih tinggi dari kelas tiket saat ini.']);
+            }
+
+            if (! self::isAllowedUpgradePath($lockedTicket->currentTier->code, $toTier->code)) {
+                throw ValidationException::withMessages(['to_tier_id' => 'Upgrade hanya tersedia dari Festival ke VIP 2 / VIP 1, atau dari VIP 2 ke VIP 1.']);
+            }
+
+            if ($toTier->availableQuota() < 1) {
+                throw ValidationException::withMessages(['to_tier_id' => "Kuota kelas {$toTier->name} saat ini penuh."]);
+            }
+
+            /** @var TicketUpgradeRule|null $rule */
+            $rule = TicketUpgradeRule::where('event_id', $lockedTicket->event_id)
+                ->where('from_tier_id', $lockedTicket->current_tier_id)
+                ->where('to_tier_id', $toTier->id)
+                ->where('is_active', true)
+                ->first();
+
+            if (! $rule) {
+                throw ValidationException::withMessages(['to_tier_id' => 'Aturan upgrade ke kelas tujuan belum diaktifkan oleh admin.']);
+            }
+
+            $calc = $rule->calculateUpgradeMinimum((int) $lockedTicket->total_paid_amount, $lockedTicket->family_id !== null);
+            $minTotal = $calc['min_total'];
+            $extraDonation = 0;
+
+            if ($toTier->isDonation()) {
+                $finalAmount = $customAmount !== null ? $customAmount : $minTotal;
+                if ($finalAmount < $minTotal) {
+                    throw ValidationException::withMessages([
+                        'custom_amount' => 'Nominal upgrade ke VVIP minimal Rp ' . number_format($minTotal, 0, ',', '.'),
+                    ]);
+                }
+                $extraDonation = max(0, $finalAmount - $minTotal);
+            } else {
+                $finalAmount = $minTotal;
+            }
+
+            $toTier->increment('reserved_count');
+            $qrisFee = $lockedTicket->event ? $lockedTicket->event->calculateQrisFee($finalAmount) : 0;
+            $payableTotal = $finalAmount + $qrisFee;
+
+            $expiresAt = now()->addMinutes($lockedTicket->event->payment_expiry_minutes ?: 15);
+            $upgrade = TicketUpgrade::create([
+                'ticket_id' => $lockedTicket->id,
+                'from_tier_id' => $lockedTicket->current_tier_id,
+                'to_tier_id' => $toTier->id,
+                'upgrade_number' => 'UPG-' . now()->format('ymd') . '-' . strtoupper(Str::random(5)),
+                'base_diff_amount' => $calc['base_diff'],
+                'upgrade_fee_amount' => $calc['upgrade_fee'],
+                'extra_donation_amount' => $extraDonation,
+                'qris_fee_amount' => $qrisFee,
+                'total_amount' => $finalAmount,
+                'status' => 'pending_payment',
+                'expires_at' => $expiresAt,
+            ]);
+
+            $gateway = PaymentFulfillmentService::resolveGateway();
+            $payment = Payment::create([
+                'payment_code' => 'PAY-' . now()->format('ymd') . '-' . strtoupper(Str::random(6)),
+                'payable_type' => TicketUpgrade::class,
+                'payable_id' => $upgrade->id,
+                'gateway' => $gateway->gatewayName(),
+                'method' => 'qris',
+                'amount' => $payableTotal,
+                'qris_fee_amount' => $qrisFee,
+                'status' => PaymentStatus::PENDING,
+                'expires_at' => $expiresAt,
+            ]);
+
+            $charge = $gateway->createQrisCharge($payment, [
+                'description' => "Upgrade {$lockedTicket->ticket_code}: {$lockedTicket->currentTier->name} -> {$toTier->name}",
+            ]);
+
+            $payment->update([
+                'external_id' => $charge['external_id'],
+                'qr_string' => $charge['qr_string'],
+                'payment_url' => $charge['payment_url'],
+                'raw_payload' => $charge['raw_payload'],
+            ]);
+
+            return [
+                'upgrade' => $upgrade,
+                'payment' => $payment->fresh(),
+                'reused' => false,
+            ];
+        });
+    }
+
+    private function releasePendingUpgrade(TicketUpgrade $upgrade): void
+    {
+        $upgrade->update(['status' => 'expired']);
+        if ($upgrade->payment && $upgrade->payment->status === PaymentStatus::PENDING) {
+            $upgrade->payment->update(['status' => PaymentStatus::EXPIRED]);
+        }
+        $toTier = TicketTier::whereKey($upgrade->to_tier_id)->lockForUpdate()->first();
+        if ($toTier) {
+            $toTier->update(['reserved_count' => max(0, (int) $toTier->reserved_count - 1)]);
+        }
+    }
+}

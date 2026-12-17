@@ -1,0 +1,472 @@
+<?php
+
+namespace App\Services\Payment;
+
+use App\Models\Payment;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
+
+class WinpayDriver implements PaymentGatewayInterface
+{
+    public const SANDBOX_BASE_URL = 'https://sandbox-snap.winpay.id';
+
+    public const PRODUCTION_BASE_URL = 'https://snap.winpay.id';
+
+    public const SANDBOX_PUBLIC_KEY = 'MIGeMA0GCSqGSIb3DQEBAQUAA4GMADCBiAKBgHGK10J1oBbCD75Wy8P5rL8zzCz9lpHZ7OIHVaO4vlX0tjpKD887ldaTLl4Vdhc6I88OHscV/ijQ7OQ07IpWLAoSm7VKpuiUDt9xUx9dCHAIrH6DDNOI95z2b6jxwh81ZTC+LCDsEb5b797dmxa7Kv8kABjoNt8JR33E9p3d7uzrAgMBAAE=';
+
+    public function gatewayName(): string
+    {
+        return 'winpay';
+    }
+
+    public function isProduction(): bool
+    {
+        return strtolower((string) config('services.winpay.env', 'sandbox')) === 'production';
+    }
+
+    public function resolveBaseUrl(): string
+    {
+        $mode = $this->isProduction() ? 'production' : 'sandbox';
+        $modeUrl = rtrim((string) config("services.winpay.{$mode}_base_url"), '/');
+        if ($modeUrl !== '') {
+            return $modeUrl;
+        }
+
+        $configured = rtrim((string) config('services.winpay.base_url'), '/');
+        if ($configured !== '') {
+            return $configured;
+        }
+
+        return $this->isProduction()
+            ? self::PRODUCTION_BASE_URL
+            : self::SANDBOX_BASE_URL;
+    }
+
+    public function resolvePartnerId(): string
+    {
+        $mode = $this->isProduction() ? 'production' : 'sandbox';
+        $modeVal = trim((string) config("services.winpay.{$mode}_partner_id"));
+        if ($modeVal !== '') {
+            return $modeVal;
+        }
+
+        return trim((string) config('services.winpay.partner_id'));
+    }
+
+    public function resolveMerchantId(): string
+    {
+        $mode = $this->isProduction() ? 'production' : 'sandbox';
+        $modeVal = trim((string) config("services.winpay.{$mode}_merchant_id"));
+        if ($modeVal !== '') {
+            return $modeVal;
+        }
+
+        return trim((string) config('services.winpay.merchant_id'));
+    }
+
+    public function createQrisCharge(Payment $payment, array $meta = []): array
+    {
+        $baseUrl = $this->resolveBaseUrl();
+        $partnerId = $this->resolvePartnerId();
+        $channelId = trim((string) config('services.winpay.channel_id', 'WEB')) ?: 'WEB';
+        $terminalId = trim((string) config('services.winpay.terminal_id'));
+        $subMerchantId = trim((string) config('services.winpay.sub_merchant_id'));
+
+        if ($partnerId === '') {
+            throw new RuntimeException('WINPAY Partner ID (X-PARTNER-ID / Client Key) belum dikonfigurasi di Panel Admin / .env.');
+        }
+
+        $timestamp = now('Asia/Jakarta')->format('Y-m-d\TH:i:sP');
+        $endpointPath = '/v1.0/qr/qr-mpm-generate';
+        $externalId = $this->generateExternalId($payment->payment_code);
+
+        $payload = [
+            'partnerReferenceNo' => $payment->payment_code,
+            'amount' => [
+                'value' => number_format($payment->amount, 2, '.', ''),
+                'currency' => 'IDR',
+            ],
+            'validityPeriod' => ($payment->expires_at ?? now()->addMinutes(15))->timezone('Asia/Jakarta')->format('Y-m-d\TH:i:sP'),
+            'additionalInfo' => [
+                'isStatic' => false,
+            ],
+        ];
+
+        if ($terminalId !== '') {
+            $payload['terminalId'] = $terminalId;
+        }
+        if ($subMerchantId !== '') {
+            $payload['subMerchantId'] = $subMerchantId;
+        }
+
+        $bodyJson = json_encode($payload, JSON_UNESCAPED_SLASHES);
+        $hashedBody = strtolower(hash('sha256', (string) $bodyJson));
+        $stringToSign = "POST:{$endpointPath}:{$hashedBody}:{$timestamp}";
+        $signature = $this->signAsymmetric($stringToSign);
+
+        $response = Http::withHeaders([
+            'Content-Type' => 'application/json',
+            'X-TIMESTAMP' => $timestamp,
+            'X-PARTNER-ID' => $partnerId,
+            'X-EXTERNAL-ID' => $externalId,
+            'X-SIGNATURE' => $signature,
+            'CHANNEL-ID' => $channelId,
+        ])->withBody((string) $bodyJson, 'application/json')
+            ->timeout(30)
+            ->post($baseUrl . $endpointPath);
+
+        $data = $response->json() ?? [];
+        $responseCode = (string) ($data['responseCode'] ?? '');
+
+        if (! $response->successful() || ($responseCode !== '' && ! str_starts_with($responseCode, '200'))) {
+            $msg = $data['responseMessage'] ?? $response->body();
+            throw new RuntimeException("Gagal membuat QRIS WINPAY ({$responseCode}): {$msg}");
+        }
+
+        $contractId = $data['additionalInfo']['contractId'] ?? ($data['referenceNo'] ?? $payment->payment_code);
+        $qrContent = isset($data['qrContent']) && is_string($data['qrContent']) && trim($data['qrContent']) !== ''
+            ? trim($data['qrContent'])
+            : null;
+        $qrUrl = isset($data['qrUrl']) && is_string($data['qrUrl']) && trim($data['qrUrl']) !== ''
+            ? trim($data['qrUrl'])
+            : null;
+
+        return [
+            'external_id' => $contractId,
+            'qr_string' => $qrContent,
+            'payment_url' => $qrUrl,
+            'raw_payload' => $data,
+        ];
+    }
+
+    public function queryQrisStatus(Payment $payment): ?array
+    {
+        $baseUrl = $this->resolveBaseUrl();
+        $partnerId = $this->resolvePartnerId();
+        $channelId = trim((string) config('services.winpay.channel_id', 'WEB')) ?: 'WEB';
+        $contractId = (string) ($payment->raw_payload['additionalInfo']['contractId'] ?? $payment->external_id ?? '');
+
+        if ($partnerId === '' || $contractId === '') {
+            return null;
+        }
+
+        $timestamp = now('Asia/Jakarta')->format('Y-m-d\TH:i:sP');
+        $endpointPath = '/v1.0/qr/qr-mpm-query';
+        $externalId = $this->generateExternalId('INQ-' . $payment->payment_code);
+
+        $payload = [
+            'originalPartnerReferenceNo' => $payment->payment_code,
+            'serviceCode' => '47',
+            'additionalInfo' => [
+                'contractId' => $contractId,
+            ],
+        ];
+
+        $bodyJson = json_encode($payload, JSON_UNESCAPED_SLASHES);
+        $hashedBody = strtolower(hash('sha256', (string) $bodyJson));
+        $stringToSign = "POST:{$endpointPath}:{$hashedBody}:{$timestamp}";
+        $signature = $this->signAsymmetric($stringToSign);
+
+        $response = Http::withHeaders([
+            'Content-Type' => 'application/json',
+            'X-TIMESTAMP' => $timestamp,
+            'X-PARTNER-ID' => $partnerId,
+            'X-EXTERNAL-ID' => $externalId,
+            'X-SIGNATURE' => $signature,
+            'CHANNEL-ID' => $channelId,
+        ])->withBody((string) $bodyJson, 'application/json')
+            ->timeout(20)
+            ->post($baseUrl . $endpointPath);
+
+        if (! $response->successful()) {
+            return null;
+        }
+
+        $data = $response->json() ?? [];
+        $statusCode = strtoupper((string) ($data['latestTransactionStatus'] ?? ''));
+
+        return [
+            'is_paid' => in_array($statusCode, ['00', 'SUCCESS', 'PAID', 'SETTLED'], true),
+            'latest_status' => $statusCode,
+            'raw_payload' => $data,
+        ];
+    }
+
+    public function cancelQris(Payment $payment, string $reason = 'Cancelled by merchant'): ?array
+    {
+        $baseUrl = $this->resolveBaseUrl();
+        $partnerId = $this->resolvePartnerId();
+        $channelId = trim((string) config('services.winpay.channel_id', 'WEB')) ?: 'WEB';
+        $contractId = (string) ($payment->raw_payload['additionalInfo']['contractId'] ?? $payment->external_id ?? '');
+
+        if ($partnerId === '' || $contractId === '') {
+            return null;
+        }
+
+        $timestamp = now('Asia/Jakarta')->format('Y-m-d\TH:i:sP');
+        $endpointPath = '/v1.0/qr/qr-mpm-cancel';
+        $externalId = $this->generateExternalId('CXL-' . $payment->payment_code);
+
+        $payload = [
+            'originalPartnerReferenceNo' => $payment->payment_code,
+            'reason' => $reason,
+            'additionalInfo' => [
+                'contractId' => $contractId,
+            ],
+        ];
+
+        $bodyJson = json_encode($payload, JSON_UNESCAPED_SLASHES);
+        $hashedBody = strtolower(hash('sha256', (string) $bodyJson));
+        $stringToSign = "POST:{$endpointPath}:{$hashedBody}:{$timestamp}";
+        $signature = $this->signAsymmetric($stringToSign);
+
+        $response = Http::withHeaders([
+            'Content-Type' => 'application/json',
+            'X-TIMESTAMP' => $timestamp,
+            'X-PARTNER-ID' => $partnerId,
+            'X-EXTERNAL-ID' => $externalId,
+            'X-SIGNATURE' => $signature,
+            'CHANNEL-ID' => $channelId,
+        ])->withBody((string) $bodyJson, 'application/json')
+            ->timeout(20)
+            ->post($baseUrl . $endpointPath);
+
+        return $response->json() ?? null;
+    }
+
+    /**
+     * Self-test local RSA key parsing and SNAP asymmetric signature generation without creating a live charge.
+     */
+    public function selfTestSignature(): array
+    {
+        $mode = $this->isProduction() ? 'production' : 'sandbox';
+        $partnerId = $this->resolvePartnerId();
+        $baseUrl = $this->resolveBaseUrl();
+        $privateKey = $this->resolvePrivateKeyResource();
+        $publicKey = $this->resolvePublicKeyResource();
+
+        $sampleBody = json_encode([
+            'partnerReferenceNo' => 'GLK-TEST-' . date('His'),
+            'amount' => ['value' => '10000.00', 'currency' => 'IDR'],
+            'additionalInfo' => ['isStatic' => false],
+        ], JSON_UNESCAPED_SLASHES);
+        $timestamp = now('Asia/Jakarta')->format('Y-m-d\TH:i:sP');
+        $hashedBody = strtolower(hash('sha256', (string) $sampleBody));
+        $stringToSign = "POST:/v1.0/qr/qr-mpm-generate:{$hashedBody}:{$timestamp}";
+
+        if ($privateKey === false) {
+            throw new RuntimeException('RSA Private Key Merchant belum diisi atau format PEM tidak valid.');
+        }
+
+        if (! openssl_sign($stringToSign, $sig, $privateKey, OPENSSL_ALGO_SHA256)) {
+            throw new RuntimeException('Gagal menandatangani sample request SNAP dengan RSA-SHA256.');
+        }
+
+        return [
+            'mode' => $mode,
+            'base_url' => $baseUrl,
+            'partner_id_present' => $partnerId !== '',
+            'merchant_id_present' => $this->resolveMerchantId() !== '',
+            'private_key_valid' => true,
+            'public_key_valid' => $publicKey !== false,
+            'sample_signature_prefix' => substr(base64_encode($sig), 0, 24) . '...',
+        ];
+    }
+
+    public function parseWebhook(Request $request): array
+    {
+        $signature = (string) $request->header('X-SIGNATURE', '');
+        $timestamp = (string) $request->header('X-TIMESTAMP', '');
+        $rawBody = (string) $request->getContent();
+
+        $valid = $this->verifyCallbackSignature($request, $rawBody, $timestamp, $signature);
+
+        $statusCode = strtoupper((string) ($request->input('latestTransactionStatus') ?? $request->input('transactionStatusDesc') ?? ''));
+
+        return [
+            'valid' => $valid,
+            'payment_code' => $request->input('originalPartnerReferenceNo') ?? $request->input('partnerReferenceNo'),
+            'external_id' => $request->input('originalReferenceNo') ?? $request->input('additionalInfo.contractId') ?? $request->input('referenceNo'),
+            'is_paid' => in_array($statusCode, ['00', 'SUCCESS', 'PAID', 'SETTLED'], true),
+            'raw_payload' => $request->all(),
+        ];
+    }
+
+    private function verifyCallbackSignature(Request $request, string $rawBody, string $timestamp, string $signature): bool
+    {
+        if ($signature === '' || $timestamp === '') {
+            return false;
+        }
+
+        $decodedSig = base64_decode($signature, true);
+        if ($decodedSig === false) {
+            return false;
+        }
+
+        $publicKey = $this->resolvePublicKeyResource();
+        if ($publicKey === false) {
+            return false;
+        }
+
+        // Exact raw body FIRST (critical for SNAP signature parity), then normalized JSON variants
+        $bodyCandidates = [$rawBody];
+        $decodedJson = json_decode($rawBody, true);
+        if (is_array($decodedJson)) {
+            $bodyCandidates[] = (string) json_encode($decodedJson, JSON_UNESCAPED_SLASHES);
+            $bodyCandidates[] = (string) json_encode($decodedJson, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            $bodyCandidates[] = (string) json_encode($decodedJson);
+        }
+
+        $rawPath = '/' . ltrim($request->path(), '/');
+        $uriPath = strtok($request->getRequestUri(), '?') ?: $rawPath;
+        $snapSubPath = null;
+        if (preg_match('#(/v1\.0/.*)#', $rawPath, $matches)) {
+            $snapSubPath = $matches[1];
+        }
+
+        $pathCandidates = array_values(array_unique(array_filter([
+            $rawPath,
+            $uriPath,
+            $snapSubPath,
+            '/v1.0/qr/qr-mpm-notify',
+            '/webhooks/winpay',
+            '/webhooks/winpay/v1.0/qr/qr-mpm-notify',
+            'v1.0/qr/qr-mpm-notify',
+        ])));
+
+        foreach (array_unique($bodyCandidates) as $bodyCandidate) {
+            $hashedBody = strtolower(hash('sha256', (string) $bodyCandidate));
+            foreach ($pathCandidates as $path) {
+                $stringToSign = "POST:{$path}:{$hashedBody}:{$timestamp}";
+                if (openssl_verify($stringToSign, $decodedSig, $publicKey, OPENSSL_ALGO_SHA256) === 1) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private function signAsymmetric(string $stringToSign): string
+    {
+        $privateKey = $this->resolvePrivateKeyResource();
+        if ($privateKey === false) {
+            throw new RuntimeException('RSA Private Key Merchant WINPAY belum dikonfigurasi atau format tidak valid. Cek Panel Admin -> Integrasi & .env.');
+        }
+
+        if (! openssl_sign($stringToSign, $binarySig, $privateKey, OPENSSL_ALGO_SHA256)) {
+            throw new RuntimeException('Gagal menandatangani request WINPAY menggunakan RSA-SHA256.');
+        }
+
+        return base64_encode($binarySig);
+    }
+
+    private function resolvePrivateKeyRaw(): ?string
+    {
+        $mode = $this->isProduction() ? 'production' : 'sandbox';
+        $modeKey = trim((string) config("services.winpay.{$mode}_private_key"));
+        if ($modeKey !== '') {
+            return $modeKey;
+        }
+
+        $inline = trim((string) config('services.winpay.private_key'));
+        if ($inline !== '') {
+            return $inline;
+        }
+
+        $path = trim((string) config('services.winpay.private_key_path'));
+        if ($path !== '') {
+            $resolvedPath = is_file($path) ? $path : base_path($path);
+            if (is_file($resolvedPath)) {
+                $content = trim((string) file_get_contents($resolvedPath));
+                if ($content !== '') {
+                    return $content;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private function resolvePrivateKeyResource(): \OpenSSLAsymmetricKey|false
+    {
+        $raw = $this->resolvePrivateKeyRaw();
+        if (! $raw) {
+            return false;
+        }
+
+        $clean = str_replace(['\r\n', '\n', '\r'], "\n", trim($raw));
+        if (str_contains($clean, '-----BEGIN')) {
+            return @openssl_pkey_get_private($clean);
+        }
+
+        // Try PKCS#1 (-----BEGIN RSA PRIVATE KEY-----) then PKCS#8 (-----BEGIN PRIVATE KEY-----)
+        $stripped = preg_replace('/\s+/', '', $clean) ?? $clean;
+        $pkcs1 = "-----BEGIN RSA PRIVATE KEY-----\n" . chunk_split($stripped, 64, "\n") . '-----END RSA PRIVATE KEY-----';
+        $res = @openssl_pkey_get_private($pkcs1);
+        if ($res !== false) {
+            return $res;
+        }
+
+        $pkcs8 = "-----BEGIN PRIVATE KEY-----\n" . chunk_split($stripped, 64, "\n") . '-----END PRIVATE KEY-----';
+
+        return @openssl_pkey_get_private($pkcs8);
+    }
+
+    private function resolvePublicKeyRaw(): ?string
+    {
+        $mode = $this->isProduction() ? 'production' : 'sandbox';
+        $modeKey = trim((string) config("services.winpay.{$mode}_public_key"));
+        if ($modeKey !== '') {
+            return $modeKey;
+        }
+
+        $configured = trim((string) config('services.winpay.public_key'));
+        if ($configured !== '') {
+            return $configured;
+        }
+
+        if (! $this->isProduction()) {
+            return self::SANDBOX_PUBLIC_KEY;
+        }
+
+        return null;
+    }
+
+    private function resolvePublicKeyResource(): \OpenSSLAsymmetricKey|false
+    {
+        $raw = $this->resolvePublicKeyRaw();
+        if (! $raw) {
+            return false;
+        }
+
+        $resolvedPath = is_file($raw) ? $raw : base_path($raw);
+        if (! str_contains($raw, "\n") && ! str_contains($raw, '-----BEGIN') && strlen($raw) < 255 && is_file($resolvedPath)) {
+            $raw = trim((string) file_get_contents($resolvedPath));
+        }
+
+        $clean = str_replace(['\r\n', '\n', '\r'], "\n", trim($raw));
+        if (str_contains($clean, '-----BEGIN')) {
+            return @openssl_pkey_get_public($clean);
+        }
+
+        $stripped = preg_replace('/\s+/', '', $clean) ?? $clean;
+        $spki = "-----BEGIN PUBLIC KEY-----\n" . chunk_split($stripped, 64, "\n") . '-----END PUBLIC KEY-----';
+        $res = @openssl_pkey_get_public($spki);
+        if ($res !== false) {
+            return $res;
+        }
+
+        $rsaPub = "-----BEGIN RSA PUBLIC KEY-----\n" . chunk_split($stripped, 64, "\n") . '-----END RSA PUBLIC KEY-----';
+
+        return @openssl_pkey_get_public($rsaPub);
+    }
+
+    private function generateExternalId(string $prefix): string
+    {
+        $safePrefix = preg_replace('/[^A-Za-z0-9\-_]/', '', $prefix) ?: 'GLK';
+
+        return substr($safePrefix . '-' . date('His') . random_int(10, 99), 0, 36);
+    }
+}

@@ -1,0 +1,106 @@
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Enums\UserRole;
+use App\Http\Controllers\Controller;
+use App\Models\Buyer;
+use App\Models\Event;
+use App\Models\Hub;
+use App\Models\User;
+use App\Services\Ticketing\TicketPurchaseService;
+use Illuminate\Auth\Events\Registered;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rules;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class RegisteredUserController extends Controller
+{
+    /**
+     * Show the registration page.
+     */
+    public function create(): Response
+    {
+        return Inertia::render('auth/Register');
+    }
+
+    /**
+     * Handle an incoming registration request.
+     *
+     * @throws \Illuminate\Validation\ValidationException
+     */
+    public function store(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'name' => 'required|string|max:255',
+            'phone' => 'nullable|string|max:30',
+            'email' => 'required|string|lowercase|email|max:255|unique:'.User::class,
+            'password' => ['required', 'confirmed', Rules\Password::defaults()],
+        ]);
+
+        $rawDigits = preg_replace('/\D+/', '', (string) ($request->phone ?? '')) ?? '';
+        if (str_starts_with($rawDigits, '62')) {
+            $rawDigits = '0' . substr($rawDigits, 2);
+        }
+
+        $user = User::create([
+            'name' => $request->name,
+            'phone' => $rawDigits !== '' ? $rawDigits : null,
+            'email' => strtolower(trim($request->email)),
+            'password' => Hash::make($request->password),
+            'role' => UserRole::BUYER,
+            'is_active' => true,
+        ]);
+
+        $email = strtolower(trim($request->email));
+        $buyer = Buyer::where('email', $email)->first();
+        if (! $buyer && $rawDigits !== '') {
+            $buyer = Buyer::where('phone', $rawDigits)->first();
+        }
+        if (! $buyer) {
+            $buyer = Buyer::create([
+                'name' => trim($request->name),
+                'phone' => $rawDigits !== '' ? $rawDigits : '0800' . random_int(10000000, 99999999),
+                'email' => $email,
+                'portal_token' => 'BYR-' . strtoupper(Str::random(12)),
+                'default_hub_id' => Hub::where('is_active', true)->value('id'),
+            ]);
+        } else {
+            $buyer->update([
+                'name' => trim($request->name),
+                'email' => $buyer->email ?: $email,
+            ]);
+        }
+
+        event(new Registered($user));
+
+        Auth::login($user);
+        $request->session()->put('buyer_portal_id', $buyer->id);
+
+        $pendingCart = $request->input('pending_cart');
+        if (is_array($pendingCart) && ! empty($pendingCart['quantities']) && is_array($pendingCart['quantities'])) {
+            $event = Event::where('is_active', true)->first();
+            if ($event) {
+                try {
+                    app(TicketPurchaseService::class)->createCartHold($event, $pendingCart['quantities'], $buyer, [
+                        'name' => $pendingCart['name'] ?? $buyer->name,
+                        'phone' => $pendingCart['phone'] ?? $buyer->phone,
+                    ]);
+
+                    return redirect()->route('buyer.portal', $buyer->portal_token)
+                        ->with('success', 'Akun berhasil dibuat! Tiket pilihan Anda masuk keranjang dan ditahan selama 5 menit.');
+                } catch (\Throwable $e) {
+                    return redirect()->route('buyer.portal', $buyer->portal_token)
+                        ->with('error', $e->getMessage() ?: 'Tidak dapat menahan tiket di keranjang.');
+                }
+            }
+        }
+
+        return redirect()->intended(route('dashboard', absolute: false));
+    }
+}

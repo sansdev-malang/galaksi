@@ -1,0 +1,746 @@
+<script setup lang="ts">
+import PublicLayout from '@/layouts/PublicLayout.vue';
+import { calculateQrisFee, formatPercentLabel, formatRupiah } from '@/lib/galaksiFormat';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import {
+    CheckCircle2,
+    Clock,
+    MapPin,
+    Minus,
+    Plus,
+    Search,
+    ShoppingBag,
+    Sparkles,
+    Store,
+    TriangleAlert,
+    UtensilsCrossed,
+    X,
+} from 'lucide-vue-next';
+import { computed, ref } from 'vue';
+
+defineOptions({ layout: PublicLayout });
+
+interface DbHub {
+    id: number;
+    code: string;
+    name: string;
+    zone_note: string | null;
+}
+
+interface DbTenant {
+    id: number;
+    name: string;
+    category: string | null;
+    booth_number: string | null;
+    description: string | null;
+    is_open: boolean;
+    menu_items: Array<{
+        id: number;
+        name: string;
+        description: string | null;
+        image?: string | null;
+        price: number;
+        stock_qty: number | null;
+        is_available: boolean;
+    }>;
+}
+
+interface Props {
+    event?: {
+        id: number;
+        name: string;
+        venue_name?: string | null;
+        fb_sales_open: boolean;
+    };
+    hubs?: DbHub[];
+    tenants?: DbTenant[];
+    activeBuyer?: { id: number; name: string; phone: string; portal_token: string } | null;
+    vouchers?: Array<{ id: number; code: string; amount: number; ticket_code: string | null; seat_code: string | null }>;
+    cms?: {
+        organizer_name?: string;
+        bazar_eyebrow?: string;
+        bazar_heading?: string;
+        bazar_subheading?: string;
+        bazar_zones?: Array<{ code: string; title: string; booths: string; dotClass: string }>;
+    };
+    feeSettings?: { qris_fee_percent: number; fb_runner_fee: number };
+}
+
+const props = withDefaults(defineProps<Props>(), {
+    feeSettings: () => ({ qris_fee_percent: 0.7, fb_runner_fee: 2000 }),
+});
+
+interface MenuItemPreview {
+    id: number;
+    name: string;
+    price: number;
+    image: string;
+    note: string;
+}
+
+interface BoothTenant {
+    id: number;
+    name: string;
+    category: string;
+    boothNumber: string;
+    zone: string;
+    avatar: string;
+    isOpen: boolean;
+    menuItems: MenuItemPreview[];
+    highlight?: string;
+}
+
+function tenantAvatar(name: string): string {
+    const lower = name.toLowerCase();
+    if (lower.includes('kopi') || lower.includes('matcha') || lower.includes('cafe')) return '/images/galaksi/tenant-kopi.jpg';
+    if (lower.includes('bakmie') || lower.includes('dapur') || lower.includes('nasi') || lower.includes('dimsum')) return '/images/galaksi/tenant-bakmie.jpg';
+    return '/images/galaksi/promo-bazar.jpg';
+}
+
+function menuPhoto(name: string, tenantName: string): string {
+    const lower = name.toLowerCase();
+    if (lower.includes('kopi') || lower.includes('latte') || lower.includes('matcha')) return '/images/galaksi/menu-kopi-susu.jpg';
+    if (lower.includes('croissant') || lower.includes('pastry') || lower.includes('roti')) return '/images/galaksi/menu-croissant.jpg';
+    if (lower.includes('rice') || lower.includes('teriyaki') || lower.includes('bakmie') || lower.includes('nasi')) return '/images/galaksi/menu-ricebowl.jpg';
+    if (lower.includes('dimsum') || lower.includes('siomay')) return '/images/galaksi/menu-dimsum.jpg';
+    if (lower.includes('buah') || lower.includes('jus') || lower.includes('es ')) return '/images/galaksi/menu-es-buah.jpg';
+    if (lower.includes('risol') || lower.includes('kue') || lower.includes('lumpur') || lower.includes('snack')) return '/images/galaksi/menu-kue-risoles.jpg';
+    return tenantAvatar(tenantName);
+}
+
+const mainHub = computed<DbHub>(() => {
+    if (!props.hubs || props.hubs.length === 0) {
+        return {
+            id: 1,
+            code: 'HUB-UTAMA',
+            name: 'Hub Bazar Utama',
+            zone_note: 'Lobby Selatan Graha Cakrawala',
+        };
+    }
+    return (
+        props.hubs.find((h) => h.code === 'HUB-UTAMA' || h.code === 'HUB-PLAZA') ??
+        props.hubs[props.hubs.length - 1]
+    );
+});
+
+const eventMeta = computed(() => ({
+    name: props.event?.name || 'GALAKSI 2027',
+    tagline: 'Gelaran Aktualisasi Talenta, Seni dan Prestasi',
+    venueName: props.event?.venue_name || 'Graha Cakrawala UM',
+    hubName: mainHub.value.name,
+    hubNote: mainHub.value.zone_note || 'Lobby Selatan Graha Cakrawala',
+    fbSalesOpen: props.event?.fb_sales_open ?? true,
+}));
+
+const fallbackBoothList: BoothTenant[] = [
+    {
+        id: 1,
+        name: 'Kopi & Matcha Bintang',
+        category: 'Minuman & Pastry',
+        boothNumber: 'Booth A-01',
+        zone: 'Zona A · Lobby Barat',
+        avatar: '/images/galaksi/tenant-kopi.jpg',
+        isOpen: true,
+        menuItems: [
+            {
+                id: 1,
+                name: 'Es Kopi Susu Galaksi',
+                price: 22000,
+                image: '/images/galaksi/menu-kopi-susu.jpg',
+                note: 'Gula aren · Dingin',
+            },
+            {
+                id: 2,
+                name: 'Croissant Cokelat',
+                price: 25000,
+                image: '/images/galaksi/menu-croissant.jpg',
+                note: 'Hangat · Renyah',
+            },
+        ],
+    },
+    {
+        id: 2,
+        name: 'Dapur Bakmie Nusantara',
+        category: 'Makanan Berat',
+        boothNumber: 'Booth B-04',
+        zone: 'Zona B · Selasar Tengah',
+        avatar: '/images/galaksi/tenant-bakmie.jpg',
+        isOpen: true,
+        menuItems: [
+            {
+                id: 3,
+                name: 'Rice Bowl Chicken Teriyaki',
+                price: 35000,
+                image: '/images/galaksi/menu-ricebowl.jpg',
+                note: 'Porsi lengkap · Favorit',
+            },
+            {
+                id: 4,
+                name: 'Dimsum Ayam Udang (4 pcs)',
+                price: 28000,
+                image: '/images/galaksi/menu-dimsum.jpg',
+                note: 'Kukus hangat · Saus spesial',
+            },
+        ],
+    },
+    {
+        id: 3,
+        name: 'Kantin Jajanan Anak Saleh',
+        category: 'Dessert & Camilan',
+        boothNumber: 'Booth C-02',
+        zone: 'Zona C · Lobby Timur',
+        avatar: '/images/galaksi/promo-bazar.jpg',
+        isOpen: true,
+        menuItems: [
+            {
+                id: 5,
+                name: 'Es Buah Segar Nusantara',
+                price: 18000,
+                image: '/images/galaksi/menu-es-buah.jpg',
+                note: 'Buah segar · Susu creamy',
+            },
+            {
+                id: 6,
+                name: 'Kue Lumpur & Risoles',
+                price: 15000,
+                image: '/images/galaksi/menu-kue-risoles.jpg',
+                note: 'Jajanan hangat keluarga',
+            },
+        ],
+    },
+];
+
+const boothList = computed<BoothTenant[]>(() => {
+    if (!props.tenants || props.tenants.length === 0) return fallbackBoothList;
+    return props.tenants.map((t) => ({
+        id: t.id,
+        name: t.name,
+        category: t.category || 'Kuliner',
+        boothNumber: t.booth_number || 'Booth Bazar',
+        zone: t.category || 'Area Bazar Utama',
+        avatar: tenantAvatar(t.name),
+        isOpen: t.is_open,
+        highlight: t.description || undefined,
+        menuItems: (t.menu_items || [])
+            .filter((m) => m.is_available)
+            .map((m) => ({
+                id: m.id,
+                name: m.name,
+                price: m.price,
+                image: m.image || menuPhoto(m.name, t.name),
+                note: m.description || (m.stock_qty !== null ? `Stok: ${m.stock_qty}` : 'Tersedia di booth'),
+            })),
+    }));
+});
+
+const categories = computed(() => {
+    const set = new Set<string>(['Semua']);
+    boothList.value.forEach((b) => set.add(b.category));
+    return Array.from(set);
+});
+const selectedCategory = ref<string>('Semua');
+const searchQuery = ref('');
+
+const filteredBooths = computed(() => {
+    const q = searchQuery.value.trim().toLowerCase();
+    return boothList.value.filter((booth) => {
+        const matchCat = selectedCategory.value === 'Semua' || booth.category === selectedCategory.value;
+        if (!matchCat) return false;
+        if (!q) return true;
+        return (
+            booth.name.toLowerCase().includes(q) ||
+            booth.boothNumber.toLowerCase().includes(q) ||
+            booth.menuItems.some((m) => m.name.toLowerCase().includes(q))
+        );
+    });
+});
+
+// Cart State
+const cartQty = ref<Record<number, number>>({});
+
+function addMenu(id: number) {
+    cartQty.value[id] = (cartQty.value[id] || 0) + 1;
+}
+
+function decMenu(id: number) {
+    const next = (cartQty.value[id] || 0) - 1;
+    if (next <= 0) {
+        delete cartQty.value[id];
+    } else {
+        cartQty.value[id] = next;
+    }
+}
+
+const allMenuFlat = computed(() =>
+    boothList.value.flatMap((b) =>
+        b.menuItems.map((m) => ({
+            ...m,
+            boothName: b.name,
+            boothNumber: b.boothNumber,
+        })),
+    ),
+);
+
+const cartLines = computed(() =>
+    allMenuFlat.value
+        .filter((m) => (cartQty.value[m.id] || 0) > 0)
+        .map((m) => ({
+            ...m,
+            qty: cartQty.value[m.id],
+            lineTotal: m.price * cartQty.value[m.id],
+        })),
+);
+
+const cartTotalQty = computed(() => cartLines.value.reduce((acc, l) => acc + l.qty, 0));
+const cartSubtotal = computed(() => cartLines.value.reduce((acc, l) => acc + l.lineTotal, 0));
+
+const page = usePage<{
+    auth?: {
+        user?: { name: string; email?: string; phone?: string } | null;
+        parentFamily?: { parent_name: string } | null;
+        buyer?: { name: string; phone: string; portal_token: string } | null;
+    };
+}>();
+const isVisitorLoggedIn = computed(() =>
+    Boolean(page.props.auth?.user || page.props.auth?.parentFamily || page.props.auth?.buyer || props.activeBuyer),
+);
+
+const buyerName = ref(props.activeBuyer?.name || page.props.auth?.buyer?.name || page.props.auth?.parentFamily?.parent_name || page.props.auth?.user?.name || '');
+const buyerPhone = ref(props.activeBuyer?.phone || page.props.auth?.buyer?.phone || page.props.auth?.user?.phone || '');
+const buyerNote = ref('');
+const initialVoucher =
+    typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('voucher')?.trim().toUpperCase() || '' : '';
+const voucherCode = ref(initialVoucher);
+const checkoutError = ref('');
+const previewOrder = ref<{ orderNo: string; pin: string; total: number; itemsCount: number } | null>(null);
+
+const availableVouchers = computed(() => props.vouchers || []);
+const runnerFeeAmount = computed(() => (cartSubtotal.value > 0 ? Math.max(0, Number(props.feeSettings?.fb_runner_fee ?? 0)) : 0));
+const activeVoucherDiscount = computed(() => {
+    const code = voucherCode.value.trim().toUpperCase();
+    if (!code || cartSubtotal.value <= 0) return 0;
+    const found = availableVouchers.value.find((v) => v.code.toUpperCase() === code);
+    const amount = found ? found.amount : 25000;
+    return Math.min(cartSubtotal.value + runnerFeeAmount.value, amount);
+});
+const basePayable = computed(() => Math.max(0, cartSubtotal.value + runnerFeeAmount.value - activeVoucherDiscount.value));
+const qrisFeePercent = computed(() => Number(props.feeSettings?.qris_fee_percent ?? 0.7));
+const qrisFeeAmount = computed(() => (basePayable.value > 0 ? calculateQrisFee(basePayable.value, qrisFeePercent.value) : 0));
+const cartPayableTotal = computed(() => basePayable.value + qrisFeeAmount.value);
+
+const checkoutForm = useForm({
+    hub_id: 0,
+    voucher_code: '',
+    name: '',
+    phone: '',
+    buyer_note: '',
+    items: [] as Array<{ menu_item_id: number; qty: number }>,
+});
+
+function submitOrder() {
+    checkoutError.value = '';
+    if (!isVisitorLoggedIn.value) {
+        router.visit('/masuk');
+        return;
+    }
+    if (!eventMeta.value.fbSalesOpen) {
+        checkoutError.value = 'Pemesanan Bazar F&B sedang ditutup oleh panitia.';
+        return;
+    }
+    if (cartLines.value.length === 0) {
+        checkoutError.value = 'Pilih minimal 1 menu bazar terlebih dahulu.';
+        return;
+    }
+    if (buyerName.value.trim().length < 2) {
+        checkoutError.value = 'Mohon isi nama pemesan untuk pengambilan di Hub.';
+        return;
+    }
+    if (buyerPhone.value.trim().length < 9) {
+        checkoutError.value = 'Mohon masukkan nomor telepon aktif minimal 9 digit.';
+        return;
+    }
+
+    checkoutForm.hub_id = mainHub.value.id;
+    checkoutForm.voucher_code = voucherCode.value.trim().toUpperCase();
+    checkoutForm.name = buyerName.value.trim();
+    checkoutForm.phone = buyerPhone.value.trim();
+    checkoutForm.buyer_note = buyerNote.value.trim();
+    checkoutForm.items = cartLines.value.map((l) => ({ menu_item_id: l.id, qty: l.qty }));
+    checkoutForm.post('/bazar/checkout', {
+        onError: (errs) => {
+            checkoutError.value = Object.values(errs)[0] || 'Gagal membuat pesanan.';
+        },
+    });
+}
+</script>
+
+<template>
+    <Head title="Bazar F&amp;B GALAKSI 2027 - SAANS" />
+
+    <main class="relative z-10 mx-auto w-full max-w-[1520px] px-4 pb-28 pt-6 sm:px-8 sm:pt-8 lg:px-14 lg:pb-16">
+            <!-- Hero Intro -->
+            <div class="flex flex-col justify-between gap-6 border-b border-[#EFECE4] pb-7 lg:flex-row lg:items-end">
+                <div>
+                    <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#C84B31]">
+                        {{ cms?.bazar_eyebrow || 'Expo Kuliner GALAKSI' }}
+                    </span>
+                    <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">
+                        {{ cms?.bazar_heading || 'Bazar F&B & Kuliner' }}
+                    </h1>
+                    <p class="mt-2 max-w-2xl text-xs leading-relaxed text-[#546460] sm:text-sm">
+                        {{ cms?.bazar_subheading || 'Jelajahi booth kuliner keluarga & UMKM SAANS, lalu pesan langsung lewat HP menuju titik pengantaran.' }}
+                    </p>
+                    <div class="mt-3 flex flex-wrap items-center gap-2.5">
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-[#EBF6F3] px-3.5 py-1.5 text-xs font-bold text-[#005E50]">
+                            <MapPin class="h-3.5 w-3.5 shrink-0 text-[#007B69]" />
+                            {{ eventMeta.hubName }} · {{ eventMeta.hubNote }}
+                        </span>
+                        <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#60706D]">
+                            <Clock class="h-3.5 w-3.5 text-[#007B69]" />
+                            Buka 07.30 – 15.00 WIB
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Search Booth / Menu -->
+                <div class="w-full max-w-sm">
+                    <div class="flex h-11 items-center gap-2 rounded-full border border-black/[0.08] bg-white px-4 shadow-[0_4px_16px_rgba(16,42,35,0.04)] focus-within:border-[#007B69]/40">
+                        <Search class="h-4 w-4 shrink-0 text-[#7A8885]" />
+                        <input
+                            v-model="searchQuery"
+                            type="text"
+                            placeholder="Cari nama booth atau menu..."
+                            class="h-full w-full border-0 bg-transparent p-0 text-xs font-medium text-[#14201E] placeholder-[#8E9A97] outline-none focus:ring-0 sm:text-[13px]"
+                        />
+                        <button
+                            v-if="searchQuery"
+                            type="button"
+                            @click="searchQuery = ''"
+                            class="cursor-pointer rounded-full p-1 text-[#7D8A87] hover:bg-[#F3F5F4]"
+                        >
+                            <X class="h-3.5 w-3.5" />
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Category Filter Pills -->
+            <div class="no-scrollbar mt-6 flex gap-2 overflow-x-auto pb-1">
+                <button
+                    v-for="cat in categories"
+                    :key="cat"
+                    type="button"
+                    @click="selectedCategory = cat"
+                    :class="[
+                        'shrink-0 cursor-pointer rounded-full px-4 py-1.5 text-xs font-bold transition',
+                        selectedCategory === cat
+                            ? 'bg-[#007B69] text-white shadow-xs'
+                            : 'bg-[#F3F5F4] text-[#3F514E] hover:bg-[#E7ECEA]',
+                    ]"
+                >
+                    {{ cat }}
+                </button>
+            </div>
+
+            <!-- Main Content Split: Tenant Directory & Order Summary -->
+            <div class="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
+                <!-- Left: Tenants & Menu -->
+                <div class="space-y-9 lg:col-span-8">
+                    <div v-if="filteredBooths.length === 0" class="py-12 text-center">
+                        <Store class="mx-auto h-9 w-9 text-[#9AA6A3]" />
+                        <div class="mt-2 text-sm font-bold text-[#14201E]">Booth atau menu tidak ditemukan</div>
+                        <p class="mt-1 text-xs text-[#6E7C79]">Coba ubah kata kunci pencarian atau pilih kategori Semua.</p>
+                    </div>
+
+                    <div v-for="booth in filteredBooths" :key="booth.id">
+                        <!-- Tenant Header -->
+                        <div class="flex items-center justify-between gap-3 border-b border-[#EEF1EF] pb-3.5">
+                            <div class="flex min-w-0 items-center gap-3.5">
+                                <img
+                                    :src="booth.avatar"
+                                    :alt="booth.name"
+                                    class="h-12 w-12 shrink-0 rounded-xl bg-[#F5F4F0] object-cover ring-1 ring-black/[0.06]"
+                                />
+                                <div class="min-w-0">
+                                    <div class="truncate text-sm font-extrabold text-[#14201E] sm:text-base">{{ booth.name }}</div>
+                                    <div class="text-xs font-medium text-[#6E7C79]">
+                                        {{ booth.boothNumber }} · {{ booth.zone }}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <span
+                                :class="[
+                                    'inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold',
+                                    booth.isOpen ? 'bg-[#E6F4F1] text-[#007B69]' : 'bg-rose-50 text-rose-600',
+                                ]"
+                            >
+                                <span :class="['h-1.5 w-1.5 rounded-full', booth.isOpen ? 'bg-[#007B69]' : 'bg-rose-500']" />
+                                {{ booth.isOpen ? 'Buka' : 'Tutup' }}
+                            </span>
+                        </div>
+
+                        <!-- Menu Items Indented Cleanly -->
+                        <div v-if="booth.menuItems.length > 0" class="divide-y divide-[#F2F4F3] pl-14 sm:pl-16">
+                            <div
+                                v-for="menu in booth.menuItems"
+                                :key="menu.id"
+                                class="flex items-center justify-between gap-4 py-3.5"
+                            >
+                                <div class="flex min-w-0 items-center gap-3.5">
+                                    <div class="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#F5F4F0] ring-1 ring-black/[0.05] sm:h-16 sm:w-16">
+                                        <img
+                                            :src="menu.image"
+                                            :alt="menu.name"
+                                            class="h-full w-full object-cover"
+                                        />
+                                    </div>
+                                    <div class="min-w-0">
+                                        <div class="truncate text-xs font-bold text-[#14201E] sm:text-sm">{{ menu.name }}</div>
+                                        <div class="mt-0.5 truncate text-[11px] text-[#7D8A87]">{{ menu.note }}</div>
+                                        <div class="mt-1 text-xs font-extrabold tabular-nums text-[#006858]">
+                                            {{ formatRupiah(menu.price) }}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Stepper -->
+                                <div class="shrink-0">
+                                    <div v-if="(cartQty[menu.id] || 0) > 0" class="inline-flex items-center gap-2 rounded-full bg-[#F3F5F4] p-1">
+                                        <button
+                                            type="button"
+                                            @click="decMenu(menu.id)"
+                                            class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white text-[#14201E] shadow-2xs transition hover:bg-[#007B69] hover:text-white"
+                                        >
+                                            <Minus class="h-3.5 w-3.5" />
+                                        </button>
+                                        <span class="w-5 text-center text-xs font-extrabold tabular-nums text-[#14201E]">
+                                            {{ cartQty[menu.id] }}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            @click="addMenu(menu.id)"
+                                            class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white text-[#14201E] shadow-2xs transition hover:bg-[#007B69] hover:text-white"
+                                        >
+                                            <Plus class="h-3.5 w-3.5" />
+                                        </button>
+                                    </div>
+
+                                    <button
+                                        v-else
+                                        type="button"
+                                        @click="addMenu(menu.id)"
+                                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#EBF6F3] px-4 py-1.5 text-xs font-bold text-[#006858] transition hover:bg-[#007B69] hover:text-white"
+                                    >
+                                        <Plus class="h-3.5 w-3.5" />
+                                        <span>Tambah</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div v-else class="py-3.5 pl-14 text-xs leading-relaxed text-[#5C6B68] sm:pl-16">
+                            {{ booth.highlight }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Sticky Order Summary -->
+                <div class="lg:col-span-4">
+                    <div class="rounded-3xl bg-white/95 p-6 shadow-[0_20px_56px_rgba(16,42,35,0.08)] ring-1 ring-black/[0.06] sm:p-7 lg:sticky lg:top-24">
+                        <div class="flex items-center justify-between border-b border-[#F0EFEA] pb-4">
+                            <div>
+                                <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">
+                                    Pengambilan {{ eventMeta.hubName }}
+                                </span>
+                                <h3 class="mt-0.5 text-base font-extrabold text-[#14201E]">
+                                    Keranjang Pesanan
+                                </h3>
+                            </div>
+                            <span class="flex h-9 w-9 items-center justify-center rounded-full bg-[#EBF6F3] text-[#007B69]">
+                                <ShoppingBag class="h-4 w-4" />
+                            </span>
+                        </div>
+
+                        <!-- Order Confirmation Simulation Result -->
+                        <div v-if="previewOrder" class="mt-5 rounded-2xl bg-[#EBF6F3] p-4 ring-1 ring-[#007B69]/20">
+                            <div class="flex items-center justify-between">
+                                <span class="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#005E50]">
+                                    <CheckCircle2 class="h-4 w-4 text-[#007B69]" />
+                                    Pesanan Preview Dibuat
+                                </span>
+                                <button type="button" @click="previewOrder = null" class="cursor-pointer rounded-full p-1 text-[#005E50]/70 hover:bg-black/5">
+                                    <X class="h-3.5 w-3.5" />
+                                </button>
+                            </div>
+                            <div class="mt-3 grid grid-cols-2 gap-3 text-xs">
+                                <div>
+                                    <div class="text-[10px] font-semibold text-[#546460]">Nomor Order</div>
+                                    <div class="font-mono font-extrabold text-[#14201E]">{{ previewOrder.orderNo }}</div>
+                                </div>
+                                <div>
+                                    <div class="text-[10px] font-semibold text-[#546460]">PIN Ambil di Hub</div>
+                                    <div class="font-mono text-sm font-extrabold text-[#007B69]">{{ previewOrder.pin }}</div>
+                                </div>
+                            </div>
+                            <p class="mt-2.5 text-[11px] leading-relaxed text-[#465552]">
+                                Status akan berpindah otomatis dari tenant → runner → siap diambil di <strong>{{ eventMeta.hubName }}</strong>.
+                            </p>
+                        </div>
+
+                        <!-- Cart Lines -->
+                        <div v-if="cartLines.length === 0 && !previewOrder" class="py-8 text-center">
+                            <UtensilsCrossed class="mx-auto h-8 w-8 text-[#B5C0BD]" />
+                            <p class="mt-2 text-xs font-semibold text-[#60706D]">
+                                Belum ada menu dipilih.
+                            </p>
+                            <p class="mt-0.5 text-[11px] text-[#8E9A97]">
+                                Klik tombol <strong>+ Tambah</strong> di menu untuk mencoba pemesanan.
+                            </p>
+                        </div>
+
+                        <div v-else-if="cartLines.length > 0" class="mt-4 space-y-4">
+                            <div class="max-h-56 space-y-2.5 overflow-y-auto pr-1">
+                                <div
+                                    v-for="line in cartLines"
+                                    :key="line.id"
+                                    class="flex items-center justify-between gap-2 text-xs"
+                                >
+                                    <div class="min-w-0">
+                                        <div class="truncate font-bold text-[#14201E]">{{ line.qty }}× {{ line.name }}</div>
+                                        <div class="text-[10px] text-[#7D8A87]">{{ line.boothNumber }} · {{ line.boothName }}</div>
+                                    </div>
+                                    <span class="shrink-0 font-extrabold tabular-nums text-[#14201E]">
+                                        {{ formatRupiah(line.lineTotal) }}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <form @submit.prevent="submitOrder" class="space-y-3 border-t border-[#F0EFEA] pt-4">
+                                <div>
+                                    <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Nama Pemesan</label>
+                                    <input
+                                        v-model="buyerName"
+                                        type="text"
+                                        placeholder="Nama Anda"
+                                        class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2 text-xs text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white sm:text-sm"
+                                    />
+                                </div>
+                                <div>
+                                    <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Nomor Telepon</label>
+                                    <input
+                                        v-model="buyerPhone"
+                                        type="tel"
+                                        placeholder="0812xxxxxxxx"
+                                        class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2 text-xs text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white sm:text-sm"
+                                    />
+                                </div>
+                                <div>
+                                    <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Catatan Pesanan (Opsional)</label>
+                                    <input
+                                        v-model="buyerNote"
+                                        type="text"
+                                        placeholder="Mis. es dipisah / tidak pedas"
+                                        class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2 text-xs text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white sm:text-sm"
+                                    />
+                                </div>
+
+                                <div class="rounded-2xl bg-[#FDF9EE] p-3 ring-1 ring-[#EFE2BD]">
+                                    <label class="block text-[10px] font-extrabold uppercase tracking-wider text-[#9A6E14]">
+                                        Voucher Bazar VVIP (Rp 25.000)
+                                    </label>
+                                    <div v-if="availableVouchers.length > 0" class="mt-1.5 flex flex-wrap gap-1.5">
+                                        <button
+                                            v-for="v in availableVouchers"
+                                            :key="v.id"
+                                            type="button"
+                                            @click="voucherCode = voucherCode.toUpperCase() === v.code ? '' : v.code"
+                                            :class="[
+                                                'cursor-pointer rounded-full px-2.5 py-1 font-mono text-[10px] font-bold transition',
+                                                voucherCode.toUpperCase() === v.code
+                                                    ? 'bg-[#064E3B] text-[#F2C24E]'
+                                                    : 'bg-white text-[#9A6E14] ring-1 ring-[#E4D5AA]',
+                                            ]"
+                                        >
+                                            {{ v.code }} · {{ formatRupiah(v.amount) }}
+                                        </button>
+                                    </div>
+                                    <input
+                                        v-model="voucherCode"
+                                        type="text"
+                                        placeholder="Masukkan kode VCR-... (opsional)"
+                                        class="mt-1.5 w-full rounded-xl border border-[#E6D9B5] bg-white px-3 py-1.5 font-mono text-xs uppercase text-[#14201E] outline-none focus:border-[#9A6E14]"
+                                    />
+                                </div>
+
+                                <div v-if="checkoutError" class="flex items-center gap-2 rounded-xl bg-[#FFF7ED] px-3 py-2 text-xs font-semibold text-[#9A4D10] ring-1 ring-[#F4D9BA]">
+                                    <TriangleAlert class="h-3.5 w-3.5 shrink-0 text-[#D97706]" />
+                                    <span>{{ checkoutError }}</span>
+                                </div>
+
+                                <div class="space-y-1 border-t border-[#F0EFEA] pt-4">
+                                    <div v-if="activeVoucherDiscount > 0 || runnerFeeAmount > 0 || qrisFeeAmount > 0" class="flex justify-between text-xs text-[#60706D]">
+                                        <span>Subtotal ({{ cartTotalQty }} item)</span>
+                                        <span class="tabular-nums">{{ formatRupiah(cartSubtotal) }}</span>
+                                    </div>
+                                    <div v-if="runnerFeeAmount > 0" class="flex justify-between text-xs text-[#60706D]">
+                                        <span>Biaya Runner Bazar</span>
+                                        <span class="tabular-nums">{{ formatRupiah(runnerFeeAmount) }}</span>
+                                    </div>
+                                    <div v-if="activeVoucherDiscount > 0" class="flex justify-between text-xs font-bold text-[#9A6E14]">
+                                        <span>Voucher VVIP</span>
+                                        <span class="tabular-nums">-{{ formatRupiah(activeVoucherDiscount) }}</span>
+                                    </div>
+                                    <div v-if="qrisFeeAmount > 0" class="flex justify-between text-xs text-[#60706D]">
+                                        <span>Biaya Layanan QRIS ({{ formatPercentLabel(qrisFeePercent) }})</span>
+                                        <span class="tabular-nums">{{ formatRupiah(qrisFeeAmount) }}</span>
+                                    </div>
+                                    <div class="flex items-end justify-between pt-1">
+                                        <div>
+                                            <div class="text-[11px] text-[#60706D]">{{ activeVoucherDiscount > 0 || runnerFeeAmount > 0 || qrisFeeAmount > 0 ? 'Total Bayar' : `Subtotal (${cartTotalQty} item)` }}</div>
+                                            <div class="text-xl font-extrabold tabular-nums text-[#005E50]">
+                                                {{ cartPayableTotal === 0 && activeVoucherDiscount > 0 ? 'Rp 0 (Gratis)' : formatRupiah(cartPayableTotal) }}
+                                            </div>
+                                        </div>
+                                        <span class="text-[11px] font-bold text-[#7D8A87]">
+                                            {{ runnerFeeAmount > 0 ? `Termasuk Runner ${formatRupiah(runnerFeeAmount)}` : 'Gratis Runner' }}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div v-if="!isVisitorLoggedIn" class="rounded-2xl bg-[#FFF8EB] p-3 text-xs ring-1 ring-[#F4D9BA]">
+                                    <div class="font-extrabold text-[#9A4D10]">Wajib Login Sebelum Memesan</div>
+                                    <p class="mt-0.5 text-[#6E5438]">Login akun terlebih dahulu agar pesanan bazar &amp; pembayaran QRIS Anda tercatat.</p>
+                                </div>
+
+                                <Link
+                                    v-if="!isVisitorLoggedIn"
+                                    href="/masuk"
+                                    class="flex w-full items-center justify-center gap-2 rounded-full bg-[#064E3B] px-5 py-3 text-xs font-extrabold text-[#F2C24E] shadow-[0_10px_24px_rgba(6,78,59,0.20)] transition hover:brightness-110 sm:text-sm"
+                                >
+                                    <span>Login untuk Lanjut Pesan &amp; Bayar →</span>
+                                </Link>
+                                <button
+                                    v-else
+                                    type="submit"
+                                    :disabled="checkoutForm.processing"
+                                    class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#007B69] px-5 py-3 text-xs font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] disabled:opacity-50 sm:text-sm"
+                                >
+                                    <Sparkles class="h-4 w-4 text-[#F2C24E]" />
+                                    <span>
+                                        {{
+                                            checkoutForm.processing
+                                                ? 'Memproses Pesanan...'
+                                                : cartPayableTotal === 0 && activeVoucherDiscount > 0
+                                                  ? 'Pesan Gratis Pakai Voucher'
+                                                  : 'Pesan & Ambil di Hub'
+                                        }}
+                                    </span>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+</template>
