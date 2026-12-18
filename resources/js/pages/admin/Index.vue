@@ -350,6 +350,7 @@ interface Props {
         external_id?: string | null;
         qr_string?: string | null;
         payment_url?: string | null;
+        raw_payload?: Record<string, unknown> | null;
         notes?: string | null;
         expires_at?: string | null;
         paid_at?: string | null;
@@ -1576,6 +1577,13 @@ const activePaymentTest = computed(() => {
     return list.find((t) => t.status === 'pending') ?? list[0] ?? null;
 });
 const paymentTestBusyId = ref<number | null>(null);
+const paymentTestQrImgFailed = ref(false);
+watch(
+    () => activePaymentTest.value?.id,
+    () => {
+        paymentTestQrImgFailed.value = false;
+    },
+);
 const paymentTestError = computed(() => {
     const errs = paymentTestForm.errors as Record<string, string | undefined>;
     return errs.payment_test || errs.amount || '';
@@ -5235,8 +5243,43 @@ function submitResetSimulationTransactions() {
                                     :download-file-name="`qris-uji-${activePaymentTest.test_code}.png`"
                                     :download-label="`${activePaymentTest.test_code} · ${formatRupiah(activePaymentTest.amount)}`"
                                 />
-                                <p v-else class="text-xs text-muted-foreground">QR string belum tersedia.</p>
+                                <div v-else-if="activePaymentTest.payment_url && !paymentTestQrImgFailed" class="flex flex-col items-center gap-2">
+                                    <div class="shadow-xs rounded-2xl border bg-white p-3">
+                                        <img
+                                            :src="activePaymentTest.payment_url"
+                                            :alt="`QRIS ${activePaymentTest.test_code}`"
+                                            @error="paymentTestQrImgFailed = true"
+                                            class="h-48 w-48 rounded-lg object-contain"
+                                        />
+                                    </div>
+                                    <span class="text-[11px] font-semibold text-muted-foreground"
+                                        >Scan QRIS di atas dengan aplikasi e-Wallet / M-Banking</span
+                                    >
+                                </div>
+                                <div v-else-if="activePaymentTest.payment_url" class="flex flex-col items-center gap-2.5 text-center">
+                                    <a
+                                        :href="activePaymentTest.payment_url"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-5 py-3 text-xs font-black text-white shadow-sm hover:bg-emerald-500"
+                                    >
+                                        <QrCode class="h-4 w-4" />
+                                        <span>Tampilkan Halaman QRIS WINPAY</span>
+                                        <ExternalLink class="h-3.5 w-3.5" />
+                                    </a>
+                                    <p class="max-w-xs text-[11px] text-muted-foreground">
+                                        WINPAY mengembalikan halaman QRIS interaktif (`qrUrl`). Klik tombol di atas untuk membuka QRIS di tab baru
+                                        lalu scan.
+                                    </p>
+                                </div>
+                                <p v-else class="text-xs text-muted-foreground">QR string &amp; URL QRIS belum tersedia.</p>
                             </div>
+                            <details v-if="activePaymentTest.raw_payload" class="mb-3 rounded-xl border bg-muted/20 px-3 py-2 text-[11px]">
+                                <summary class="cursor-pointer font-bold text-muted-foreground">Lihat Response API WINPAY (Debug)</summary>
+                                <pre class="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-all font-mono text-[10px] text-foreground/80">{{
+                                    JSON.stringify(activePaymentTest.raw_payload, null, 2)
+                                }}</pre>
+                            </details>
 
                             <div class="flex flex-wrap items-center justify-center gap-2 border-t pt-3">
                                 <button

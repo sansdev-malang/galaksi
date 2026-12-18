@@ -330,6 +330,7 @@ class AdminController extends Controller
                 'external_id' => $pt->external_id,
                 'qr_string' => $pt->qr_string,
                 'payment_url' => $pt->payment_url,
+                'raw_payload' => $pt->raw_payload,
                 'notes' => $pt->notes,
                 'expires_at' => $pt->expires_at?->toIso8601String(),
                 'paid_at' => $pt->paid_at?->timezone('Asia/Jakarta')->format('d M Y, H:i'),

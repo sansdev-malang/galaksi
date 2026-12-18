@@ -31,6 +31,7 @@ const props = defineProps<Props>();
 const simulating = ref(false);
 const checkingStatus = ref(false);
 const copiedCode = ref(false);
+const qrImageFailed = ref(false);
 const nowTick = ref(Date.now());
 const wsStatus = useConnectionStatus();
 let tickTimer: number | null = null;
@@ -196,10 +197,32 @@ function checkWinpayStatus() {
 
                         <QrCodeCanvas v-if="payment.qr_string" :value="payment.qr_string" :size="205" :with-logo="false" />
                         <div
-                            v-else-if="payment.payment_url"
+                            v-else-if="payment.payment_url && !qrImageFailed"
                             class="inline-flex items-center justify-center rounded-2xl bg-white p-3 shadow-[0_8px_24px_rgba(16,42,35,0.08)] ring-1 ring-[#E6EAE7]"
                         >
-                            <img :src="payment.payment_url" alt="QRIS WINPAY" class="h-52 w-52 rounded-lg object-contain" />
+                            <img
+                                :src="payment.payment_url"
+                                alt="QRIS WINPAY"
+                                @error="qrImageFailed = true"
+                                class="h-52 w-52 rounded-lg object-contain"
+                            />
+                        </div>
+                        <div
+                            v-else-if="payment.payment_url"
+                            class="flex flex-col items-center gap-2 rounded-2xl border border-[#DCE3E0] bg-[#FAFBF9] p-5 text-center"
+                        >
+                            <a
+                                :href="payment.payment_url"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="inline-flex items-center gap-2 rounded-full bg-[#007B69] px-5 py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-[#006153]"
+                            >
+                                <QrCode class="h-4 w-4" />
+                                <span>Buka Halaman QRIS WINPAY →</span>
+                            </a>
+                            <span class="max-w-xs text-[11px] text-[#60706D]">
+                                Klik tombol di atas untuk memunculkan QRIS resmi WINPAY, lalu klik Cek Status Pembayaran setelah bayar.
+                            </span>
                         </div>
                         <div
                             v-else

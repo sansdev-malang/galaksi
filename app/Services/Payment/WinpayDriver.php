@@ -114,7 +114,7 @@ class WinpayDriver implements PaymentGatewayInterface
             'CHANNEL-ID' => $channelId,
         ])->withBody((string) $bodyJson, 'application/json')
             ->timeout(30)
-            ->post($baseUrl . $endpointPath);
+            ->post($baseUrl.$endpointPath);
 
         $data = $response->json() ?? [];
         $responseCode = (string) ($data['responseCode'] ?? '');
@@ -125,11 +125,21 @@ class WinpayDriver implements PaymentGatewayInterface
         }
 
         $contractId = $data['additionalInfo']['contractId'] ?? ($data['referenceNo'] ?? $payment->payment_code);
-        $qrContent = isset($data['qrContent']) && is_string($data['qrContent']) && trim($data['qrContent']) !== ''
-            ? trim($data['qrContent'])
+        $rawQrContent = $data['qrContent']
+            ?? $data['additionalInfo']['qrContent']
+            ?? $data['qrString']
+            ?? $data['qrCode']
+            ?? null;
+        $qrContent = is_string($rawQrContent) && trim($rawQrContent) !== ''
+            ? trim($rawQrContent)
             : null;
-        $qrUrl = isset($data['qrUrl']) && is_string($data['qrUrl']) && trim($data['qrUrl']) !== ''
-            ? trim($data['qrUrl'])
+        $rawQrUrl = $data['qrUrl']
+            ?? $data['qrImage']
+            ?? $data['qrData']
+            ?? $data['additionalInfo']['qrUrl']
+            ?? null;
+        $qrUrl = is_string($rawQrUrl) && trim($rawQrUrl) !== ''
+            ? trim($rawQrUrl)
             : null;
 
         return [
@@ -153,7 +163,7 @@ class WinpayDriver implements PaymentGatewayInterface
 
         $timestamp = now('Asia/Jakarta')->format('Y-m-d\TH:i:sP');
         $endpointPath = '/v1.0/qr/qr-mpm-query';
-        $externalId = $this->generateExternalId('INQ-' . $payment->payment_code);
+        $externalId = $this->generateExternalId('INQ-'.$payment->payment_code);
 
         $payload = [
             'originalPartnerReferenceNo' => $payment->payment_code,
@@ -177,7 +187,7 @@ class WinpayDriver implements PaymentGatewayInterface
             'CHANNEL-ID' => $channelId,
         ])->withBody((string) $bodyJson, 'application/json')
             ->timeout(20)
-            ->post($baseUrl . $endpointPath);
+            ->post($baseUrl.$endpointPath);
 
         if (! $response->successful()) {
             return null;
@@ -206,7 +216,7 @@ class WinpayDriver implements PaymentGatewayInterface
 
         $timestamp = now('Asia/Jakarta')->format('Y-m-d\TH:i:sP');
         $endpointPath = '/v1.0/qr/qr-mpm-cancel';
-        $externalId = $this->generateExternalId('CXL-' . $payment->payment_code);
+        $externalId = $this->generateExternalId('CXL-'.$payment->payment_code);
 
         $payload = [
             'originalPartnerReferenceNo' => $payment->payment_code,
@@ -230,7 +240,7 @@ class WinpayDriver implements PaymentGatewayInterface
             'CHANNEL-ID' => $channelId,
         ])->withBody((string) $bodyJson, 'application/json')
             ->timeout(20)
-            ->post($baseUrl . $endpointPath);
+            ->post($baseUrl.$endpointPath);
 
         return $response->json() ?? null;
     }
@@ -247,7 +257,7 @@ class WinpayDriver implements PaymentGatewayInterface
         $publicKey = $this->resolvePublicKeyResource();
 
         $sampleBody = json_encode([
-            'partnerReferenceNo' => 'GLK-TEST-' . date('His'),
+            'partnerReferenceNo' => 'GLK-TEST-'.date('His'),
             'amount' => ['value' => '10000.00', 'currency' => 'IDR'],
             'additionalInfo' => ['isStatic' => false],
         ], JSON_UNESCAPED_SLASHES);
@@ -270,7 +280,7 @@ class WinpayDriver implements PaymentGatewayInterface
             'merchant_id_present' => $this->resolveMerchantId() !== '',
             'private_key_valid' => true,
             'public_key_valid' => $publicKey !== false,
-            'sample_signature_prefix' => substr(base64_encode($sig), 0, 24) . '...',
+            'sample_signature_prefix' => substr(base64_encode($sig), 0, 24).'...',
         ];
     }
 
@@ -318,7 +328,7 @@ class WinpayDriver implements PaymentGatewayInterface
             $bodyCandidates[] = (string) json_encode($decodedJson);
         }
 
-        $rawPath = '/' . ltrim($request->path(), '/');
+        $rawPath = '/'.ltrim($request->path(), '/');
         $uriPath = strtok($request->getRequestUri(), '?') ?: $rawPath;
         $snapSubPath = null;
         if (preg_match('#(/v1\.0/.*)#', $rawPath, $matches)) {
@@ -403,13 +413,13 @@ class WinpayDriver implements PaymentGatewayInterface
 
         // Try PKCS#1 (-----BEGIN RSA PRIVATE KEY-----) then PKCS#8 (-----BEGIN PRIVATE KEY-----)
         $stripped = preg_replace('/\s+/', '', $clean) ?? $clean;
-        $pkcs1 = "-----BEGIN RSA PRIVATE KEY-----\n" . chunk_split($stripped, 64, "\n") . '-----END RSA PRIVATE KEY-----';
+        $pkcs1 = "-----BEGIN RSA PRIVATE KEY-----\n".chunk_split($stripped, 64, "\n").'-----END RSA PRIVATE KEY-----';
         $res = @openssl_pkey_get_private($pkcs1);
         if ($res !== false) {
             return $res;
         }
 
-        $pkcs8 = "-----BEGIN PRIVATE KEY-----\n" . chunk_split($stripped, 64, "\n") . '-----END PRIVATE KEY-----';
+        $pkcs8 = "-----BEGIN PRIVATE KEY-----\n".chunk_split($stripped, 64, "\n").'-----END PRIVATE KEY-----';
 
         return @openssl_pkey_get_private($pkcs8);
     }
@@ -452,13 +462,13 @@ class WinpayDriver implements PaymentGatewayInterface
         }
 
         $stripped = preg_replace('/\s+/', '', $clean) ?? $clean;
-        $spki = "-----BEGIN PUBLIC KEY-----\n" . chunk_split($stripped, 64, "\n") . '-----END PUBLIC KEY-----';
+        $spki = "-----BEGIN PUBLIC KEY-----\n".chunk_split($stripped, 64, "\n").'-----END PUBLIC KEY-----';
         $res = @openssl_pkey_get_public($spki);
         if ($res !== false) {
             return $res;
         }
 
-        $rsaPub = "-----BEGIN RSA PUBLIC KEY-----\n" . chunk_split($stripped, 64, "\n") . '-----END RSA PUBLIC KEY-----';
+        $rsaPub = "-----BEGIN RSA PUBLIC KEY-----\n".chunk_split($stripped, 64, "\n").'-----END RSA PUBLIC KEY-----';
 
         return @openssl_pkey_get_public($rsaPub);
     }
@@ -467,6 +477,6 @@ class WinpayDriver implements PaymentGatewayInterface
     {
         $safePrefix = preg_replace('/[^A-Za-z0-9\-_]/', '', $prefix) ?: 'GLK';
 
-        return substr($safePrefix . '-' . date('His') . random_int(10, 99), 0, 36);
+        return substr($safePrefix.'-'.date('His').random_int(10, 99), 0, 36);
     }
 }
