@@ -124,6 +124,7 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
+                'importSummary' => fn () => $request->session()->get('importSummary'),
             ],
             'vapidPublicKey' => fn () => config('services.webpush.public_key'),
         ]);

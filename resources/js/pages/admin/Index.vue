@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import AppLayout from '@/layouts/AppLayout.vue';
 import { formatRupiah } from '@/lib/galaksiFormat';
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { useEchoPublic } from '@laravel/echo-vue';
 import axios from 'axios';
 import {
@@ -10,9 +10,15 @@ import {
     Bike,
     Camera,
     Crown,
+    Download,
+    FileSpreadsheet,
+    FlaskConical,
     KeyRound,
     MapPin,
+    Pencil,
     Plus,
+    Power,
+    RefreshCw,
     Save,
     Search,
     Send,
@@ -21,7 +27,10 @@ import {
     Ticket,
     Trash2,
     Upload,
+    UserCog,
     UtensilsCrossed,
+    X,
+    Zap,
 } from 'lucide-vue-next';
 import { computed, reactive, ref, watch } from 'vue';
 
@@ -96,6 +105,19 @@ interface Props {
         claimed_count: number;
         is_active: boolean;
     }>;
+    users?: Array<{
+        id: number;
+        name: string;
+        email: string;
+        phone: string | null;
+        role: string;
+        role_label: string;
+        is_active: boolean;
+        created_at: string | null;
+    }>;
+    userRoles?: Array<{ value: string; label: string }>;
+    currentUserId?: number | null;
+    currentUserRole?: string;
     vvipSeatStats: {
         available: number;
         held: number;
@@ -277,6 +299,15 @@ interface Props {
         sponsor_impacts: Array<{ key: string; title: string; desc: string; badgeClass: string }>;
     };
     envSettings: Record<string, string | boolean | undefined>;
+    paymentMode?: {
+        active_mode: 'manual_sim' | 'winpay_sandbox' | 'winpay_production';
+        payment_driver: string;
+        winpay_env: string;
+        sandbox_ready: boolean;
+        production_ready: boolean;
+        sandbox_missing: string[];
+        production_missing: string[];
+    };
 }
 
 const props = defineProps<Props>();
@@ -299,13 +330,14 @@ const sectionTitles: Record<string, string> = {
     sponsors: 'Sponsor & Mitra',
     integrations: 'Integrasi & .env',
     finance: 'Rekap Keuangan F&B',
+    users: 'Manajemen User & Operator',
 };
 
 const sectionDescriptions: Record<string, string> = {
     overview: 'Pantau pesanan bazar F&B aktif beserta progres runner secara real-time.',
     'ticket-sales': 'Cek status pembayaran transaksi, daftar e-Ticket, upgrade kelas, dan denah VVIP.',
     eticket: 'Atur kuota kursi, harga publik & KK, aturan upgrade, dan teks halaman e-Ticket.',
-    families: 'Kelola data Nomor Kartu Keluarga Wali Murid SAANS dan kuota 2 tiket Festival gratis.',
+    families: 'Kelola & import data KK Wali Murid lintas unit PAUD, SD, dan SMP beserta kuota tiket gratis.',
     bazar: 'Setujui pendaftaran tenant baru, kelola daftar menu, gambar produk, dan Info Booth.',
     logistics: 'Atur titik pengambilan Hub Bazar, daftar kurir runner, dan persentase komisi.',
     landing: 'Edit informasi acara, rundown, promo card beranda, dan akun media sosial resmi.',
@@ -313,6 +345,7 @@ const sectionDescriptions: Record<string, string> = {
     sponsors: 'Kelola logo sponsor & mitra resmi serta tindak lanjut pengajuan sponsor masuk.',
     integrations: 'Atur mode Sandbox/Production WINPAY SNAP API, WhatsApp Fonnte, Reverb, & .env.',
     finance: 'Pantau omzet kotor bazar, komisi panitia, dan hak bersih masing-masing tenant.',
+    users: 'Kelola akun Super Admin, Admin Panitia, Resepsionis, Hub, Tenant, Runner & Pembeli.',
 };
 
 const activeSection = computed(() => {
@@ -322,14 +355,65 @@ const activeSection = computed(() => {
 const activeSectionLabel = computed(() => sectionTitles[activeSection.value] || 'Monitor Live Order');
 const activeSectionDesc = computed(() => sectionDescriptions[activeSection.value] || '');
 
+const mobileAdminSections = [
+    { id: 'overview', label: 'Live Order', href: '/admin' },
+    { id: 'ticket-sales', label: 'Transaksi & Kursi', href: '/admin?tab=ticket-sales' },
+    { id: 'eticket', label: 'Kelas & Kuota', href: '/admin?tab=eticket' },
+    { id: 'families', label: 'Wali Murid KK', href: '/admin?tab=families' },
+    { id: 'users', label: 'Manajemen User', href: '/admin?tab=users' },
+    { id: 'bazar', label: 'Tenant & Menu', href: '/admin?tab=bazar' },
+    { id: 'logistics', label: 'Hub & Runner', href: '/admin?tab=logistics' },
+    { id: 'finance', label: 'Keuangan', href: '/admin?tab=finance' },
+    { id: 'sponsors', label: 'Sponsor', href: '/admin?tab=sponsors' },
+    { id: 'landing', label: 'Beranda & Rundown', href: '/admin?tab=landing' },
+    { id: 'coverages', label: 'Liputan', href: '/admin?tab=coverages' },
+    { id: 'integrations', label: 'Integrasi .env', href: '/admin?tab=integrations' },
+] as const;
+
 useEchoPublic(`admin.event.${props.event.id}`, '.food-order.updated', () => {
     router.reload({ only: ['stats', 'liveFoodOrders', 'tenantSettlement'] });
 });
 
-// Ticket Sales Filter & Sub-view
+// Ticket Sales, VVIP Seat & Family Filters
+const isRefreshingSection = ref(false);
+function refreshAdminSection() {
+    isRefreshingSection.value = true;
+    router.reload({
+        onFinish: () => {
+            isRefreshingSection.value = false;
+        },
+    });
+}
+
 const ticketSalesTab = ref<'orders' | 'tickets' | 'upgrades' | 'vvip'>('orders');
 const ticketSearch = ref('');
 const ticketStatusFilter = ref<'all' | 'paid' | 'pending_payment' | 'expired'>('all');
+const vvipSeatStatusFilter = ref<'ALL' | 'AVAILABLE' | 'HELD' | 'SOLD'>('ALL');
+const familySearch = ref('');
+const familyUnitFilter = ref<'ALL' | 'PAUD' | 'SD' | 'SMP' | 'MULTI'>('ALL');
+const userSearch = ref('');
+const userRoleFilter = ref<string>('all');
+
+const page = usePage<{
+    flash?: {
+        importSummary?: {
+            imported_rows: number;
+            families_created: number;
+            families_updated: number;
+            children_added: number;
+            skipped_rows: number;
+            warnings: string[];
+        } | null;
+    };
+}>();
+const importSummary = computed(() => page.props.flash?.importSummary ?? null);
+
+function normalizeChildUnit(unit?: string | null): 'PAUD' | 'SD' | 'SMP' {
+    const u = (unit || '').toUpperCase().trim();
+    if (u.includes('SMP') || u.includes('JUNIOR')) return 'SMP';
+    if (u.startsWith('SD') || u.startsWith('MI')) return 'SD';
+    return 'PAUD';
+}
 
 const filteredTicketOrders = computed(() => {
     const q = ticketSearch.value.trim().toLowerCase();
@@ -370,6 +454,81 @@ const filteredTicketUpgrades = computed(() => {
             (u.ticket_code || '').toLowerCase().includes(q) ||
             (u.holder_name || '').toLowerCase().includes(q),
     );
+});
+
+const filteredVvipSeats = computed(() => {
+    if (vvipSeatStatusFilter.value === 'ALL') return props.vvipSeats;
+    return props.vvipSeats.filter((s) => s.status === vvipSeatStatusFilter.value);
+});
+
+const filteredFamilies = computed(() => {
+    const q = familySearch.value.trim().toLowerCase();
+    return props.families.filter((fam) => {
+        if (familyUnitFilter.value === 'MULTI' && fam.children.length <= 1) {
+            return false;
+        }
+        if (familyUnitFilter.value === 'PAUD' || familyUnitFilter.value === 'SD' || familyUnitFilter.value === 'SMP') {
+            const hasUnit = fam.children.some((c) => normalizeChildUnit(c.unit) === familyUnitFilter.value);
+            if (!hasUnit) return false;
+        }
+        if (!q) return true;
+        return (
+            fam.kk_number.toLowerCase().includes(q) ||
+            fam.access_code.toLowerCase().includes(q) ||
+            fam.parent_name.toLowerCase().includes(q) ||
+            (fam.phone || '').toLowerCase().includes(q) ||
+            fam.children.some(
+                (c) => c.name.toLowerCase().includes(q) || c.unit.toLowerCase().includes(q) || (c.class_name || '').toLowerCase().includes(q),
+            )
+        );
+    });
+});
+
+const familyStats = computed(() => {
+    let paud = 0;
+    let sd = 0;
+    let smp = 0;
+    let multiChild = 0;
+    for (const fam of props.families) {
+        if (fam.children.length > 1) multiChild++;
+        for (const c of fam.children) {
+            const u = normalizeChildUnit(c.unit);
+            if (u === 'PAUD') paud++;
+            else if (u === 'SD') sd++;
+            else smp++;
+        }
+    }
+    return {
+        totalKk: props.families.length,
+        totalStudents: paud + sd + smp,
+        paud,
+        sd,
+        smp,
+        multiChild,
+    };
+});
+
+const filteredUsers = computed(() => {
+    const list = props.users ?? [];
+    const q = userSearch.value.trim().toLowerCase();
+    return list.filter((u) => {
+        if (userRoleFilter.value !== 'all' && u.role !== userRoleFilter.value) {
+            return false;
+        }
+        if (!q) return true;
+        return (
+            u.name.toLowerCase().includes(q) ||
+            u.email.toLowerCase().includes(q) ||
+            (u.phone || '').toLowerCase().includes(q) ||
+            u.role_label.toLowerCase().includes(q)
+        );
+    });
+});
+
+const availableRoleOptions = computed(() => {
+    const roles = props.userRoles ?? [];
+    if (props.currentUserRole === 'super_admin') return roles;
+    return roles.filter((r) => r.value !== 'super_admin');
 });
 
 function channelLabel(ch: string): string {
@@ -506,20 +665,137 @@ function createRunner() {
     });
 }
 
-// Family (KK) Form
+// Family (KK) & Multi-Child Form
+const editingFamilyKk = ref<string | null>(null);
 const familyForm = useForm({
     kk_number: '',
     access_code: 'SALEH26',
     parent_name: '',
     phone: '',
-    children_note: '',
     max_free_tickets: 2,
+    children: [{ name: '', unit: 'PAUD', class_name: '' }] as Array<{ name: string; unit: string; class_name: string }>,
 });
+function addChildRow() {
+    familyForm.children.push({ name: '', unit: 'SD', class_name: '' });
+}
+function removeChildRow(idx: number) {
+    if (familyForm.children.length <= 1) {
+        familyForm.children[0] = { name: '', unit: 'PAUD', class_name: '' };
+        return;
+    }
+    familyForm.children.splice(idx, 1);
+}
+function resetFamilyForm() {
+    editingFamilyKk.value = null;
+    familyForm.reset();
+    familyForm.access_code = 'SALEH26';
+    familyForm.max_free_tickets = 2;
+    familyForm.children = [{ name: '', unit: 'PAUD', class_name: '' }];
+}
+function editFamilyRow(fam: Props['families'][number]) {
+    editingFamilyKk.value = fam.kk_number;
+    familyForm.kk_number = fam.kk_number;
+    familyForm.access_code = fam.access_code;
+    familyForm.parent_name = fam.parent_name;
+    familyForm.phone = fam.phone || '';
+    familyForm.max_free_tickets = fam.max_free_tickets;
+    familyForm.children =
+        fam.children.length > 0
+            ? fam.children.map((c) => ({
+                  name: c.name,
+                  unit: normalizeChildUnit(c.unit),
+                  class_name: c.class_name || '',
+              }))
+            : [{ name: '', unit: 'PAUD', class_name: '' }];
+}
 function createFamily() {
     familyForm.post('/admin/families', {
         preserveScroll: true,
-        onSuccess: () => familyForm.reset('kk_number', 'parent_name', 'phone', 'children_note'),
+        onSuccess: () => resetFamilyForm(),
     });
+}
+function toggleFamilyStatus(id: number) {
+    router.post(`/admin/families/${id}/toggle`, {}, { preserveScroll: true });
+}
+function deleteFamilyRow(fam: Props['families'][number]) {
+    if (!window.confirm(`Hapus data KK ${fam.parent_name} (${fam.kk_number})?`)) return;
+    router.post(`/admin/families/${fam.id}/delete`, {}, { preserveScroll: true });
+}
+
+const familyImportForm = useForm({
+    file: null as File | null,
+    default_unit: 'AUTO' as 'AUTO' | 'PAUD' | 'SD' | 'SMP',
+    default_max_free_tickets: 2,
+});
+function onFamilyImportFileChange(e: Event) {
+    const input = e.target as HTMLInputElement;
+    familyImportForm.file = input.files?.[0] ?? null;
+}
+function submitFamilyImport() {
+    if (!familyImportForm.file) return;
+    familyImportForm.post('/admin/families/import', {
+        forceFormData: true,
+        preserveScroll: true,
+        onSuccess: () => {
+            familyImportForm.reset('file');
+        },
+    });
+}
+
+// User Management Form & Actions
+const userCreateForm = useForm({
+    name: '',
+    email: '',
+    phone: '',
+    role: 'gate_officer',
+    password: 'password',
+    is_active: true,
+});
+function submitCreateUser() {
+    userCreateForm.post('/admin/users', {
+        preserveScroll: true,
+        onSuccess: () => userCreateForm.reset('name', 'email', 'phone'),
+    });
+}
+
+const editingUser = ref<NonNullable<Props['users']>[number] | null>(null);
+const userEditForm = useForm({
+    name: '',
+    email: '',
+    phone: '',
+    role: 'gate_officer',
+    password: '',
+    is_active: true,
+});
+function openEditUser(user: NonNullable<Props['users']>[number]) {
+    editingUser.value = user;
+    userEditForm.clearErrors();
+    userEditForm.name = user.name;
+    userEditForm.email = user.email;
+    userEditForm.phone = user.phone || '';
+    userEditForm.role = user.role;
+    userEditForm.password = '';
+    userEditForm.is_active = user.is_active;
+}
+function submitEditUser() {
+    if (!editingUser.value) return;
+    userEditForm.post(`/admin/users/${editingUser.value.id}/update`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            editingUser.value = null;
+        },
+    });
+}
+function toggleUserStatus(user: NonNullable<Props['users']>[number]) {
+    router.post(`/admin/users/${user.id}/toggle`, {}, { preserveScroll: true });
+}
+function deleteUserRow(user: NonNullable<Props['users']>[number]) {
+    if (!window.confirm(`Hapus akun ${user.name} (${user.email})?`)) return;
+    router.post(`/admin/users/${user.id}/delete`, {}, { preserveScroll: true });
+}
+function canManageUserRow(user: NonNullable<Props['users']>[number]): boolean {
+    if (props.currentUserRole === 'super_admin') return true;
+    return user.role !== 'super_admin';
 }
 
 function updateSponsorStatus(id: number, status: string) {
@@ -736,6 +1012,50 @@ const generatedMerchantPublicKey = ref('');
 const generatingRsa = ref(false);
 const copiedCallback = ref(false);
 const testingWinpay = ref(false);
+const switchingPaymentMode = ref(false);
+const paymentModeSwitchError = ref('');
+
+const activePaymentMode = computed<'manual_sim' | 'winpay_sandbox' | 'winpay_production'>(() => {
+    if (props.paymentMode?.active_mode) return props.paymentMode.active_mode;
+    if (winpayEnvForm.payment_driver === 'winpay') {
+        return winpayEnvForm.winpay_env === 'production' ? 'winpay_production' : 'winpay_sandbox';
+    }
+    return 'manual_sim';
+});
+
+function switchActivePaymentMode(mode: 'manual_sim' | 'winpay_sandbox' | 'winpay_production') {
+    if (switchingPaymentMode.value || activePaymentMode.value === mode) return;
+    if (
+        mode === 'winpay_production' &&
+        !window.confirm('Aktifkan mode WINPAY PRODUCTION (QRIS uang asli)? Pastikan sudah uji di Sandbox dan Callback URL terdaftar di WINPAY.')
+    ) {
+        return;
+    }
+
+    paymentModeSwitchError.value = '';
+    switchingPaymentMode.value = true;
+    router.post(
+        '/admin/env-settings/payment-mode',
+        { mode, sync_env_file: syncEnvFile.value },
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                if (mode === 'manual_sim') {
+                    winpayEnvForm.payment_driver = 'manual_sim';
+                } else {
+                    winpayEnvForm.payment_driver = 'winpay';
+                    setWinpayEnv(mode === 'winpay_production' ? 'production' : 'sandbox');
+                }
+            },
+            onError: (errs) => {
+                paymentModeSwitchError.value = errs.payment_mode || errs.mode || 'Gagal mengganti mode pembayaran.';
+            },
+            onFinish: () => {
+                switchingPaymentMode.value = false;
+            },
+        },
+    );
+}
 
 const isWinpayProduction = computed(() => winpayEnvForm.winpay_env === 'production');
 
@@ -942,9 +1262,66 @@ function sendWaTest() {
             { title: activeSectionLabel, href: `/admin?tab=${activeSection}` },
         ]"
     >
-        <div class="w-full space-y-5 p-4 sm:p-6">
-            <!-- Section Header Banner -->
-            <div class="shadow-xs flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card px-5 py-4">
+        <div class="w-full space-y-4 p-3.5 sm:space-y-5 sm:p-6">
+            <!-- Mobile Android Admin Section Hero Banner (< md) -->
+            <div class="rounded-3xl bg-gradient-to-br from-[#064E3B] via-[#045E48] to-[#007B69] p-4 text-white shadow-md md:hidden">
+                <div class="flex items-start justify-between gap-2.5">
+                    <div class="min-w-0">
+                        <div class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#F2C24E]">Admin GALAKSI 2027</div>
+                        <h1 class="mt-0.5 truncate text-lg font-black tracking-tight">
+                            {{ activeSectionLabel }}
+                        </h1>
+                        <p v-if="activeSectionDesc" class="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-emerald-100/85">
+                            {{ activeSectionDesc }}
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        @click="refreshAdminSection"
+                        :disabled="isRefreshingSection"
+                        aria-label="Muat ulang data admin"
+                        class="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-2xl bg-white/15 text-white transition active:scale-90 disabled:opacity-50"
+                    >
+                        <RefreshCw :class="['h-4 w-4', isRefreshingSection ? 'animate-spin' : '']" />
+                    </button>
+                </div>
+
+                <div v-if="['coverages', 'bazar', 'sponsors', 'eticket', 'ticket-sales'].includes(activeSection)" class="mt-3">
+                    <Link
+                        v-if="activeSection === 'coverages'"
+                        href="/liputan"
+                        class="inline-flex items-center rounded-full bg-white/15 px-3.5 py-1.5 text-[11px] font-extrabold text-[#F2C24E] ring-1 ring-white/20 active:scale-95"
+                    >
+                        Lihat Halaman /liputan →
+                    </Link>
+                    <Link
+                        v-else-if="activeSection === 'bazar'"
+                        href="/info-booth"
+                        class="inline-flex items-center rounded-full bg-white/15 px-3.5 py-1.5 text-[11px] font-extrabold text-[#F2C24E] ring-1 ring-white/20 active:scale-95"
+                    >
+                        Lihat Denah Info Booth →
+                    </Link>
+                    <Link
+                        v-else-if="activeSection === 'sponsors'"
+                        href="/sponsor"
+                        class="inline-flex items-center rounded-full bg-white/15 px-3.5 py-1.5 text-[11px] font-extrabold text-[#F2C24E] ring-1 ring-white/20 active:scale-95"
+                    >
+                        Lihat Halaman /sponsor →
+                    </Link>
+                    <Link
+                        v-else-if="activeSection === 'eticket' || activeSection === 'ticket-sales'"
+                        href="/e-ticket"
+                        class="inline-flex items-center rounded-full bg-white/15 px-3.5 py-1.5 text-[11px] font-extrabold text-[#F2C24E] ring-1 ring-white/20 active:scale-95"
+                    >
+                        Lihat Halaman /e-ticket →
+                    </Link>
+                </div>
+            </div>
+
+            <!-- Desktop Section Header Banner (>= md) -->
+            <div
+                class="shadow-2xs hidden flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-card px-5 py-4 dark:border-border md:flex"
+            >
                 <div>
                     <div class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">Admin GALAKSI 2027</div>
                     <h1 class="mt-0.5 text-lg font-black tracking-tight text-foreground sm:text-xl">
@@ -955,39 +1332,61 @@ function sendWaTest() {
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <a
+                    <button
+                        type="button"
+                        @click="refreshAdminSection"
+                        :disabled="isRefreshingSection"
+                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border bg-background px-3.5 py-1.5 text-[11px] font-bold text-foreground transition hover:border-primary hover:text-primary disabled:opacity-50"
+                    >
+                        <RefreshCw :class="['h-3 w-3', isRefreshingSection ? 'animate-spin' : '']" />
+                        <span>Muat Ulang</span>
+                    </button>
+                    <Link
                         v-if="activeSection === 'coverages'"
                         href="/liputan"
-                        target="_blank"
                         class="rounded-full bg-secondary px-3.5 py-1.5 text-[11px] font-bold text-secondary-foreground hover:bg-primary hover:text-primary-foreground"
                     >
-                        Lihat Halaman /liputan ↗
-                    </a>
-                    <a
+                        Lihat Halaman /liputan →
+                    </Link>
+                    <Link
                         v-else-if="activeSection === 'bazar'"
                         href="/info-booth"
-                        target="_blank"
                         class="rounded-full bg-secondary px-3.5 py-1.5 text-[11px] font-bold text-secondary-foreground hover:bg-primary hover:text-primary-foreground"
                     >
-                        Lihat Denah Info Booth ↗
-                    </a>
-                    <a
+                        Lihat Denah Info Booth →
+                    </Link>
+                    <Link
                         v-else-if="activeSection === 'sponsors'"
                         href="/sponsor"
-                        target="_blank"
                         class="rounded-full bg-secondary px-3.5 py-1.5 text-[11px] font-bold text-secondary-foreground hover:bg-primary hover:text-primary-foreground"
                     >
-                        Lihat Halaman /sponsor ↗
-                    </a>
-                    <a
+                        Lihat Halaman /sponsor →
+                    </Link>
+                    <Link
                         v-else-if="activeSection === 'eticket' || activeSection === 'ticket-sales'"
                         href="/e-ticket"
-                        target="_blank"
                         class="rounded-full bg-secondary px-3.5 py-1.5 text-[11px] font-bold text-secondary-foreground hover:bg-primary hover:text-primary-foreground"
                     >
-                        Lihat Halaman /e-ticket ↗
-                    </a>
+                        Lihat Halaman /e-ticket →
+                    </Link>
                 </div>
+            </div>
+
+            <!-- Mobile Horizontal Quick-Switch Strip -->
+            <div class="no-scrollbar -mx-3.5 flex gap-1.5 overflow-x-auto px-3.5 pb-0.5 md:hidden">
+                <Link
+                    v-for="sec in mobileAdminSections"
+                    :key="sec.id"
+                    :href="sec.href"
+                    :class="[
+                        'shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-extrabold transition active:scale-95',
+                        activeSection === sec.id
+                            ? 'shadow-xs bg-primary text-primary-foreground'
+                            : 'border border-slate-200/80 bg-card text-muted-foreground dark:border-border',
+                    ]"
+                >
+                    {{ sec.label }}
+                </Link>
             </div>
 
             <!-- SECTION 1: OVERVIEW & LIVE ORDER BOARD -->
@@ -1026,12 +1425,58 @@ function sendWaTest() {
                     </div>
                 </div>
 
-                <div class="shadow-xs rounded-2xl border bg-card p-5">
-                    <div class="mb-3 flex items-center justify-between">
+                <div class="shadow-2xs rounded-3xl border border-slate-200/80 bg-card p-4 dark:border-border sm:rounded-2xl sm:p-5">
+                    <div class="mb-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                         <h2 class="text-sm font-black">Monitor Live Order Bazar F&amp;B</h2>
-                        <span class="text-[11px] text-muted-foreground">Tanda peringatan muncul jika order menunggu > 5 menit</span>
+                        <span class="text-[11px] text-muted-foreground">Tanda peringatan muncul jika order menunggu &gt; 5 menit</span>
                     </div>
-                    <div class="overflow-x-auto">
+
+                    <!-- Mobile Cards (< md) -->
+                    <div class="space-y-2.5 md:hidden">
+                        <div
+                            v-for="o in liveFoodOrders"
+                            :key="`mob-${o.id}`"
+                            class="space-y-2 rounded-2xl border border-slate-200/80 bg-muted/20 p-3.5 text-xs dark:border-border"
+                        >
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <div class="font-mono font-extrabold text-foreground">{{ o.order_number }}</div>
+                                    <div class="text-[10px] text-muted-foreground">{{ o.paid_at }} • {{ o.items_count }} item</div>
+                                </div>
+                                <span
+                                    :class="[
+                                        'inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold',
+                                        o.is_delayed ? 'bg-rose-500/20 text-rose-500' : 'bg-primary/10 text-primary',
+                                    ]"
+                                >
+                                    <AlertTriangle v-if="o.is_delayed" class="h-3 w-3" />
+                                    {{ o.status_label }}
+                                </span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-1.5 border-t pt-2 text-[11px]">
+                                <div>
+                                    <span class="block text-[10px] text-muted-foreground">Tenant &amp; Hub</span>
+                                    <span class="font-bold">{{ o.tenant_name }}</span> → {{ o.hub_name }}
+                                </div>
+                                <div class="text-right">
+                                    <span class="block text-[10px] text-muted-foreground">Nominal</span>
+                                    <span class="font-black text-primary">{{ formatRupiah(o.subtotal_amount) }}</span>
+                                </div>
+                                <div>
+                                    <span class="text-muted-foreground">Pemesan:</span> <span class="font-semibold">{{ o.buyer_name }}</span>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-muted-foreground">Runner:</span> <span class="font-semibold">{{ o.runner_name || '-' }}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div v-if="liveFoodOrders.length === 0" class="py-6 text-center text-xs text-muted-foreground">
+                            Belum ada transaksi F&amp;B masuk.
+                        </div>
+                    </div>
+
+                    <!-- Desktop Table (>= md) -->
+                    <div class="hidden overflow-x-auto md:block">
                         <table class="w-full text-left text-xs">
                             <thead>
                                 <tr class="border-b text-[11px] uppercase text-muted-foreground">
@@ -1133,21 +1578,21 @@ function sendWaTest() {
                 </div>
 
                 <!-- Transaksi Tiket, Daftar e-Ticket, Upgrade & Denah VVIP -->
-                <div class="shadow-xs space-y-4 rounded-2xl border bg-card p-5">
-                    <div class="flex flex-wrap items-center justify-between gap-3">
-                        <div class="flex flex-wrap gap-1.5">
+                <div class="shadow-2xs space-y-4 rounded-3xl border border-slate-200/80 bg-card p-4 dark:border-border sm:rounded-2xl sm:p-5">
+                    <div class="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
+                        <div class="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap">
                             <button
                                 v-for="sub in [
-                                    { id: 'orders', label: `Transaksi Order (${ticketOrders.length})` },
-                                    { id: 'tickets', label: `e-Ticket Terbit (${issuedTickets.length})` },
-                                    { id: 'upgrades', label: `Riwayat Upgrade (${ticketUpgrades.length})` },
-                                    { id: 'vvip', label: `Status Kursi VVIP (${vvipSeatStats.available}/${vvipSeats.length})` },
+                                    { id: 'orders', label: `Order (${ticketOrders.length})` },
+                                    { id: 'tickets', label: `e-Ticket (${issuedTickets.length})` },
+                                    { id: 'upgrades', label: `Upgrade (${ticketUpgrades.length})` },
+                                    { id: 'vvip', label: `Kursi VVIP (${vvipSeatStats.available}/${vvipSeats.length})` },
                                 ] as const"
                                 :key="sub.id"
                                 type="button"
                                 @click="ticketSalesTab = sub.id"
                                 :class="[
-                                    'cursor-pointer rounded-xl px-3.5 py-2 text-xs font-extrabold transition',
+                                    'cursor-pointer rounded-xl px-3 py-2 text-[11px] font-extrabold transition sm:px-3.5 sm:text-xs',
                                     ticketSalesTab === sub.id
                                         ? 'bg-primary text-primary-foreground'
                                         : 'bg-muted text-muted-foreground hover:text-foreground',
@@ -1157,222 +1602,395 @@ function sendWaTest() {
                             </button>
                         </div>
 
-                        <div v-if="ticketSalesTab !== 'vvip'" class="flex flex-wrap items-center gap-2">
+                        <div v-if="ticketSalesTab !== 'vvip'" class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
                             <select
                                 v-if="ticketSalesTab === 'orders'"
                                 v-model="ticketStatusFilter"
-                                class="h-9 rounded-xl border bg-background px-3 text-xs font-bold"
+                                class="h-9 w-full rounded-xl border bg-background px-3 text-xs font-bold sm:w-auto"
                             >
                                 <option value="all">Semua Status</option>
                                 <option value="paid">Lunas (Paid)</option>
                                 <option value="pending_payment">Menunggu Bayar</option>
                                 <option value="expired">Kedaluwarsa</option>
                             </select>
-                            <div class="relative">
+                            <div class="relative w-full sm:w-64">
                                 <Search class="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                                 <input
                                     v-model="ticketSearch"
                                     type="text"
                                     placeholder="Cari order / kode GLK / nama / HP..."
-                                    class="h-9 w-64 rounded-xl border bg-background pl-8 pr-3 text-xs"
+                                    class="h-9 w-full rounded-xl border bg-background pl-8 pr-3 text-xs"
                                 />
                             </div>
                         </div>
                     </div>
 
                     <!-- Sub 1: Transaksi Order Tiket -->
-                    <div v-if="ticketSalesTab === 'orders'" class="overflow-x-auto">
-                        <table class="w-full text-left text-xs">
-                            <thead>
-                                <tr class="border-b text-[11px] uppercase text-muted-foreground">
-                                    <th class="pb-2 pr-3">Order &amp; Waktu</th>
-                                    <th class="pb-2 pr-3">Pembeli</th>
-                                    <th class="pb-2 pr-3">Jalur</th>
-                                    <th class="pb-2 pr-3">Kelas &amp; Kursi</th>
-                                    <th class="pb-2 pr-3">Nominal</th>
-                                    <th class="pb-2 pr-3">Pembayaran</th>
-                                    <th class="pb-2">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y">
-                                <tr v-for="o in filteredTicketOrders" :key="o.id">
-                                    <td class="py-2.5 pr-3">
+                    <template v-if="ticketSalesTab === 'orders'">
+                        <div class="space-y-2.5 md:hidden">
+                            <div
+                                v-for="o in filteredTicketOrders"
+                                :key="`mob-ord-${o.id}`"
+                                class="space-y-2 rounded-2xl border border-slate-200/80 bg-muted/20 p-3.5 text-xs dark:border-border"
+                            >
+                                <div class="flex items-start justify-between gap-2">
+                                    <div>
                                         <div class="font-mono font-bold">{{ o.order_number }}</div>
-                                        <div class="text-[10px] text-muted-foreground">{{ o.created_at }}</div>
-                                    </td>
-                                    <td class="py-2.5 pr-3">
-                                        <div class="font-bold">{{ o.buyer_name }}</div>
-                                        <div class="text-[11px] text-muted-foreground">{{ o.buyer_phone }}</div>
-                                        <div v-if="o.kk_number" class="font-mono text-[10px] text-amber-600">KK: {{ o.kk_number }}</div>
-                                    </td>
-                                    <td class="py-2.5 pr-3 text-[11px] font-semibold">{{ channelLabel(o.channel) }}</td>
-                                    <td class="py-2.5 pr-3">
-                                        <div class="font-semibold">{{ o.tier_summary }}</div>
-                                        <div v-if="o.seat_codes.length > 0" class="text-[10px] font-bold text-amber-600">
-                                            Kursi: {{ o.seat_codes.join(', ') }}
-                                        </div>
-                                    </td>
-                                    <td class="py-2.5 pr-3 font-black text-primary">
-                                        {{ o.total_amount === 0 ? 'Gratis' : formatRupiah(o.total_amount) }}
-                                    </td>
-                                    <td class="py-2.5 pr-3">
+                                        <div class="text-[10px] text-muted-foreground">{{ o.created_at }} · {{ channelLabel(o.channel) }}</div>
+                                    </div>
+                                    <span
+                                        :class="[
+                                            'shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase',
+                                            o.status === 'paid'
+                                                ? 'bg-emerald-500/15 text-emerald-700'
+                                                : o.status === 'pending_payment'
+                                                  ? 'bg-amber-500/15 text-amber-700'
+                                                  : 'bg-muted text-muted-foreground',
+                                        ]"
+                                    >
+                                        {{ o.status === 'paid' ? 'Lunas' : o.status === 'pending_payment' ? 'Pending' : o.status }}
+                                    </span>
+                                </div>
+                                <div class="border-t pt-2">
+                                    <div class="font-bold">{{ o.buyer_name }} · {{ o.buyer_phone }}</div>
+                                    <div v-if="o.kk_number" class="font-mono text-[10px] text-amber-600">KK: {{ o.kk_number }}</div>
+                                    <div class="mt-1 text-[11px] font-semibold">{{ o.tier_summary }}</div>
+                                    <div v-if="o.seat_codes.length > 0" class="text-[10px] font-bold text-amber-600">
+                                        Kursi: {{ o.seat_codes.join(', ') }}
+                                    </div>
+                                </div>
+                                <div class="flex items-center justify-between border-t pt-2 text-[11px]">
+                                    <div>
                                         <a
                                             v-if="o.payment_code"
                                             :href="`/payments/${o.payment_code}`"
                                             target="_blank"
-                                            class="font-mono text-[11px] font-bold text-primary hover:underline"
+                                            class="font-mono font-bold text-primary hover:underline"
                                         >
-                                            {{ o.payment_code }}
+                                            {{ o.payment_code }} ↗
                                         </a>
-                                        <span v-else class="text-[11px] text-muted-foreground">-</span>
-                                        <div v-if="o.paid_at" class="text-[10px] text-muted-foreground">Lunas {{ o.paid_at }}</div>
-                                    </td>
-                                    <td class="py-2.5">
-                                        <span
-                                            :class="[
-                                                'rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase',
-                                                o.status === 'paid'
-                                                    ? 'bg-emerald-500/15 text-emerald-700'
-                                                    : o.status === 'pending_payment'
-                                                      ? 'bg-amber-500/15 text-amber-700'
-                                                      : 'bg-muted text-muted-foreground',
-                                            ]"
-                                        >
-                                            {{ o.status === 'paid' ? 'Lunas' : o.status === 'pending_payment' ? 'Pending' : o.status }}
-                                        </span>
-                                    </td>
-                                </tr>
-                                <tr v-if="filteredTicketOrders.length === 0">
-                                    <td colspan="7" class="py-8 text-center text-muted-foreground">Belum ada transaksi pembelian/klaim tiket.</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                                        <span v-else class="text-muted-foreground">Tanpa Invoice</span>
+                                    </div>
+                                    <span class="text-xs font-black text-primary">
+                                        {{ o.total_amount === 0 ? 'Gratis' : formatRupiah(o.total_amount) }}
+                                    </span>
+                                </div>
+                            </div>
+                            <div v-if="filteredTicketOrders.length === 0" class="py-6 text-center text-xs text-muted-foreground">
+                                Belum ada transaksi pembelian/klaim tiket.
+                            </div>
+                        </div>
+
+                        <div class="hidden overflow-x-auto md:block">
+                            <table class="w-full text-left text-xs">
+                                <thead>
+                                    <tr class="border-b text-[11px] uppercase text-muted-foreground">
+                                        <th class="pb-2 pr-3">Order &amp; Waktu</th>
+                                        <th class="pb-2 pr-3">Pembeli</th>
+                                        <th class="pb-2 pr-3">Jalur</th>
+                                        <th class="pb-2 pr-3">Kelas &amp; Kursi</th>
+                                        <th class="pb-2 pr-3">Nominal</th>
+                                        <th class="pb-2 pr-3">Pembayaran</th>
+                                        <th class="pb-2">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y">
+                                    <tr v-for="o in filteredTicketOrders" :key="o.id">
+                                        <td class="py-2.5 pr-3">
+                                            <div class="font-mono font-bold">{{ o.order_number }}</div>
+                                            <div class="text-[10px] text-muted-foreground">{{ o.created_at }}</div>
+                                        </td>
+                                        <td class="py-2.5 pr-3">
+                                            <div class="font-bold">{{ o.buyer_name }}</div>
+                                            <div class="text-[11px] text-muted-foreground">{{ o.buyer_phone }}</div>
+                                            <div v-if="o.kk_number" class="font-mono text-[10px] text-amber-600">KK: {{ o.kk_number }}</div>
+                                        </td>
+                                        <td class="py-2.5 pr-3 text-[11px] font-semibold">{{ channelLabel(o.channel) }}</td>
+                                        <td class="py-2.5 pr-3">
+                                            <div class="font-semibold">{{ o.tier_summary }}</div>
+                                            <div v-if="o.seat_codes.length > 0" class="text-[10px] font-bold text-amber-600">
+                                                Kursi: {{ o.seat_codes.join(', ') }}
+                                            </div>
+                                        </td>
+                                        <td class="py-2.5 pr-3 font-black text-primary">
+                                            {{ o.total_amount === 0 ? 'Gratis' : formatRupiah(o.total_amount) }}
+                                        </td>
+                                        <td class="py-2.5 pr-3">
+                                            <a
+                                                v-if="o.payment_code"
+                                                :href="`/payments/${o.payment_code}`"
+                                                target="_blank"
+                                                class="font-mono text-[11px] font-bold text-primary hover:underline"
+                                            >
+                                                {{ o.payment_code }}
+                                            </a>
+                                            <span v-else class="text-[11px] text-muted-foreground">-</span>
+                                            <div v-if="o.paid_at" class="text-[10px] text-muted-foreground">Lunas {{ o.paid_at }}</div>
+                                        </td>
+                                        <td class="py-2.5">
+                                            <span
+                                                :class="[
+                                                    'rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase',
+                                                    o.status === 'paid'
+                                                        ? 'bg-emerald-500/15 text-emerald-700'
+                                                        : o.status === 'pending_payment'
+                                                          ? 'bg-amber-500/15 text-amber-700'
+                                                          : 'bg-muted text-muted-foreground',
+                                                ]"
+                                            >
+                                                {{ o.status === 'paid' ? 'Lunas' : o.status === 'pending_payment' ? 'Pending' : o.status }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                    <tr v-if="filteredTicketOrders.length === 0">
+                                        <td colspan="7" class="py-8 text-center text-muted-foreground">Belum ada transaksi pembelian/klaim tiket.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </template>
 
                     <!-- Sub 2: Daftar e-Ticket Terbit -->
-                    <div v-else-if="ticketSalesTab === 'tickets'" class="overflow-x-auto">
-                        <table class="w-full text-left text-xs">
-                            <thead>
-                                <tr class="border-b text-[11px] uppercase text-muted-foreground">
-                                    <th class="pb-2 pr-3">Kode e-Ticket</th>
-                                    <th class="pb-2 pr-3">Pemegang</th>
-                                    <th class="pb-2 pr-3">Kelas Aktif</th>
-                                    <th class="pb-2 pr-3">Kursi</th>
-                                    <th class="pb-2 pr-3">Nilai Total</th>
-                                    <th class="pb-2">Status Check-in</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y">
-                                <tr v-for="tk in filteredIssuedTickets" :key="tk.id">
-                                    <td class="py-2.5 pr-3">
+                    <template v-else-if="ticketSalesTab === 'tickets'">
+                        <div class="space-y-2.5 md:hidden">
+                            <div
+                                v-for="tk in filteredIssuedTickets"
+                                :key="`mob-tk-${tk.id}`"
+                                class="space-y-2 rounded-2xl border border-slate-200/80 bg-muted/20 p-3.5 text-xs dark:border-border"
+                            >
+                                <div class="flex items-start justify-between gap-2">
+                                    <div>
                                         <div class="font-mono font-bold text-primary">{{ tk.ticket_code }}</div>
                                         <div class="text-[10px] text-muted-foreground">{{ tk.created_at }}</div>
-                                    </td>
-                                    <td class="py-2.5 pr-3">
-                                        <div class="font-bold">{{ tk.holder_name }}</div>
-                                        <div class="text-[11px] text-muted-foreground">{{ tk.holder_phone || '-' }}</div>
-                                    </td>
-                                    <td class="py-2.5 pr-3">
-                                        <div class="font-bold">{{ tk.tier_name }}</div>
-                                        <div v-if="tk.initial_tier_name && tk.initial_tier_name !== tk.tier_name" class="text-[10px] text-amber-600">
-                                            Awal: {{ tk.initial_tier_name }} (Upgrade)
-                                        </div>
-                                    </td>
-                                    <td class="py-2.5 pr-3 font-mono font-bold text-amber-600">{{ tk.seat_code || '-' }}</td>
-                                    <td class="py-2.5 pr-3 font-bold">
-                                        {{ tk.total_paid_amount === 0 ? 'Gratis' : formatRupiah(tk.total_paid_amount) }}
-                                    </td>
-                                    <td class="py-2.5">
-                                        <span
-                                            :class="[
-                                                'rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase',
-                                                tk.status === 'checked_in'
-                                                    ? 'bg-emerald-500/15 text-emerald-700'
-                                                    : tk.status === 'active'
-                                                      ? 'bg-sky-500/15 text-sky-700'
-                                                      : 'bg-amber-500/15 text-amber-700',
-                                            ]"
-                                        >
-                                            {{
-                                                tk.status === 'checked_in'
-                                                    ? `Check-in (${tk.checked_in_at})`
-                                                    : tk.status === 'active'
-                                                      ? 'Aktif'
-                                                      : tk.status
-                                            }}
-                                        </span>
-                                    </td>
-                                </tr>
-                                <tr v-if="filteredIssuedTickets.length === 0">
-                                    <td colspan="6" class="py-8 text-center text-muted-foreground">Belum ada e-Ticket yang diterbitkan.</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                                    </div>
+                                    <span
+                                        :class="[
+                                            'shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase',
+                                            tk.status === 'checked_in'
+                                                ? 'bg-emerald-500/15 text-emerald-700'
+                                                : tk.status === 'active'
+                                                  ? 'bg-sky-500/15 text-sky-700'
+                                                  : 'bg-amber-500/15 text-amber-700',
+                                        ]"
+                                    >
+                                        {{
+                                            tk.status === 'checked_in'
+                                                ? `Check-in (${tk.checked_in_at})`
+                                                : tk.status === 'active'
+                                                  ? 'Aktif'
+                                                  : tk.status
+                                        }}
+                                    </span>
+                                </div>
+                                <div class="border-t pt-2">
+                                    <div class="font-bold">{{ tk.holder_name }}</div>
+                                    <div class="text-[11px] text-muted-foreground">{{ tk.holder_phone || '-' }}</div>
+                                </div>
+                                <div class="flex items-center justify-between border-t pt-2 text-[11px]">
+                                    <div>
+                                        <span class="font-bold">{{ tk.tier_name }}</span>
+                                        <span v-if="tk.seat_code" class="ml-1.5 font-mono font-bold text-amber-600">({{ tk.seat_code }})</span>
+                                    </div>
+                                    <span class="font-black">{{ tk.total_paid_amount === 0 ? 'Gratis' : formatRupiah(tk.total_paid_amount) }}</span>
+                                </div>
+                            </div>
+                            <div v-if="filteredIssuedTickets.length === 0" class="py-6 text-center text-xs text-muted-foreground">
+                                Belum ada e-Ticket yang diterbitkan.
+                            </div>
+                        </div>
+
+                        <div class="hidden overflow-x-auto md:block">
+                            <table class="w-full text-left text-xs">
+                                <thead>
+                                    <tr class="border-b text-[11px] uppercase text-muted-foreground">
+                                        <th class="pb-2 pr-3">Kode e-Ticket</th>
+                                        <th class="pb-2 pr-3">Pemegang</th>
+                                        <th class="pb-2 pr-3">Kelas Aktif</th>
+                                        <th class="pb-2 pr-3">Kursi</th>
+                                        <th class="pb-2 pr-3">Nilai Total</th>
+                                        <th class="pb-2">Status Check-in</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y">
+                                    <tr v-for="tk in filteredIssuedTickets" :key="tk.id">
+                                        <td class="py-2.5 pr-3">
+                                            <div class="font-mono font-bold text-primary">{{ tk.ticket_code }}</div>
+                                            <div class="text-[10px] text-muted-foreground">{{ tk.created_at }}</div>
+                                        </td>
+                                        <td class="py-2.5 pr-3">
+                                            <div class="font-bold">{{ tk.holder_name }}</div>
+                                            <div class="text-[11px] text-muted-foreground">{{ tk.holder_phone || '-' }}</div>
+                                        </td>
+                                        <td class="py-2.5 pr-3">
+                                            <div class="font-bold">{{ tk.tier_name }}</div>
+                                            <div
+                                                v-if="tk.initial_tier_name && tk.initial_tier_name !== tk.tier_name"
+                                                class="text-[10px] text-amber-600"
+                                            >
+                                                Awal: {{ tk.initial_tier_name }} (Upgrade)
+                                            </div>
+                                        </td>
+                                        <td class="py-2.5 pr-3 font-mono font-bold text-amber-600">{{ tk.seat_code || '-' }}</td>
+                                        <td class="py-2.5 pr-3 font-bold">
+                                            {{ tk.total_paid_amount === 0 ? 'Gratis' : formatRupiah(tk.total_paid_amount) }}
+                                        </td>
+                                        <td class="py-2.5">
+                                            <span
+                                                :class="[
+                                                    'rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase',
+                                                    tk.status === 'checked_in'
+                                                        ? 'bg-emerald-500/15 text-emerald-700'
+                                                        : tk.status === 'active'
+                                                          ? 'bg-sky-500/15 text-sky-700'
+                                                          : 'bg-amber-500/15 text-amber-700',
+                                                ]"
+                                            >
+                                                {{
+                                                    tk.status === 'checked_in'
+                                                        ? `Check-in (${tk.checked_in_at})`
+                                                        : tk.status === 'active'
+                                                          ? 'Aktif'
+                                                          : tk.status
+                                                }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                    <tr v-if="filteredIssuedTickets.length === 0">
+                                        <td colspan="6" class="py-8 text-center text-muted-foreground">Belum ada e-Ticket yang diterbitkan.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </template>
 
                     <!-- Sub 3: Riwayat Upgrade Kelas -->
-                    <div v-else-if="ticketSalesTab === 'upgrades'" class="overflow-x-auto">
-                        <table class="w-full text-left text-xs">
-                            <thead>
-                                <tr class="border-b text-[11px] uppercase text-muted-foreground">
-                                    <th class="pb-2 pr-3">No. Upgrade</th>
-                                    <th class="pb-2 pr-3">Tiket &amp; Pemegang</th>
-                                    <th class="pb-2 pr-3">Perubahan Kelas</th>
-                                    <th class="pb-2 pr-3">Tambahan Biaya</th>
-                                    <th class="pb-2 pr-3">Status</th>
-                                    <th class="pb-2">Tukar Gelang</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y">
-                                <tr v-for="u in filteredTicketUpgrades" :key="u.id">
-                                    <td class="py-2.5 pr-3 font-mono font-bold">{{ u.upgrade_number }}</td>
-                                    <td class="py-2.5 pr-3">
-                                        <div class="font-mono font-bold text-primary">{{ u.ticket_code }}</div>
-                                        <div class="text-[11px] text-muted-foreground">{{ u.holder_name }}</div>
-                                    </td>
-                                    <td class="py-2.5 pr-3 font-semibold">{{ u.from_tier }} → {{ u.to_tier }}</td>
-                                    <td class="py-2.5 pr-3 font-bold">{{ formatRupiah(u.total_amount) }}</td>
-                                    <td class="py-2.5 pr-3">
-                                        <span
-                                            :class="[
-                                                'rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase',
-                                                u.status === 'paid' ? 'bg-emerald-500/15 text-emerald-700' : 'bg-amber-500/15 text-amber-700',
-                                            ]"
-                                        >
-                                            {{ u.status === 'paid' ? `Lunas (${u.paid_at})` : u.status }}
-                                        </span>
-                                    </td>
-                                    <td class="py-2.5 text-[11px] text-muted-foreground">
-                                        {{ u.fulfilled_at ? `Sudah ditukar (${u.fulfilled_at})` : 'Belum tukar gelang' }}
-                                    </td>
-                                </tr>
-                                <tr v-if="filteredTicketUpgrades.length === 0">
-                                    <td colspan="6" class="py-8 text-center text-muted-foreground">Belum ada transaksi upgrade kelas.</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                    <template v-else-if="ticketSalesTab === 'upgrades'">
+                        <div class="space-y-2.5 md:hidden">
+                            <div
+                                v-for="u in filteredTicketUpgrades"
+                                :key="`mob-upg-${u.id}`"
+                                class="space-y-2 rounded-2xl border border-slate-200/80 bg-muted/20 p-3.5 text-xs dark:border-border"
+                            >
+                                <div class="flex items-start justify-between gap-2">
+                                    <div>
+                                        <div class="font-mono font-bold">{{ u.upgrade_number }}</div>
+                                        <div class="font-mono text-[11px] font-bold text-primary">{{ u.ticket_code }} · {{ u.holder_name }}</div>
+                                    </div>
+                                    <span
+                                        :class="[
+                                            'shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase',
+                                            u.status === 'paid' ? 'bg-emerald-500/15 text-emerald-700' : 'bg-amber-500/15 text-amber-700',
+                                        ]"
+                                    >
+                                        {{ u.status === 'paid' ? 'Lunas' : u.status }}
+                                    </span>
+                                </div>
+                                <div class="flex items-center justify-between border-t pt-2 text-[11px]">
+                                    <span class="font-semibold">{{ u.from_tier }} → {{ u.to_tier }}</span>
+                                    <span class="font-black text-primary">{{ formatRupiah(u.total_amount) }}</span>
+                                </div>
+                                <div class="text-[10px] text-muted-foreground">
+                                    {{ u.fulfilled_at ? `Gelang ditukar (${u.fulfilled_at})` : 'Belum tukar gelang' }}
+                                </div>
+                            </div>
+                            <div v-if="filteredTicketUpgrades.length === 0" class="py-6 text-center text-xs text-muted-foreground">
+                                Belum ada transaksi upgrade kelas.
+                            </div>
+                        </div>
+
+                        <div class="hidden overflow-x-auto md:block">
+                            <table class="w-full text-left text-xs">
+                                <thead>
+                                    <tr class="border-b text-[11px] uppercase text-muted-foreground">
+                                        <th class="pb-2 pr-3">No. Upgrade</th>
+                                        <th class="pb-2 pr-3">Tiket &amp; Pemegang</th>
+                                        <th class="pb-2 pr-3">Perubahan Kelas</th>
+                                        <th class="pb-2 pr-3">Tambahan Biaya</th>
+                                        <th class="pb-2 pr-3">Status</th>
+                                        <th class="pb-2">Tukar Gelang</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y">
+                                    <tr v-for="u in filteredTicketUpgrades" :key="u.id">
+                                        <td class="py-2.5 pr-3 font-mono font-bold">{{ u.upgrade_number }}</td>
+                                        <td class="py-2.5 pr-3">
+                                            <div class="font-mono font-bold text-primary">{{ u.ticket_code }}</div>
+                                            <div class="text-[11px] text-muted-foreground">{{ u.holder_name }}</div>
+                                        </td>
+                                        <td class="py-2.5 pr-3 font-semibold">{{ u.from_tier }} → {{ u.to_tier }}</td>
+                                        <td class="py-2.5 pr-3 font-bold">{{ formatRupiah(u.total_amount) }}</td>
+                                        <td class="py-2.5 pr-3">
+                                            <span
+                                                :class="[
+                                                    'rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase',
+                                                    u.status === 'paid' ? 'bg-emerald-500/15 text-emerald-700' : 'bg-amber-500/15 text-amber-700',
+                                                ]"
+                                            >
+                                                {{ u.status === 'paid' ? `Lunas (${u.paid_at})` : u.status }}
+                                            </span>
+                                        </td>
+                                        <td class="py-2.5 text-[11px] text-muted-foreground">
+                                            {{ u.fulfilled_at ? `Sudah ditukar (${u.fulfilled_at})` : 'Belum tukar gelang' }}
+                                        </td>
+                                    </tr>
+                                    <tr v-if="filteredTicketUpgrades.length === 0">
+                                        <td colspan="6" class="py-8 text-center text-muted-foreground">Belum ada transaksi upgrade kelas.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </template>
 
                     <!-- Sub 4: Status Semua Kursi VVIP Auditorium -->
                     <div v-else class="space-y-3">
-                        <div class="flex flex-wrap items-center gap-3 text-xs font-semibold">
-                            <span class="inline-flex items-center gap-1.5"
-                                ><span class="h-3 w-3 rounded bg-emerald-500/20 ring-1 ring-emerald-500" /> Tersedia ({{
-                                    vvipSeatStats.available
-                                }})</span
+                        <div class="grid grid-cols-2 gap-1.5 text-[11px] font-extrabold sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+                            <button
+                                type="button"
+                                @click="vvipSeatStatusFilter = 'ALL'"
+                                :class="[
+                                    'cursor-pointer rounded-xl px-3 py-1.5 text-left transition sm:rounded-full',
+                                    vvipSeatStatusFilter === 'ALL' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground',
+                                ]"
                             >
-                            <span class="inline-flex items-center gap-1.5"
-                                ><span class="h-3 w-3 rounded bg-amber-500/25 ring-1 ring-amber-500" /> Sedang Hold Checkout ({{
-                                    vvipSeatStats.held
-                                }})</span
+                                Semua ({{ vvipSeats.length }})
+                            </button>
+                            <button
+                                type="button"
+                                @click="vvipSeatStatusFilter = 'AVAILABLE'"
+                                :class="[
+                                    'inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 transition sm:rounded-full',
+                                    vvipSeatStatusFilter === 'AVAILABLE' ? 'bg-emerald-600 text-white' : 'bg-emerald-500/10 text-emerald-700',
+                                ]"
                             >
-                            <span class="inline-flex items-center gap-1.5"
-                                ><span class="h-3 w-3 rounded bg-rose-500/20 ring-1 ring-rose-500" /> Terjual ({{ vvipSeatStats.sold }})</span
+                                <span class="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+                                <span>Tersedia ({{ vvipSeatStats.available }})</span>
+                            </button>
+                            <button
+                                type="button"
+                                @click="vvipSeatStatusFilter = 'HELD'"
+                                :class="[
+                                    'inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 transition sm:rounded-full',
+                                    vvipSeatStatusFilter === 'HELD' ? 'bg-amber-500 text-slate-950' : 'bg-amber-500/15 text-amber-700',
+                                ]"
                             >
+                                <span class="h-2.5 w-2.5 rounded-full bg-amber-400" />
+                                <span>Hold ({{ vvipSeatStats.held }})</span>
+                            </button>
+                            <button
+                                type="button"
+                                @click="vvipSeatStatusFilter = 'SOLD'"
+                                :class="[
+                                    'inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 transition sm:rounded-full',
+                                    vvipSeatStatusFilter === 'SOLD' ? 'bg-rose-600 text-white' : 'bg-rose-500/15 text-rose-700',
+                                ]"
+                            >
+                                <span class="h-2.5 w-2.5 rounded-full bg-rose-400" />
+                                <span>Terjual ({{ vvipSeatStats.sold }})</span>
+                            </button>
                         </div>
                         <div class="lg:grid-cols-13 grid grid-cols-4 gap-2 sm:grid-cols-8">
                             <div
-                                v-for="seat in vvipSeats"
+                                v-for="seat in filteredVvipSeats"
                                 :key="seat.id"
                                 :title="seat.holder_name ? `${seat.seat_code}: ${seat.holder_name} (${seat.ticket_code})` : seat.seat_code"
                                 :class="[
@@ -1507,7 +2125,7 @@ function sendWaTest() {
                                     <option v-for="h in hubs" :key="h.id" :value="h.id">{{ h.name }}</option>
                                 </select>
                             </div>
-                            <div class="flex flex-col gap-1 text-[10px] font-semibold">
+                            <div class="col-span-2 flex flex-wrap gap-3 text-[11px] font-semibold md:col-span-1 md:flex-col md:gap-1 md:text-[10px]">
                                 <label class="flex items-center gap-1.5"
                                     ><input v-model="t.is_public_purchasable" type="checkbox" /> Dijual ke Umum</label
                                 >
@@ -1519,7 +2137,7 @@ function sendWaTest() {
                             <button
                                 type="button"
                                 @click="saveTier(t)"
-                                class="cursor-pointer rounded-xl bg-primary px-3 py-2 text-xs font-black text-primary-foreground"
+                                class="col-span-2 cursor-pointer rounded-xl bg-primary px-3 py-2.5 text-xs font-black text-primary-foreground md:col-span-1 md:py-2"
                             >
                                 Simpan
                             </button>
@@ -1533,7 +2151,10 @@ function sendWaTest() {
                     <div class="space-y-2.5">
                         <div v-for="r in ruleEdits" :key="r.id" class="grid grid-cols-2 items-center gap-3 rounded-xl border p-3 md:grid-cols-6">
                             <div class="col-span-2 text-xs font-extrabold md:col-span-1">{{ r.from_name }} → {{ r.to_name }}</div>
-                            <select v-model="r.calculation_mode" class="rounded-lg border bg-background px-2.5 py-1.5 text-xs font-semibold">
+                            <select
+                                v-model="r.calculation_mode"
+                                class="col-span-2 rounded-lg border bg-background px-2.5 py-2 text-xs font-semibold md:col-span-1 md:py-1.5"
+                            >
                                 <option value="diff_plus_fee">Selisih Harga + Fee</option>
                                 <option value="fixed_amount">Tarif Upgrade Flat</option>
                             </select>
@@ -1542,7 +2163,7 @@ function sendWaTest() {
                                 <input
                                     v-model.number="r.upgrade_fee"
                                     type="number"
-                                    class="w-full rounded-lg border bg-background px-2.5 py-1 text-xs font-bold"
+                                    class="w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold md:py-1"
                                 />
                             </div>
                             <div>
@@ -1550,16 +2171,16 @@ function sendWaTest() {
                                 <input
                                     v-model.number="r.fixed_upgrade_price"
                                     type="number"
-                                    class="w-full rounded-lg border bg-background px-2.5 py-1 text-xs font-bold"
+                                    class="w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold md:py-1"
                                 />
                             </div>
-                            <label class="flex items-center gap-1.5 text-xs font-semibold">
+                            <label class="col-span-2 flex items-center gap-1.5 text-xs font-semibold md:col-span-1">
                                 <input v-model="r.is_active" type="checkbox" /> Aktif
                             </label>
                             <button
                                 type="button"
                                 @click="saveRule(r)"
-                                class="cursor-pointer rounded-xl bg-primary px-3 py-2 text-xs font-black text-primary-foreground"
+                                class="col-span-2 cursor-pointer rounded-xl bg-primary px-3 py-2.5 text-xs font-black text-primary-foreground md:col-span-1 md:py-2"
                             >
                                 Simpan Rule
                             </button>
@@ -1607,59 +2228,358 @@ function sendWaTest() {
                 </div>
             </div>
 
-            <!-- SECTION 2B: FAMILIES (KK WALI MURID) -->
-            <div v-else-if="activeSection === 'families'" class="space-y-6">
-                <form @submit.prevent="createFamily" class="shadow-xs space-y-3 rounded-2xl border bg-card p-5">
-                    <h2 class="flex items-center gap-2 text-sm font-black">
-                        <Plus class="h-4 w-4 text-primary" /> Tambah / Perbarui Data KK Wali Murid
-                    </h2>
-                    <div class="grid grid-cols-1 gap-3 md:grid-cols-6">
-                        <input
-                            v-model="familyForm.kk_number"
-                            type="text"
-                            required
-                            placeholder="Nomor KK (Cth: KK-SALEH05)"
-                            class="rounded-xl border bg-background px-3 py-2 font-mono text-xs"
-                        />
-                        <input
-                            v-model="familyForm.access_code"
-                            type="text"
-                            required
-                            placeholder="Kode Akses (Cth: SALEH26)"
-                            class="rounded-xl border bg-background px-3 py-2 font-mono text-xs"
-                        />
-                        <input
-                            v-model="familyForm.parent_name"
-                            type="text"
-                            required
-                            placeholder="Nama Orang Tua / Wali"
-                            class="rounded-xl border bg-background px-3 py-2 text-xs"
-                        />
-                        <input
-                            v-model="familyForm.phone"
-                            type="text"
-                            placeholder="No. WA"
-                            class="rounded-xl border bg-background px-3 py-2 text-xs"
-                        />
-                        <input
-                            v-model="familyForm.children_note"
-                            type="text"
-                            placeholder="Nama Anak / Unit"
-                            class="rounded-xl border bg-background px-3 py-2 text-xs"
-                        />
+            <!-- SECTION 2B: FAMILIES (KK WALI MURID LINTAS PAUD / SD / SMP) -->
+            <div v-else-if="activeSection === 'families'" class="space-y-5">
+                <!-- Info & Ringkasan 3 Unit -->
+                <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+                    <div class="shadow-2xs rounded-2xl border bg-card p-3.5">
+                        <div class="text-[11px] font-semibold text-muted-foreground">Total KK Wali</div>
+                        <div class="mt-1 text-xl font-black tabular-nums">{{ familyStats.totalKk }}</div>
+                    </div>
+                    <div class="shadow-2xs rounded-2xl border bg-card p-3.5">
+                        <div class="text-[11px] font-semibold text-muted-foreground">Total Siswa</div>
+                        <div class="mt-1 text-xl font-black tabular-nums text-primary">{{ familyStats.totalStudents }}</div>
+                    </div>
+                    <div class="shadow-2xs rounded-2xl border bg-card p-3.5">
+                        <div class="text-[11px] font-semibold text-muted-foreground">Unit PAUD</div>
+                        <div class="mt-1 text-xl font-black tabular-nums text-emerald-600">{{ familyStats.paud }}</div>
+                    </div>
+                    <div class="shadow-2xs rounded-2xl border bg-card p-3.5">
+                        <div class="text-[11px] font-semibold text-muted-foreground">Unit SD</div>
+                        <div class="mt-1 text-xl font-black tabular-nums text-sky-600">{{ familyStats.sd }}</div>
+                    </div>
+                    <div class="shadow-2xs rounded-2xl border bg-card p-3.5">
+                        <div class="text-[11px] font-semibold text-muted-foreground">Unit SMP</div>
+                        <div class="mt-1 text-xl font-black tabular-nums text-amber-600">{{ familyStats.smp }}</div>
+                    </div>
+                    <div class="shadow-2xs rounded-2xl border bg-card p-3.5">
+                        <div class="text-[11px] font-semibold text-muted-foreground">KK &gt; 1 Anak</div>
+                        <div class="mt-1 text-xl font-black tabular-nums text-violet-600">{{ familyStats.multiChild }}</div>
+                    </div>
+                </div>
+
+                <!-- Import CSV / Excel XLSX Card -->
+                <form @submit.prevent="submitFamilyImport" class="shadow-xs space-y-3 rounded-2xl border border-emerald-500/30 bg-card p-4 sm:p-5">
+                    <div class="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                        <div>
+                            <h2 class="flex items-center gap-2 text-sm font-black">
+                                <FileSpreadsheet class="h-4 w-4 text-emerald-600" /> Import Data Wali Murid &amp; Siswa (CSV / Excel XLSX)
+                            </h2>
+                            <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                Pengelompokan otomatis memakai <strong>Nomor KK</strong>. Jika 1 wali memiliki &gt;1 anak (di 1 unit yang sama atau
+                                lintas PAUD/SD/SMP), cukup gunakan Nomor KK yang sama dan sistem akan menggabungkan tanpa duplikasi.
+                            </p>
+                        </div>
+                        <a
+                            href="/admin/families/template"
+                            class="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2 text-xs font-extrabold text-emerald-700 transition hover:bg-emerald-500/20"
+                        >
+                            <Download class="h-3.5 w-3.5" />
+                            <span>Unduh Template CSV</span>
+                        </a>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-3 md:grid-cols-12">
+                        <div class="md:col-span-5">
+                            <label class="mb-1 block text-[11px] font-bold">Pilih File (.csv, .txt, atau .xlsx)</label>
+                            <input
+                                type="file"
+                                accept=".csv,.txt,.xlsx"
+                                @change="onFamilyImportFileChange"
+                                required
+                                class="w-full cursor-pointer rounded-xl border bg-background px-3 py-1.5 text-xs file:mr-2.5 file:rounded-lg file:border-0 file:bg-primary/10 file:px-2.5 file:py-1 file:text-[11px] file:font-bold file:text-primary"
+                            />
+                            <p class="mt-1 text-[10px] text-muted-foreground">
+                                Tips Excel: format kolom <code>no_kk</code> sebagai <strong>Text</strong> agar 16 digit tidak berubah menjadi angka
+                                eksponen.
+                            </p>
+                        </div>
+                        <div class="md:col-span-3">
+                            <label class="mb-1 block text-[11px] font-bold">Unit Default (Jika Kolom Unit Kosong)</label>
+                            <select
+                                v-model="familyImportForm.default_unit"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-semibold"
+                            >
+                                <option value="AUTO">Sesuai Kolom Unit di File</option>
+                                <option value="PAUD">PAUD (KB / PG / TK / TPA)</option>
+                                <option value="SD">SD</option>
+                                <option value="SMP">SMP</option>
+                            </select>
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="mb-1 block text-[11px] font-bold">Kuota Tiket / KK</label>
+                            <input
+                                v-model.number="familyImportForm.default_max_free_tickets"
+                                type="number"
+                                min="1"
+                                max="10"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                            />
+                        </div>
+                        <div class="flex items-end md:col-span-2">
+                            <button
+                                type="submit"
+                                :disabled="familyImportForm.processing || !familyImportForm.file"
+                                class="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-black text-white transition hover:bg-emerald-500 disabled:opacity-50"
+                            >
+                                <Upload class="h-3.5 w-3.5" />
+                                <span>{{ familyImportForm.processing ? 'Mengimpor...' : 'Import Sekarang' }}</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <p v-if="familyImportForm.errors.file" class="text-xs font-bold text-rose-600">
+                        {{ familyImportForm.errors.file }}
+                    </p>
+
+                    <div
+                        v-if="importSummary"
+                        class="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs text-emerald-900 dark:text-emerald-200"
+                    >
+                        <div class="font-bold">
+                            Ringkasan Import: {{ importSummary.imported_rows }} baris diproses · {{ importSummary.families_created }} KK baru ·
+                            {{ importSummary.families_updated }} KK digabung · {{ importSummary.children_added }} siswa baru ditambahkan.
+                        </div>
+                        <ul v-if="importSummary.warnings.length > 0" class="mt-1 list-disc pl-4 text-[11px] text-amber-700 dark:text-amber-300">
+                            <li v-for="(w, i) in importSummary.warnings" :key="i">{{ w }}</li>
+                        </ul>
+                    </div>
+                </form>
+
+                <!-- Tambah / Edit Manual Multi-Anak -->
+                <form @submit.prevent="createFamily" class="shadow-xs space-y-3 rounded-2xl border bg-card p-4 sm:p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="flex items-center gap-2 text-sm font-black">
+                            <Plus class="h-4 w-4 text-primary" />
+                            <span>{{ editingFamilyKk ? `Edit Data KK (${editingFamilyKk})` : 'Tambah / Perbarui Data KK Wali Murid' }}</span>
+                        </h2>
+                        <button
+                            v-if="editingFamilyKk"
+                            type="button"
+                            @click="resetFamilyForm"
+                            class="cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-bold hover:bg-muted"
+                        >
+                            Batal Edit
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                        <div>
+                            <label class="mb-1 block text-[11px] font-bold">Nomor KK</label>
+                            <input
+                                v-model="familyForm.kk_number"
+                                type="text"
+                                required
+                                placeholder="3573011205120001"
+                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                            />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-[11px] font-bold">Kode Akses</label>
+                            <input
+                                v-model="familyForm.access_code"
+                                type="text"
+                                required
+                                placeholder="KK-SALEH05"
+                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                            />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-[11px] font-bold">Nama Orang Tua / Wali</label>
+                            <input
+                                v-model="familyForm.parent_name"
+                                type="text"
+                                required
+                                placeholder="Bapak / Ibu ..."
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-[11px] font-bold">No. WA</label>
+                            <input
+                                v-model="familyForm.phone"
+                                type="text"
+                                placeholder="0812xxxxxxxx"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-[11px] font-bold">Kuota Tiket Gratis / KK</label>
+                            <input
+                                v-model.number="familyForm.max_free_tickets"
+                                type="number"
+                                min="1"
+                                max="10"
+                                required
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                            />
+                        </div>
+                    </div>
+
+                    <div class="space-y-2 rounded-2xl border bg-muted/20 p-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-extrabold">Daftar Siswa / Anak dalam KK ini ({{ familyForm.children.length }})</span>
+                            <button
+                                type="button"
+                                @click="addChildRow"
+                                class="inline-flex cursor-pointer items-center gap-1 rounded-lg border bg-background px-2.5 py-1 text-[11px] font-bold text-primary hover:bg-muted"
+                            >
+                                <Plus class="h-3 w-3" /> Tambah Anak
+                            </button>
+                        </div>
+
+                        <div v-for="(child, cIdx) in familyForm.children" :key="cIdx" class="grid grid-cols-1 gap-2 sm:grid-cols-12 sm:items-center">
+                            <input
+                                v-model="child.name"
+                                type="text"
+                                placeholder="Nama Siswa (Cth: Aisyah Humaira)"
+                                class="rounded-xl border bg-background px-3 py-2 text-xs sm:col-span-5"
+                            />
+                            <select v-model="child.unit" class="rounded-xl border bg-background px-3 py-2 text-xs font-bold sm:col-span-3">
+                                <option value="PAUD">PAUD</option>
+                                <option value="SD">SD</option>
+                                <option value="SMP">SMP</option>
+                            </select>
+                            <input
+                                v-model="child.class_name"
+                                type="text"
+                                placeholder="Kelas (Cth: SD 3 - Ibnu Sina)"
+                                class="rounded-xl border bg-background px-3 py-2 text-xs sm:col-span-3"
+                            />
+                            <button
+                                type="button"
+                                @click="removeChildRow(cIdx)"
+                                title="Hapus baris anak"
+                                class="inline-flex h-8 cursor-pointer items-center justify-center rounded-xl border border-rose-200 px-2.5 text-[11px] font-bold text-rose-600 hover:bg-rose-50 sm:col-span-1"
+                            >
+                                <Trash2 class="h-3.5 w-3.5" />
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end">
                         <button
                             type="submit"
                             :disabled="familyForm.processing"
-                            class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground"
+                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-5 py-2.5 text-xs font-black text-primary-foreground disabled:opacity-50"
                         >
-                            + Simpan KK
+                            <Save class="h-3.5 w-3.5" />
+                            <span>{{ editingFamilyKk ? 'Perbarui Data KK' : '+ Simpan KK' }}</span>
                         </button>
                     </div>
                 </form>
 
-                <div class="shadow-xs rounded-2xl border bg-card p-5">
-                    <h2 class="mb-3 text-sm font-black">Daftar KK Wali Murid ({{ families.length }})</h2>
-                    <div class="overflow-x-auto">
+                <!-- Daftar KK Wali Murid -->
+                <div class="shadow-2xs rounded-3xl border border-slate-200/80 bg-card p-4 dark:border-border sm:rounded-2xl sm:p-5">
+                    <div class="mb-3 flex flex-col justify-between gap-2.5 lg:flex-row lg:items-center">
+                        <div>
+                            <h2 class="text-sm font-black">Daftar KK Wali Murid ({{ filteredFamilies.length }} / {{ families.length }})</h2>
+                            <div class="mt-2 flex flex-wrap gap-1.5">
+                                <button
+                                    v-for="uf in [
+                                        { id: 'ALL', label: 'Semua Unit' },
+                                        { id: 'PAUD', label: 'PAUD' },
+                                        { id: 'SD', label: 'SD' },
+                                        { id: 'SMP', label: 'SMP' },
+                                        { id: 'MULTI', label: '>1 Anak' },
+                                    ]"
+                                    :key="uf.id"
+                                    type="button"
+                                    @click="familyUnitFilter = uf.id as typeof familyUnitFilter"
+                                    :class="[
+                                        'cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold transition',
+                                        familyUnitFilter === uf.id
+                                            ? 'bg-primary text-primary-foreground'
+                                            : 'border bg-background text-muted-foreground hover:text-foreground',
+                                    ]"
+                                >
+                                    {{ uf.label }}
+                                </button>
+                            </div>
+                        </div>
+                        <div class="relative w-full lg:w-72">
+                            <Search class="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                            <input
+                                v-model="familySearch"
+                                type="text"
+                                placeholder="Cari No. KK, nama wali, anak, kelas..."
+                                class="h-9 w-full rounded-xl border bg-background pl-8 pr-3 text-xs"
+                            />
+                        </div>
+                    </div>
+
+                    <div class="space-y-2.5 md:hidden">
+                        <div
+                            v-for="fam in filteredFamilies"
+                            :key="`mob-fam-${fam.id}`"
+                            class="space-y-2 rounded-2xl border border-slate-200/80 bg-muted/20 p-3.5 text-xs dark:border-border"
+                        >
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="font-bold">{{ fam.parent_name }}</span>
+                                        <span
+                                            v-if="!fam.is_active"
+                                            class="rounded-full bg-rose-500/15 px-2 py-0.5 text-[9px] font-bold text-rose-700"
+                                        >
+                                            Nonaktif
+                                        </span>
+                                    </div>
+                                    <div class="font-mono text-[11px] font-bold text-foreground">
+                                        {{ fam.kk_number }} · <span class="text-amber-600">{{ fam.access_code }}</span>
+                                    </div>
+                                </div>
+                                <span class="shrink-0 rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-extrabold text-primary">
+                                    {{ fam.claimed_count }}/{{ fam.max_free_tickets }} tiket
+                                </span>
+                            </div>
+
+                            <div class="flex flex-wrap gap-1">
+                                <span
+                                    v-for="(c, idx) in fam.children"
+                                    :key="idx"
+                                    class="inline-flex items-center gap-1 rounded-full border bg-background px-2 py-0.5 text-[10px] font-semibold"
+                                >
+                                    <span class="font-bold text-primary">{{ normalizeChildUnit(c.unit) }}</span>
+                                    <span>{{ c.name }}</span>
+                                    <span v-if="c.class_name && c.class_name !== '-'" class="text-muted-foreground">({{ c.class_name }})</span>
+                                </span>
+                                <span v-if="fam.children.length === 0" class="text-[11px] text-muted-foreground">Belum ada data siswa</span>
+                            </div>
+
+                            <div class="flex items-center justify-between gap-2 border-t pt-2 text-[11px]">
+                                <span class="text-muted-foreground">WA: {{ fam.phone || '-' }}</span>
+                                <div class="flex items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        @click="editFamilyRow(fam)"
+                                        class="cursor-pointer rounded-lg border bg-background px-2.5 py-1 text-[10px] font-bold"
+                                    >
+                                        Edit
+                                    </button>
+                                    <button
+                                        type="button"
+                                        @click="toggleFamilyStatus(fam.id)"
+                                        class="cursor-pointer rounded-lg border bg-background px-2.5 py-1 text-[10px] font-bold"
+                                    >
+                                        {{ fam.is_active ? 'Nonaktifkan' : 'Aktifkan' }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        @click="deleteFamilyRow(fam)"
+                                        class="cursor-pointer rounded-lg border border-rose-200 px-2 py-1 text-[10px] font-bold text-rose-600"
+                                    >
+                                        Hapus
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div v-if="filteredFamilies.length === 0" class="py-6 text-center text-xs text-muted-foreground">
+                            Data KK Wali Murid tidak ditemukan.
+                        </div>
+                    </div>
+
+                    <div class="hidden overflow-x-auto md:block">
                         <table class="w-full text-left text-xs">
                             <thead>
                                 <tr class="border-b text-[11px] uppercase text-muted-foreground">
@@ -1667,20 +2587,70 @@ function sendWaTest() {
                                     <th class="pb-2 pr-3">Kode Akses</th>
                                     <th class="pb-2 pr-3">Nama Wali</th>
                                     <th class="pb-2 pr-3">WA</th>
-                                    <th class="pb-2 pr-3">Anak / Unit</th>
-                                    <th class="pb-2">Hak Tiket</th>
+                                    <th class="pb-2 pr-3">Siswa &amp; Unit</th>
+                                    <th class="pb-2 pr-3">Hak Tiket</th>
+                                    <th class="pb-2 text-right">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y">
-                                <tr v-for="fam in families" :key="fam.id">
+                                <tr v-for="fam in filteredFamilies" :key="fam.id" :class="{ 'opacity-60': !fam.is_active }">
                                     <td class="py-2.5 pr-3 font-mono font-bold">{{ fam.kk_number }}</td>
                                     <td class="py-2.5 pr-3 font-mono text-amber-600 dark:text-amber-300">{{ fam.access_code }}</td>
-                                    <td class="py-2.5 pr-3 font-semibold">{{ fam.parent_name }}</td>
-                                    <td class="py-2.5 pr-3">{{ fam.phone || '-' }}</td>
-                                    <td class="py-2.5 pr-3 text-muted-foreground">
-                                        {{ fam.children.map((c) => `${c.name} (${c.unit})`).join(', ') || '-' }}
+                                    <td class="py-2.5 pr-3 font-semibold">
+                                        {{ fam.parent_name }}
+                                        <span
+                                            v-if="!fam.is_active"
+                                            class="ml-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-700"
+                                        >
+                                            Nonaktif
+                                        </span>
                                     </td>
-                                    <td class="py-2.5 font-bold">{{ fam.claimed_count }} / {{ fam.max_free_tickets }} terpakai</td>
+                                    <td class="py-2.5 pr-3">{{ fam.phone || '-' }}</td>
+                                    <td class="py-2.5 pr-3">
+                                        <div class="flex flex-wrap gap-1">
+                                            <span
+                                                v-for="(c, idx) in fam.children"
+                                                :key="idx"
+                                                class="inline-flex items-center gap-1 rounded-full border bg-muted/40 px-2 py-0.5 text-[10px]"
+                                            >
+                                                <strong class="text-primary">{{ normalizeChildUnit(c.unit) }}</strong>
+                                                <span>{{ c.name }}</span>
+                                                <span v-if="c.class_name && c.class_name !== '-'" class="text-muted-foreground">
+                                                    ({{ c.class_name }})
+                                                </span>
+                                            </span>
+                                            <span v-if="fam.children.length === 0" class="text-muted-foreground">-</span>
+                                        </div>
+                                    </td>
+                                    <td class="py-2.5 pr-3 font-bold">{{ fam.claimed_count }} / {{ fam.max_free_tickets }} terpakai</td>
+                                    <td class="py-2.5 text-right">
+                                        <div class="inline-flex items-center gap-1.5">
+                                            <button
+                                                type="button"
+                                                @click="editFamilyRow(fam)"
+                                                class="cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-bold hover:bg-muted"
+                                            >
+                                                Edit
+                                            </button>
+                                            <button
+                                                type="button"
+                                                @click="toggleFamilyStatus(fam.id)"
+                                                class="cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-bold hover:bg-muted"
+                                            >
+                                                {{ fam.is_active ? 'Nonaktifkan' : 'Aktifkan' }}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                @click="deleteFamilyRow(fam)"
+                                                class="cursor-pointer rounded-lg border border-rose-200 px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50"
+                                            >
+                                                Hapus
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr v-if="filteredFamilies.length === 0">
+                                    <td colspan="7" class="py-6 text-center text-muted-foreground">Data KK Wali Murid tidak ditemukan.</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -1741,12 +2711,14 @@ function sendWaTest() {
 
                 <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
                     <div v-for="t in tenants" :key="t.id" class="shadow-xs space-y-3 rounded-2xl border bg-card p-5">
-                        <div class="flex items-start justify-between">
-                            <div>
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div class="min-w-0">
                                 <h3 class="text-sm font-black">{{ t.name }} ({{ t.booth_number }})</h3>
-                                <div class="text-[11px] text-muted-foreground">Login Kasir: {{ t.operator_email || '-' }} • {{ t.category }}</div>
+                                <div class="truncate text-[11px] text-muted-foreground">
+                                    Login Kasir: {{ t.operator_email || '-' }} • {{ t.category }}
+                                </div>
                             </div>
-                            <div class="flex items-center gap-2">
+                            <div class="flex shrink-0 flex-wrap items-center gap-2">
                                 <button
                                     v-if="!t.is_active"
                                     type="button"
@@ -1785,7 +2757,7 @@ function sendWaTest() {
                                 <input
                                     v-model="m.name"
                                     type="text"
-                                    class="min-w-[120px] flex-1 rounded-lg border bg-background px-2 py-1 text-xs font-bold"
+                                    class="min-w-[140px] flex-1 rounded-lg border bg-background px-2 py-1 text-xs font-bold"
                                 />
                                 <input
                                     v-model.number="m.price"
@@ -1797,7 +2769,7 @@ function sendWaTest() {
                                     v-model="m.image_path"
                                     type="text"
                                     placeholder="URL foto menu"
-                                    class="w-36 rounded-lg border bg-background px-2 py-1 text-[11px]"
+                                    class="min-w-[130px] flex-1 rounded-lg border bg-background px-2 py-1 text-[11px] sm:w-36 sm:flex-none"
                                 />
                                 <label
                                     class="inline-flex cursor-pointer items-center gap-1 rounded-lg border bg-background px-2 py-1 text-[10px] font-bold hover:bg-muted"
@@ -1864,7 +2836,7 @@ function sendWaTest() {
                                 v-model="ensureMenuForm(t.id).image_path"
                                 type="text"
                                 placeholder="URL foto (opsional)"
-                                class="w-36 rounded-xl border bg-background px-2.5 py-1.5 text-xs"
+                                class="min-w-[140px] flex-1 rounded-xl border bg-background px-2.5 py-1.5 text-xs sm:w-36 sm:flex-none"
                             />
                             <label
                                 class="inline-flex cursor-pointer items-center gap-1 rounded-xl border bg-background px-2.5 py-1.5 text-[11px] font-bold hover:bg-muted"
@@ -1950,32 +2922,36 @@ function sendWaTest() {
                             </button>
                         </div>
                         <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-                            <div v-for="(z, idx) in cmsForm.bazar_zones" :key="idx" class="flex items-center gap-2 rounded-xl border p-3">
+                            <div
+                                v-for="(z, idx) in cmsForm.bazar_zones"
+                                :key="idx"
+                                class="grid grid-cols-12 items-center gap-2 rounded-xl border p-3"
+                            >
                                 <input
                                     v-model="z.code"
                                     type="text"
                                     placeholder="Zona A"
-                                    class="w-24 rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold"
-                                />
-                                <input
-                                    v-model="z.title"
-                                    type="text"
-                                    placeholder="Kategori Zona"
-                                    class="flex-1 rounded-lg border bg-background px-2.5 py-1.5 text-xs"
+                                    class="col-span-5 rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold sm:col-span-3"
                                 />
                                 <input
                                     v-model="z.booths"
                                     type="text"
                                     placeholder="A-01 s/d A-06"
-                                    class="w-28 rounded-lg border bg-background px-2.5 py-1.5 text-xs"
+                                    class="col-span-5 rounded-lg border bg-background px-2.5 py-1.5 text-xs sm:col-span-4"
                                 />
                                 <button
                                     type="button"
                                     @click="removeBazarZone(idx)"
-                                    class="cursor-pointer rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10"
+                                    class="col-span-2 inline-flex cursor-pointer items-center justify-center rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10 sm:order-4 sm:col-span-1"
                                 >
                                     <Trash2 class="h-3.5 w-3.5" />
                                 </button>
+                                <input
+                                    v-model="z.title"
+                                    type="text"
+                                    placeholder="Kategori Zona"
+                                    class="col-span-12 rounded-lg border bg-background px-2.5 py-1.5 text-xs sm:order-3 sm:col-span-4"
+                                />
                             </div>
                         </div>
                     </div>
@@ -2122,14 +3098,14 @@ function sendWaTest() {
                             </button>
                         </form>
                         <div class="divide-y">
-                            <div v-for="r in runners" :key="r.id" class="flex items-center justify-between py-2.5 text-xs">
-                                <div>
-                                    <div class="font-bold">{{ r.name }} ({{ r.code }})</div>
-                                    <div class="text-[11px] text-muted-foreground">
+                            <div v-for="r in runners" :key="r.id" class="flex items-center justify-between gap-2 py-2.5 text-xs">
+                                <div class="min-w-0">
+                                    <div class="truncate font-bold">{{ r.name }} ({{ r.code }})</div>
+                                    <div class="truncate text-[11px] text-muted-foreground">
                                         {{ r.email }} • {{ r.phone }} • {{ r.completed_deliveries_count }} pengantaran
                                     </div>
                                 </div>
-                                <span class="rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-bold uppercase text-primary">{{
+                                <span class="shrink-0 rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-bold uppercase text-primary">{{
                                     r.availability_status
                                 }}</span>
                             </div>
@@ -2906,13 +3882,46 @@ function sendWaTest() {
                 </div>
 
                 <!-- Tabel Pengajuan Sponsor Masuk -->
-                <div class="shadow-xs rounded-2xl border bg-card p-5">
+                <div class="shadow-2xs rounded-3xl border border-slate-200/80 bg-card p-4 dark:border-border sm:rounded-2xl sm:p-5">
                     <div class="mb-3 flex items-center justify-between">
                         <h2 class="flex items-center gap-2 text-sm font-black">
                             <Award class="h-4 w-4 text-amber-500" /> Pengajuan Sponsor &amp; Kemitraan ({{ sponsorInquiries.length }})
                         </h2>
                     </div>
-                    <div class="overflow-x-auto">
+
+                    <div class="space-y-2.5 md:hidden">
+                        <div
+                            v-for="s in sponsorInquiries"
+                            :key="`mob-sp-${s.id}`"
+                            class="space-y-2 rounded-2xl border border-slate-200/80 bg-muted/20 p-3.5 text-xs dark:border-border"
+                        >
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <div class="font-bold">{{ s.brand_name }}</div>
+                                    <div class="text-[10px] text-muted-foreground">{{ s.created_at }} · {{ s.support_type }}</div>
+                                </div>
+                                <select
+                                    :value="s.status"
+                                    @change="updateSponsorStatus(s.id, ($event.target as HTMLSelectElement).value)"
+                                    class="rounded-xl border bg-background px-2.5 py-1 text-[11px] font-bold"
+                                >
+                                    <option value="new">Baru</option>
+                                    <option value="contacted">Dihubungi</option>
+                                    <option value="confirmed">Terkonfirmasi</option>
+                                    <option value="archived">Arsip</option>
+                                </select>
+                            </div>
+                            <div class="border-t pt-2 text-[11px]">
+                                <div class="font-semibold">{{ s.pic_name }} ({{ s.contact_info }})</div>
+                                <p v-if="s.notes" class="mt-0.5 text-muted-foreground">{{ s.notes }}</p>
+                            </div>
+                        </div>
+                        <div v-if="sponsorInquiries.length === 0" class="py-6 text-center text-xs text-muted-foreground">
+                            Belum ada pengajuan sponsor masuk dari halaman publik.
+                        </div>
+                    </div>
+
+                    <div class="hidden overflow-x-auto md:block">
                         <table class="w-full text-left text-xs">
                             <thead>
                                 <tr class="border-b text-[11px] uppercase text-muted-foreground">
@@ -3007,7 +4016,7 @@ function sendWaTest() {
                                 class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
                             />
                         </div>
-                        <div class="flex items-center gap-4 pt-5">
+                        <div class="flex flex-wrap items-center gap-4 pt-1 md:pt-5">
                             <select v-model="appEnvForm.app_locale" class="rounded-xl border bg-background px-3 py-2 text-xs font-bold">
                                 <option value="id">Bahasa: ID</option>
                                 <option value="en">Language: EN</option>
@@ -3064,6 +4073,132 @@ function sendWaTest() {
                         </div>
                     </div>
 
+                    <!-- 1-Click Payment Mode Switcher -->
+                    <div class="space-y-2.5 rounded-2xl border bg-muted/25 p-3.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-black">Switch Cepat Mode Pembayaran</span>
+                            <span class="text-[11px] text-muted-foreground">Simpan kredensial di bawah dulu sebelum beralih ke Sandbox / Live.</span>
+                        </div>
+                        <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                            <button
+                                type="button"
+                                :disabled="switchingPaymentMode"
+                                @click="switchActivePaymentMode('manual_sim')"
+                                :class="[
+                                    'flex cursor-pointer items-center justify-between gap-2 rounded-xl border p-3 text-left transition active:scale-[0.98] disabled:opacity-60',
+                                    activePaymentMode === 'manual_sim'
+                                        ? 'shadow-xs border-primary bg-primary text-primary-foreground'
+                                        : 'bg-background text-foreground hover:bg-muted',
+                                ]"
+                            >
+                                <div class="flex items-center gap-2">
+                                    <Zap class="h-4 w-4 shrink-0" />
+                                    <div>
+                                        <div class="text-xs font-black">Simulasi Lokal</div>
+                                        <div
+                                            :class="[
+                                                'text-[10px]',
+                                                activePaymentMode === 'manual_sim' ? 'text-primary-foreground/80' : 'text-muted-foreground',
+                                            ]"
+                                        >
+                                            Tanpa API WINPAY
+                                        </div>
+                                    </div>
+                                </div>
+                                <span
+                                    :class="[
+                                        'rounded-full px-2 py-0.5 text-[10px] font-extrabold',
+                                        activePaymentMode === 'manual_sim' ? 'bg-white/20 text-white' : 'bg-muted text-muted-foreground',
+                                    ]"
+                                >
+                                    {{ activePaymentMode === 'manual_sim' ? 'Aktif' : 'Pilih' }}
+                                </span>
+                            </button>
+
+                            <button
+                                type="button"
+                                :disabled="switchingPaymentMode"
+                                @click="switchActivePaymentMode('winpay_sandbox')"
+                                :class="[
+                                    'flex cursor-pointer items-center justify-between gap-2 rounded-xl border p-3 text-left transition active:scale-[0.98] disabled:opacity-60',
+                                    activePaymentMode === 'winpay_sandbox'
+                                        ? 'shadow-xs border-amber-500 bg-amber-500 text-slate-950'
+                                        : 'bg-background text-foreground hover:bg-muted',
+                                ]"
+                            >
+                                <div class="flex items-center gap-2">
+                                    <FlaskConical class="h-4 w-4 shrink-0" />
+                                    <div>
+                                        <div class="text-xs font-black">WINPAY Sandbox</div>
+                                        <div
+                                            :class="[
+                                                'text-[10px]',
+                                                activePaymentMode === 'winpay_sandbox'
+                                                    ? 'text-slate-900'
+                                                    : paymentMode?.sandbox_ready
+                                                      ? 'text-emerald-600'
+                                                      : 'text-amber-600',
+                                            ]"
+                                        >
+                                            {{ paymentMode?.sandbox_ready ? 'Kredensial Siap' : 'Key belum lengkap' }}
+                                        </div>
+                                    </div>
+                                </div>
+                                <span
+                                    :class="[
+                                        'rounded-full px-2 py-0.5 text-[10px] font-extrabold',
+                                        activePaymentMode === 'winpay_sandbox' ? 'bg-black/15 text-slate-950' : 'bg-muted text-muted-foreground',
+                                    ]"
+                                >
+                                    {{ activePaymentMode === 'winpay_sandbox' ? 'Aktif' : 'Pilih' }}
+                                </span>
+                            </button>
+
+                            <button
+                                type="button"
+                                :disabled="switchingPaymentMode"
+                                @click="switchActivePaymentMode('winpay_production')"
+                                :class="[
+                                    'flex cursor-pointer items-center justify-between gap-2 rounded-xl border p-3 text-left transition active:scale-[0.98] disabled:opacity-60',
+                                    activePaymentMode === 'winpay_production'
+                                        ? 'shadow-xs border-emerald-600 bg-emerald-600 text-white'
+                                        : 'bg-background text-foreground hover:bg-muted',
+                                ]"
+                            >
+                                <div class="flex items-center gap-2">
+                                    <ShieldCheck class="h-4 w-4 shrink-0" />
+                                    <div>
+                                        <div class="text-xs font-black">WINPAY Production</div>
+                                        <div
+                                            :class="[
+                                                'text-[10px]',
+                                                activePaymentMode === 'winpay_production'
+                                                    ? 'text-emerald-100'
+                                                    : paymentMode?.production_ready
+                                                      ? 'text-emerald-600'
+                                                      : 'text-rose-600',
+                                            ]"
+                                        >
+                                            {{ paymentMode?.production_ready ? 'Kredensial Siap' : 'Key belum lengkap' }}
+                                        </div>
+                                    </div>
+                                </div>
+                                <span
+                                    :class="[
+                                        'rounded-full px-2 py-0.5 text-[10px] font-extrabold',
+                                        activePaymentMode === 'winpay_production' ? 'bg-white/20 text-white' : 'bg-muted text-muted-foreground',
+                                    ]"
+                                >
+                                    {{ activePaymentMode === 'winpay_production' ? 'Aktif' : 'Pilih' }}
+                                </span>
+                            </button>
+                        </div>
+
+                        <p v-if="paymentModeSwitchError" class="text-xs font-bold text-rose-600">
+                            {{ paymentModeSwitchError }}
+                        </p>
+                    </div>
+
                     <!-- Quick Sandbox vs Production Environment Selector -->
                     <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/40 p-3">
                         <div class="flex flex-wrap items-center gap-2">
@@ -3094,15 +4229,15 @@ function sendWaTest() {
                             </button>
                         </div>
 
-                        <div class="flex items-center gap-2 text-[11px]">
+                        <div class="flex flex-wrap items-center gap-2 text-[11px]">
                             <span class="font-semibold text-muted-foreground">Callback URL:</span>
-                            <code class="rounded bg-background px-2 py-1 font-mono text-[11px] font-bold">
+                            <code class="min-w-0 break-all rounded bg-background px-2 py-1 font-mono text-[11px] font-bold">
                                 {{ `${String(appEnvForm.app_url || '').replace(/\/$/, '')}/webhooks/winpay` }}
                             </code>
                             <button
                                 type="button"
                                 @click="copyText(`${String(appEnvForm.app_url || '').replace(/\/$/, '')}/webhooks/winpay`)"
-                                class="cursor-pointer rounded-md border bg-background px-2 py-1 text-[10px] font-bold hover:bg-muted"
+                                class="shrink-0 cursor-pointer rounded-md border bg-background px-2 py-1 text-[10px] font-bold hover:bg-muted"
                             >
                                 {{ copiedCallback ? 'Disalin' : 'Salin' }}
                             </button>
@@ -3431,7 +4566,10 @@ function sendWaTest() {
                 </form>
 
                 <!-- Quick Test WhatsApp -->
-                <form @submit.prevent="sendWaTest" class="shadow-xs flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-5">
+                <form
+                    @submit.prevent="sendWaTest"
+                    class="shadow-2xs flex flex-col gap-3 rounded-3xl border border-slate-200/80 bg-card p-4 dark:border-border sm:flex-row sm:flex-wrap sm:items-center sm:rounded-2xl sm:p-5"
+                >
                     <div class="min-w-[180px]">
                         <div class="text-xs font-black">Uji Kirim Pesan WhatsApp (Fonnte)</div>
                         <div class="text-[11px] text-muted-foreground">Menguji driver WhatsApp aktif saat ini.</div>
@@ -3441,13 +4579,17 @@ function sendWaTest() {
                         type="text"
                         required
                         placeholder="No. WA Tujuan (0812...)"
-                        class="w-48 rounded-xl border bg-background px-3 py-2 text-xs"
+                        class="w-full rounded-xl border bg-background px-3 py-2 text-xs sm:w-48"
                     />
-                    <input v-model="waTestForm.message" type="text" class="min-w-[200px] flex-1 rounded-xl border bg-background px-3 py-2 text-xs" />
+                    <input
+                        v-model="waTestForm.message"
+                        type="text"
+                        class="w-full min-w-0 rounded-xl border bg-background px-3 py-2 text-xs sm:flex-1"
+                    />
                     <button
                         type="submit"
                         :disabled="waTestForm.processing"
-                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white"
+                        class="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-black text-white sm:w-auto sm:py-2"
                     >
                         <Send class="h-3.5 w-3.5" />
                         <span>Kirim Tes WA</span>
@@ -3456,7 +4598,7 @@ function sendWaTest() {
             </div>
 
             <!-- SECTION 5: FINANCE & TENANT SETTLEMENT -->
-            <div v-else class="space-y-4">
+            <div v-else-if="activeSection === 'finance'" class="space-y-4">
                 <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
                     <div class="shadow-xs rounded-2xl border bg-card p-4">
                         <div class="text-[11px] font-semibold text-muted-foreground">Omzet Menu Bazar (Bruto)</div>
@@ -3477,11 +4619,49 @@ function sendWaTest() {
                         </div>
                     </div>
                 </div>
-                <div class="shadow-xs rounded-2xl border bg-card p-5">
+                <div class="shadow-2xs rounded-3xl border border-slate-200/80 bg-card p-4 dark:border-border sm:rounded-2xl sm:p-5">
                     <h2 class="mb-3 text-sm font-black">
                         Rekap Keuangan &amp; Settlement Tenant (Komisi Seragam {{ event.fb_commission_percent }}%)
                     </h2>
-                    <div class="overflow-x-auto">
+
+                    <div class="space-y-2.5 md:hidden">
+                        <div
+                            v-for="row in tenantSettlement"
+                            :key="`mob-fin-${row.tenant_id}`"
+                            class="space-y-2 rounded-2xl border border-slate-200/80 bg-muted/20 p-3.5 text-xs dark:border-border"
+                        >
+                            <div class="flex items-center justify-between gap-2">
+                                <div>
+                                    <div class="font-bold">{{ row.tenant_name }}</div>
+                                    <div class="text-[10px] text-muted-foreground">Booth {{ row.booth_number }}</div>
+                                </div>
+                                <span class="rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-bold text-primary">
+                                    {{ row.total_orders }} order
+                                </span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2 border-t pt-2 text-[11px]">
+                                <div>
+                                    <span class="block text-[10px] text-muted-foreground">Bruto</span>
+                                    <span class="font-bold tabular-nums">{{ formatRupiah(row.gross) }}</span>
+                                </div>
+                                <div>
+                                    <span class="block text-[10px] text-muted-foreground">Komisi</span>
+                                    <span class="font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{{
+                                        formatRupiah(row.commission)
+                                    }}</span>
+                                </div>
+                                <div class="text-right">
+                                    <span class="block text-[10px] text-muted-foreground">Hak Bersih</span>
+                                    <span class="font-black tabular-nums text-primary">{{ formatRupiah(row.net_payout) }}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div v-if="tenantSettlement.length === 0" class="py-6 text-center text-xs text-muted-foreground">
+                            Belum ada transaksi F&amp;B terbayar.
+                        </div>
+                    </div>
+
+                    <div class="hidden overflow-x-auto md:block">
                         <table class="w-full text-left text-xs">
                             <thead>
                                 <tr class="border-b text-[11px] uppercase text-muted-foreground">
@@ -3509,6 +4689,337 @@ function sendWaTest() {
                         </table>
                     </div>
                 </div>
+            </div>
+
+            <!-- SECTION 10: MANAJEMEN USER & OPERATOR -->
+            <div v-else-if="activeSection === 'users'" class="space-y-5">
+                <form @submit.prevent="submitCreateUser" class="shadow-xs space-y-3 rounded-2xl border bg-card p-4 sm:p-5">
+                    <h2 class="flex items-center gap-2 text-sm font-black">
+                        <UserCog class="h-4 w-4 text-primary" /> Tambah Akun User / Petugas Baru
+                    </h2>
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
+                        <div>
+                            <label class="mb-1 block text-[11px] font-bold">Nama Lengkap</label>
+                            <input
+                                v-model="userCreateForm.name"
+                                type="text"
+                                required
+                                placeholder="Nama petugas / admin"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-[11px] font-bold">Email Login</label>
+                            <input
+                                v-model="userCreateForm.email"
+                                type="email"
+                                required
+                                placeholder="petugas@galaksi.sch.id"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-[11px] font-bold">No. HP / WA</label>
+                            <input
+                                v-model="userCreateForm.phone"
+                                type="text"
+                                placeholder="0812xxxxxxxx"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-[11px] font-bold">Role / Hak Akses</label>
+                            <select v-model="userCreateForm.role" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold">
+                                <option v-for="r in availableRoleOptions" :key="r.value" :value="r.value">{{ r.label }}</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-[11px] font-bold">Password Awal</label>
+                            <input
+                                v-model="userCreateForm.password"
+                                type="text"
+                                required
+                                minlength="6"
+                                placeholder="Minimal 6 karakter"
+                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                            />
+                        </div>
+                        <div class="flex items-end">
+                            <button
+                                type="submit"
+                                :disabled="userCreateForm.processing"
+                                class="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-black text-primary-foreground disabled:opacity-50"
+                            >
+                                <Plus class="h-3.5 w-3.5" />
+                                <span>Buat Akun</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div v-if="Object.keys(userCreateForm.errors).length > 0" class="space-y-0.5 text-xs font-bold text-rose-600">
+                        <div v-for="(err, k) in userCreateForm.errors" :key="k">{{ err }}</div>
+                    </div>
+                </form>
+
+                <div class="shadow-2xs rounded-3xl border border-slate-200/80 bg-card p-4 dark:border-border sm:rounded-2xl sm:p-5">
+                    <div class="mb-3 flex flex-col justify-between gap-2.5 lg:flex-row lg:items-center">
+                        <div>
+                            <h2 class="text-sm font-black">Daftar Akun Pengguna ({{ filteredUsers.length }} / {{ (users ?? []).length }})</h2>
+                            <div class="mt-2 flex flex-wrap gap-1.5">
+                                <button
+                                    type="button"
+                                    @click="userRoleFilter = 'all'"
+                                    :class="[
+                                        'cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold transition',
+                                        userRoleFilter === 'all'
+                                            ? 'bg-primary text-primary-foreground'
+                                            : 'border bg-background text-muted-foreground hover:text-foreground',
+                                    ]"
+                                >
+                                    Semua ({{ (users ?? []).length }})
+                                </button>
+                                <button
+                                    v-for="r in userRoles ?? []"
+                                    :key="r.value"
+                                    type="button"
+                                    @click="userRoleFilter = r.value"
+                                    :class="[
+                                        'cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold transition',
+                                        userRoleFilter === r.value
+                                            ? 'bg-primary text-primary-foreground'
+                                            : 'border bg-background text-muted-foreground hover:text-foreground',
+                                    ]"
+                                >
+                                    {{ r.label }} ({{ (users ?? []).filter((u) => u.role === r.value).length }})
+                                </button>
+                            </div>
+                        </div>
+                        <div class="relative w-full lg:w-72">
+                            <Search class="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                            <input
+                                v-model="userSearch"
+                                type="text"
+                                placeholder="Cari nama, email, HP, atau role..."
+                                class="h-9 w-full rounded-xl border bg-background pl-8 pr-3 text-xs"
+                            />
+                        </div>
+                    </div>
+
+                    <!-- Mobile User Cards -->
+                    <div class="space-y-2.5 md:hidden">
+                        <div
+                            v-for="u in filteredUsers"
+                            :key="`mob-usr-${u.id}`"
+                            :class="[
+                                'space-y-2 rounded-2xl border border-slate-200/80 bg-muted/20 p-3.5 text-xs dark:border-border',
+                                { 'opacity-65': !u.is_active },
+                            ]"
+                        >
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="truncate font-bold">{{ u.name }}</span>
+                                        <span
+                                            v-if="u.id === currentUserId"
+                                            class="rounded-full bg-primary/15 px-2 py-0.5 text-[9px] font-extrabold text-primary"
+                                        >
+                                            Anda
+                                        </span>
+                                    </div>
+                                    <div class="truncate text-[11px] text-muted-foreground">{{ u.email }}</div>
+                                    <div class="text-[11px] text-muted-foreground">{{ u.phone || '-' }}</div>
+                                </div>
+                                <span
+                                    :class="[
+                                        'shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold',
+                                        u.is_active ? 'bg-emerald-500/15 text-emerald-700' : 'bg-rose-500/15 text-rose-700',
+                                    ]"
+                                >
+                                    {{ u.is_active ? 'Aktif' : 'Nonaktif' }}
+                                </span>
+                            </div>
+
+                            <div class="flex items-center justify-between gap-2 border-t pt-2">
+                                <span class="rounded-full border bg-background px-2.5 py-0.5 text-[10px] font-extrabold text-foreground">
+                                    {{ u.role_label }}
+                                </span>
+                                <div v-if="canManageUserRow(u)" class="flex items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        @click="openEditUser(u)"
+                                        class="inline-flex cursor-pointer items-center gap-1 rounded-lg border bg-background px-2.5 py-1 text-[10px] font-bold"
+                                    >
+                                        <Pencil class="h-3 w-3" /> Edit
+                                    </button>
+                                    <button
+                                        v-if="u.id !== currentUserId"
+                                        type="button"
+                                        @click="toggleUserStatus(u)"
+                                        class="inline-flex cursor-pointer items-center gap-1 rounded-lg border bg-background px-2 py-1 text-[10px] font-bold"
+                                    >
+                                        <Power class="h-3 w-3" />
+                                    </button>
+                                    <button
+                                        v-if="u.id !== currentUserId"
+                                        type="button"
+                                        @click="deleteUserRow(u)"
+                                        class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-rose-200 px-2 py-1 text-[10px] font-bold text-rose-600"
+                                    >
+                                        <Trash2 class="h-3 w-3" />
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div v-if="filteredUsers.length === 0" class="py-6 text-center text-xs text-muted-foreground">
+                            Tidak ada akun yang cocok dengan pencarian.
+                        </div>
+                    </div>
+
+                    <!-- Desktop User Table -->
+                    <div class="hidden overflow-x-auto md:block">
+                        <table class="w-full text-left text-xs">
+                            <thead>
+                                <tr class="border-b text-[11px] uppercase text-muted-foreground">
+                                    <th class="pb-2 pr-3">Nama</th>
+                                    <th class="pb-2 pr-3">Email</th>
+                                    <th class="pb-2 pr-3">No. WA</th>
+                                    <th class="pb-2 pr-3">Role</th>
+                                    <th class="pb-2 pr-3">Status</th>
+                                    <th class="pb-2 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y">
+                                <tr v-for="u in filteredUsers" :key="u.id" :class="{ 'opacity-60': !u.is_active }">
+                                    <td class="py-2.5 pr-3 font-bold">
+                                        {{ u.name }}
+                                        <span
+                                            v-if="u.id === currentUserId"
+                                            class="ml-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-extrabold text-primary"
+                                        >
+                                            Anda
+                                        </span>
+                                    </td>
+                                    <td class="py-2.5 pr-3 font-mono text-[11px]">{{ u.email }}</td>
+                                    <td class="py-2.5 pr-3">{{ u.phone || '-' }}</td>
+                                    <td class="py-2.5 pr-3">
+                                        <span class="rounded-full border bg-muted/40 px-2.5 py-0.5 text-[11px] font-bold">{{ u.role_label }}</span>
+                                    </td>
+                                    <td class="py-2.5 pr-3">
+                                        <span
+                                            :class="[
+                                                'rounded-full px-2.5 py-0.5 text-[10px] font-bold',
+                                                u.is_active ? 'bg-emerald-500/15 text-emerald-700' : 'bg-rose-500/15 text-rose-700',
+                                            ]"
+                                        >
+                                            {{ u.is_active ? 'Aktif' : 'Nonaktif' }}
+                                        </span>
+                                    </td>
+                                    <td class="py-2.5 text-right">
+                                        <div v-if="canManageUserRow(u)" class="inline-flex items-center gap-1.5">
+                                            <button
+                                                type="button"
+                                                @click="openEditUser(u)"
+                                                class="cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-bold hover:bg-muted"
+                                            >
+                                                Edit / Password
+                                            </button>
+                                            <button
+                                                v-if="u.id !== currentUserId"
+                                                type="button"
+                                                @click="toggleUserStatus(u)"
+                                                class="cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-bold hover:bg-muted"
+                                            >
+                                                {{ u.is_active ? 'Nonaktifkan' : 'Aktifkan' }}
+                                            </button>
+                                            <button
+                                                v-if="u.id !== currentUserId"
+                                                type="button"
+                                                @click="deleteUserRow(u)"
+                                                class="cursor-pointer rounded-lg border border-rose-200 px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50"
+                                            >
+                                                Hapus
+                                            </button>
+                                        </div>
+                                        <span v-else class="text-[11px] text-muted-foreground">Khusus Super Admin</span>
+                                    </td>
+                                </tr>
+                                <tr v-if="filteredUsers.length === 0">
+                                    <td colspan="6" class="py-6 text-center text-muted-foreground">Tidak ada akun yang cocok dengan pencarian.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Edit User Modal / Mobile Bottom Sheet -->
+        <div
+            v-if="editingUser"
+            class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
+            @click.self="editingUser = null"
+        >
+            <div
+                class="galaksi-sheet-enter w-full max-w-md rounded-t-3xl border bg-card p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-xl sm:rounded-2xl sm:pb-5"
+            >
+                <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/25 sm:hidden" />
+                <div class="flex items-center justify-between border-b pb-3">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Manajemen User</div>
+                        <h3 class="text-sm font-black">Edit Akun: {{ editingUser.name }}</h3>
+                    </div>
+                    <button type="button" @click="editingUser = null" class="cursor-pointer rounded-full p-1 hover:bg-muted">
+                        <X class="h-4 w-4" />
+                    </button>
+                </div>
+
+                <form @submit.prevent="submitEditUser" class="mt-4 space-y-3">
+                    <div>
+                        <label class="mb-1 block text-xs font-bold">Nama Lengkap</label>
+                        <input v-model="userEditForm.name" type="text" required class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                    </div>
+                    <div>
+                        <label class="mb-1 block text-xs font-bold">Email Login</label>
+                        <input v-model="userEditForm.email" type="email" required class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">No. HP / WA</label>
+                            <input v-model="userEditForm.phone" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Role</label>
+                            <select v-model="userEditForm.role" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold">
+                                <option v-for="r in availableRoleOptions" :key="r.value" :value="r.value">{{ r.label }}</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="mb-1 block text-xs font-bold">Password Baru (Opsional)</label>
+                        <input
+                            v-model="userEditForm.password"
+                            type="text"
+                            minlength="6"
+                            placeholder="Kosongkan jika tidak ingin ubah password"
+                            class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                        />
+                    </div>
+                    <label v-if="editingUser.id !== currentUserId" class="flex items-center gap-2 text-xs font-bold">
+                        <input v-model="userEditForm.is_active" type="checkbox" class="rounded" />
+                        <span>Akun Aktif (Boleh Login)</span>
+                    </label>
+
+                    <div v-if="Object.keys(userEditForm.errors).length > 0" class="space-y-0.5 text-xs font-bold text-rose-600">
+                        <div v-for="(err, k) in userEditForm.errors" :key="k">{{ err }}</div>
+                    </div>
+
+                    <button
+                        type="submit"
+                        :disabled="userEditForm.processing"
+                        class="w-full cursor-pointer rounded-xl bg-primary px-4 py-2.5 text-xs font-black text-primary-foreground disabled:opacity-50"
+                    >
+                        {{ userEditForm.processing ? 'Menyimpan...' : 'Simpan Perubahan Akun' }}
+                    </button>
+                </form>
             </div>
         </div>
     </AppLayout>

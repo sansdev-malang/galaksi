@@ -342,9 +342,9 @@ class SiteSettingService
             $isSecret = in_array($settingKey, self::SECRET_KEYS, true);
             $out[$settingKey] = $isSecret ? '' : $raw;
             if ($isSecret) {
-                $out[$settingKey . '_configured'] = trim((string) $raw) !== '';
-                $out[$settingKey . '_preview'] = trim((string) $raw) !== ''
-                    ? str_repeat('•', 8) . substr((string) $raw, -4)
+                $out[$settingKey.'_configured'] = trim((string) $raw) !== '';
+                $out[$settingKey.'_preview'] = trim((string) $raw) !== ''
+                    ? str_repeat('•', 8).substr((string) $raw, -4)
                     : '';
             }
         }
@@ -364,6 +364,72 @@ class SiteSettingService
         }
 
         return $out;
+    }
+
+    /**
+     * Evaluate current payment mode and credential readiness for Sandbox & Production profiles.
+     *
+     * @return array{
+     *     active_mode: string,
+     *     payment_driver: string,
+     *     winpay_env: string,
+     *     sandbox_ready: bool,
+     *     production_ready: bool,
+     *     sandbox_missing: array<int, string>,
+     *     production_missing: array<int, string>
+     * }
+     */
+    public function getPaymentModeStatus(): array
+    {
+        $driver = strtolower(trim((string) config('services.winpay.driver', 'manual_sim')));
+        $env = strtolower(trim((string) config('services.winpay.env', 'sandbox'))) === 'production' ? 'production' : 'sandbox';
+
+        $activeMode = $driver === 'winpay'
+            ? ($env === 'production' ? 'winpay_production' : 'winpay_sandbox')
+            : 'manual_sim';
+
+        $legacyPartner = trim((string) config('services.winpay.partner_id'));
+        $legacyPrivate = trim((string) config('services.winpay.private_key'));
+        $privateKeyPath = trim((string) config('services.winpay.private_key_path'));
+        $hasKeyFile = false;
+        if ($privateKeyPath !== '') {
+            $resolvedPath = is_file($privateKeyPath) ? $privateKeyPath : base_path($privateKeyPath);
+            $hasKeyFile = is_file($resolvedPath) && trim((string) @file_get_contents($resolvedPath)) !== '';
+        }
+
+        $sandboxPartner = trim((string) config('services.winpay.sandbox_partner_id')) ?: ($env === 'sandbox' ? $legacyPartner : '');
+        $sandboxPrivate = trim((string) config('services.winpay.sandbox_private_key')) ?: ($env === 'sandbox' ? $legacyPrivate : '');
+        $sandboxMissing = [];
+        if ($sandboxPartner === '') {
+            $sandboxMissing[] = 'Partner ID Sandbox';
+        }
+        if ($sandboxPrivate === '' && ! $hasKeyFile) {
+            $sandboxMissing[] = 'RSA Private Key Merchant Sandbox';
+        }
+
+        $prodPartner = trim((string) config('services.winpay.production_partner_id')) ?: ($env === 'production' ? $legacyPartner : '');
+        $prodPrivate = trim((string) config('services.winpay.production_private_key')) ?: ($env === 'production' ? $legacyPrivate : '');
+        $prodPublic = trim((string) config('services.winpay.production_public_key')) ?: ($env === 'production' ? trim((string) config('services.winpay.public_key')) : '');
+        $productionMissing = [];
+        if ($prodPartner === '') {
+            $productionMissing[] = 'Partner ID Production';
+        }
+        if ($prodPrivate === '' && ! $hasKeyFile) {
+            $productionMissing[] = 'RSA Private Key Merchant Production';
+        }
+        if ($prodPublic === '') {
+            $productionMissing[] = 'WINPAY Public Key Production';
+        }
+
+        return [
+            'active_mode' => $activeMode,
+            'payment_driver' => $driver === 'winpay' ? 'winpay' : 'manual_sim',
+            'winpay_env' => $env,
+            'sandbox_ready' => empty($sandboxMissing),
+            'production_ready' => empty($productionMissing),
+            'sandbox_missing' => $sandboxMissing,
+            'production_missing' => $productionMissing,
+        ];
     }
 
     public function saveEnvSettings(array $input, bool $syncEnvFile = true): void
@@ -426,13 +492,13 @@ class SiteSettingService
 
         foreach ($pairs as $envKey => $rawVal) {
             $formatted = $this->formatEnvValue($rawVal);
-            $pattern = "/^" . preg_quote($envKey, '/') . "=.*$/m";
+            $pattern = '/^'.preg_quote($envKey, '/').'=.*$/m';
             $line = "{$envKey}={$formatted}";
 
             if (preg_match($pattern, $content)) {
                 $content = (string) preg_replace($pattern, str_replace('$', '\$', $line), $content, 1);
             } else {
-                $content = rtrim($content) . "\n{$line}\n";
+                $content = rtrim($content)."\n{$line}\n";
             }
         }
 
@@ -446,13 +512,13 @@ class SiteSettingService
         }
 
         if (str_contains($value, '${')) {
-            return '"' . $value . '"';
+            return '"'.$value.'"';
         }
 
         if (preg_match('/[\s#"\\\\$\r\n]/', $value)) {
             $escaped = str_replace(['\\', '"', "\r\n", "\r", "\n"], ['\\\\', '\\"', '\n', '\n', '\n'], $value);
 
-            return '"' . $escaped . '"';
+            return '"'.$escaped.'"';
         }
 
         return $value;

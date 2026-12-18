@@ -24,23 +24,29 @@ use App\Models\TicketUpgrade;
 use App\Models\TicketUpgradeRule;
 use App\Models\User;
 use App\Models\VvipSeat;
+use App\Services\Families\FamilyImportService;
 use App\Services\Notification\FonnteWhatsappService;
 use App\Services\Payment\WinpayDriver;
 use App\Services\Settings\SiteSettingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class AdminController extends Controller
 {
-    public function dashboard(Request $request): Response
+    public function dashboard(Request $request, ?SiteSettingService $siteSettings = null): Response
     {
+        $siteSettings ??= app(SiteSettingService::class);
         $event = Event::where('is_active', true)->first();
         $user = $request->user();
+        $paymentStatus = $siteSettings->getPaymentModeStatus();
 
         if (! $event) {
             return Inertia::render('Dashboard', [
@@ -60,13 +66,13 @@ class AdminController extends Controller
                     'online_runners' => 0,
                     'new_sponsor_inquiries' => 0,
                     'active_sponsors' => 0,
+                    'active_users' => User::where('is_active', true)->count(),
                 ],
                 'tiers' => [],
-                'integrations' => [
-                    'payment_driver' => config('services.winpay.driver', 'manual_sim'),
+                'integrations' => array_merge([
                     'whatsapp_driver' => config('services.fonnte.driver', 'log'),
                     'broadcast_connection' => config('broadcasting.default', 'reverb'),
-                ],
+                ], $paymentStatus),
             ]);
         }
 
@@ -146,13 +152,13 @@ class AdminController extends Controller
                 'online_runners' => Runner::where('event_id', $event->id)->where('availability_status', '!=', 'offline')->count(),
                 'new_sponsor_inquiries' => SponsorInquiry::where('event_id', $event->id)->where('status', 'new')->count(),
                 'active_sponsors' => Sponsor::where('event_id', $event->id)->where('is_active', true)->count(),
+                'active_users' => User::where('is_active', true)->count(),
             ],
             'tiers' => $tiers,
-            'integrations' => [
-                'payment_driver' => config('services.winpay.driver', 'manual_sim'),
+            'integrations' => array_merge([
                 'whatsapp_driver' => config('services.fonnte.driver', 'log'),
                 'broadcast_connection' => config('broadcasting.default', 'reverb'),
-            ],
+            ], $paymentStatus),
         ]);
     }
 
@@ -319,7 +325,7 @@ class AdminController extends Controller
 
         $families = Family::where('event_id', $event->id)
             ->orderBy('id', 'desc')
-            ->limit(100)
+            ->limit(1000)
             ->get()
             ->map(fn (Family $f) => [
                 'id' => $f->id,
@@ -332,6 +338,27 @@ class AdminController extends Controller
                 'claimed_count' => $f->claimed_count,
                 'is_active' => $f->is_active,
             ]);
+
+        $users = User::orderByRaw("CASE role WHEN 'super_admin' THEN 1 WHEN 'admin' THEN 2 WHEN 'gate_officer' THEN 3 WHEN 'hub_officer' THEN 4 WHEN 'tenant' THEN 5 WHEN 'runner' THEN 6 ELSE 7 END")
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (User $u) => [
+                'id' => $u->id,
+                'name' => $u->name,
+                'email' => $u->email,
+                'phone' => $u->phone,
+                'role' => $u->role?->value ?? 'buyer',
+                'role_label' => $u->role?->label() ?? 'Pengguna',
+                'is_active' => (bool) $u->is_active,
+                'created_at' => $u->created_at?->format('d M Y'),
+            ]);
+
+        $userRoles = collect(UserRole::cases())
+            ->map(fn (UserRole $r) => [
+                'value' => $r->value,
+                'label' => $r->label(),
+            ])
+            ->values();
 
         $vvipSeatStats = [
             'available' => VvipSeat::where('event_id', $event->id)->where('status', 'AVAILABLE')->count(),
@@ -526,6 +553,10 @@ class AdminController extends Controller
             'tiers' => $tiers,
             'upgradeRules' => $upgradeRules,
             'families' => $families,
+            'users' => $users,
+            'userRoles' => $userRoles,
+            'currentUserId' => $request->user()?->id,
+            'currentUserRole' => $request->user()?->role?->value ?? 'admin',
             'vvipSeatStats' => $vvipSeatStats,
             'vvipSeats' => $vvipSeats,
             'ticketOrders' => $ticketOrders,
@@ -541,6 +572,7 @@ class AdminController extends Controller
             'coverages' => $coverages,
             'cms' => $siteSettings->getCmsContent(),
             'envSettings' => $siteSettings->getEnvValuesForAdmin(),
+            'paymentMode' => $siteSettings->getPaymentModeStatus(),
         ]);
     }
 
@@ -665,7 +697,7 @@ class AdminController extends Controller
             Tenant::create([
                 'event_id' => $event->id,
                 'user_id' => $user->id,
-                'code' => 'TNT-' . strtoupper(Str::random(4)),
+                'code' => 'TNT-'.strtoupper(Str::random(4)),
                 'name' => $validated['name'],
                 'category' => $validated['category'] ?: 'Kuliner',
                 'booth_number' => $validated['booth_number'],
@@ -687,9 +719,9 @@ class AdminController extends Controller
             if (! empty($validated['booth_number'])) {
                 $boothNumber = trim($validated['booth_number']);
             } elseif ($tenant->booth_number === 'Menunggu Penempatan') {
-                $boothNumber = 'Booth ' . Str::after($tenant->code, 'TNT-');
+                $boothNumber = 'Booth '.Str::after($tenant->code, 'TNT-');
             } elseif (preg_match('/^([A-Z]+-\d{2,3})\s*\(Menunggu ACC\)$/i', $tenant->booth_number, $m)) {
-                $boothNumber = 'Booth ' . strtoupper($m[1]);
+                $boothNumber = 'Booth '.strtoupper($m[1]);
             } else {
                 $boothNumber = $tenant->booth_number;
             }
@@ -783,7 +815,7 @@ class AdminController extends Controller
             Runner::create([
                 'event_id' => $event->id,
                 'user_id' => $user->id,
-                'code' => 'RNR-' . str_pad((string) (Runner::where('event_id', $event->id)->count() + 1), 2, '0', STR_PAD_LEFT),
+                'code' => 'RNR-'.str_pad((string) (Runner::where('event_id', $event->id)->count() + 1), 2, '0', STR_PAD_LEFT),
                 'phone' => $validated['phone'],
                 'zone_note' => $validated['zone_note'] ?? 'Semua Area',
                 'availability_status' => 'offline',
@@ -793,7 +825,7 @@ class AdminController extends Controller
         return back()->with('success', "Runner {$validated['name']} berhasil didaftarkan.");
     }
 
-    public function storeFamily(Request $request): RedirectResponse
+    public function storeFamily(Request $request, FamilyImportService $importer): RedirectResponse
     {
         $event = Event::where('is_active', true)->firstOrFail();
 
@@ -803,14 +835,30 @@ class AdminController extends Controller
             'parent_name' => 'required|string|max:120',
             'phone' => 'nullable|string|max:30',
             'children_note' => 'nullable|string|max:255',
-            'max_free_tickets' => 'required|integer|min:1|max:5',
+            'children' => 'nullable|array',
+            'children.*.name' => 'required_with:children|string|max:120',
+            'children.*.unit' => 'nullable|string|max:30',
+            'children.*.class_name' => 'nullable|string|max:80',
+            'max_free_tickets' => 'required|integer|min:1|max:10',
         ]);
 
         $children = [];
-        if (! empty($validated['children_note'])) {
+        if (! empty($validated['children']) && is_array($validated['children'])) {
+            foreach ($validated['children'] as $child) {
+                $name = trim((string) ($child['name'] ?? ''));
+                if ($name === '') {
+                    continue;
+                }
+                $children[] = [
+                    'name' => $name,
+                    'unit' => $importer->normalizeUnit((string) ($child['unit'] ?? 'PAUD')),
+                    'class_name' => trim((string) ($child['class_name'] ?? '')) ?: '-',
+                ];
+            }
+        } elseif (! empty($validated['children_note'])) {
             $children[] = [
                 'name' => trim($validated['children_note']),
-                'unit' => 'SAANS',
+                'unit' => 'PAUD',
                 'class_name' => 'Siswa Aktif',
             ];
         }
@@ -827,7 +875,197 @@ class AdminController extends Controller
             ]
         );
 
-        return back()->with('success', "Data KK {$validated['parent_name']} tersimpan.");
+        return back()->with('success', "Data KK {$validated['parent_name']} tersimpan (".count($children).' siswa).');
+    }
+
+    public function importFamilies(Request $request, FamilyImportService $importer): RedirectResponse
+    {
+        $event = Event::where('is_active', true)->firstOrFail();
+
+        $validated = $request->validate([
+            'file' => 'required|file|max:5120',
+            'default_unit' => 'nullable|string|in:AUTO,PAUD,SD,SMP',
+            'default_max_free_tickets' => 'nullable|integer|min:1|max:10',
+        ]);
+
+        $summary = $importer->import(
+            $event,
+            $request->file('file'),
+            (string) ($validated['default_unit'] ?? 'AUTO'),
+            (int) ($validated['default_max_free_tickets'] ?? 2)
+        );
+
+        $msg = "Import selesai: {$summary['families_created']} KK baru, {$summary['families_updated']} KK digabung/diperbarui, {$summary['children_added']} siswa ditambahkan.";
+        if ($summary['skipped_rows'] > 0) {
+            $msg .= " ({$summary['skipped_rows']} baris dilewati)";
+        }
+
+        return back()->with('success', $msg)->with('importSummary', $summary);
+    }
+
+    public function downloadFamilyTemplate(FamilyImportService $importer): HttpResponse
+    {
+        return response($importer->templateCsvContent(), 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="template-wali-murid-galaksi.csv"',
+        ]);
+    }
+
+    public function toggleFamily(Family $family): RedirectResponse
+    {
+        $family->update(['is_active' => ! $family->is_active]);
+        $state = $family->is_active ? 'diaktifkan' : 'dinonaktifkan';
+
+        return back()->with('success', "Data KK {$family->parent_name} berhasil {$state}.");
+    }
+
+    public function destroyFamily(Family $family): RedirectResponse
+    {
+        if ($family->ticketOrders()->exists() || $family->tickets()->exists()) {
+            return back()->withErrors(['family' => "Data KK {$family->parent_name} sudah memiliki transaksi/e-Ticket sehingga tidak dapat dihapus (nonaktifkan saja bila perlu)."]);
+        }
+
+        $name = $family->parent_name;
+        $family->delete();
+
+        return back()->with('success', "Data KK {$name} berhasil dihapus.");
+    }
+
+    public function storeUser(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:120',
+            'email' => 'required|string|email|max:150|unique:users,email',
+            'phone' => 'nullable|string|max:30',
+            'role' => ['required', 'string', Rule::in(array_map(fn (UserRole $r) => $r->value, UserRole::cases()))],
+            'password' => 'required|string|min:6|max:100',
+            'is_active' => 'sometimes|boolean',
+        ]);
+
+        $this->assertCanManageUser($request->user(), $validated['role']);
+
+        $user = User::create([
+            'name' => trim($validated['name']),
+            'email' => strtolower(trim($validated['email'])),
+            'phone' => trim((string) ($validated['phone'] ?? '')) ?: null,
+            'role' => $validated['role'],
+            'password' => $validated['password'],
+            'is_active' => (bool) ($validated['is_active'] ?? true),
+            'email_verified_at' => now(),
+        ]);
+
+        return back()->with('success', "Akun {$user->name} ({$user->role?->label()}) berhasil dibuat.");
+    }
+
+    public function updateUser(Request $request, User $managedUser): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:120',
+            'email' => ['required', 'string', 'email', 'max:150', Rule::unique('users', 'email')->ignore($managedUser->id)],
+            'phone' => 'nullable|string|max:30',
+            'role' => ['required', 'string', Rule::in(array_map(fn (UserRole $r) => $r->value, UserRole::cases()))],
+            'password' => 'nullable|string|min:6|max:100',
+            'is_active' => 'sometimes|boolean',
+        ]);
+
+        $this->assertCanManageUser($request->user(), $validated['role'], $managedUser);
+
+        $actor = $request->user();
+        $isSelf = $actor && $actor->id === $managedUser->id;
+        $nextActive = array_key_exists('is_active', $validated) ? (bool) $validated['is_active'] : (bool) $managedUser->is_active;
+
+        if ($isSelf && ! $nextActive) {
+            throw ValidationException::withMessages(['user' => 'Anda tidak dapat menonaktifkan akun Anda sendiri.']);
+        }
+
+        if ($managedUser->hasRole(UserRole::SUPER_ADMIN) && ($validated['role'] !== UserRole::SUPER_ADMIN->value || ! $nextActive)) {
+            $otherSuperAdmins = User::where('role', UserRole::SUPER_ADMIN->value)
+                ->where('is_active', true)
+                ->where('id', '!=', $managedUser->id)
+                ->count();
+            if ($otherSuperAdmins === 0) {
+                throw ValidationException::withMessages(['user' => 'Minimal harus ada 1 akun Super Admin yang aktif.']);
+            }
+        }
+
+        $updates = [
+            'name' => trim($validated['name']),
+            'email' => strtolower(trim($validated['email'])),
+            'phone' => trim((string) ($validated['phone'] ?? '')) ?: null,
+            'role' => $validated['role'],
+            'is_active' => $nextActive,
+        ];
+
+        if (! empty($validated['password'])) {
+            $updates['password'] = $validated['password'];
+        }
+
+        $managedUser->update($updates);
+
+        return back()->with('success', "Data akun {$managedUser->name} berhasil diperbarui.");
+    }
+
+    public function toggleUser(Request $request, User $managedUser): RedirectResponse
+    {
+        $this->assertCanManageUser($request->user(), $managedUser->role?->value ?? 'buyer', $managedUser);
+
+        if ($request->user()?->id === $managedUser->id) {
+            return back()->withErrors(['user' => 'Anda tidak dapat menonaktifkan akun Anda sendiri.']);
+        }
+
+        if ($managedUser->hasRole(UserRole::SUPER_ADMIN) && $managedUser->is_active) {
+            $otherSuperAdmins = User::where('role', UserRole::SUPER_ADMIN->value)
+                ->where('is_active', true)
+                ->where('id', '!=', $managedUser->id)
+                ->count();
+            if ($otherSuperAdmins === 0) {
+                return back()->withErrors(['user' => 'Minimal harus ada 1 akun Super Admin yang aktif.']);
+            }
+        }
+
+        $managedUser->update(['is_active' => ! $managedUser->is_active]);
+        $state = $managedUser->is_active ? 'diaktifkan' : 'dinonaktifkan';
+
+        return back()->with('success', "Akun {$managedUser->name} berhasil {$state}.");
+    }
+
+    public function destroyUser(Request $request, User $managedUser): RedirectResponse
+    {
+        $this->assertCanManageUser($request->user(), $managedUser->role?->value ?? 'buyer', $managedUser);
+
+        if ($request->user()?->id === $managedUser->id) {
+            return back()->withErrors(['user' => 'Anda tidak dapat menghapus akun Anda sendiri yang sedang login.']);
+        }
+
+        if ($managedUser->hasRole(UserRole::SUPER_ADMIN)) {
+            $otherSuperAdmins = User::where('role', UserRole::SUPER_ADMIN->value)
+                ->where('is_active', true)
+                ->where('id', '!=', $managedUser->id)
+                ->count();
+            if ($otherSuperAdmins === 0) {
+                return back()->withErrors(['user' => 'Minimal harus ada 1 akun Super Admin yang aktif.']);
+            }
+        }
+
+        if ($managedUser->tenant()->exists() || $managedUser->runner()->exists()) {
+            return back()->withErrors(['user' => "Akun {$managedUser->name} terhubung ke profil Tenant atau Runner aktif. Nonaktifkan akun saja bila sudah tidak bertugas."]);
+        }
+
+        $name = $managedUser->name;
+        $managedUser->delete();
+
+        return back()->with('success', "Akun {$name} berhasil dihapus.");
+    }
+
+    private function assertCanManageUser(?User $actor, string $targetRole, ?User $targetUser = null): void
+    {
+        if ($actor?->hasRole(UserRole::SUPER_ADMIN)) {
+            return;
+        }
+
+        if ($targetRole === UserRole::SUPER_ADMIN->value || ($targetUser && $targetUser->hasRole(UserRole::SUPER_ADMIN))) {
+            throw ValidationException::withMessages(['role' => 'Hanya Super Admin yang berwenang mengelola akun Super Admin.']);
+        }
     }
 
     public function updateSponsorStatus(Request $request, SponsorInquiry $sponsorInquiry): RedirectResponse
@@ -918,7 +1156,7 @@ class AdminController extends Controller
 
         $file = $request->file('file');
         $ext = strtolower($file->getClientOriginalExtension() ?: 'png');
-        $filename = now()->format('YmdHis') . '-' . Str::random(6) . '.' . $ext;
+        $filename = now()->format('YmdHis').'-'.Str::random(6).'.'.$ext;
         $file->move($targetDir, $filename);
 
         return response()->json([
@@ -1108,6 +1346,63 @@ class AdminController extends Controller
         $siteSettings->saveEnvSettings($validated, $syncEnv);
 
         return back()->with('success', 'Pengaturan integrasi & konfigurasi .env berhasil disimpan.');
+    }
+
+    public function switchPaymentMode(Request $request, SiteSettingService $siteSettings): RedirectResponse
+    {
+        $validated = $request->validate([
+            'mode' => 'required|string|in:manual_sim,winpay_sandbox,winpay_production',
+            'sync_env_file' => 'sometimes|boolean',
+        ]);
+
+        $mode = $validated['mode'];
+        $status = $siteSettings->getPaymentModeStatus();
+        $syncEnv = (bool) ($validated['sync_env_file'] ?? true);
+
+        if ($mode === 'winpay_sandbox' && ! $status['sandbox_ready']) {
+            throw ValidationException::withMessages([
+                'payment_mode' => 'Mode WINPAY Sandbox belum lengkap ('.implode(', ', $status['sandbox_missing']).'). Lengkapi terlebih dahulu di Integrasi & .env.',
+            ]);
+        }
+
+        if ($mode === 'winpay_production' && ! $status['production_ready']) {
+            throw ValidationException::withMessages([
+                'payment_mode' => 'Mode WINPAY Production belum lengkap ('.implode(', ', $status['production_missing']).'). Lengkapi terlebih dahulu di Integrasi & .env.',
+            ]);
+        }
+
+        $envVals = $siteSettings->getEnvValuesForAdmin();
+
+        if ($mode === 'manual_sim') {
+            $payload = [
+                'payment_driver' => 'manual_sim',
+            ];
+            $label = 'Simulasi Lokal';
+        } elseif ($mode === 'winpay_sandbox') {
+            $payload = [
+                'payment_driver' => 'winpay',
+                'winpay_env' => 'sandbox',
+                'winpay_base_url' => trim((string) ($envVals['winpay_sandbox_base_url'] ?? '')) ?: WinpayDriver::SANDBOX_BASE_URL,
+                'winpay_merchant_id' => (string) ($envVals['winpay_sandbox_merchant_id'] ?? ''),
+                'winpay_partner_id' => (string) ($envVals['winpay_sandbox_partner_id'] ?? ''),
+                'winpay_public_key' => (string) ($envVals['winpay_sandbox_public_key'] ?? ''),
+            ];
+            $label = 'WINPAY Sandbox (sandbox-snap.winpay.id)';
+        } else {
+            $payload = [
+                'payment_driver' => 'winpay',
+                'winpay_env' => 'production',
+                'winpay_base_url' => trim((string) ($envVals['winpay_production_base_url'] ?? '')) ?: WinpayDriver::PRODUCTION_BASE_URL,
+                'winpay_merchant_id' => (string) ($envVals['winpay_production_merchant_id'] ?? ''),
+                'winpay_partner_id' => (string) ($envVals['winpay_production_partner_id'] ?? ''),
+                'winpay_public_key' => (string) ($envVals['winpay_production_public_key'] ?? ''),
+            ];
+            $label = 'WINPAY Production (Live QRIS)';
+        }
+
+        $siteSettings->saveEnvSettings($payload, $syncEnv);
+
+        return back()->with('success', "Mode pembayaran aktif berhasil diubah ke {$label}.");
     }
 
     public function testWinpayConfig(WinpayDriver $winpay): RedirectResponse

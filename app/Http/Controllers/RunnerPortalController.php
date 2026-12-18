@@ -64,6 +64,15 @@ class RunnerPortalController extends Controller
                 ->count()
             : 0;
 
+        $allRunners = $request->user()->isAdmin()
+            ? Runner::with('user:id,name')->orderBy('id')->get()->map(fn (Runner $r) => [
+                'id' => $r->id,
+                'code' => $r->code,
+                'name' => $r->user?->name ?? $r->code,
+                'availability_status' => $r->availability_status,
+            ])
+            : collect();
+
         return Inertia::render('runner/Index', [
             'event' => [
                 'id' => $event->id,
@@ -77,6 +86,7 @@ class RunnerPortalController extends Controller
                 'zone_note' => $runner->zone_note,
                 'availability_status' => $runner->availability_status,
             ] : null,
+            'allRunners' => $allRunners,
             'stats' => [
                 'available_count' => $availableOrders->count(),
                 'active_count' => $myActiveOrders->count(),
@@ -91,7 +101,7 @@ class RunnerPortalController extends Controller
 
     public function toggleStatus(Request $request): RedirectResponse
     {
-        $runner = $this->resolveRunner($request, requireRecord: true);
+        $runner = $this->resolveRunner($request, $request->integer('runner_id') ?: null, requireRecord: true);
         $next = $runner->availability_status === 'offline' ? 'online' : 'offline';
         $runner->update([
             'availability_status' => $next,
@@ -103,7 +113,7 @@ class RunnerPortalController extends Controller
 
     public function claim(Request $request, FoodOrder $foodOrder, FoodOrderWorkflowService $workflow): RedirectResponse
     {
-        $runner = $this->resolveRunner($request, requireRecord: true);
+        $runner = $this->resolveRunner($request, $request->integer('runner_id') ?: null, requireRecord: true);
         $workflow->runnerClaim($foodOrder, $runner);
 
         return back()->with('success', "Order {$foodOrder->order_number} berhasil diambil! Segera menuju {$foodOrder->tenant?->booth_number}.");
@@ -111,7 +121,7 @@ class RunnerPortalController extends Controller
 
     public function pickup(Request $request, FoodOrder $foodOrder, FoodOrderWorkflowService $workflow): RedirectResponse
     {
-        $runner = $this->resolveRunner($request, requireRecord: true);
+        $runner = $this->resolveRunner($request, $request->integer('runner_id') ?: null, requireRecord: true);
         $workflow->runnerPickedUp($foodOrder, $runner);
 
         return back()->with('success', "Order {$foodOrder->order_number} sedang diantar ke {$foodOrder->hub?->name}.");
@@ -119,18 +129,21 @@ class RunnerPortalController extends Controller
 
     public function arrive(Request $request, FoodOrder $foodOrder, FoodOrderWorkflowService $workflow): RedirectResponse
     {
-        $runner = $this->resolveRunner($request, requireRecord: true);
+        $runner = $this->resolveRunner($request, $request->integer('runner_id') ?: null, requireRecord: true);
         $workflow->runnerArrivedAtHub($foodOrder, $runner);
 
         return back()->with('success', "Order {$foodOrder->order_number} tiba di Hub! Notifikasi sudah dikirim ke pembeli.");
     }
 
-    private function resolveRunner(Request $request, bool $requireRecord = false): ?Runner
+    private function resolveRunner(Request $request, ?int $requestedRunnerId = null, bool $requireRecord = false): ?Runner
     {
         $user = $request->user();
         $runner = Runner::with('user:id,name')->where('user_id', $user->id)->first();
         if (! $runner && $user->isAdmin()) {
-            $runner = Runner::with('user:id,name')->orderBy('id')->first();
+            $id = $requestedRunnerId ?: $request->integer('runner_id');
+            $runner = $id
+                ? Runner::with('user:id,name')->find($id)
+                : Runner::with('user:id,name')->orderBy('id')->first();
         }
         if ($requireRecord && ! $runner) {
             abort(403, 'Akun runner belum terdaftar di event ini.');
@@ -144,12 +157,17 @@ class RunnerPortalController extends Controller
 
     private function formatOrder(FoodOrder $o): array
     {
+        $isDelayed = $o->status === FoodOrderStatus::READY_FOR_PICKUP
+            && $o->ready_at !== null
+            && $o->ready_at->diffInMinutes(now()) >= 5;
+
         return [
             'id' => $o->id,
             'order_number' => $o->order_number,
             'pickup_pin' => $o->pickup_pin,
             'status' => $o->status->value,
             'status_label' => $o->status->label(),
+            'subtotal_amount' => (int) $o->subtotal_amount,
             'tenant_name' => $o->tenant?->name,
             'booth_number' => $o->tenant?->booth_number,
             'hub_name' => $o->hub?->name,
@@ -158,11 +176,15 @@ class RunnerPortalController extends Controller
             'buyer_phone' => $o->buyer?->phone,
             'buyer_note' => $o->buyer_note,
             'ready_at' => $o->ready_at?->format('H:i'),
+            'claimed_at' => $o->claimed_at?->format('H:i'),
+            'picked_up_at' => $o->picked_up_at?->format('H:i'),
             'arrived_at' => $o->arrived_at_hub_at?->format('H:i'),
+            'is_delayed' => $isDelayed,
             'items' => $o->items->map(fn ($i) => [
                 'id' => $i->id,
                 'name' => $i->item_name_snapshot,
                 'qty' => $i->qty,
+                'notes' => $i->notes,
             ]),
         ];
     }

@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\UserRole;
+use App\Models\Buyer;
 use App\Models\Coverage;
 use App\Models\Event;
 use App\Models\Family;
@@ -127,7 +128,7 @@ class GalaksiSeeder extends Seeder
             ]
         );
 
-        \App\Models\Buyer::updateOrCreate(
+        Buyer::updateOrCreate(
             ['email' => $buyerUser->email],
             [
                 'name' => $buyerUser->name,
@@ -295,7 +296,7 @@ class GalaksiSeeder extends Seeder
                 'parent_name' => 'Bapak Ahmad Fauzi',
                 'phone' => '081211110001',
                 'children' => [
-                    ['name' => 'Aisyah Humaira', 'unit' => 'TK', 'class_name' => 'TK B - Merpati'],
+                    ['name' => 'Aisyah Humaira', 'unit' => 'PAUD', 'class_name' => 'TK B - Merpati'],
                     ['name' => 'Zaidan Al-Fatih', 'unit' => 'SD', 'class_name' => 'SD 3 - Ibnu Sina'],
                 ],
             ],
@@ -305,7 +306,7 @@ class GalaksiSeeder extends Seeder
                 'parent_name' => 'Ibu Siti Rahmawati',
                 'phone' => '081211110002',
                 'children' => [
-                    ['name' => 'Nayla Azkadina', 'unit' => 'DAYCARE', 'class_name' => 'TPA Al-Kautsar'],
+                    ['name' => 'Nayla Azkadina', 'unit' => 'PAUD', 'class_name' => 'TPA Al-Kautsar'],
                     ['name' => 'Raka Pratama', 'unit' => 'SMP', 'class_name' => 'SMP 8 - Al Farabi'],
                 ],
             ],
@@ -315,7 +316,7 @@ class GalaksiSeeder extends Seeder
                 'parent_name' => 'Bapak Hendra Wijaya',
                 'phone' => '081211110003',
                 'children' => [
-                    ['name' => 'Kiano Arkanza', 'unit' => 'PG', 'class_name' => 'KB Bintang'],
+                    ['name' => 'Kiano Arkanza', 'unit' => 'PAUD', 'class_name' => 'KB Bintang'],
                 ],
             ],
             [
@@ -326,7 +327,7 @@ class GalaksiSeeder extends Seeder
                 'children' => [
                     ['name' => 'Alya Putri', 'unit' => 'SD', 'class_name' => 'SD 5 - Umar'],
                     ['name' => 'Bagas Putra', 'unit' => 'SMP', 'class_name' => 'SMP 7 - Khalid'],
-                    ['name' => 'Cinta Kirana', 'unit' => 'TK', 'class_name' => 'TK A - Cendrawasih'],
+                    ['name' => 'Cinta Kirana', 'unit' => 'PAUD', 'class_name' => 'TK A - Cendrawasih'],
                 ],
             ],
         ];

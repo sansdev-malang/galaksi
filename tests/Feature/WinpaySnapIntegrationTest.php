@@ -9,6 +9,7 @@ use App\Models\Payment;
 use App\Models\Ticket;
 use App\Models\TicketTier;
 use App\Models\User;
+use App\Services\Payment\WinpayDriver;
 use Database\Seeders\GalaksiSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -300,5 +301,95 @@ PEM;
         )->assertOk()->assertJsonPath('responseCode', '2005200');
 
         $this->assertSame(PaymentStatus::PAID, $payment->fresh()->status);
+    }
+
+    public function test_admin_payment_mode_switch_guards_credentials_and_switches_modes_cleanly(): void
+    {
+        $admin = User::where('role', UserRole::SUPER_ADMIN)->firstOrFail();
+
+        config([
+            'services.winpay.driver' => 'manual_sim',
+            'services.winpay.env' => 'sandbox',
+            'services.winpay.partner_id' => '',
+            'services.winpay.private_key' => '',
+            'services.winpay.private_key_path' => '',
+            'services.winpay.public_key' => '',
+            'services.winpay.sandbox_partner_id' => '',
+            'services.winpay.sandbox_private_key' => '',
+            'services.winpay.production_partner_id' => '',
+            'services.winpay.production_private_key' => '',
+            'services.winpay.production_public_key' => '',
+        ]);
+
+        // Guard: switching to Sandbox or Production without credentials fails clearly
+        $this->actingAs($admin)
+            ->post('/admin/env-settings/payment-mode', ['mode' => 'winpay_sandbox', 'sync_env_file' => false])
+            ->assertSessionHasErrors('payment_mode');
+
+        $this->actingAs($admin)
+            ->post('/admin/env-settings/payment-mode', ['mode' => 'winpay_production', 'sync_env_file' => false])
+            ->assertSessionHasErrors('payment_mode');
+
+        // Save isolated Sandbox + Production credentials while keeping manual_sim initially
+        $this->actingAs($admin)
+            ->post('/admin/env-settings', [
+                'payment_driver' => 'manual_sim',
+                'winpay_sandbox_base_url' => 'https://sandbox-snap.winpay.id',
+                'winpay_sandbox_merchant_id' => 'M-SBX-SW',
+                'winpay_sandbox_partner_id' => 'partner-sbx-sw',
+                'winpay_sandbox_private_key' => self::TEST_PRIVATE_KEY,
+                'winpay_production_base_url' => 'https://snap.winpay.id',
+                'winpay_production_merchant_id' => 'M-PRD-SW',
+                'winpay_production_partner_id' => 'partner-prd-sw',
+                'winpay_production_private_key' => self::TEST_PRIVATE_KEY,
+                'winpay_production_public_key' => self::TEST_PUBLIC_KEY,
+                'sync_env_file' => false,
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($admin)
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('integrations.active_mode', 'manual_sim')
+                ->where('integrations.sandbox_ready', true)
+                ->where('integrations.production_ready', true)
+            );
+
+        // 1-click switch to WINPAY Sandbox
+        $this->actingAs($admin)
+            ->post('/admin/env-settings/payment-mode', ['mode' => 'winpay_sandbox', 'sync_env_file' => false])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame('winpay', config('services.winpay.driver'));
+        $this->assertFalse(app(WinpayDriver::class)->isProduction());
+        $this->assertSame('partner-sbx-sw', app(WinpayDriver::class)->resolvePartnerId());
+
+        // 1-click switch to WINPAY Production
+        $this->actingAs($admin)
+            ->post('/admin/env-settings/payment-mode', ['mode' => 'winpay_production', 'sync_env_file' => false])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame('winpay', config('services.winpay.driver'));
+        $this->assertTrue(app(WinpayDriver::class)->isProduction());
+        $this->assertSame('partner-prd-sw', app(WinpayDriver::class)->resolvePartnerId());
+
+        // 1-click switch back to Simulasi Lokal preserves Sandbox & Production keys
+        $this->actingAs($admin)
+            ->post('/admin/env-settings/payment-mode', ['mode' => 'manual_sim', 'sync_env_file' => false])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame('manual_sim', config('services.winpay.driver'));
+        $this->actingAs($admin)
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('integrations.active_mode', 'manual_sim')
+                ->where('integrations.sandbox_ready', true)
+                ->where('integrations.production_ready', true)
+            );
     }
 }

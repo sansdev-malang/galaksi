@@ -121,6 +121,30 @@ function submitUpgrade() {
     upgradeForm.post(`/my/${props.family.portal_token}/tickets/${upgradingTicket.value.id}/upgrade`);
 }
 
+const activeMobileSection = ref<'claim' | 'tickets' | 'vvip'>(
+    props.family.remaining_quota > 0 ? 'claim' : props.tickets.length > 0 ? 'tickets' : 'claim',
+);
+
+const selectedTicketId = ref<number | null>(props.tickets[0]?.id ?? null);
+const showAllTickets = ref(false);
+const visibleTickets = computed(() => {
+    if (showAllTickets.value || props.tickets.length <= 1) return props.tickets;
+    const found = props.tickets.find((t) => t.id === selectedTicketId.value) ?? props.tickets[0];
+    return found ? [found] : [];
+});
+
+const upgradeQrisFee = computed(() => {
+    if (!selectedTarget.value) return 0;
+    const base = selectedTarget.value.is_donation ? Number(upgradeForm.custom_amount || 0) : Number(selectedTarget.value.min_total || 0);
+    return base > 0 ? calculateQrisFee(base, qrisFeePercent.value) : 0;
+});
+
+const upgradeGrandTotal = computed(() => {
+    if (!selectedTarget.value) return 0;
+    const base = selectedTarget.value.is_donation ? Number(upgradeForm.custom_amount || 0) : Number(selectedTarget.value.min_total || 0);
+    return base + upgradeQrisFee.value;
+});
+
 function gateLabelForTier(code: string): string {
     if (code === 'VVIP') return 'Lounge VVIP Selatan · 07.30 WIB';
     if (code === 'VIP1' || code === 'VIP2') return 'Gate VIP Selatan · 07.30 WIB';
@@ -155,23 +179,75 @@ function gateLabelForTier(code: string): string {
                     </span>
                 </div>
 
-                <div class="mt-4 grid grid-cols-2 gap-2 border-t border-white/15 pt-3 text-center">
+                <div class="mt-4 grid grid-cols-3 gap-2 border-t border-white/15 pt-3 text-center">
                     <div class="rounded-2xl bg-white/10 py-2">
-                        <div class="text-[10px] font-semibold text-emerald-100/85">Kuota Gratis Tersisa</div>
-                        <div class="mt-0.5 text-lg font-extrabold tabular-nums text-white">
+                        <div class="text-[10px] font-semibold text-emerald-100/85">Jatah Gratis</div>
+                        <div class="mt-0.5 text-base font-extrabold tabular-nums text-white">
                             {{ family.remaining_quota }}<span class="text-xs font-semibold text-emerald-100/80">/{{ family.max_free_tickets }}</span>
                         </div>
                     </div>
                     <div class="rounded-2xl bg-white/10 py-2">
-                        <div class="text-[10px] font-semibold text-emerald-100/85">Kursi VVIP Tersedia</div>
-                        <div class="mt-0.5 text-lg font-extrabold tabular-nums text-[#F2C24E]">{{ vvipSummary.available_seats }}</div>
+                        <div class="text-[10px] font-semibold text-emerald-100/85">e-Ticket</div>
+                        <div class="mt-0.5 text-base font-extrabold tabular-nums text-white">{{ tickets.length }}</div>
+                    </div>
+                    <div class="rounded-2xl bg-white/10 py-2">
+                        <div class="text-[10px] font-semibold text-emerald-100/85">Kursi VVIP</div>
+                        <div class="mt-0.5 text-base font-extrabold tabular-nums text-[#F2C24E]">{{ vvipSummary.available_seats }}</div>
                     </div>
                 </div>
+
+                <Link
+                    :href="`/my/${family.portal_token}`"
+                    class="mt-3 flex h-9 w-full items-center justify-center gap-1.5 rounded-2xl bg-white/15 text-xs font-extrabold text-white ring-1 ring-white/20 transition active:scale-[0.98]"
+                >
+                    <span>Kelola Pesanan Bazar &amp; Voucher →</span>
+                </Link>
             </div>
         </section>
 
         <!-- Compact PWA Install Prompt (Auto-hides if already installed) -->
         <PwaInstallCard app-name="GALAKSI 2027" compact />
+
+        <!-- Mobile Segmented View Switcher (< 1024px) -->
+        <div class="grid grid-cols-3 rounded-2xl bg-slate-200/70 p-1 text-xs font-extrabold lg:hidden">
+            <button
+                type="button"
+                @click="activeMobileSection = 'claim'"
+                :class="[
+                    'flex h-9 cursor-pointer items-center justify-center gap-1 rounded-xl transition',
+                    activeMobileSection === 'claim' ? 'shadow-2xs bg-white text-[#007B69]' : 'text-slate-600',
+                ]"
+            >
+                <span>Klaim</span>
+                <span
+                    v-if="family.remaining_quota > 0"
+                    class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#007B69] px-1 text-[10px] text-white"
+                >
+                    {{ family.remaining_quota }}
+                </span>
+            </button>
+            <button
+                type="button"
+                @click="activeMobileSection = 'vvip'"
+                :class="[
+                    'flex h-9 cursor-pointer items-center justify-center gap-1 rounded-xl transition',
+                    activeMobileSection === 'vvip' ? 'shadow-2xs bg-white text-[#9A6E14]' : 'text-slate-600',
+                ]"
+            >
+                <Crown class="h-3.5 w-3.5 text-[#D4A024]" />
+                <span>VVIP</span>
+            </button>
+            <button
+                type="button"
+                @click="activeMobileSection = 'tickets'"
+                :class="[
+                    'flex h-9 cursor-pointer items-center justify-center gap-1 rounded-xl transition',
+                    activeMobileSection === 'tickets' ? 'shadow-2xs bg-white text-[#007B69]' : 'text-slate-600',
+                ]"
+            >
+                <span>Tiket ({{ tickets.length }})</span>
+            </button>
+        </div>
 
         <!-- Desktop Editorial Hero Header (>= 1024px) -->
         <div class="hidden flex-row items-end justify-between gap-5 border-b border-[#EFECE4] pb-6 lg:flex">
@@ -236,9 +312,19 @@ function gateLabelForTier(code: string): string {
         </div>
 
         <!-- 2 Main Actions: Klaim Hak Keluarga & War Ticket VVIP -->
-        <div class="grid items-start gap-6 lg:grid-cols-12">
+        <div
+            :class="[
+                'items-start gap-5 lg:grid lg:grid-cols-12 lg:gap-6',
+                activeMobileSection === 'claim' || activeMobileSection === 'vvip' ? 'grid' : 'hidden lg:grid',
+            ]"
+        >
             <!-- 1. Klaim 2 Tiket Festival / Pilih VIP -->
-            <div class="rounded-3xl bg-white p-5 shadow-[0_14px_40px_rgba(16,42,35,0.05)] ring-1 ring-black/[0.06] sm:p-7 lg:col-span-7">
+            <div
+                :class="[
+                    'shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-7 lg:col-span-7 lg:border-0 lg:shadow-[0_14px_40px_rgba(16,42,35,0.05)] lg:ring-1 lg:ring-black/[0.06]',
+                    activeMobileSection === 'claim' ? 'block' : 'hidden lg:block',
+                ]"
+            >
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <span class="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#007B69]">Hak Wali Murid SAANS</span>
@@ -255,9 +341,17 @@ function gateLabelForTier(code: string): string {
 
                 <div
                     v-if="family.remaining_quota === 0"
-                    class="mt-5 rounded-2xl bg-[#EBF6F3] p-4 text-xs font-bold text-[#005E50] ring-1 ring-[#007B69]/15"
+                    class="mt-4 flex flex-col justify-between gap-3 rounded-2xl bg-[#EBF6F3] p-4 text-xs font-bold text-[#005E50] ring-1 ring-[#007B69]/15 sm:flex-row sm:items-center"
                 >
-                    Seluruh hak {{ family.max_free_tickets }} tiket keluarga Anda sudah diklaim. QR Code tiket tampil pada daftar di bawah.
+                    <span>Seluruh hak {{ family.max_free_tickets }} tiket keluarga Anda sudah diklaim.</span>
+                    <button
+                        v-if="tickets.length > 0"
+                        type="button"
+                        @click="activeMobileSection = 'tickets'"
+                        class="w-fit shrink-0 cursor-pointer rounded-xl bg-[#007B69] px-3.5 py-2 text-[11px] font-extrabold text-white lg:hidden"
+                    >
+                        Lihat e-Ticket Saya →
+                    </button>
                 </div>
 
                 <form v-else @submit.prevent="submitRedeem" class="mt-5 space-y-5">
@@ -345,8 +439,10 @@ function gateLabelForTier(code: string): string {
             </div>
 
             <!-- 2. Jalur Suporter VVIP + Dompet Voucher -->
-            <div class="space-y-5 lg:col-span-5">
-                <div class="rounded-3xl bg-white p-6 shadow-[0_14px_40px_rgba(16,42,35,0.05)] ring-1 ring-[#EAE0C8] sm:p-7">
+            <div :class="['space-y-4 lg:col-span-5 lg:space-y-5', activeMobileSection === 'vvip' ? 'block' : 'hidden lg:block']">
+                <div
+                    class="shadow-2xs rounded-3xl border border-[#EAE0C8] bg-white p-5 sm:p-7 lg:border-0 lg:shadow-[0_14px_40px_rgba(16,42,35,0.05)] lg:ring-1 lg:ring-[#EAE0C8]"
+                >
                     <div class="flex items-start justify-between gap-3">
                         <span
                             class="inline-flex items-center gap-1.5 rounded-full bg-[#FCF2DC] px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#9A6E14]"
@@ -358,8 +454,8 @@ function gateLabelForTier(code: string): string {
 
                     <h2 class="mt-3 text-lg font-extrabold text-[#14201E] sm:text-xl">Jalur Suporter VVIP</h2>
                     <p class="mt-1.5 text-xs leading-relaxed text-[#546460]">
-                        Pilih langsung <strong>2 kursi VVIP</strong> tepat di baris terdepan panggung lewat Cinema Seat Map mulai
-                        <strong class="text-[#9A6E14]">{{ formatRupiah(vvipSummary.min_price) }}</strong
+                        Sekali transaksi langsung mendapat <strong>2 tiket (2 kursi VVIP)</strong> tepat di baris terdepan panggung lewat Cinema Seat
+                        Map dengan nominal total mulai <strong class="text-[#9A6E14]">{{ formatRupiah(vvipSummary.min_price) }}</strong
                         >.
                     </p>
 
@@ -428,19 +524,58 @@ function gateLabelForTier(code: string): string {
         </div>
 
         <!-- Riwayat Tiket & QR Gelang -->
-        <div class="rounded-3xl bg-white p-6 shadow-[0_14px_40px_rgba(16,42,35,0.05)] ring-1 ring-black/[0.06] sm:p-7">
-            <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div
+            :class="[
+                'shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-7 lg:border-0 lg:shadow-[0_14px_40px_rgba(16,42,35,0.05)] lg:ring-1 lg:ring-black/[0.06]',
+                activeMobileSection === 'tickets' ? 'block' : 'hidden lg:block',
+            ]"
+        >
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h3 class="text-lg font-extrabold text-[#14201E]">Riwayat Tiket &amp; QR Gelang Anda</h3>
+                    <h3 class="text-base font-extrabold text-[#14201E] sm:text-lg">e-Ticket &amp; QR Gelang Keluarga</h3>
                     <p class="mt-0.5 text-xs text-[#60706D]">Tunjukkan QR Gate Pass di bawah saat check-in acara GALAKSI 2027.</p>
                 </div>
                 <Link
                     :href="`/my/${family.portal_token}`"
-                    class="inline-flex items-center gap-1.5 rounded-full bg-[#EBF6F3] px-4 py-2 text-xs font-extrabold text-[#005E50] transition hover:bg-[#D9EFE8]"
+                    class="hidden items-center gap-1.5 rounded-full bg-[#EBF6F3] px-4 py-2 text-xs font-extrabold text-[#005E50] transition hover:bg-[#D9EFE8] lg:inline-flex"
                 >
                     <KeyRound class="h-3.5 w-3.5" />
                     <span>Kelola di Portal Pembeli →</span>
                 </Link>
+            </div>
+
+            <!-- Multi-ticket switcher -->
+            <div
+                v-if="tickets.length > 1"
+                class="mb-4 flex flex-col gap-2 rounded-2xl bg-[#F8FAF9] px-3.5 py-2.5 ring-1 ring-slate-200/70 sm:flex-row sm:items-center sm:justify-between"
+            >
+                <div class="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:pb-0">
+                    <span class="mr-1 shrink-0 text-[11px] font-bold text-slate-500">Tiket ({{ tickets.length }}):</span>
+                    <button
+                        v-for="(t, idx) in tickets"
+                        :key="`sw-${t.id}`"
+                        type="button"
+                        @click="
+                            selectedTicketId = t.id;
+                            showAllTickets = false;
+                        "
+                        :class="[
+                            'shrink-0 cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold transition active:scale-95',
+                            !showAllTickets && visibleTickets[0]?.id === t.id
+                                ? 'bg-[#064E3B] text-[#F2C24E]'
+                                : 'bg-white text-slate-700 ring-1 ring-slate-200/80',
+                        ]"
+                    >
+                        #{{ idx + 1 }} · {{ t.current_tier.code }} ({{ t.ticket_code }})
+                    </button>
+                </div>
+                <button
+                    type="button"
+                    @click="showAllTickets = !showAllTickets"
+                    class="w-fit shrink-0 cursor-pointer rounded-full bg-[#EBF6F3] px-3 py-1 text-[11px] font-extrabold text-[#006153]"
+                >
+                    {{ showAllTickets ? 'Satu per Satu' : `Tampilkan Semua (${tickets.length})` }}
+                </button>
             </div>
 
             <div
@@ -448,12 +583,19 @@ function gateLabelForTier(code: string): string {
                 class="rounded-2xl border border-dashed border-[#DCE3E0] bg-[#FAFBF9] py-10 text-center text-xs text-[#6E7C79]"
             >
                 <Ticket class="mx-auto mb-2 h-8 w-8 text-[#A3AEAB]" />
-                Belum ada tiket yang diterbitkan untuk akun keluarga ini.
+                <p>Belum ada tiket yang diterbitkan untuk akun keluarga ini.</p>
+                <button
+                    type="button"
+                    @click="activeMobileSection = 'claim'"
+                    class="mt-3 inline-flex cursor-pointer items-center rounded-xl bg-[#007B69] px-4 py-2 text-xs font-extrabold text-white lg:hidden"
+                >
+                    Klaim Tiket Gratis Sekarang →
+                </button>
             </div>
 
             <div v-else class="grid gap-6 xl:grid-cols-2">
                 <DigitalTicketPass
-                    v-for="t in tickets"
+                    v-for="t in visibleTickets"
                     :key="t.id"
                     :ticket-code="t.ticket_code"
                     :qr-token="t.qr_token"
@@ -519,70 +661,86 @@ function gateLabelForTier(code: string): string {
             </div>
         </div>
         <!-- Light Modal: Ganti Kelas -->
-        <div
-            v-if="upgradingTicket"
-            class="backdrop-blur-xs fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
-            @click.self="upgradingTicket = null"
-        >
-            <div class="w-full max-w-md rounded-3xl bg-white p-6 text-[#14201E] shadow-2xl">
-                <div class="flex items-start justify-between">
-                    <div>
-                        <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">Pindah Kelas Tiket</span>
-                        <h3 class="mt-0.5 text-lg font-extrabold text-[#14201E]">
-                            {{ upgradingTicket.ticket_code }} ({{ upgradingTicket.current_tier.name }})
-                        </h3>
-                    </div>
-                    <button type="button" @click="upgradingTicket = null" class="cursor-pointer rounded-full p-1 text-[#6E7C79] hover:bg-[#F3F5F4]">
-                        <X class="h-5 w-5" />
-                    </button>
-                </div>
-
-                <div class="mt-4 space-y-2.5">
-                    <button
-                        v-for="target in upgradingTicket.upgrade_targets"
-                        :key="target.to_tier_id"
-                        type="button"
-                        :disabled="target.available_quota < 1"
-                        @click="selectTarget(target)"
-                        :class="[
-                            'flex w-full cursor-pointer items-center justify-between rounded-2xl p-3.5 text-left ring-1 transition',
-                            selectedTarget?.to_tier_id === target.to_tier_id
-                                ? 'bg-[#EBF6F3] ring-2 ring-[#007B69]'
-                                : 'bg-[#FAFBF9] ring-black/[0.06] hover:bg-[#F3FAF8]',
-                        ]"
-                    >
+        <Teleport to="body">
+            <div
+                v-if="upgradingTicket"
+                class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-0 sm:items-center sm:p-4"
+                @click.self="upgradingTicket = null"
+            >
+                <div
+                    class="galaksi-sheet-enter max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#14201E] shadow-2xl sm:max-w-md sm:rounded-3xl sm:border-t-0 sm:p-6"
+                >
+                    <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-200 sm:hidden" />
+                    <div class="flex items-start justify-between">
                         <div>
-                            <div class="text-sm font-extrabold text-[#14201E]">{{ target.to_tier_name }}</div>
-                            <div class="text-[11px] text-[#60706D]">Sisa {{ target.available_quota }} kursi</div>
+                            <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">Pindah Kelas Tiket</span>
+                            <h3 class="mt-0.5 text-lg font-extrabold text-[#14201E]">
+                                {{ upgradingTicket.ticket_code }} ({{ upgradingTicket.current_tier.name }})
+                            </h3>
                         </div>
-                        <div class="text-sm font-extrabold tabular-nums text-[#005E50]">
-                            {{ target.is_donation ? 'Min. ' : '' }}{{ formatRupiah(target.min_total) }}
-                        </div>
-                    </button>
-                </div>
-
-                <form v-if="selectedTarget" @submit.prevent="submitUpgrade" class="mt-4 space-y-3">
-                    <div v-if="selectedTarget.is_donation" class="rounded-2xl bg-[#FAF8F1] p-3.5 ring-1 ring-[#EAE3CE]">
-                        <label class="mb-1 block text-xs font-bold text-[#9A6E14]"
-                            >Nominal Pilihan VVIP (Min. {{ formatRupiah(selectedTarget.min_total) }})</label
+                        <button
+                            type="button"
+                            @click="upgradingTicket = null"
+                            class="cursor-pointer rounded-full p-1 text-[#6E7C79] hover:bg-[#F3F5F4]"
                         >
-                        <input
-                            v-model.number="upgradeForm.custom_amount"
-                            type="number"
-                            :min="selectedTarget.min_total"
-                            step="5000"
-                            class="w-full rounded-xl border border-[#DCE3E0] bg-white px-3 py-2 text-sm font-extrabold tabular-nums text-[#14201E] outline-none focus:border-[#007B69]"
-                        />
+                            <X class="h-5 w-5" />
+                        </button>
                     </div>
-                    <button
-                        type="submit"
-                        :disabled="upgradeForm.processing"
-                        class="w-full cursor-pointer rounded-full bg-[#007B69] px-4 py-3 text-sm font-extrabold text-white transition hover:bg-[#006153] disabled:opacity-50"
-                    >
-                        {{ upgradeForm.processing ? 'Menyiapkan QRIS...' : 'Lanjut Bayar Sekarang' }}
-                    </button>
-                </form>
+
+                    <div class="mt-4 space-y-2.5">
+                        <button
+                            v-for="target in upgradingTicket.upgrade_targets"
+                            :key="target.to_tier_id"
+                            type="button"
+                            :disabled="target.available_quota < 1"
+                            @click="selectTarget(target)"
+                            :class="[
+                                'flex w-full cursor-pointer items-center justify-between rounded-2xl p-3.5 text-left ring-1 transition disabled:opacity-40',
+                                selectedTarget?.to_tier_id === target.to_tier_id
+                                    ? 'bg-[#EBF6F3] ring-2 ring-[#007B69]'
+                                    : 'bg-[#FAFBF9] ring-black/[0.06] hover:bg-[#F3FAF8]',
+                            ]"
+                        >
+                            <div>
+                                <div class="text-sm font-extrabold text-[#14201E]">{{ target.to_tier_name }}</div>
+                                <div class="text-[11px] text-[#60706D]">Sisa {{ target.available_quota }} kursi</div>
+                            </div>
+                            <div class="text-sm font-extrabold tabular-nums text-[#005E50]">
+                                {{ target.is_donation ? 'Min. ' : '' }}{{ formatRupiah(target.min_total) }}
+                            </div>
+                        </button>
+                    </div>
+
+                    <form v-if="selectedTarget" @submit.prevent="submitUpgrade" class="mt-4 space-y-3">
+                        <div v-if="selectedTarget.is_donation" class="rounded-2xl bg-[#FAF8F1] p-3.5 ring-1 ring-[#EAE3CE]">
+                            <label class="mb-1 block text-xs font-bold text-[#9A6E14]"
+                                >Nominal Pilihan VVIP (Min. {{ formatRupiah(selectedTarget.min_total) }})</label
+                            >
+                            <input
+                                v-model.number="upgradeForm.custom_amount"
+                                type="number"
+                                :min="selectedTarget.min_total"
+                                step="5000"
+                                class="w-full rounded-xl border border-[#DCE3E0] bg-white px-3 py-2 text-sm font-extrabold tabular-nums text-[#14201E] outline-none focus:border-[#007B69]"
+                            />
+                        </div>
+                        <div
+                            v-if="upgradeQrisFee > 0"
+                            class="flex items-center justify-between rounded-xl bg-[#FAFBF9] px-3 py-2 text-xs text-[#60706D]"
+                        >
+                            <span>Biaya Layanan QRIS ({{ formatPercentLabel(qrisFeePercent) }})</span>
+                            <span class="font-bold tabular-nums text-[#14201E]">{{ formatRupiah(upgradeQrisFee) }}</span>
+                        </div>
+                        <button
+                            type="submit"
+                            :disabled="upgradeForm.processing || selectedTarget.available_quota < 1"
+                            class="w-full cursor-pointer rounded-2xl bg-[#007B69] px-4 py-3 text-sm font-extrabold text-white transition hover:bg-[#006153] disabled:opacity-50 sm:rounded-full"
+                        >
+                            {{ upgradeForm.processing ? 'Menyiapkan QRIS...' : `Lanjut Bayar ${formatRupiah(upgradeGrandTotal)}` }}
+                        </button>
+                    </form>
+                </div>
             </div>
-        </div>
+        </Teleport>
     </main>
 </template>

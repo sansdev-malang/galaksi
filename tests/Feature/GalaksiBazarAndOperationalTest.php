@@ -5,15 +5,18 @@ namespace Tests\Feature;
 use App\Enums\FoodOrderStatus;
 use App\Enums\UserRole;
 use App\Models\Buyer;
+use App\Models\Event;
 use App\Models\FoodOrder;
 use App\Models\Hub;
 use App\Models\MenuItem;
 use App\Models\Payment;
 use App\Models\SponsorInquiry;
 use App\Models\Tenant;
+use App\Models\TicketTier;
 use App\Models\User;
 use Database\Seeders\GalaksiSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 class GalaksiBazarAndOperationalTest extends TestCase
@@ -225,7 +228,7 @@ class GalaksiBazarAndOperationalTest extends TestCase
     public function test_admin_can_configure_dynamic_qris_and_runner_fees_and_apply_to_checkouts(): void
     {
         $admin = User::where('role', UserRole::ADMIN)->firstOrFail();
-        $event = \App\Models\Event::where('is_active', true)->firstOrFail();
+        $event = Event::where('is_active', true)->firstOrFail();
 
         $this->actingAs($admin)
             ->post('/admin/event', [
@@ -243,7 +246,7 @@ class GalaksiBazarAndOperationalTest extends TestCase
         $this->assertSame(5000, (int) $event->fb_runner_fee);
 
         // Ticket checkout applies custom 1.5% QRIS fee
-        $festival = \App\Models\TicketTier::where('code', 'FESTIVAL')->firstOrFail();
+        $festival = TicketTier::where('code', 'FESTIVAL')->firstOrFail();
         $this->post('/tickets/public/checkout', [
             'quantities' => [$festival->id => 2],
             'name' => 'Pembeli Tarif Custom',
@@ -294,16 +297,37 @@ class GalaksiBazarAndOperationalTest extends TestCase
             ->assertRedirect();
 
         $newMenu = MenuItem::where('name', 'Matcha Latte Dingin')->firstOrFail();
+        $this->assertNull($newMenu->image_path);
+
+        $tinyPng = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+        $fakePhoto = UploadedFile::fake()->createWithContent('matcha.png', $tinyPng);
+
         $this->actingAs($tenantUser)
             ->post("/tenant/menu-items/{$newMenu->id}/update", [
                 'name' => 'Matcha Latte Signature',
                 'price' => 26000,
                 'stock_qty' => 12,
                 'is_available' => true,
+                'image' => $fakePhoto,
             ])
             ->assertRedirect();
-        $this->assertSame('Matcha Latte Signature', $newMenu->fresh()->name);
-        $this->assertSame(26000, $newMenu->fresh()->price);
+        $newMenu->refresh();
+        $this->assertSame('Matcha Latte Signature', $newMenu->name);
+        $this->assertSame(26000, $newMenu->price);
+        $this->assertNotNull($newMenu->image_path);
+        $this->assertFileExists(public_path(ltrim($newMenu->image_path, '/')));
+        @unlink(public_path(ltrim($newMenu->image_path, '/')));
+
+        $this->actingAs($tenantUser)
+            ->post("/tenant/menu-items/{$newMenu->id}/update", [
+                'name' => 'Matcha Latte Signature',
+                'price' => 26000,
+                'stock_qty' => 12,
+                'is_available' => true,
+                'remove_image' => true,
+            ])
+            ->assertRedirect();
+        $this->assertNull($newMenu->fresh()->image_path);
 
         // Place order, confirm, mark ready, runner delivers to Hub
         $hub = Hub::where('is_active', true)->firstOrFail();
@@ -321,16 +345,32 @@ class GalaksiBazarAndOperationalTest extends TestCase
 
         $this->actingAs($tenantUser)->post("/tenant/orders/{$order->id}/confirm");
         $this->actingAs($tenantUser)->post("/tenant/orders/{$order->id}/ready");
+
+        // Runner toggles availability status, claims, picks up, and arrives at hub
+        $this->actingAs($runnerUser)->post('/runner/toggle-status')->assertRedirect();
+        $this->actingAs($runnerUser)->post('/runner/toggle-status')->assertRedirect();
         $this->actingAs($runnerUser)->post("/runner/orders/{$order->id}/claim");
+        $this->actingAs($runnerUser)->post("/runner/orders/{$order->id}/pickup");
         $this->actingAs($runnerUser)->post("/runner/orders/{$order->id}/arrive");
 
-        // Runner portal includes stats
+        // Runner portal includes stats and history details
         $this->actingAs($runnerUser)
             ->get('/runner')
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('runner/Index')
                 ->where('stats.completed_count', 1)
+                ->has('historyOrders', 1)
+            );
+
+        // Admin can view runner switcher list
+        $admin = User::where('role', UserRole::ADMIN)->firstOrFail();
+        $this->actingAs($admin)
+            ->get('/runner')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('runner/Index')
+                ->has('allRunners')
             );
 
         // Hub officer portal renders & verifies pickup PIN for handover

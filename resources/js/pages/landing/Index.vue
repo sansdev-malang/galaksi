@@ -767,7 +767,13 @@ function tenantPhoto(name: string): string {
                                 }}
                             </div>
                             <div class="text-[10px] text-slate-400">
-                                {{ tier.code === 'FESTIVAL' ? 'Gratis 2× KK' : tier.pricing_type === 'donation' ? 'Wali Murid' : 'Per kursi' }}
+                                {{
+                                    tier.code === 'FESTIVAL'
+                                        ? 'Gratis 2× KK'
+                                        : tier.pricing_type === 'donation'
+                                          ? 'Paket 2 tiket · Wali Murid'
+                                          : 'Per kursi'
+                                }}
                             </div>
                         </div>
                         <ChevronRight class="h-4 w-4 text-slate-400" />
@@ -1254,7 +1260,7 @@ function tenantPhoto(name: string): string {
                                     </template>
                                     <template v-else-if="tier.pricing_type === 'donation'">
                                         <div class="text-xs font-extrabold tabular-nums text-[#9A6E14]">Min. {{ formatRupiah(tier.min_price) }}</div>
-                                        <div class="text-[11px] text-[#7D8A87]">Khusus Wali Murid · 2 kursi</div>
+                                        <div class="text-[11px] text-[#7D8A87]">Khusus Wali Murid · Paket 2 tiket</div>
                                     </template>
                                     <template v-else>
                                         <div class="text-xs font-extrabold tabular-nums text-[#14201E]">{{ formatRupiah(tier.public_price) }}</div>

@@ -1,9 +1,7 @@
 <script setup lang="ts">
-import Sheet from '@/components/ui/sheet/Sheet.vue';
-import SheetContent from '@/components/ui/sheet/SheetContent.vue';
 import { cn } from '@/lib/utils';
 import type { HTMLAttributes } from 'vue';
-import { SIDEBAR_WIDTH_MOBILE, useSidebar } from './utils';
+import { useSidebar } from './utils';
 
 defineOptions({
     inheritAttrs: false,
@@ -23,33 +21,17 @@ const props = withDefaults(
     },
 );
 
-const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+const { state } = useSidebar();
 </script>
 
 <template>
     <div
         v-if="collapsible === 'none'"
-        :class="cn('flex h-full w-[--sidebar-width] flex-col bg-sidebar text-sidebar-foreground', props.class)"
+        :class="cn('hidden h-full w-[--sidebar-width] flex-col bg-sidebar text-sidebar-foreground md:flex', props.class)"
         v-bind="$attrs"
     >
         <slot />
     </div>
-
-    <Sheet v-else-if="isMobile" :open="openMobile" v-bind="$attrs" @update:open="setOpenMobile">
-        <SheetContent
-            data-sidebar="sidebar"
-            data-mobile="true"
-            :side="side"
-            class="w-[--sidebar-width] bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
-            :style="{
-                '--sidebar-width': SIDEBAR_WIDTH_MOBILE,
-            }"
-        >
-            <div class="flex h-full w-full flex-col">
-                <slot />
-            </div>
-        </SheetContent>
-    </Sheet>
 
     <div
         v-else

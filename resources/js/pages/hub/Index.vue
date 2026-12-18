@@ -4,7 +4,7 @@ import { playAlertChime } from '@/lib/galaksiAudio';
 import { formatRupiah } from '@/lib/galaksiFormat';
 import { Head, router } from '@inertiajs/vue3';
 import { useConnectionStatus, useEchoPublic } from '@laravel/echo-vue';
-import { CheckCircle2, Clock, MapPin, PackageCheck, Phone, Search, Store, Truck, X } from 'lucide-vue-next';
+import { CheckCircle2, Clock, MapPin, MessageCircle, PackageCheck, Phone, RefreshCw, Search, Store, Truck, X } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 interface HubOrder {
@@ -47,6 +47,7 @@ const props = defineProps<Props>();
 
 const activeTab = ref<'ready' | 'incoming' | 'completed'>('ready');
 const searchQuery = ref('');
+const isRefreshing = ref(false);
 const wsStatus = useConnectionStatus();
 
 const handoverTarget = ref<HubOrder | null>(null);
@@ -73,6 +74,27 @@ onBeforeUnmount(() => {
 
 const selectedHub = computed(() => props.hubs.find((h) => h.id === props.selectedHubId) ?? props.hubs[0]);
 
+function reloadHubData() {
+    if (isRefreshing.value) return;
+    isRefreshing.value = true;
+    router.reload({
+        only: ['readyForPickup', 'incomingFromRunners', 'completedOrders'],
+        onFinish: () => {
+            isRefreshing.value = false;
+        },
+    });
+}
+
+function whatsappUrl(rawPhone?: string | null, orderNumber?: string, pin?: string): string {
+    const digits = (rawPhone || '').replace(/\D+/g, '');
+    if (!digits) return '#';
+    const intl = digits.startsWith('0') ? `62${digits.slice(1)}` : digits;
+    const text = encodeURIComponent(
+        `Halo Kak, pesanan ${orderNumber || ''} sudah tiba di ${selectedHub.value?.name || 'Hub Bazar Utama'}. Silakan diambil dengan PIN ${pin || '-'}.`,
+    );
+    return `https://wa.me/${intl}?text=${text}`;
+}
+
 function filterList(list: HubOrder[]): HubOrder[] {
     const q = searchQuery.value.trim().toLowerCase();
     if (!q) return list;
@@ -83,7 +105,8 @@ function filterList(list: HubOrder[]): HubOrder[] {
             o.pickup_pin.toLowerCase().includes(q) ||
             (o.buyer_name || '').toLowerCase().includes(q) ||
             (o.buyer_phone || '').toLowerCase().includes(q) ||
-            (o.tenant_name || '').toLowerCase().includes(q),
+            (o.tenant_name || '').toLowerCase().includes(q) ||
+            (o.booth_number || '').toLowerCase().includes(q),
     );
 }
 
@@ -129,9 +152,90 @@ function submitHandover() {
     <Head :title="`Portal Petugas Hub — ${event.name}`" />
 
     <AppLayout :breadcrumbs="[{ title: 'Portal Hub Bazar', href: '/hub' }]">
-        <div class="w-full space-y-5 p-4 sm:p-6">
-            <!-- Header Card -->
-            <div class="shadow-xs flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4">
+        <div class="w-full space-y-4 p-3.5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:p-5 lg:space-y-5 lg:p-6">
+            <!-- Mobile Android Hub Hero Card (< lg) -->
+            <div class="rounded-3xl bg-gradient-to-br from-[#064E3B] via-[#045E48] to-[#007B69] p-4 text-white shadow-md lg:hidden">
+                <div class="flex items-start justify-between gap-2.5">
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span
+                                class="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-[#F2C24E]"
+                            >
+                                <MapPin class="h-3 w-3 shrink-0" />
+                                <span>{{ selectedHub?.code || 'HUB BAZAR' }}</span>
+                            </span>
+                            <span class="inline-flex items-center gap-1 rounded-full bg-black/20 px-2 py-0.5 text-[10px] font-bold text-emerald-100">
+                                <span :class="['h-1.5 w-1.5 rounded-full', wsStatus === 'connected' ? 'bg-emerald-400' : 'bg-amber-300']" />
+                                <span>{{ wsStatus === 'connected' ? 'Live' : 'Auto' }}</span>
+                            </span>
+                        </div>
+                        <h1 class="mt-1.5 truncate text-lg font-black tracking-tight">{{ selectedHub?.name || 'Hub Bazar Utama' }}</h1>
+                        <p class="truncate text-[11px] text-emerald-100/80">
+                            {{ selectedHub?.zone_note || 'Meja serah-terima pesanan Bazar F&B ke pembeli' }}
+                        </p>
+                    </div>
+
+                    <button
+                        type="button"
+                        @click="reloadHubData"
+                        :disabled="isRefreshing"
+                        aria-label="Muat ulang data Hub"
+                        class="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-white/15 text-white transition active:scale-95 disabled:opacity-60"
+                    >
+                        <RefreshCw :class="['h-4 w-4', isRefreshing ? 'animate-spin' : '']" />
+                    </button>
+                </div>
+
+                <div v-if="hubs.length > 1" class="mt-3">
+                    <select
+                        :value="selectedHubId"
+                        @change="switchHub"
+                        aria-label="Pilih lokasi Hub"
+                        class="h-9 w-full rounded-xl border border-white/25 bg-black/20 px-3 text-xs font-bold text-white outline-none"
+                    >
+                        <option v-for="h in hubs" :key="h.id" :value="h.id" class="text-slate-900">{{ h.name }}</option>
+                    </select>
+                </div>
+
+                <div class="mt-3 grid grid-cols-3 gap-2">
+                    <button
+                        type="button"
+                        @click="activeTab = 'ready'"
+                        :class="[
+                            'cursor-pointer rounded-2xl p-2.5 text-left transition active:scale-95',
+                            activeTab === 'ready' ? 'bg-white/20 ring-1 ring-white/40' : 'bg-black/20',
+                        ]"
+                    >
+                        <div class="text-[9px] font-bold uppercase tracking-wider text-emerald-100/80">Siap Ambil</div>
+                        <div class="mt-0.5 text-lg font-black tabular-nums text-[#F2C24E]">{{ readyForPickup.length }}</div>
+                    </button>
+                    <button
+                        type="button"
+                        @click="activeTab = 'incoming'"
+                        :class="[
+                            'cursor-pointer rounded-2xl p-2.5 text-left transition active:scale-95',
+                            activeTab === 'incoming' ? 'bg-white/20 ring-1 ring-white/40' : 'bg-black/20',
+                        ]"
+                    >
+                        <div class="text-[9px] font-bold uppercase tracking-wider text-emerald-100/80">Menuju Hub</div>
+                        <div class="mt-0.5 text-lg font-black tabular-nums text-white">{{ incomingFromRunners.length }}</div>
+                    </button>
+                    <button
+                        type="button"
+                        @click="activeTab = 'completed'"
+                        :class="[
+                            'cursor-pointer rounded-2xl p-2.5 text-left transition active:scale-95',
+                            activeTab === 'completed' ? 'bg-white/20 ring-1 ring-white/40' : 'bg-black/20',
+                        ]"
+                    >
+                        <div class="text-[9px] font-bold uppercase tracking-wider text-emerald-100/80">Selesai</div>
+                        <div class="mt-0.5 text-lg font-black tabular-nums text-emerald-200">{{ completedOrders.length }}</div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Desktop Header Card (>= lg) -->
+            <div class="shadow-xs hidden flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 lg:flex">
                 <div class="flex items-center gap-3">
                     <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600">
                         <MapPin class="h-5 w-5" />
@@ -157,6 +261,16 @@ function submitHandover() {
                         <span>{{ wsStatus === 'connected' ? 'Reverb Live' : 'Auto Sync' }}</span>
                     </span>
 
+                    <button
+                        type="button"
+                        @click="reloadHubData"
+                        :disabled="isRefreshing"
+                        class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border bg-background px-3 text-xs font-bold text-foreground transition hover:bg-muted disabled:opacity-60"
+                    >
+                        <RefreshCw :class="['h-3.5 w-3.5', isRefreshing ? 'animate-spin' : '']" />
+                        <span>Muat Ulang</span>
+                    </button>
+
                     <select
                         v-if="hubs.length > 1"
                         :value="selectedHubId"
@@ -168,8 +282,8 @@ function submitHandover() {
                 </div>
             </div>
 
-            <!-- KPI Strip -->
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <!-- Desktop KPI Strip (>= lg) -->
+            <div class="hidden grid-cols-3 gap-3 lg:grid">
                 <div class="shadow-xs rounded-2xl border bg-card p-4">
                     <div class="text-[11px] font-semibold text-muted-foreground">Siap Diambil Pembeli di Hub</div>
                     <div class="mt-1 text-2xl font-black tabular-nums text-emerald-600">{{ readyForPickup.length }}</div>
@@ -184,14 +298,14 @@ function submitHandover() {
                 </div>
             </div>
 
-            <!-- Search & Tab Bar -->
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div class="grid grid-cols-3 gap-1 rounded-2xl border bg-muted/40 p-1 sm:inline-grid sm:gap-1.5 sm:p-1.5">
+            <!-- Search & Desktop Tab Bar -->
+            <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div class="hidden grid-cols-3 gap-1.5 rounded-2xl border bg-muted/40 p-1.5 lg:inline-grid">
                     <button
                         type="button"
                         @click="activeTab = 'ready'"
                         :class="[
-                            'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-extrabold transition sm:flex-row sm:gap-1.5 sm:px-4 sm:text-xs',
+                            'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold transition',
                             activeTab === 'ready' ? 'shadow-xs bg-background text-foreground' : 'text-muted-foreground',
                         ]"
                     >
@@ -204,7 +318,7 @@ function submitHandover() {
                         type="button"
                         @click="activeTab = 'incoming'"
                         :class="[
-                            'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-extrabold transition sm:flex-row sm:gap-1.5 sm:px-4 sm:text-xs',
+                            'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold transition',
                             activeTab === 'incoming' ? 'shadow-xs bg-background text-foreground' : 'text-muted-foreground',
                         ]"
                     >
@@ -217,7 +331,7 @@ function submitHandover() {
                         type="button"
                         @click="activeTab = 'completed'"
                         :class="[
-                            'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-2 text-[11px] font-extrabold transition sm:flex-row sm:gap-1.5 sm:px-4 sm:text-xs',
+                            'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold transition',
                             activeTab === 'completed' ? 'shadow-xs bg-background text-foreground' : 'text-muted-foreground',
                         ]"
                     >
@@ -225,67 +339,103 @@ function submitHandover() {
                     </button>
                 </div>
 
-                <div class="relative w-full sm:w-72">
+                <div class="relative w-full lg:w-80">
                     <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <input
                         v-model="searchQuery"
                         type="text"
-                        placeholder="Cari PIN, No. Order, atau Pembeli..."
-                        class="w-full rounded-xl border bg-card py-2.5 pl-9 pr-3 text-xs font-semibold outline-none focus:border-primary"
+                        placeholder="Cari PIN, No. Order, Tenant, atau Pembeli..."
+                        class="w-full rounded-2xl border bg-card py-2.5 pl-9 pr-9 text-xs font-semibold outline-none focus:border-primary lg:rounded-xl"
                     />
+                    <button
+                        v-if="searchQuery"
+                        type="button"
+                        @click="searchQuery = ''"
+                        aria-label="Hapus pencarian"
+                        class="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+                    >
+                        <X class="h-3.5 w-3.5" />
+                    </button>
                 </div>
             </div>
 
             <!-- TAB 1: READY FOR PICKUP (ARRIVED_AT_HUB) -->
-            <div v-if="activeTab === 'ready'" class="space-y-4">
-                <div v-if="filteredReady.length === 0" class="rounded-2xl border border-dashed p-10 text-center text-xs text-muted-foreground">
+            <div v-if="activeTab === 'ready'" class="space-y-3.5">
+                <div
+                    v-if="filteredReady.length === 0"
+                    class="rounded-2xl border border-dashed bg-card p-10 text-center text-xs text-muted-foreground"
+                >
                     Belum ada pesanan yang menunggu diambil di meja Hub saat ini.
                 </div>
-                <div v-for="o in filteredReady" :key="o.id" class="shadow-xs rounded-2xl border-2 border-emerald-500/40 bg-card p-5">
+                <div v-for="o in filteredReady" :key="o.id" class="shadow-xs rounded-2xl border-2 border-emerald-500/40 bg-card p-4 sm:p-5">
                     <div class="flex flex-wrap items-start justify-between gap-3 border-b pb-3">
-                        <div>
-                            <div class="flex items-center gap-2">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
                                 <span class="font-mono text-sm font-black text-primary">{{ o.order_number }}</span>
                                 <span class="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
-                                    Tiba jam {{ o.arrived_at || '-' }}
+                                    Tiba {{ o.arrived_at || '-' }}
+                                </span>
+                                <span v-if="o.auto_complete_at" class="text-[10px] font-semibold text-muted-foreground">
+                                    Auto-selesai {{ o.auto_complete_at }}
                                 </span>
                             </div>
-                            <div class="mt-1 flex flex-wrap items-center gap-3 text-xs font-bold">
-                                <span>Pemesan: {{ o.buyer_name }}</span>
-                                <a
-                                    v-if="o.buyer_phone"
-                                    :href="`tel:${o.buyer_phone}`"
-                                    class="inline-flex items-center gap-1 text-primary hover:underline"
-                                >
-                                    <Phone class="h-3 w-3" /> {{ o.buyer_phone }}
-                                </a>
+                            <div class="mt-1.5 text-xs font-extrabold text-foreground">Pemesan: {{ o.buyer_name || '-' }}</div>
+                            <div class="mt-0.5 text-[11px] font-semibold text-muted-foreground">
+                                <Store class="mr-1 inline h-3 w-3" />{{ o.tenant_name }} ({{ o.booth_number }})
                             </div>
                         </div>
 
-                        <div class="flex items-center gap-3">
-                            <div class="rounded-xl bg-amber-500/15 px-3.5 py-1.5 text-center">
+                        <div class="flex shrink-0 items-center gap-2.5">
+                            <div class="rounded-xl bg-amber-500/15 px-3 py-1.5 text-center">
                                 <div class="text-[9px] font-bold uppercase text-amber-800">PIN Ambil</div>
                                 <div class="font-mono text-base font-black text-amber-900">{{ o.pickup_pin }}</div>
                             </div>
                             <div class="text-right">
-                                <div class="text-[11px] text-muted-foreground">{{ o.tenant_name }} ({{ o.booth_number }})</div>
-                                <div class="text-xs font-black">{{ formatRupiah(o.subtotal_amount) }}</div>
+                                <div class="text-[10px] font-semibold text-muted-foreground">Subtotal</div>
+                                <div class="text-xs font-black tabular-nums">{{ formatRupiah(o.subtotal_amount) }}</div>
                             </div>
                         </div>
                     </div>
 
-                    <div class="my-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <div class="font-bold">Item: {{ o.items.map((i) => `${i.qty}x ${i.name}`).join(', ') }}</div>
-                        <div class="text-[11px] text-muted-foreground">
-                            Runner: <strong>{{ o.runner_name || '-' }}</strong>
-                            <span v-if="o.auto_complete_at"> • Auto-selesai {{ o.auto_complete_at }}</span>
+                    <div class="my-3 space-y-2 text-xs">
+                        <div class="rounded-xl bg-muted/40 px-3 py-2 font-bold">
+                            {{ o.items.map((i) => `${i.qty}x ${i.name}`).join(', ') }}
+                        </div>
+                        <div
+                            v-if="o.buyer_note"
+                            class="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-900 dark:text-amber-200"
+                        >
+                            Catatan Pembeli: <strong>{{ o.buyer_note }}</strong>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                            <span>
+                                Runner: <strong class="text-foreground">{{ o.runner_name || '-' }}</strong>
+                            </span>
+                            <div v-if="o.buyer_phone" class="flex items-center gap-1.5">
+                                <a
+                                    :href="`tel:${o.buyer_phone}`"
+                                    class="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold text-foreground transition hover:bg-muted"
+                                >
+                                    <Phone class="h-3 w-3 text-primary" />
+                                    <span>Telepon</span>
+                                </a>
+                                <a
+                                    :href="whatsappUrl(o.buyer_phone, o.order_number, o.pickup_pin)"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2 py-1 text-[11px] font-bold text-emerald-700 transition hover:bg-emerald-500/20"
+                                >
+                                    <MessageCircle class="h-3 w-3" />
+                                    <span>WhatsApp</span>
+                                </a>
+                            </div>
                         </div>
                     </div>
 
                     <button
                         type="button"
                         @click="openHandoverModal(o)"
-                        class="shadow-xs flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-xs font-black text-white transition hover:bg-emerald-500 sm:text-sm"
+                        class="shadow-xs flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-xs font-black text-white transition hover:bg-emerald-500 active:scale-[0.99] sm:text-sm"
                     >
                         <CheckCircle2 class="h-4 w-4" />
                         <span>Verifikasi PIN &amp; Serahkan ke Pembeli</span>
@@ -295,67 +445,80 @@ function submitHandover() {
 
             <!-- TAB 2: INCOMING FROM RUNNERS -->
             <div v-else-if="activeTab === 'incoming'" class="space-y-3">
-                <div v-if="filteredIncoming.length === 0" class="rounded-2xl border border-dashed p-10 text-center text-xs text-muted-foreground">
+                <div
+                    v-if="filteredIncoming.length === 0"
+                    class="rounded-2xl border border-dashed bg-card p-10 text-center text-xs text-muted-foreground"
+                >
                     Tidak ada pesanan dalam perjalanan dari tenant ke Hub saat ini.
                 </div>
                 <div
                     v-for="o in filteredIncoming"
                     :key="o.id"
-                    class="shadow-xs flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 text-xs"
+                    class="shadow-xs flex flex-col justify-between gap-2.5 rounded-2xl border bg-card p-4 text-xs sm:flex-row sm:items-center"
                 >
-                    <div class="space-y-1">
-                        <div class="flex items-center gap-2">
+                    <div class="min-w-0 space-y-1">
+                        <div class="flex flex-wrap items-center gap-2">
                             <span class="font-mono font-black text-primary">{{ o.order_number }}</span>
                             <span class="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-700">{{ o.status_label }}</span>
                             <span class="font-mono text-[11px] font-bold text-muted-foreground">PIN: {{ o.pickup_pin }}</span>
                         </div>
                         <div class="font-semibold">{{ o.items.map((i) => `${i.qty}x ${i.name}`).join(', ') }}</div>
-                        <div class="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-muted-foreground">
                             <span class="inline-flex items-center gap-1"><Store class="h-3 w-3" /> {{ o.tenant_name }} ({{ o.booth_number }})</span>
                             <span
                                 >• Pembeli: <strong>{{ o.buyer_name }}</strong></span
                             >
-                            <span v-if="o.runner_name" class="inline-flex items-center gap-1 text-emerald-700"
-                                ><Truck class="h-3 w-3" /> {{ o.runner_name }}</span
-                            >
+                            <span v-if="o.runner_name" class="inline-flex items-center gap-1 font-bold text-emerald-700">
+                                <Truck class="h-3 w-3" /> {{ o.runner_name }}
+                            </span>
                         </div>
                     </div>
-                    <div class="inline-flex items-center gap-1 rounded-xl bg-muted px-3 py-1.5 text-[11px] font-bold text-muted-foreground">
-                        <Clock class="h-3.5 w-3.5" /> Menuju Hub
+                    <div
+                        class="inline-flex w-fit shrink-0 items-center gap-1 rounded-xl bg-muted px-3 py-1.5 text-[11px] font-bold text-muted-foreground"
+                    >
+                        <Clock class="h-3.5 w-3.5" /> {{ o.runner_name ? 'Menuju Hub' : 'Menunggu Runner' }}
                     </div>
                 </div>
             </div>
 
             <!-- TAB 3: COMPLETED HISTORY -->
             <div v-else class="space-y-3">
-                <div v-if="filteredCompleted.length === 0" class="rounded-2xl border border-dashed p-10 text-center text-xs text-muted-foreground">
+                <div
+                    v-if="filteredCompleted.length === 0"
+                    class="rounded-2xl border border-dashed bg-card p-10 text-center text-xs text-muted-foreground"
+                >
                     Belum ada riwayat serah terima pesanan di Hub.
                 </div>
                 <div
                     v-for="o in filteredCompleted"
                     :key="o.id"
-                    class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 text-xs"
+                    class="flex flex-col justify-between gap-2 rounded-2xl border bg-card p-4 text-xs sm:flex-row sm:items-center"
                 >
-                    <div>
+                    <div class="min-w-0">
                         <div class="font-mono font-black">{{ o.order_number }} · {{ o.buyer_name }}</div>
-                        <div class="text-muted-foreground">
+                        <div class="mt-0.5 text-muted-foreground">
                             {{ o.tenant_name }} ({{ o.items.map((i) => `${i.qty}x ${i.name}`).join(', ') }}) · Selesai {{ o.completed_at || '-' }}
                         </div>
                     </div>
-                    <span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[10px] font-bold text-emerald-700">
+                    <span
+                        class="inline-flex w-fit shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[10px] font-bold text-emerald-700"
+                    >
                         <PackageCheck class="h-3.5 w-3.5" /> Selesai Diambil
                     </span>
                 </div>
             </div>
         </div>
 
-        <!-- PIN Handover Verification Modal -->
+        <!-- PIN Handover Verification Modal / Bottom Sheet on Mobile -->
         <div
             v-if="handoverTarget"
-            class="backdrop-blur-xs fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+            class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
             @click.self="handoverTarget = null"
         >
-            <div class="w-full max-w-sm rounded-2xl border bg-card p-5 shadow-xl">
+            <div
+                class="galaksi-sheet-enter w-full max-w-sm rounded-t-3xl border bg-card p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-xl sm:rounded-2xl sm:pb-5"
+            >
+                <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/25 sm:hidden" />
                 <div class="flex items-center justify-between">
                     <div>
                         <div class="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Serah Terima Hub</div>
@@ -377,9 +540,10 @@ function submitHandover() {
                         <input
                             v-model="pinInput"
                             type="text"
+                            inputmode="numeric"
                             maxlength="10"
                             autofocus
-                            :placeholder="`Contoh: ${handoverTarget.pickup_pin} (kosongkan jika sudah dicocokkan manual)`"
+                            :placeholder="`Contoh: ${handoverTarget.pickup_pin} (kosongkan jika manual)`"
                             class="w-full rounded-xl border bg-background px-3 py-2.5 font-mono text-sm font-black tracking-widest outline-none focus:border-primary"
                         />
                         <p v-if="pinError" class="mt-1 text-xs font-bold text-rose-600">{{ pinError }}</p>
@@ -387,12 +551,95 @@ function submitHandover() {
                     <button
                         type="submit"
                         :disabled="submittingHandover"
-                        class="w-full cursor-pointer rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-black text-white hover:bg-emerald-500 disabled:opacity-50"
+                        class="w-full cursor-pointer rounded-xl bg-emerald-600 px-4 py-3 text-xs font-black text-white hover:bg-emerald-500 disabled:opacity-50"
                     >
                         {{ submittingHandover ? 'Memproses...' : 'Konfirmasi Sudah Diterima Pembeli' }}
                     </button>
                 </form>
             </div>
         </div>
+
+        <!-- Mobile Android Bottom Navigation Bar (< lg) -->
+        <nav
+            aria-label="Navigasi Hub Android"
+            class="safe-pb-nav fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-white/95 backdrop-blur-lg dark:border-border dark:bg-card/95 lg:hidden"
+        >
+            <div class="mx-auto grid max-w-md grid-cols-3 items-center px-3 pt-1.5">
+                <button
+                    type="button"
+                    @click="activeTab = 'ready'"
+                    :class="[
+                        'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
+                        activeTab === 'ready' ? 'text-[#007B69]' : 'text-muted-foreground',
+                    ]"
+                >
+                    <span
+                        :class="[
+                            'relative flex h-7 w-14 items-center justify-center rounded-full transition',
+                            activeTab === 'ready' ? 'bg-[#E6F4F1]' : '',
+                        ]"
+                    >
+                        <PackageCheck class="h-4 w-4" />
+                        <span
+                            v-if="readyForPickup.length > 0"
+                            class="py-0.2 absolute -top-0.5 right-0.5 rounded-full bg-emerald-600 px-1.5 text-[9px] font-black leading-tight text-white"
+                        >
+                            {{ readyForPickup.length }}
+                        </span>
+                    </span>
+                    <span>Siap Ambil</span>
+                </button>
+
+                <button
+                    type="button"
+                    @click="activeTab = 'incoming'"
+                    :class="[
+                        'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
+                        activeTab === 'incoming' ? 'text-[#007B69]' : 'text-muted-foreground',
+                    ]"
+                >
+                    <span
+                        :class="[
+                            'relative flex h-7 w-14 items-center justify-center rounded-full transition',
+                            activeTab === 'incoming' ? 'bg-[#E6F4F1]' : '',
+                        ]"
+                    >
+                        <Truck class="h-4 w-4" />
+                        <span
+                            v-if="incomingFromRunners.length > 0"
+                            class="py-0.2 absolute -top-0.5 right-0.5 rounded-full bg-amber-500 px-1.5 text-[9px] font-black leading-tight text-slate-950"
+                        >
+                            {{ incomingFromRunners.length }}
+                        </span>
+                    </span>
+                    <span>Dari Tenant</span>
+                </button>
+
+                <button
+                    type="button"
+                    @click="activeTab = 'completed'"
+                    :class="[
+                        'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
+                        activeTab === 'completed' ? 'text-[#007B69]' : 'text-muted-foreground',
+                    ]"
+                >
+                    <span
+                        :class="[
+                            'relative flex h-7 w-14 items-center justify-center rounded-full transition',
+                            activeTab === 'completed' ? 'bg-[#E6F4F1]' : '',
+                        ]"
+                    >
+                        <CheckCircle2 class="h-4 w-4" />
+                        <span
+                            v-if="completedOrders.length > 0"
+                            class="py-0.2 absolute -top-0.5 right-0.5 rounded-full bg-slate-700 px-1.5 text-[9px] font-black leading-tight text-white"
+                        >
+                            {{ completedOrders.length }}
+                        </span>
+                    </span>
+                    <span>Selesai</span>
+                </button>
+            </div>
+        </nav>
     </AppLayout>
 </template>

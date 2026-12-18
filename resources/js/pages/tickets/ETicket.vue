@@ -697,7 +697,9 @@ function handleMobileCheckoutClick() {
                                 <span class="text-sm font-extrabold tabular-nums text-[#006858]">
                                     {{ tier.code === 'VVIP' ? `Min. ${formatRupiah(tier.minPrice ?? 500000)}` : formatRupiah(tier.price) }}
                                 </span>
-                                <span class="text-[11px] font-semibold text-slate-400">· Sisa {{ tier.available }} kursi</span>
+                                <span class="text-[11px] font-semibold text-slate-400">
+                                    · {{ tier.code === 'VVIP' ? 'Paket 2 tiket' : `Sisa ${tier.available} kursi` }}
+                                </span>
                             </div>
                         </div>
 
@@ -983,9 +985,9 @@ function handleMobileCheckoutClick() {
                                 <div class="text-xs leading-relaxed text-[#4E4226]">
                                     <p class="font-bold text-[#14201E]">Kursi VVIP hanya tersedia untuk Wali Murid SAANS.</p>
                                     <p class="mt-1">
-                                        Pemilihan langsung 2 kursi VVIP (minimal {{ formatRupiah(selectedTier.minPrice ?? 500000) }}) dilakukan
-                                        melalui Cinema Seat Map setelah login menggunakan Nomor KK Wali Murid. Setiap tiket VVIP mendapatkan
-                                        <strong>Voucher Bazar Rp 25.000</strong>.
+                                        Sekali transaksi langsung mendapat <strong>2 tiket (pilih 2 kursi VVIP)</strong> dengan nominal total minimal
+                                        <strong>{{ formatRupiah(selectedTier.minPrice ?? 500000) }}</strong> melalui Cinema Seat Map setelah login KK
+                                        Wali Murid. Bonus <strong>2× Voucher Bazar Rp 25.000</strong>.
                                     </p>
                                 </div>
                             </div>

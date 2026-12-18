@@ -34,9 +34,11 @@ function submit() {
 <template>
     <Head title="Login Wali Murid — GALAKSI 2027" />
 
-    <main class="relative z-10 mx-auto max-w-lg px-4 pb-24 pt-6 sm:pt-10 lg:pb-16">
-        <div class="rounded-3xl bg-white p-6 shadow-[0_24px_64px_rgba(16,42,35,0.09)] ring-1 ring-black/[0.06] sm:p-9">
-            <div class="mb-3">
+    <main class="relative z-10 mx-auto max-w-xl px-4 pb-24 pt-4 lg:max-w-lg lg:pb-16 lg:pt-10">
+        <div
+            class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-8 lg:border-0 lg:p-9 lg:shadow-[0_24px_64px_rgba(16,42,35,0.09)] lg:ring-1 lg:ring-black/[0.06]"
+        >
+            <div class="mb-3 hidden lg:block">
                 <Link href="/masuk" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#60706D] transition hover:text-[#007B69]">
                     <ArrowLeft class="h-3.5 w-3.5" />
                     <span>Pilih Peran Lain</span>
@@ -93,7 +95,7 @@ function submit() {
                 <button
                     type="submit"
                     :disabled="form.processing"
-                    class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#007B69] px-5 py-3.5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] disabled:opacity-50"
+                    class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#007B69] px-5 py-3.5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] active:scale-[0.98] disabled:opacity-50 lg:rounded-full"
                 >
                     <KeyRound class="h-4 w-4 text-[#F2C24E]" />
                     <span>{{ form.processing ? 'Memverifikasi Akun...' : 'Masuk Dashboard Wali Murid' }}</span>

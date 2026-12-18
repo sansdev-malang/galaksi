@@ -27,6 +27,7 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const wingFilter = ref<'ALL' | 'LEFT' | 'RIGHT'>('ALL');
+const showMobileCheckoutSheet = ref(false);
 
 const qrisFeePercent = computed(() => Number(props.feeSettings?.qris_fee_percent ?? 0.7));
 const qrisFeeAmount = computed(() => calculateQrisFee(Number(form.donation_amount || 0), qrisFeePercent.value));
@@ -91,6 +92,20 @@ const nominalPresets = computed(() => {
     return [min, min + 250000, min + 500000];
 });
 
+const wingSeatCounts = computed(() => {
+    let leftAvailable = 0;
+    let rightAvailable = 0;
+    Object.values(props.rows).forEach((r) => {
+        r.LEFT.forEach((s) => {
+            if (s.status === 'AVAILABLE') leftAvailable++;
+        });
+        r.RIGHT.forEach((s) => {
+            if (s.status === 'AVAILABLE') rightAvailable++;
+        });
+    });
+    return { leftAvailable, rightAvailable };
+});
+
 function submitHold() {
     if (selectedSeats.value.length !== 2) return;
     form.seat_ids = selectedSeats.value.map((s) => s.id);
@@ -101,7 +116,7 @@ function submitHold() {
 <template>
     <Head title="Cinema Seat Map Kursi VVIP — GALAKSI 2027" />
 
-    <main class="relative z-10 mx-auto w-full max-w-xl space-y-4 px-4 pb-24 pt-4 lg:max-w-[1520px] lg:space-y-6 lg:px-14 lg:pb-16 lg:pt-8">
+    <main class="relative z-10 mx-auto w-full max-w-xl space-y-4 px-4 pb-36 pt-4 lg:max-w-[1520px] lg:space-y-6 lg:px-14 lg:pb-16 lg:pt-8">
         <!-- Back & Availability Pill Bar (Desktop / Quick Pill on Mobile) -->
         <div class="flex flex-wrap items-center justify-between gap-2.5">
             <Link
@@ -130,10 +145,10 @@ function submitHold() {
                 </span>
                 <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl">Cinema Seat Map Kursi VVIP</h1>
                 <p class="mt-1.5 max-w-2xl text-xs leading-relaxed text-[#546460] sm:text-sm">
-                    Pilih tepat <strong class="text-[#005E50]">2 kursi VVIP</strong> untuk
-                    <strong class="text-[#14201E]">{{ family.parent_name }}</strong
-                    >. Sudah termasuk <strong class="text-[#9A6E14]">2× Voucher Bazar Rp 25.000</strong>. Kursi terkunci selama 10 menit saat proses
-                    pembayaran QRIS.
+                    Sekali transaksi langsung mendapat <strong class="text-[#005E50]">2 tiket (2 kursi VVIP)</strong> untuk
+                    <strong class="text-[#14201E]">{{ family.parent_name }}</strong> dengan nominal total minimal
+                    <strong class="text-[#9A6E14]">{{ formatRupiah(vvipTier.min_price) }}</strong> (sudah termasuk 2× Voucher Bazar Rp 25.000). Kursi
+                    terkunci 10 menit saat proses pembayaran QRIS.
                 </p>
             </div>
 
@@ -155,37 +170,37 @@ function submitHold() {
                 </div>
 
                 <div
-                    class="no-scrollbar inline-flex max-w-full flex-nowrap overflow-x-auto rounded-full bg-[#F2F5F4] p-1 text-xs font-bold ring-1 ring-black/[0.04]"
+                    class="grid w-full grid-cols-3 rounded-2xl bg-slate-200/70 p-1 text-xs font-extrabold lg:inline-flex lg:w-auto lg:rounded-full lg:bg-[#F2F5F4] lg:font-bold lg:ring-1 lg:ring-black/[0.04]"
                 >
                     <button
                         type="button"
                         @click="wingFilter = 'ALL'"
                         :class="[
-                            'shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 transition',
-                            wingFilter === 'ALL' ? 'shadow-xs bg-white text-[#005E50]' : 'text-[#5C6B68]',
+                            'h-9 shrink-0 cursor-pointer rounded-xl px-3 transition lg:h-auto lg:rounded-full lg:px-3.5 lg:py-1.5',
+                            wingFilter === 'ALL' ? 'shadow-2xs bg-white text-[#005E50]' : 'text-[#5C6B68]',
                         ]"
                     >
-                        Semua Sayap
+                        Semua ({{ totalSeatsCount.available }})
                     </button>
                     <button
                         type="button"
                         @click="wingFilter = 'LEFT'"
                         :class="[
-                            'shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 transition',
-                            wingFilter === 'LEFT' ? 'shadow-xs bg-white text-[#005E50]' : 'text-[#5C6B68]',
+                            'h-9 shrink-0 cursor-pointer rounded-xl px-3 transition lg:h-auto lg:rounded-full lg:px-3.5 lg:py-1.5',
+                            wingFilter === 'LEFT' ? 'shadow-2xs bg-white text-[#005E50]' : 'text-[#5C6B68]',
                         ]"
                     >
-                        Sayap Kiri
+                        Sayap Kiri ({{ wingSeatCounts.leftAvailable }})
                     </button>
                     <button
                         type="button"
                         @click="wingFilter = 'RIGHT'"
                         :class="[
-                            'shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 transition',
-                            wingFilter === 'RIGHT' ? 'shadow-xs bg-white text-[#005E50]' : 'text-[#5C6B68]',
+                            'h-9 shrink-0 cursor-pointer rounded-xl px-3 transition lg:h-auto lg:rounded-full lg:px-3.5 lg:py-1.5',
+                            wingFilter === 'RIGHT' ? 'shadow-2xs bg-white text-[#005E50]' : 'text-[#5C6B68]',
                         ]"
                     >
-                        Sayap Kanan
+                        Sayap Kanan ({{ wingSeatCounts.rightAvailable }})
                     </button>
                 </div>
             </div>
@@ -239,7 +254,7 @@ function submitHold() {
                 <div class="min-w-[820px] space-y-3">
                     <div v-for="(sides, rowLabel) in rows" :key="`L-${rowLabel}`" class="flex items-center gap-3">
                         <div
-                            class="w-16 shrink-0 rounded-xl bg-[#FAF6EC] py-2 text-center text-xs font-extrabold uppercase tracking-wider text-[#9A6E14] ring-1 ring-[#EAE0C8]"
+                            class="sticky left-0 z-10 w-16 shrink-0 rounded-xl bg-[#FAF6EC] py-2 text-center text-xs font-extrabold uppercase tracking-wider text-[#9A6E14] shadow-[4px_0_10px_rgba(255,255,255,0.9)] ring-1 ring-[#EAE0C8] lg:static lg:shadow-none"
                         >
                             Baris {{ rowLabel }}
                         </div>
@@ -293,7 +308,11 @@ function submitHold() {
             <div class="overflow-x-auto pb-1">
                 <div class="min-w-[820px] space-y-3">
                     <div v-for="(sides, rowLabel) in rows" :key="`R-${rowLabel}`" class="flex items-center gap-3">
-                        <div class="w-16 shrink-0 text-left text-[10px] font-extrabold uppercase tracking-wider text-[#7D8A87]">← Lorong</div>
+                        <div
+                            class="sticky left-0 z-10 w-16 shrink-0 rounded-xl bg-[#F3F5F4] py-2 text-center text-[10px] font-extrabold uppercase tracking-wider text-[#7D8A87] shadow-[4px_0_10px_rgba(255,255,255,0.9)] lg:static lg:bg-transparent lg:text-left lg:shadow-none"
+                        >
+                            ← Lorong
+                        </div>
 
                         <div class="flex flex-1 items-center justify-between gap-1">
                             <button
@@ -323,8 +342,11 @@ function submitHold() {
             </div>
         </section>
 
-        <!-- Bottom Hold & Checkout Card -->
-        <form @submit.prevent="submitHold" class="rounded-3xl bg-white p-6 shadow-[0_20px_56px_rgba(16,42,35,0.08)] ring-1 ring-black/[0.06] sm:p-7">
+        <!-- Bottom Hold & Checkout Card (Desktop >= 1024px) -->
+        <form
+            @submit.prevent="submitHold"
+            class="hidden rounded-3xl bg-white p-6 shadow-[0_20px_56px_rgba(16,42,35,0.08)] ring-1 ring-black/[0.06] sm:p-7 lg:block"
+        >
             <div class="grid items-center gap-6 lg:grid-cols-12">
                 <!-- Selected Seats Preview -->
                 <div class="lg:col-span-4">
@@ -359,7 +381,7 @@ function submitHold() {
                 <div class="lg:col-span-5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <label class="text-[11px] font-extrabold uppercase tracking-wider text-[#2E3C39]">
-                            Nominal Pilihan VVIP (Min. {{ formatRupiah(vvipTier.min_price) }})
+                            Nominal Paket 2 Tiket VVIP (Min. {{ formatRupiah(vvipTier.min_price) }})
                         </label>
                         <div class="flex flex-wrap gap-1.5">
                             <button
@@ -415,4 +437,142 @@ function submitHold() {
             </div>
         </form>
     </main>
+
+    <!-- Mobile Sticky Bottom VVIP Seat Selection Bar (< 1024px) -->
+    <div v-if="!pendingPaymentCode" class="fixed inset-x-0 bottom-[calc(4.4rem+env(safe-area-inset-bottom))] z-30 px-4 lg:hidden">
+        <div
+            class="mx-auto flex w-full max-w-xl items-center justify-between gap-2.5 rounded-2xl border border-emerald-900/10 bg-[#064E3B] px-3.5 py-2.5 text-white shadow-[0_12px_30px_rgba(6,78,59,0.28)]"
+        >
+            <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <span
+                        v-for="seat in selectedSeats"
+                        :key="`bar-${seat.id}`"
+                        class="inline-flex items-center gap-1 rounded-lg bg-white/15 px-2 py-0.5 font-mono text-[11px] font-extrabold text-[#F2C24E]"
+                    >
+                        <span>{{ seat.seat_code }}</span>
+                        <button type="button" @click="removeSelectedSeat(seat.id)" aria-label="Hapus kursi" class="cursor-pointer opacity-80">
+                            <X class="h-3 w-3" />
+                        </button>
+                    </span>
+                    <span v-if="selectedSeats.length < 2" class="text-[11px] font-semibold text-emerald-100/90">
+                        {{ selectedSeats.length === 0 ? 'Tap 2 kursi VVIP pada peta' : 'Pilih 1 kursi lagi' }}
+                    </span>
+                </div>
+                <div v-if="selectedSeats.length === 2" class="mt-0.5 text-[11px] font-extrabold tabular-nums text-emerald-100">
+                    Total: {{ formatRupiah(totalPayable) }} (inc. QRIS)
+                </div>
+            </div>
+
+            <button
+                type="button"
+                :disabled="selectedSeats.length !== 2"
+                @click="showMobileCheckoutSheet = true"
+                class="shrink-0 cursor-pointer rounded-xl bg-[#F2C24E] px-3.5 py-2 text-xs font-extrabold text-[#052920] transition active:scale-95 disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/50"
+            >
+                {{ selectedSeats.length === 2 ? 'Checkout →' : `${selectedSeats.length}/2 Kursi` }}
+            </button>
+        </div>
+    </div>
+
+    <!-- Mobile Slide-Up VVIP Checkout Bottom Sheet (< 1024px) -->
+    <Teleport to="body">
+        <div
+            v-if="showMobileCheckoutSheet"
+            class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 lg:hidden"
+            @click.self="showMobileCheckoutSheet = false"
+        >
+            <form
+                @submit.prevent="submitHold"
+                class="galaksi-sheet-enter max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#14201E] shadow-2xl"
+            >
+                <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-200" />
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <span class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">Konfirmasi Kursi VVIP</span>
+                        <h3 class="mt-0.5 text-base font-extrabold text-slate-900">{{ family.parent_name }}</h3>
+                    </div>
+                    <button
+                        type="button"
+                        @click="showMobileCheckoutSheet = false"
+                        aria-label="Tutup"
+                        class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-500 active:scale-90"
+                    >
+                        <X class="h-4 w-4" />
+                    </button>
+                </div>
+
+                <!-- Selected Seats -->
+                <div class="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-[#FDF9EE] p-3 ring-1 ring-[#EFE2BD]">
+                    <span class="text-[11px] font-extrabold text-[#9A6E14]">Kursi Dipilih:</span>
+                    <span
+                        v-for="seat in selectedSeats"
+                        :key="`sh-${seat.id}`"
+                        class="rounded-xl bg-white px-3 py-1 font-mono text-xs font-extrabold text-[#064E3B] ring-1 ring-[#D4A024]"
+                    >
+                        {{ seat.seat_code }}
+                    </span>
+                </div>
+                <p v-if="form.errors.seat_ids" class="mt-1.5 text-xs font-bold text-rose-600">{{ form.errors.seat_ids }}</p>
+
+                <!-- Nominal Picker -->
+                <div class="mt-4">
+                    <label class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                        Nominal Paket 2 Tiket VVIP (Min. {{ formatRupiah(vvipTier.min_price) }})
+                    </label>
+                    <div class="mt-2 grid grid-cols-3 gap-2">
+                        <button
+                            v-for="preset in nominalPresets"
+                            :key="`mob-pr-${preset}`"
+                            type="button"
+                            @click="form.donation_amount = preset"
+                            :class="[
+                                'h-9 cursor-pointer rounded-xl text-[11px] font-extrabold transition',
+                                Number(form.donation_amount) === preset ? 'bg-[#064E3B] text-[#F2C24E]' : 'bg-slate-100 text-slate-700',
+                            ]"
+                        >
+                            {{ formatRupiah(preset) }}
+                        </button>
+                    </div>
+                    <input
+                        v-model.number="form.donation_amount"
+                        type="number"
+                        :min="vvipTier.min_price"
+                        step="50000"
+                        required
+                        class="mt-2.5 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm font-extrabold tabular-nums text-slate-900 outline-none focus:border-[#007B69] focus:bg-white"
+                    />
+                    <p v-if="form.errors.donation_amount" class="mt-1 text-xs font-bold text-rose-600">{{ form.errors.donation_amount }}</p>
+                </div>
+
+                <!-- Summary Fee -->
+                <div class="mt-4 space-y-1 rounded-2xl bg-[#F8FAF9] p-3.5 text-xs ring-1 ring-slate-200/70">
+                    <div class="flex justify-between text-slate-600">
+                        <span>Bonus Termasuk</span>
+                        <span class="font-bold text-[#9A6E14]">2× Voucher Bazar Rp 25.000</span>
+                    </div>
+                    <div v-if="qrisFeeAmount > 0" class="flex justify-between text-slate-500">
+                        <span>Biaya Layanan QRIS ({{ formatPercentLabel(qrisFeePercent) }})</span>
+                        <span class="tabular-nums">{{ formatRupiah(qrisFeeAmount) }}</span>
+                    </div>
+                    <div class="flex justify-between border-t border-slate-200 pt-2 text-sm font-extrabold text-[#005E50]">
+                        <span>Total Bayar QRIS</span>
+                        <span class="tabular-nums">{{ formatRupiah(totalPayable) }}</span>
+                    </div>
+                </div>
+
+                <button
+                    type="submit"
+                    :disabled="
+                        Boolean(pendingPaymentCode) || selectedSeats.length !== 2 || form.donation_amount < vvipTier.min_price || form.processing
+                    "
+                    class="mt-4 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#064E3B] text-xs font-extrabold text-[#F2C24E] shadow-sm transition active:scale-95 disabled:opacity-50"
+                >
+                    <Lock class="h-4 w-4" />
+                    <span>{{ form.processing ? 'Mengunci Kursi...' : `Kunci 2 Kursi (${formatRupiah(totalPayable)})` }}</span>
+                </button>
+                <p class="mt-2 text-center text-[10px] font-semibold text-slate-400">Kursi ditahan 10 menit selama proses pembayaran QRIS</p>
+            </form>
+        </div>
+    </Teleport>
 </template>

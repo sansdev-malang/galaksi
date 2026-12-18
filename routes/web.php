@@ -14,8 +14,11 @@ use App\Http\Controllers\RunnerPortalController;
 use App\Http\Controllers\SponsorController;
 use App\Http\Controllers\TenantPortalController;
 use App\Http\Controllers\TicketCheckoutController;
+use App\Models\Buyer;
+use App\Models\Hub;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 
 Route::get('/', [LandingController::class, 'index'])->name('home');
 
@@ -86,14 +89,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
             return redirect()->route('runner.index');
         }
         if ($user?->hasRole(UserRole::BUYER)) {
-            $buyer = \App\Models\Buyer::where('email', strtolower((string) $user->email))->first();
+            $buyer = Buyer::where('email', strtolower((string) $user->email))->first();
             if (! $buyer) {
-                $buyer = \App\Models\Buyer::create([
+                $buyer = Buyer::create([
                     'name' => $user->name,
-                    'phone' => $user->phone ?: '0800' . random_int(10000000, 99999999),
+                    'phone' => $user->phone ?: '0800'.random_int(10000000, 99999999),
                     'email' => strtolower((string) $user->email),
-                    'portal_token' => 'BYR-' . strtoupper(\Illuminate\Support\Str::random(12)),
-                    'default_hub_id' => \App\Models\Hub::where('is_active', true)->value('id'),
+                    'portal_token' => 'BYR-'.strtoupper(Str::random(12)),
+                    'default_hub_id' => Hub::where('is_active', true)->value('id'),
                 ]);
             }
             $request->session()->put('buyer_portal_id', $buyer->id);
@@ -121,6 +124,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/menu-items/{menuItem}/toggle', [AdminController::class, 'toggleMenuItem'])->name('menu.toggle');
             Route::post('/runners', [AdminController::class, 'storeRunner'])->name('runners.store');
             Route::post('/families', [AdminController::class, 'storeFamily'])->name('families.store');
+            Route::post('/families/import', [AdminController::class, 'importFamilies'])->name('families.import');
+            Route::get('/families/template', [AdminController::class, 'downloadFamilyTemplate'])->name('families.template');
+            Route::post('/families/{family}/toggle', [AdminController::class, 'toggleFamily'])->name('families.toggle');
+            Route::post('/families/{family}/delete', [AdminController::class, 'destroyFamily'])->name('families.destroy');
+            Route::post('/users', [AdminController::class, 'storeUser'])->name('users.store');
+            Route::post('/users/{managedUser}/update', [AdminController::class, 'updateUser'])->name('users.update');
+            Route::post('/users/{managedUser}/toggle', [AdminController::class, 'toggleUser'])->name('users.toggle');
+            Route::post('/users/{managedUser}/delete', [AdminController::class, 'destroyUser'])->name('users.destroy');
             Route::post('/cms', [AdminController::class, 'updateCms'])->name('cms.update');
             Route::post('/cms/upload', [AdminController::class, 'uploadMedia'])->name('cms.upload');
             Route::post('/sponsors', [AdminController::class, 'storeSponsor'])->name('sponsors.store');
@@ -131,6 +142,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/coverages/{coverage}/update', [AdminController::class, 'updateCoverage'])->name('coverages.update');
             Route::post('/coverages/{coverage}/delete', [AdminController::class, 'destroyCoverage'])->name('coverages.destroy');
             Route::post('/env-settings', [AdminController::class, 'updateEnvSettings'])->name('env.update');
+            Route::post('/env-settings/payment-mode', [AdminController::class, 'switchPaymentMode'])->name('env.payment-mode');
             Route::post('/env-settings/test-winpay', [AdminController::class, 'testWinpayConfig'])->name('env.test-winpay');
             Route::post('/env-settings/test-wa', [AdminController::class, 'sendTestWhatsapp'])->name('env.test-wa');
         });

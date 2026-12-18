@@ -4,8 +4,31 @@ import AppShell from '@/components/AppShell.vue';
 import AppSidebar from '@/components/AppSidebar.vue';
 import AppSidebarHeader from '@/components/AppSidebarHeader.vue';
 import type { BreadcrumbItemType } from '@/types';
-import { usePage } from '@inertiajs/vue3';
-import { CheckCircle2, X, XCircle } from 'lucide-vue-next';
+import { Link, usePage } from '@inertiajs/vue3';
+import {
+    Award,
+    Bike,
+    Camera,
+    CheckCircle2,
+    Coins,
+    ExternalLink,
+    Home,
+    LayoutDashboard,
+    LayoutGrid,
+    LogOut,
+    MapPin,
+    ReceiptText,
+    ScanLine,
+    Sliders,
+    Sparkles,
+    Store,
+    Ticket,
+    UserCog,
+    Users,
+    UtensilsCrossed,
+    X,
+    XCircle,
+} from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 
 interface Props {
@@ -16,11 +39,120 @@ withDefaults(defineProps<Props>(), {
     breadcrumbs: () => [],
 });
 
-const page = usePage<{ flash?: { success?: string | null; error?: string | null } }>();
+const page = usePage<{
+    auth?: { user?: { name?: string; email?: string; role?: string } };
+    flash?: { success?: string | null; error?: string | null };
+}>();
 const flashSuccess = computed(() => page.props.flash?.success ?? null);
 const flashError = computed(() => page.props.flash?.error ?? null);
 const dismissedSuccess = ref<string | null>(null);
 const dismissedError = ref<string | null>(null);
+const showAdminMobileMenu = ref(false);
+
+const staffUser = computed(() => page.props.auth?.user ?? null);
+const role = computed(() => staffUser.value?.role || '');
+const isAdmin = computed(() => role.value === 'super_admin' || role.value === 'admin');
+
+const currentUrl = computed(() => page.url || '');
+const isDashboardActive = computed(() => currentUrl.value.startsWith('/dashboard'));
+const hasDedicatedMobileNav = computed(
+    () =>
+        currentUrl.value.startsWith('/gate') ||
+        currentUrl.value.startsWith('/tenant') ||
+        currentUrl.value.startsWith('/runner') ||
+        currentUrl.value.startsWith('/hub'),
+);
+const currentAdminTab = computed(() => {
+    if (!currentUrl.value.startsWith('/admin')) return '';
+    const q = currentUrl.value.split('?')[1] || '';
+    const params = new URLSearchParams(q);
+    return params.get('tab') || 'overview';
+});
+
+const isTicketBottomActive = computed(() => ['ticket-sales', 'eticket', 'families'].includes(currentAdminTab.value));
+const isBazarBottomActive = computed(() => ['bazar', 'logistics', 'finance', 'sponsors'].includes(currentAdminTab.value));
+const isMoreBottomActive = computed(
+    () => showAdminMobileMenu.value || ['users', 'landing', 'coverages', 'integrations'].includes(currentAdminTab.value),
+);
+
+const adminMenuGroups = [
+    {
+        title: 'Ringkasan & Gate',
+        items: [
+            { title: 'Dashboard', desc: 'KPI & Status', href: '/dashboard', icon: Home, match: 'dashboard' },
+            { title: 'Live Order', desc: 'Monitor F&B', href: '/admin', icon: LayoutDashboard, match: 'overview' },
+            { title: 'Gate Check-in', desc: 'Scan QR Tiket', href: '/gate', icon: ScanLine, match: 'gate' },
+            { title: 'Hub Bazar', desc: 'Pickup Runner', href: '/hub', icon: MapPin, match: 'hub' },
+        ],
+    },
+    {
+        title: 'Tiket & Wali Murid',
+        items: [
+            { title: 'Transaksi & Kursi', desc: 'Order & VVIP', href: '/admin?tab=ticket-sales', icon: ReceiptText, match: 'ticket-sales' },
+            { title: 'Kelas & Kuota', desc: 'Harga & Tier', href: '/admin?tab=eticket', icon: Ticket, match: 'eticket' },
+            { title: 'Wali Murid KK', desc: 'Kuota Gratis', href: '/admin?tab=families', icon: Users, match: 'families' },
+        ],
+    },
+    {
+        title: 'Bazar, Konten & Sistem',
+        items: [
+            { title: 'Tenant & Menu', desc: 'Bazar & Booth', href: '/admin?tab=bazar', icon: Store, match: 'bazar' },
+            { title: 'Hub & Runner', desc: 'Komisi & Kurir', href: '/admin?tab=logistics', icon: Bike, match: 'logistics' },
+            { title: 'Keuangan F&B', desc: 'Settlement', href: '/admin?tab=finance', icon: Coins, match: 'finance' },
+            { title: 'Sponsor & Mitra', desc: 'Logo & Inquiry', href: '/admin?tab=sponsors', icon: Award, match: 'sponsors' },
+            { title: 'Beranda & Rundown', desc: 'Konten Acara', href: '/admin?tab=landing', icon: Sparkles, match: 'landing' },
+            { title: 'Liputan & Live', desc: 'Foto & Video', href: '/admin?tab=coverages', icon: Camera, match: 'coverages' },
+            { title: 'Manajemen User', desc: 'Akun & Role', href: '/admin?tab=users', icon: UserCog, match: 'users' },
+            { title: 'Integrasi & .env', desc: 'WINPAY & WA', href: '/admin?tab=integrations', icon: Sliders, match: 'integrations' },
+        ],
+    },
+];
+
+const activeMobileMenuGroups = computed(() => {
+    if (isAdmin.value) return adminMenuGroups;
+
+    const r = role.value;
+    const portalItems: Array<{ title: string; desc: string; href: string; icon: unknown; match: string }> = [];
+
+    if (r === 'gate_officer') {
+        portalItems.push({ title: 'Meja Resepsionis', desc: 'Scan QR & Check-in', href: '/gate', icon: ScanLine, match: 'gate' });
+        portalItems.push({ title: 'Hub Bazar', desc: 'Serah-terima F&B', href: '/hub', icon: MapPin, match: 'hub' });
+    } else if (r === 'hub_officer') {
+        portalItems.push({ title: 'Hub Bazar', desc: 'Serah-terima F&B', href: '/hub', icon: MapPin, match: 'hub' });
+        portalItems.push({ title: 'Meja Resepsionis', desc: 'Scan QR & Check-in', href: '/gate', icon: ScanLine, match: 'gate' });
+    } else if (r === 'tenant') {
+        portalItems.push({ title: 'Portal Tenant', desc: 'Pesanan & Menu', href: '/tenant', icon: Store, match: 'tenant' });
+    } else if (r === 'runner') {
+        portalItems.push({ title: 'Portal Runner', desc: 'Antar Pesanan', href: '/runner', icon: Bike, match: 'runner' });
+    }
+
+    return [
+        ...(portalItems.length > 0 ? [{ title: 'Portal Petugas', items: portalItems }] : []),
+        {
+            title: 'Halaman Publik',
+            items: [
+                { title: 'Beranda', desc: 'Halaman Utama', href: '/', icon: Home, match: 'home' },
+                { title: 'e-Ticket', desc: 'Cek & Pesan Tiket', href: '/e-ticket', icon: Ticket, match: 'public-ticket' },
+                { title: 'Bazar F&B', desc: 'Katalog Kuliner', href: '/bazar', icon: UtensilsCrossed, match: 'public-bazar' },
+                { title: 'Liputan', desc: 'Galeri & Live', href: '/liputan', icon: Camera, match: 'public-liputan' },
+            ],
+        },
+    ];
+});
+
+function isAdminMenuItemActive(match: string): boolean {
+    if (match === 'dashboard') return isDashboardActive.value;
+    if (match === 'gate') return currentUrl.value.startsWith('/gate');
+    if (match === 'hub') return currentUrl.value.startsWith('/hub');
+    if (match === 'tenant') return currentUrl.value.startsWith('/tenant');
+    if (match === 'runner') return currentUrl.value.startsWith('/runner');
+    if (match === 'home') return currentUrl.value === '/';
+    return currentAdminTab.value === match;
+}
+
+watch(currentUrl, () => {
+    showAdminMobileMenu.value = false;
+});
 
 watch(flashSuccess, (val) => {
     if (val) dismissedSuccess.value = null;
@@ -33,11 +165,11 @@ watch(flashError, (val) => {
 <template>
     <AppShell variant="sidebar">
         <AppSidebar />
-        <AppContent variant="sidebar">
-            <AppSidebarHeader :breadcrumbs="breadcrumbs" />
+        <AppContent variant="sidebar" :class="isAdmin && !hasDedicatedMobileNav ? 'pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-0' : ''">
+            <AppSidebarHeader :breadcrumbs="breadcrumbs" @open-mobile-menu="showAdminMobileMenu = true" />
             <div
                 v-if="(flashSuccess && dismissedSuccess !== flashSuccess) || (flashError && dismissedError !== flashError)"
-                class="w-full space-y-2 px-4 pt-4 sm:px-6"
+                class="w-full space-y-2 px-3.5 pt-3.5 sm:px-6 sm:pt-4"
             >
                 <div
                     v-if="flashSuccess && dismissedSuccess !== flashSuccess"
@@ -67,4 +199,173 @@ watch(flashError, (val) => {
             <slot />
         </AppContent>
     </AppShell>
+
+    <!-- Mobile Bottom Navigation Bar (Admin & Super Admin outside /gate & /tenant) -->
+    <nav
+        v-if="isAdmin && !hasDedicatedMobileNav"
+        aria-label="Navigasi Admin Mobile"
+        class="safe-pb-nav fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-white/95 backdrop-blur-lg dark:border-border dark:bg-card/95 md:hidden"
+    >
+        <div class="mx-auto grid max-w-md grid-cols-5 items-center px-1.5 pt-1.5">
+            <Link
+                href="/dashboard"
+                :class="[
+                    'flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
+                    isDashboardActive ? 'text-primary' : 'text-muted-foreground',
+                ]"
+            >
+                <span :class="['flex h-7 w-11 items-center justify-center rounded-full transition', isDashboardActive ? 'bg-primary/10' : '']">
+                    <Home class="h-4 w-4" />
+                </span>
+                <span>Ringkasan</span>
+            </Link>
+
+            <Link
+                href="/admin"
+                :class="[
+                    'flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
+                    currentAdminTab === 'overview' ? 'text-primary' : 'text-muted-foreground',
+                ]"
+            >
+                <span
+                    :class="[
+                        'flex h-7 w-11 items-center justify-center rounded-full transition',
+                        currentAdminTab === 'overview' ? 'bg-primary/10' : '',
+                    ]"
+                >
+                    <LayoutDashboard class="h-4 w-4" />
+                </span>
+                <span>Live Order</span>
+            </Link>
+
+            <Link
+                href="/admin?tab=ticket-sales"
+                :class="[
+                    'flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
+                    isTicketBottomActive ? 'text-primary' : 'text-muted-foreground',
+                ]"
+            >
+                <span :class="['flex h-7 w-11 items-center justify-center rounded-full transition', isTicketBottomActive ? 'bg-primary/10' : '']">
+                    <ReceiptText class="h-4 w-4" />
+                </span>
+                <span>Tiket</span>
+            </Link>
+
+            <Link
+                href="/admin?tab=bazar"
+                :class="[
+                    'flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
+                    isBazarBottomActive ? 'text-primary' : 'text-muted-foreground',
+                ]"
+            >
+                <span :class="['flex h-7 w-11 items-center justify-center rounded-full transition', isBazarBottomActive ? 'bg-primary/10' : '']">
+                    <Store class="h-4 w-4" />
+                </span>
+                <span>Bazar</span>
+            </Link>
+
+            <button
+                type="button"
+                @click="showAdminMobileMenu = true"
+                :class="[
+                    'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
+                    isMoreBottomActive ? 'text-primary' : 'text-muted-foreground',
+                ]"
+            >
+                <span :class="['flex h-7 w-11 items-center justify-center rounded-full transition', isMoreBottomActive ? 'bg-primary/10' : '']">
+                    <LayoutGrid class="h-4 w-4" />
+                </span>
+                <span>Menu</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Bottom Sheet Drawer: Semua Menu Panel & Portal Petugas -->
+    <Teleport to="body">
+        <div
+            v-if="showAdminMobileMenu"
+            class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 md:hidden"
+            @click.self="showAdminMobileMenu = false"
+        >
+            <div
+                class="galaksi-sheet-enter max-h-[88dvh] w-full overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-background p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl dark:border-border"
+            >
+                <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/25" />
+                <div class="flex items-center justify-between gap-2 border-b pb-3.5">
+                    <div class="min-w-0">
+                        <div class="truncate text-sm font-black text-foreground">{{ staffUser?.name || 'Admin Panitia' }}</div>
+                        <div class="truncate text-[11px] font-medium text-muted-foreground">{{ staffUser?.email || 'GALAKSI 2027' }}</div>
+                    </div>
+                    <button
+                        type="button"
+                        @click="showAdminMobileMenu = false"
+                        class="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-muted text-muted-foreground"
+                    >
+                        <X class="h-4 w-4" />
+                    </button>
+                </div>
+
+                <div class="mt-4 space-y-4">
+                    <div v-for="group in activeMobileMenuGroups" :key="group.title">
+                        <div class="mb-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-muted-foreground">{{ group.title }}</div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <Link
+                                v-for="item in group.items"
+                                :key="item.href"
+                                :href="item.href"
+                                @click="showAdminMobileMenu = false"
+                                :class="[
+                                    'flex items-center gap-2.5 rounded-2xl border p-3 transition active:scale-95',
+                                    isAdminMenuItemActive(item.match)
+                                        ? 'border-primary/40 bg-primary/5 text-primary'
+                                        : 'border-slate-200/80 bg-card text-foreground dark:border-border',
+                                ]"
+                            >
+                                <span
+                                    :class="[
+                                        'flex h-8 w-8 shrink-0 items-center justify-center rounded-xl',
+                                        isAdminMenuItemActive(item.match) ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground/80',
+                                    ]"
+                                >
+                                    <component :is="item.icon" class="h-4 w-4" />
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="truncate text-xs font-extrabold">{{ item.title }}</div>
+                                    <div class="truncate text-[10px] text-muted-foreground">{{ item.desc }}</div>
+                                </div>
+                            </Link>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2 border-t pt-3.5">
+                        <Link
+                            href="/settings/profile"
+                            @click="showAdminMobileMenu = false"
+                            class="flex items-center justify-center gap-1.5 rounded-2xl border bg-card py-2.5 text-[11px] font-bold text-foreground active:scale-95"
+                        >
+                            <UserCog class="h-3.5 w-3.5 text-primary" />
+                            <span>Akun</span>
+                        </Link>
+                        <Link
+                            href="/"
+                            @click="showAdminMobileMenu = false"
+                            class="flex items-center justify-center gap-1.5 rounded-2xl border bg-card py-2.5 text-[11px] font-bold text-foreground active:scale-95"
+                        >
+                            <ExternalLink class="h-3.5 w-3.5 text-amber-600" />
+                            <span>Publik</span>
+                        </Link>
+                        <Link
+                            href="/logout"
+                            method="post"
+                            as="button"
+                            class="flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-rose-200 bg-rose-50 py-2.5 text-[11px] font-bold text-rose-600 active:scale-95 dark:border-rose-900/40 dark:bg-rose-950/30"
+                        >
+                            <LogOut class="h-3.5 w-3.5" />
+                            <span>Keluar</span>
+                        </Link>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </Teleport>
 </template>

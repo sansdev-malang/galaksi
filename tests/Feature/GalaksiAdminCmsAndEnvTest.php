@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\UserRole;
 use App\Models\Coverage;
+use App\Models\Family;
 use App\Models\MenuItem;
 use App\Models\NotificationLog;
 use App\Models\Sponsor;
@@ -11,6 +12,7 @@ use App\Models\User;
 use App\Services\Settings\SiteSettingService;
 use Database\Seeders\GalaksiSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 class GalaksiAdminCmsAndEnvTest extends TestCase
@@ -260,5 +262,130 @@ class GalaksiAdminCmsAndEnvTest extends TestCase
             ->assertRedirect();
 
         $this->assertDatabaseMissing('coverages', ['id' => $coverage->id]);
+    }
+
+    public function test_superadmin_and_admin_can_manage_users_with_role_guards(): void
+    {
+        $superAdmin = User::where('role', UserRole::SUPER_ADMIN)->firstOrFail();
+        $admin = User::where('role', UserRole::ADMIN)->firstOrFail();
+
+        $this->actingAs($admin)
+            ->post('/admin/users', [
+                'name' => 'Ilegal Super',
+                'email' => 'illegal-super@galaksi.test',
+                'role' => UserRole::SUPER_ADMIN->value,
+                'password' => 'secret123',
+            ])
+            ->assertSessionHasErrors('role');
+
+        $this->actingAs($superAdmin)
+            ->post('/admin/users', [
+                'name' => 'Petugas Baru',
+                'email' => 'petugas.baru@galaksi.test',
+                'phone' => '081234567899',
+                'role' => UserRole::GATE_OFFICER->value,
+                'password' => 'secret123',
+            ])
+            ->assertRedirect();
+
+        $created = User::where('email', 'petugas.baru@galaksi.test')->firstOrFail();
+        $this->assertSame(UserRole::GATE_OFFICER, $created->role);
+        $this->assertTrue($created->is_active);
+
+        $this->actingAs($superAdmin)
+            ->post("/admin/users/{$created->id}/update", [
+                'name' => 'Petugas Hub Baru',
+                'email' => 'petugas.baru@galaksi.test',
+                'phone' => '081299998888',
+                'role' => UserRole::HUB_OFFICER->value,
+                'password' => 'newpass123',
+                'is_active' => true,
+            ])
+            ->assertRedirect();
+
+        $created->refresh();
+        $this->assertSame(UserRole::HUB_OFFICER, $created->role);
+        $this->assertSame('Petugas Hub Baru', $created->name);
+
+        $this->actingAs($superAdmin)
+            ->post("/admin/users/{$created->id}/toggle")
+            ->assertRedirect();
+        $this->assertFalse($created->fresh()->is_active);
+
+        $this->actingAs($superAdmin)
+            ->post("/admin/users/{$superAdmin->id}/toggle")
+            ->assertSessionHasErrors('user');
+
+        $this->actingAs($superAdmin)
+            ->post("/admin/users/{$created->id}/delete")
+            ->assertRedirect();
+        $this->assertDatabaseMissing('users', ['id' => $created->id]);
+    }
+
+    public function test_admin_can_manage_multi_child_families_and_import_csv_across_units(): void
+    {
+        $admin = User::where('role', UserRole::ADMIN)->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get('/admin/families/template')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+
+        $this->actingAs($admin)
+            ->post('/admin/families', [
+                'kk_number' => '3573018888000001',
+                'access_code' => 'kk-multi01',
+                'parent_name' => 'Bapak Budi Santoso',
+                'phone' => '081255551111',
+                'max_free_tickets' => 2,
+                'children' => [
+                    ['name' => 'Larasati Budi', 'unit' => 'TK', 'class_name' => 'TK B'],
+                    ['name' => 'Dimas Budi', 'unit' => 'SD', 'class_name' => 'SD 4'],
+                ],
+            ])
+            ->assertRedirect();
+
+        $manual = Family::where('kk_number', '3573018888000001')->firstOrFail();
+        $this->assertSame('KK-MULTI01', $manual->access_code);
+        $this->assertCount(2, $manual->children);
+        $this->assertSame('PAUD', $manual->children[0]['unit']);
+        $this->assertSame('SD', $manual->children[1]['unit']);
+
+        $csv = implode("\n", [
+            'no_kk,kode_akses,nama_wali,no_wa,nama_siswa,unit,kelas,kuota_tiket',
+            '3573019999000001,KK-IMP01,Ibu Dewi Kartika,081277770001,Rania Kartika,PAUD,TK A,2',
+            '3573019999000001,KK-IMP01,Ibu Dewi Kartika,081277770001,Farel Kartika,SD,SD 2,2',
+            '3573019999000001,KK-IMP01,Ibu Dewi Kartika,081277770001,Naufal Kartika,SMP,SMP 8,2',
+            '3573019999000001,KK-IMP01,Ibu Dewi Kartika,081277770001,Farel Kartika,SD,SD 2 Plus,2',
+            '3573011205120001,KK-SALEH01,Bapak Ahmad Fauzi,081211110001,Bilal Fauzi,SMP,SMP 7,2',
+        ]);
+
+        $file = UploadedFile::fake()->createWithContent('wali-murid.csv', $csv);
+
+        $this->actingAs($admin)
+            ->post('/admin/families/import', [
+                'file' => $file,
+                'default_unit' => 'AUTO',
+                'default_max_free_tickets' => 2,
+            ])
+            ->assertRedirect();
+
+        $imported = Family::where('kk_number', '3573019999000001')->firstOrFail();
+        $this->assertCount(3, $imported->children);
+        $this->assertSame(['PAUD', 'SD', 'SMP'], array_column($imported->children, 'unit'));
+        $this->assertSame('SD 2 Plus', $imported->children[1]['class_name']);
+
+        $existingMerged = Family::where('kk_number', '3573011205120001')->firstOrFail();
+        $this->assertCount(3, $existingMerged->children);
+
+        $this->actingAs($admin)
+            ->post("/admin/families/{$imported->id}/toggle")
+            ->assertRedirect();
+        $this->assertFalse($imported->fresh()->is_active);
+
+        $this->actingAs($admin)
+            ->post("/admin/families/{$imported->id}/delete")
+            ->assertRedirect();
+        $this->assertDatabaseMissing('families', ['id' => $imported->id]);
     }
 }

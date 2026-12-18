@@ -20,6 +20,7 @@ import {
     Sparkles,
     Store,
     Ticket,
+    UserCog,
     Users,
     UtensilsCrossed,
 } from 'lucide-vue-next';
@@ -51,6 +52,7 @@ const bazarSponsorItems: NavItem[] = [
 ];
 
 const cmsSystemItems: NavItem[] = [
+    { title: 'Manajemen User', href: '/admin?tab=users', icon: UserCog },
     { title: 'Beranda & Rundown', href: '/admin?tab=landing', icon: Sparkles },
     { title: 'Liputan & Live', href: '/admin?tab=coverages', icon: Camera },
     { title: 'Integrasi & .env', href: '/admin?tab=integrations', icon: Sliders },

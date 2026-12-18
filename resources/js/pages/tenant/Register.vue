@@ -88,9 +88,25 @@ const tenantHighlights = [
 <template>
     <Head :title="`Pendaftaran Tenant — ${event.name}`" />
 
-    <main class="relative z-10 mx-auto w-full max-w-[1520px] px-4 pb-28 pt-6 sm:px-8 sm:pt-8 lg:px-14 lg:pb-16">
-        <!-- Hero Header -->
-        <div class="flex flex-col justify-between gap-4 border-b border-[#EFECE4] pb-7 lg:flex-row lg:items-end">
+    <main class="relative z-10 mx-auto w-full max-w-xl px-4 pb-8 pt-3 sm:pt-6 lg:max-w-[1520px] lg:px-14 lg:pb-16 lg:pt-8">
+        <!-- Mobile Quick Hero Card (< lg) -->
+        <div class="p-4.5 mb-4 rounded-3xl bg-gradient-to-br from-[#064E3B] via-[#045E48] to-[#007B69] text-white shadow-md lg:hidden">
+            <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#F2C24E]">Bazar UMKM {{ event.name }}</span>
+            <h1 class="mt-1 text-lg font-black tracking-tight">Daftar Tenant &amp; Booth Bazar</h1>
+            <p class="mt-1 text-[11px] leading-relaxed text-emerald-100/85">
+                Aktifkan menu &amp; pembayaran QRIS otomatis di {{ event.venue_name }} (komisi acara {{ event.commission_percent }}%).
+            </p>
+            <Link
+                href="/info-booth"
+                class="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1.5 text-[11px] font-extrabold text-[#F2C24E] ring-1 ring-white/20 active:scale-95"
+            >
+                <Store class="h-3.5 w-3.5" />
+                <span>Lihat Denah Booth Kosong →</span>
+            </Link>
+        </div>
+
+        <!-- Desktop Hero Header (>= lg) -->
+        <div class="hidden flex-col justify-between gap-4 border-b border-[#EFECE4] pb-7 lg:flex lg:flex-row lg:items-end">
             <div>
                 <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#C84B31]">
                     Bazar Kuliner &amp; UMKM {{ event.name }}
@@ -113,13 +129,13 @@ const tenantHighlights = [
             </Link>
         </div>
 
-        <div class="mt-9 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-14">
-            <!-- Left Column: Info & Workflow -->
-            <div class="space-y-8 lg:col-span-5">
-                <div>
+        <div class="mt-4 grid grid-cols-1 gap-6 lg:mt-9 lg:grid-cols-12 lg:gap-14">
+            <!-- Left Column: Info & Workflow (Moves below form on mobile) -->
+            <div class="order-2 space-y-5 lg:order-1 lg:col-span-5 lg:space-y-8">
+                <div class="p-4.5 shadow-2xs rounded-3xl border border-slate-200/80 bg-white lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
                     <h2 class="text-xs font-extrabold uppercase tracking-[0.15em] text-[#006858]">Keuntungan Bergabung</h2>
-                    <div class="mt-5 space-y-5">
-                        <div v-for="item in tenantHighlights" :key="item.key" class="flex items-start gap-4">
+                    <div class="mt-4 space-y-4 lg:mt-5 lg:space-y-5">
+                        <div v-for="item in tenantHighlights" :key="item.key" class="flex items-start gap-3.5 lg:gap-4">
                             <div :class="['flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', item.badgeClass]">
                                 <Truck v-if="item.key === 'hub'" class="h-4 w-4" />
                                 <QrCode v-else-if="item.key === 'qris'" class="h-4 w-4" />
@@ -134,7 +150,9 @@ const tenantHighlights = [
                 </div>
 
                 <!-- Clean Transparent Commission & Schedule Box -->
-                <div class="rounded-3xl bg-[#FAFBF9] p-6 ring-1 ring-black/[0.05]">
+                <div
+                    class="p-4.5 shadow-2xs rounded-3xl border border-slate-200/80 bg-white lg:border-0 lg:bg-[#FAFBF9] lg:p-6 lg:shadow-none lg:ring-1 lg:ring-black/[0.05]"
+                >
                     <h3 class="text-xs font-extrabold uppercase tracking-[0.14em] text-[#9A6E14]">Alur Verifikasi &amp; Persiapan</h3>
                     <ol class="mt-4 space-y-3 text-xs text-[#465552]">
                         <li class="flex gap-2.5">
@@ -165,12 +183,12 @@ const tenantHighlights = [
                 </div>
             </div>
 
-            <!-- Right Column: Registration Form OR Success State -->
-            <div class="lg:col-span-7">
+            <!-- Right Column: Registration Form OR Success State (Topmost on mobile) -->
+            <div class="order-1 lg:order-2 lg:col-span-7">
                 <!-- Success Card -->
                 <div
                     v-if="registeredTenant"
-                    class="rounded-3xl bg-white p-7 text-center shadow-[0_24px_60px_rgba(16,42,35,0.09)] ring-1 ring-black/[0.06] sm:p-10"
+                    class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-6 text-center sm:p-10 lg:border-0 lg:shadow-[0_24px_60px_rgba(16,42,35,0.09)] lg:ring-1 lg:ring-black/[0.06]"
                 >
                     <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#E6F4F1] text-[#007B69]">
                         <CheckCircle2 class="h-7 w-7" />
@@ -221,7 +239,7 @@ const tenantHighlights = [
                 <form
                     v-else
                     @submit.prevent="submitRegistration"
-                    class="space-y-7 rounded-3xl bg-white p-6 shadow-[0_24px_60px_rgba(16,42,35,0.08)] ring-1 ring-black/[0.06] sm:p-8"
+                    class="p-4.5 shadow-2xs space-y-6 rounded-3xl border border-slate-200/80 bg-white sm:p-8 lg:space-y-7 lg:border-0 lg:shadow-[0_24px_60px_rgba(16,42,35,0.08)] lg:ring-1 lg:ring-black/[0.06]"
                 >
                     <!-- 1. Profil Usaha / Booth -->
                     <div>
@@ -418,7 +436,7 @@ const tenantHighlights = [
                         <button
                             type="submit"
                             :disabled="form.processing"
-                            class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#007B69] px-6 py-3.5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] disabled:opacity-50"
+                            class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#007B69] px-6 py-3.5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] active:scale-[0.99] disabled:opacity-50 lg:rounded-full"
                         >
                             <Sparkles class="h-4 w-4 text-[#F2C24E]" />
                             <span>{{ form.processing ? 'Mengirim Pendaftaran...' : 'Kirim Pendaftaran Tenant' }}</span>

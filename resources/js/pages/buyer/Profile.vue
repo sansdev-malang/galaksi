@@ -67,7 +67,7 @@ function submitPassword() {
                 <!-- Profile Form Card -->
                 <form
                     @submit.prevent="submitProfile"
-                    class="rounded-3xl bg-white p-6 shadow-[0_14px_40px_rgba(16,42,35,0.06)] ring-1 ring-black/[0.06] sm:p-7"
+                    class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-7 lg:border-0 lg:shadow-[0_14px_40px_rgba(16,42,35,0.06)] lg:ring-1 lg:ring-black/[0.06]"
                 >
                     <div class="flex items-center gap-2.5 border-b border-[#F0EFEA] pb-4">
                         <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EBF6F3] text-[#007B69]">
@@ -122,7 +122,7 @@ function submitPassword() {
                         <button
                             type="submit"
                             :disabled="profileForm.processing"
-                            class="shadow-xs inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#007B69] px-6 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#006153] disabled:opacity-50"
+                            class="shadow-xs inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#007B69] px-6 py-3 text-xs font-extrabold text-white transition hover:bg-[#006153] disabled:opacity-50 sm:w-auto sm:py-2.5 lg:rounded-full"
                         >
                             <LoaderCircle v-if="profileForm.processing" class="h-3.5 w-3.5 animate-spin" />
                             <Save v-else class="h-3.5 w-3.5" />
@@ -135,7 +135,7 @@ function submitPassword() {
                 <form
                     v-if="hasPasswordLogin"
                     @submit.prevent="submitPassword"
-                    class="rounded-3xl bg-white p-6 shadow-[0_14px_40px_rgba(16,42,35,0.06)] ring-1 ring-black/[0.06] sm:p-7"
+                    class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-7 lg:border-0 lg:shadow-[0_14px_40px_rgba(16,42,35,0.06)] lg:ring-1 lg:ring-black/[0.06]"
                 >
                     <div class="flex items-center gap-2.5 border-b border-[#F0EFEA] pb-4">
                         <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FAF3DF] text-[#9A6E14]">
@@ -189,13 +189,13 @@ function submitPassword() {
                         </div>
                     </div>
 
-                    <div class="mt-6 flex items-center justify-between gap-3">
+                    <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <span v-if="passwordForm.recentlySuccessful" class="text-xs font-bold text-[#007B69]"> Kata sandi berhasil diperbarui. </span>
-                        <span v-else />
+                        <span v-else class="hidden sm:block" />
                         <button
                             type="submit"
                             :disabled="passwordForm.processing"
-                            class="shadow-xs inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#064E3B] px-6 py-2.5 text-xs font-extrabold text-[#F2C24E] transition hover:brightness-110 disabled:opacity-50"
+                            class="shadow-xs inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#064E3B] px-6 py-3 text-xs font-extrabold text-[#F2C24E] transition hover:brightness-110 disabled:opacity-50 sm:w-auto sm:py-2.5 lg:rounded-full"
                         >
                             <LoaderCircle v-if="passwordForm.processing" class="h-3.5 w-3.5 animate-spin" />
                             <span>{{ passwordForm.processing ? 'Memperbarui...' : 'Perbarui Kata Sandi' }}</span>

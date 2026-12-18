@@ -213,7 +213,7 @@ function useVoucherInBazar(code: string) {
     router.visit(`/bazar?voucher=${encodeURIComponent(code)}`);
 }
 
-const activeTab = ref<'tickets' | 'orders'>(props.initialTab === 'orders' ? 'orders' : 'tickets');
+const activeTab = ref<'tickets' | 'orders' | 'info'>(props.initialTab === 'orders' ? 'orders' : 'tickets');
 const wsStatus = useConnectionStatus();
 
 useEchoPublic(`buyer.${props.buyer.portal_token}`, '.ticket.upgraded', () => {
@@ -446,21 +446,66 @@ function stepReached(status: string, stepIndex: number): boolean {
                     </div>
                 </div>
 
-                <Link
-                    v-if="linkedFamily"
-                    :href="claimPortalHref"
-                    class="relative mt-3.5 flex h-9 w-full items-center justify-center gap-1.5 rounded-2xl bg-[#F2C24E] text-xs font-extrabold text-[#052920] active:scale-[0.98]"
-                >
-                    <KeyRound class="h-3.5 w-3.5" />
-                    <span>Klaim Tiket Wali Murid →</span>
-                </Link>
+                <div v-if="linkedFamily" class="relative mt-3.5 grid grid-cols-2 gap-2">
+                    <Link
+                        :href="claimPortalHref"
+                        class="flex h-9 items-center justify-center gap-1.5 rounded-2xl bg-[#F2C24E] text-xs font-extrabold text-[#052920] active:scale-[0.98]"
+                    >
+                        <KeyRound class="h-3.5 w-3.5" />
+                        <span>Klaim Tiket</span>
+                    </Link>
+                    <Link
+                        href="/bazar"
+                        class="flex h-9 items-center justify-center gap-1.5 rounded-2xl bg-white/15 text-xs font-extrabold text-white ring-1 ring-white/20 active:scale-[0.98]"
+                    >
+                        <UtensilsCrossed class="h-3.5 w-3.5 text-[#F2C24E]" />
+                        <span>Pesan Bazar</span>
+                    </Link>
+                </div>
+                <div v-else class="relative mt-3.5 grid grid-cols-2 gap-2">
+                    <Link
+                        href="/e-ticket"
+                        class="flex h-9 items-center justify-center gap-1.5 rounded-2xl bg-[#F2C24E] text-xs font-extrabold text-[#052920] active:scale-[0.98]"
+                    >
+                        <Ticket class="h-3.5 w-3.5" />
+                        <span>Beli e-Ticket</span>
+                    </Link>
+                    <Link
+                        href="/bazar"
+                        class="flex h-9 items-center justify-center gap-1.5 rounded-2xl bg-white/15 text-xs font-extrabold text-white ring-1 ring-white/20 active:scale-[0.98]"
+                    >
+                        <UtensilsCrossed class="h-3.5 w-3.5 text-[#F2C24E]" />
+                        <span>Pesan Bazar</span>
+                    </Link>
+                </div>
             </section>
 
             <!-- Compact PWA Install Prompt (Auto-hides if already installed) -->
             <PwaInstallCard :app-name="event?.name || 'GALAKSI 2027'" compact />
 
-            <!-- Mobile Segmented Switcher -->
-            <div class="grid grid-cols-2 rounded-2xl bg-slate-200/70 p-1 text-xs font-extrabold">
+            <!-- Ready at Hub Quick Notification Banner (Mobile) -->
+            <div
+                v-if="arrivedHubOrder"
+                class="shadow-2xs flex items-center justify-between gap-3 rounded-3xl border border-[#007B69]/30 bg-[#EBF6F3] p-4"
+            >
+                <div class="min-w-0">
+                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#007B69]">Pesanan Siap Diambil di Hub</div>
+                    <div class="mt-0.5 truncate text-xs font-extrabold text-[#14201E]">
+                        {{ arrivedHubOrder.tenant_name }} · {{ arrivedHubOrder.hub_name }}
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    @click="activeTab = 'orders'"
+                    class="shrink-0 cursor-pointer rounded-2xl bg-[#064E3B] px-3 py-2 text-center active:scale-95"
+                >
+                    <span class="block text-[9px] font-bold uppercase text-emerald-100/80">PIN Ambil</span>
+                    <span class="font-mono text-sm font-extrabold text-[#F2C24E]">{{ arrivedHubOrder.pickup_pin }}</span>
+                </button>
+            </div>
+
+            <!-- Mobile Segmented Switcher (3 Clean App Tabs) -->
+            <div class="grid grid-cols-3 rounded-2xl bg-slate-200/70 p-1 text-xs font-extrabold">
                 <button
                     type="button"
                     @click="activeTab = 'tickets'"
@@ -469,7 +514,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                         activeTab === 'tickets' ? 'shadow-2xs bg-white text-[#007B69]' : 'text-slate-600',
                     ]"
                 >
-                    e-Ticket ({{ tickets.length }})
+                    Tiket ({{ tickets.length }})
                 </button>
                 <button
                     type="button"
@@ -479,12 +524,28 @@ function stepReached(status: string, stepIndex: number): boolean {
                         activeTab === 'orders' ? 'shadow-2xs bg-white text-[#007B69]' : 'text-slate-600',
                     ]"
                 >
-                    <span>Pesanan F&amp;B</span>
+                    <span>Pesanan</span>
                     <span
                         v-if="activeOrderCount > 0"
                         class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#007B69] px-1 text-[10px] font-extrabold text-white"
                     >
                         {{ activeOrderCount }}
+                    </span>
+                </button>
+                <button
+                    type="button"
+                    @click="activeTab = 'info'"
+                    :class="[
+                        'flex h-9 cursor-pointer items-center justify-center gap-1 rounded-xl transition',
+                        activeTab === 'info' ? 'shadow-2xs bg-white text-[#9A6E14]' : 'text-slate-600',
+                    ]"
+                >
+                    <span>Info &amp; QRIS</span>
+                    <span
+                        v-if="availableVouchers.length > 0"
+                        class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#D4A024] px-1 text-[10px] font-extrabold text-[#14201E]"
+                    >
+                        {{ availableVouchers.length }}
                     </span>
                 </button>
             </div>
@@ -578,14 +639,14 @@ function stepReached(status: string, stepIndex: number): boolean {
         <!-- Pending Payment Alert Banner -->
         <div
             v-if="pendingPayments.length > 0"
-            class="shadow-xs mt-6 flex flex-col justify-between gap-4 rounded-3xl bg-[#FFFBF0] p-5 ring-1 ring-[#EAD8A6] sm:flex-row sm:items-center"
+            class="shadow-2xs lg:shadow-xs mt-3.5 flex flex-col justify-between gap-3.5 rounded-3xl border border-[#EAD8A6] bg-[#FFFBF0] p-4 sm:flex-row sm:items-center sm:p-5 lg:mt-6 lg:border-0 lg:ring-1 lg:ring-[#EAD8A6]"
         >
             <div class="flex items-start gap-3">
                 <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#FBF0D1] text-[#9A6E14]">
                     <CreditCard class="h-5 w-5" />
                 </div>
                 <div>
-                    <div class="text-xs font-extrabold uppercase tracking-wider text-[#9A6E14]">
+                    <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#9A6E14] lg:text-xs">
                         {{ pendingPayments.length }} Pembayaran QRIS Menunggu Penyelesaian
                     </div>
                     <div class="mt-0.5 text-sm font-extrabold text-[#14201E]">
@@ -599,18 +660,18 @@ function stepReached(status: string, stepIndex: number): boolean {
             </div>
             <Link
                 :href="`/payments/${pendingPayments[0].payment_code}`"
-                class="shadow-xs inline-flex shrink-0 items-center justify-center rounded-full bg-[#064E3B] px-5 py-2.5 text-xs font-extrabold text-[#F2C24E] transition hover:brightness-110"
+                class="shadow-xs inline-flex h-10 w-full shrink-0 items-center justify-center rounded-2xl bg-[#064E3B] px-5 text-xs font-extrabold text-[#F2C24E] transition hover:brightness-110 active:scale-[0.98] sm:h-auto sm:w-auto sm:rounded-full sm:py-2.5"
             >
                 Lanjut Bayar QRIS →
             </Link>
         </div>
 
         <!-- Active Cart Hold (5-Minute Reservation Ready for QRIS Checkout or Cancel) -->
-        <section v-if="cartOrders.length > 0" class="mt-6 space-y-4">
+        <section v-if="cartOrders.length > 0" class="mt-3.5 space-y-3.5 lg:mt-6 lg:space-y-4">
             <div
                 v-for="cart in cartOrders"
                 :key="cart.id"
-                class="rounded-3xl bg-white p-5 shadow-[0_16px_44px_rgba(6,78,59,0.08)] ring-2 ring-[#007B69]/25 sm:p-6"
+                class="shadow-2xs rounded-3xl border border-[#007B69]/30 bg-white p-4 sm:p-6 lg:border-0 lg:shadow-[0_16px_44px_rgba(6,78,59,0.08)] lg:ring-2 lg:ring-[#007B69]/25"
             >
                 <div class="flex flex-col justify-between gap-4 border-b border-[#F0EFEA] pb-4 sm:flex-row sm:items-center">
                     <div class="flex items-start gap-3">
@@ -668,12 +729,12 @@ function stepReached(status: string, stepIndex: number): boolean {
                             <div class="text-[10px] font-bold uppercase tracking-wider text-[#60706D]">Total Bayar</div>
                             <div class="text-lg font-extrabold tabular-nums text-[#005E50]">{{ formatRupiah(cart.payable_amount) }}</div>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2">
+                        <div class="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
                             <button
                                 type="button"
                                 :disabled="cartBusyId === cart.id"
                                 @click="cancelCartOrder(cart.id)"
-                                class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-rose-700 ring-1 ring-rose-200 transition hover:bg-rose-50 disabled:opacity-50"
+                                class="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-white px-4 text-xs font-bold text-rose-700 ring-1 ring-rose-200 transition hover:bg-rose-50 active:scale-95 disabled:opacity-50 lg:h-auto lg:rounded-full lg:py-2"
                             >
                                 <Trash2 class="h-3.5 w-3.5" />
                                 <span>Batalkan</span>
@@ -682,7 +743,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                                 type="button"
                                 :disabled="cartBusyId === cart.id"
                                 @click="checkoutCartOrder(cart.id)"
-                                class="shadow-xs inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#007B69] px-5 py-2 text-xs font-extrabold text-white transition hover:bg-[#006153] disabled:opacity-50"
+                                class="shadow-xs inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-[#007B69] px-5 text-xs font-extrabold text-white transition hover:bg-[#006153] active:scale-95 disabled:opacity-50 lg:h-auto lg:rounded-full lg:py-2"
                             >
                                 <span>{{ cartBusyId === cart.id ? 'Memproses...' : 'Bayar QRIS →' }}</span>
                             </button>
@@ -787,11 +848,11 @@ function stepReached(status: string, stepIndex: number): boolean {
         </section>
 
         <!-- Main 2-Column Content Area -->
-        <div class="mt-8 grid items-start gap-7 lg:grid-cols-12">
+        <div class="mt-3.5 grid items-start gap-5 lg:mt-8 lg:grid-cols-12 lg:gap-7">
             <!-- Left Main Column: Tickets & Orders -->
-            <div class="space-y-5 lg:col-span-7 xl:col-span-8">
+            <div :class="['space-y-4 lg:col-span-7 lg:space-y-5 xl:col-span-8', activeTab === 'info' ? 'hidden lg:block' : 'block']">
                 <!-- TAB 1: TIKET SAYA -->
-                <template v-if="activeTab === 'tickets'">
+                <template v-if="activeTab !== 'orders'">
                     <div
                         v-if="tickets.length === 0"
                         class="rounded-3xl bg-white p-6 shadow-[0_14px_40px_rgba(16,42,35,0.06)] ring-1 ring-black/[0.05] sm:p-8"
@@ -974,7 +1035,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                                 <Link
                                     v-if="t.pending_upgrade_payment_code"
                                     :href="`/payments/${t.pending_upgrade_payment_code}`"
-                                    class="flex w-full items-center justify-center gap-2 rounded-full bg-[#064E3B] px-4 py-3 text-xs font-extrabold text-[#F2C24E]"
+                                    class="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#064E3B] px-4 py-3 text-xs font-extrabold text-[#F2C24E] lg:rounded-full"
                                 >
                                     <span>Lanjutkan Pembayaran</span>
                                 </Link>
@@ -983,7 +1044,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                                     v-else-if="t.upgrade_targets.length > 0"
                                     type="button"
                                     @click="openUpgradeModal(t)"
-                                    class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#FAF6EC] px-4 py-3 text-xs font-extrabold text-[#9A6E14] ring-1 ring-[#EAE0C8] transition hover:bg-[#F5ECD5]"
+                                    class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#FAF6EC] px-4 py-3 text-xs font-extrabold text-[#9A6E14] ring-1 ring-[#EAE0C8] transition hover:bg-[#F5ECD5] lg:rounded-full"
                                 >
                                     <ArrowUpCircle class="h-4 w-4" />
                                     <span>Pilih Kelas Lebih Tinggi</span>
@@ -1003,7 +1064,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                 <template v-else>
                     <div
                         v-if="foodOrders.length === 0"
-                        class="rounded-3xl bg-white p-6 shadow-[0_14px_40px_rgba(16,42,35,0.06)] ring-1 ring-black/[0.05] sm:p-8"
+                        class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-8 lg:border-0 lg:shadow-[0_14px_40px_rgba(16,42,35,0.06)] lg:ring-1 lg:ring-black/[0.05]"
                     >
                         <div class="flex flex-col justify-between gap-4 border-b border-[#F0EFEA] pb-5 sm:flex-row sm:items-center">
                             <div>
@@ -1016,7 +1077,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                             </div>
                             <Link
                                 href="/bazar"
-                                class="shadow-xs inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#007B69] px-5 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#006153]"
+                                class="shadow-xs inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-[#007B69] px-5 py-3 text-xs font-extrabold text-white transition hover:bg-[#006153] sm:w-auto sm:py-2.5 lg:rounded-full"
                             >
                                 <UtensilsCrossed class="h-3.5 w-3.5 text-[#F2C24E]" />
                                 <span>Pesan Makanan Sekarang</span>
@@ -1063,7 +1124,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                     <div
                         v-for="o in foodOrders"
                         :key="o.id"
-                        class="rounded-3xl bg-white p-5 shadow-[0_14px_40px_rgba(16,42,35,0.06)] ring-1 ring-black/[0.06] sm:p-6"
+                        class="p-4.5 shadow-2xs rounded-3xl border border-slate-200/80 bg-white sm:p-6 lg:border-0 lg:shadow-[0_14px_40px_rgba(16,42,35,0.06)] lg:ring-1 lg:ring-black/[0.06]"
                     >
                         <div class="flex items-start justify-between gap-2 border-b border-[#F0EFEA] pb-3.5">
                             <div>
@@ -1199,9 +1260,11 @@ function stepReached(status: string, stepIndex: number): boolean {
             </div>
 
             <!-- Right Companion Column: Vouchers, Rundown, Venue/Hub, Recent Transactions -->
-            <aside class="space-y-5 lg:col-span-5 xl:col-span-4">
+            <aside :class="['space-y-4 lg:col-span-5 lg:space-y-5 xl:col-span-4', activeTab === 'info' ? 'block' : 'hidden lg:block']">
                 <!-- 1. Dompet Voucher Bazar -->
-                <div class="rounded-3xl bg-white p-5 shadow-[0_12px_32px_rgba(16,42,35,0.04)] ring-1 ring-black/[0.06] sm:p-6">
+                <div
+                    class="p-4.5 shadow-2xs rounded-3xl border border-slate-200/80 bg-white sm:p-6 lg:border-0 lg:shadow-[0_12px_32px_rgba(16,42,35,0.04)] lg:ring-1 lg:ring-black/[0.06]"
+                >
                     <div class="flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2">
                             <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-[#FAF3DF] text-[#9A6E14]">
@@ -1249,7 +1312,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                 <!-- 2. Rangkaian Acara / Rundown Hari-H -->
                 <div
                     v-if="rundown.length > 0"
-                    class="rounded-3xl bg-white p-5 shadow-[0_12px_32px_rgba(16,42,35,0.04)] ring-1 ring-black/[0.06] sm:p-6"
+                    class="p-4.5 shadow-2xs rounded-3xl border border-slate-200/80 bg-white sm:p-6 lg:border-0 lg:shadow-[0_12px_32px_rgba(16,42,35,0.04)] lg:ring-1 lg:ring-black/[0.06]"
                 >
                     <div class="flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2">
@@ -1352,94 +1415,103 @@ function stepReached(status: string, stepIndex: number): boolean {
         </div>
 
         <!-- Light Modal: Ganti Kelas -->
-        <div
-            v-if="upgradingTicket"
-            class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4"
-            @click.self="upgradingTicket = null"
-        >
+        <Teleport to="body">
             <div
-                class="galaksi-sheet-enter max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#14201E] shadow-2xl sm:max-w-md sm:rounded-3xl sm:border-t-0 sm:p-6"
+                v-if="upgradingTicket"
+                class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4"
+                @click.self="upgradingTicket = null"
             >
-                <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-[#DCE3E0] sm:hidden" />
-                <div class="flex items-start justify-between">
-                    <div>
-                        <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">Pindah Kelas Tiket</span>
-                        <h3 class="mt-0.5 text-lg font-extrabold text-[#14201E]">
-                            {{ upgradingTicket.ticket_code }} ({{ upgradingTicket.current_tier.name }})
-                        </h3>
-                    </div>
-                    <button type="button" @click="upgradingTicket = null" class="cursor-pointer rounded-full p-1 text-[#6E7C79] hover:bg-[#F3F5F4]">
-                        <X class="h-5 w-5" />
-                    </button>
-                </div>
-
-                <p class="mt-3 rounded-2xl bg-[#EBF6F3] px-3.5 py-2.5 text-[11px] font-medium text-[#005E50]">
-                    Setelah pembayaran lunas, kursi kelas <strong>{{ upgradingTicket.current_tier.name }}</strong> Anda sebelumnya akan otomatis
-                    tersedia kembali untuk peserta lain.
-                </p>
-
-                <div class="mt-4 space-y-2.5">
-                    <button
-                        v-for="target in upgradingTicket.upgrade_targets"
-                        :key="target.to_tier_id"
-                        type="button"
-                        :disabled="target.available_quota < 1"
-                        @click="selectTarget(target)"
-                        :class="[
-                            'flex w-full cursor-pointer items-center justify-between rounded-2xl p-3.5 text-left ring-1 transition disabled:opacity-40',
-                            selectedTarget?.to_tier_id === target.to_tier_id
-                                ? 'bg-[#EBF6F3] ring-2 ring-[#007B69]'
-                                : 'bg-[#FAFBF9] ring-black/[0.06] hover:bg-[#F3FAF8]',
-                        ]"
-                    >
+                <div
+                    class="galaksi-sheet-enter max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#14201E] shadow-2xl sm:max-w-md sm:rounded-3xl sm:border-t-0 sm:p-6"
+                >
+                    <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-[#DCE3E0] sm:hidden" />
+                    <div class="flex items-start justify-between">
                         <div>
-                            <div class="text-sm font-extrabold text-[#14201E]">{{ target.to_tier_name }}</div>
-                            <div class="text-[11px] text-[#60706D]">
-                                Sisa {{ target.available_quota }} kursi · {{ wristbandLabel(target.wristband_color) }}
-                            </div>
+                            <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">Pindah Kelas Tiket</span>
+                            <h3 class="mt-0.5 text-lg font-extrabold text-[#14201E]">
+                                {{ upgradingTicket.ticket_code }} ({{ upgradingTicket.current_tier.name }})
+                            </h3>
                         </div>
-                        <div class="text-right">
-                            <div class="text-sm font-extrabold tabular-nums text-[#005E50]">
-                                {{ target.is_donation ? 'Min. ' : '' }}{{ formatRupiah(target.min_total) }}
+                        <button
+                            type="button"
+                            @click="upgradingTicket = null"
+                            class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-[#6E7C79] hover:bg-slate-200"
+                        >
+                            <X class="h-5 w-5" />
+                        </button>
+                    </div>
+
+                    <p class="mt-3 rounded-2xl bg-[#EBF6F3] px-3.5 py-2.5 text-[11px] font-medium text-[#005E50]">
+                        Setelah pembayaran lunas, kursi kelas <strong>{{ upgradingTicket.current_tier.name }}</strong> Anda sebelumnya akan otomatis
+                        tersedia kembali untuk peserta lain.
+                    </p>
+
+                    <div class="mt-4 space-y-2.5">
+                        <button
+                            v-for="target in upgradingTicket.upgrade_targets"
+                            :key="target.to_tier_id"
+                            type="button"
+                            :disabled="target.available_quota < 1"
+                            @click="selectTarget(target)"
+                            :class="[
+                                'flex w-full cursor-pointer items-center justify-between rounded-2xl p-3.5 text-left ring-1 transition disabled:opacity-40',
+                                selectedTarget?.to_tier_id === target.to_tier_id
+                                    ? 'bg-[#EBF6F3] ring-2 ring-[#007B69]'
+                                    : 'bg-[#FAFBF9] ring-black/[0.06] hover:bg-[#F3FAF8]',
+                            ]"
+                        >
+                            <div>
+                                <div class="text-sm font-extrabold text-[#14201E]">{{ target.to_tier_name }}</div>
+                                <div class="text-[11px] text-[#60706D]">
+                                    Sisa {{ target.available_quota }} kursi · {{ wristbandLabel(target.wristband_color) }}
+                                </div>
                             </div>
-                            <div v-if="target.upgrade_fee > 0" class="text-[10px] text-[#7D8A87]">
-                                termasuk biaya {{ formatRupiah(target.upgrade_fee) }}
+                            <div class="text-right">
+                                <div class="text-sm font-extrabold tabular-nums text-[#005E50]">
+                                    {{ target.is_donation ? 'Min. ' : '' }}{{ formatRupiah(target.min_total) }}
+                                </div>
+                                <div v-if="target.upgrade_fee > 0" class="text-[10px] text-[#7D8A87]">
+                                    termasuk biaya {{ formatRupiah(target.upgrade_fee) }}
+                                </div>
                             </div>
+                        </button>
+                    </div>
+
+                    <form v-if="selectedTarget" @submit.prevent="submitUpgrade" class="mt-4 space-y-3">
+                        <div v-if="selectedTarget.is_donation" class="rounded-2xl bg-[#FAF8F1] p-3.5 ring-1 ring-[#EAE3CE]">
+                            <label class="mb-1 block text-xs font-bold text-[#9A6E14]">
+                                Nominal Pilihan VVIP (Min. {{ formatRupiah(selectedTarget.min_total) }})
+                            </label>
+                            <input
+                                v-model.number="upgradeForm.custom_amount"
+                                type="number"
+                                :min="selectedTarget.min_total"
+                                step="5000"
+                                class="w-full rounded-xl border border-[#DCE3E0] bg-white px-3 py-2 text-sm font-extrabold tabular-nums text-[#14201E] outline-none focus:border-[#007B69]"
+                            />
+                            <p v-if="upgradeForm.errors.custom_amount" class="mt-1 text-xs font-semibold text-rose-600">
+                                {{ upgradeForm.errors.custom_amount }}
+                            </p>
                         </div>
-                    </button>
+
+                        <div
+                            v-if="upgradeQrisFee > 0"
+                            class="flex items-center justify-between rounded-xl bg-[#FAFBF9] px-3 py-2 text-xs text-[#60706D]"
+                        >
+                            <span>Biaya Layanan QRIS ({{ formatPercentLabel(upgradeQrisFeePercent) }})</span>
+                            <span class="font-bold tabular-nums text-[#14201E]">{{ formatRupiah(upgradeQrisFee) }}</span>
+                        </div>
+
+                        <button
+                            type="submit"
+                            :disabled="upgradeForm.processing || selectedTarget.available_quota < 1"
+                            class="w-full cursor-pointer rounded-2xl bg-[#007B69] px-4 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#006153] disabled:opacity-50 lg:rounded-full"
+                        >
+                            {{ upgradeForm.processing ? 'Menyiapkan QRIS...' : `Lanjut Bayar ${formatRupiah(upgradeGrandTotal)}` }}
+                        </button>
+                    </form>
                 </div>
-
-                <form v-if="selectedTarget" @submit.prevent="submitUpgrade" class="mt-4 space-y-3">
-                    <div v-if="selectedTarget.is_donation" class="rounded-2xl bg-[#FAF8F1] p-3.5 ring-1 ring-[#EAE3CE]">
-                        <label class="mb-1 block text-xs font-bold text-[#9A6E14]">
-                            Nominal Pilihan VVIP (Min. {{ formatRupiah(selectedTarget.min_total) }})
-                        </label>
-                        <input
-                            v-model.number="upgradeForm.custom_amount"
-                            type="number"
-                            :min="selectedTarget.min_total"
-                            step="5000"
-                            class="w-full rounded-xl border border-[#DCE3E0] bg-white px-3 py-2 text-sm font-extrabold tabular-nums text-[#14201E] outline-none focus:border-[#007B69]"
-                        />
-                        <p v-if="upgradeForm.errors.custom_amount" class="mt-1 text-xs font-semibold text-rose-600">
-                            {{ upgradeForm.errors.custom_amount }}
-                        </p>
-                    </div>
-
-                    <div v-if="upgradeQrisFee > 0" class="flex items-center justify-between rounded-xl bg-[#FAFBF9] px-3 py-2 text-xs text-[#60706D]">
-                        <span>Biaya Layanan QRIS ({{ formatPercentLabel(upgradeQrisFeePercent) }})</span>
-                        <span class="font-bold tabular-nums text-[#14201E]">{{ formatRupiah(upgradeQrisFee) }}</span>
-                    </div>
-
-                    <button
-                        type="submit"
-                        :disabled="upgradeForm.processing || selectedTarget.available_quota < 1"
-                        class="w-full cursor-pointer rounded-full bg-[#007B69] px-4 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#006153] disabled:opacity-50"
-                    >
-                        {{ upgradeForm.processing ? 'Menyiapkan QRIS...' : `Lanjut Bayar ${formatRupiah(upgradeGrandTotal)}` }}
-                    </button>
-                </form>
             </div>
-        </div>
+        </Teleport>
     </main>
 </template>

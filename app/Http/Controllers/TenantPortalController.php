@@ -9,6 +9,7 @@ use App\Models\Tenant;
 use App\Services\Fnb\FoodOrderWorkflowService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -69,7 +70,7 @@ class TenantPortalController extends Controller
 
         $menuItems = MenuItem::where('tenant_id', $tenant->id)
             ->orderBy('sort_order')
-            ->get(['id', 'name', 'description', 'price', 'stock_qty', 'is_available']);
+            ->get(['id', 'name', 'description', 'price', 'stock_qty', 'image_path', 'is_available']);
 
         $allTenants = $request->user()->isAdmin()
             ? Tenant::where('is_active', true)->orderBy('name')->get(['id', 'name', 'booth_number'])
@@ -145,7 +146,12 @@ class TenantPortalController extends Controller
             'description' => 'nullable|string|max:300',
             'price' => 'required|integer|min:1000|max:5000000',
             'stock_qty' => 'nullable|integer|min:0|max:9999',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
+            'image_path' => 'nullable|string|max:255',
         ]);
+
+        $imagePath = $this->storeMenuImage($request)
+            ?: (! empty($validated['image_path']) ? trim((string) $validated['image_path']) : null);
 
         MenuItem::create([
             'tenant_id' => $tenant->id,
@@ -153,6 +159,7 @@ class TenantPortalController extends Controller
             'description' => isset($validated['description']) ? trim((string) $validated['description']) : null,
             'price' => (int) $validated['price'],
             'stock_qty' => $validated['stock_qty'] ?? null,
+            'image_path' => $imagePath,
             'sort_order' => (int) MenuItem::where('tenant_id', $tenant->id)->max('sort_order') + 1,
             'is_available' => true,
         ]);
@@ -171,17 +178,46 @@ class TenantPortalController extends Controller
             'price' => 'required|integer|min:1000|max:5000000',
             'stock_qty' => 'nullable|integer|min:0|max:9999',
             'is_available' => 'boolean',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
+            'remove_image' => 'nullable|boolean',
         ]);
+
+        $imagePath = $menuItem->image_path;
+        if ($uploaded = $this->storeMenuImage($request)) {
+            $imagePath = $uploaded;
+        } elseif (! empty($validated['remove_image'])) {
+            $imagePath = null;
+        }
 
         $menuItem->update([
             'name' => trim($validated['name']),
             'description' => isset($validated['description']) ? trim((string) $validated['description']) : null,
             'price' => (int) $validated['price'],
             'stock_qty' => $validated['stock_qty'] ?? null,
+            'image_path' => $imagePath,
             'is_available' => (bool) ($validated['is_available'] ?? $menuItem->is_available),
         ]);
 
         return back()->with('success', "Menu \"{$menuItem->name}\" diperbarui.");
+    }
+
+    private function storeMenuImage(Request $request): ?string
+    {
+        if (! $request->hasFile('image')) {
+            return null;
+        }
+
+        $targetDir = public_path('images/galaksi/uploads/menus');
+        if (! is_dir($targetDir)) {
+            mkdir($targetDir, 0755, true);
+        }
+
+        $file = $request->file('image');
+        $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+        $filename = 'menu-'.now()->format('YmdHis').'-'.Str::random(6).'.'.$ext;
+        $file->move($targetDir, $filename);
+
+        return "/images/galaksi/uploads/menus/{$filename}";
     }
 
     private function resolveTenant(Request $request, ?int $requestedTenantId = null, bool $requireActive = false): Tenant

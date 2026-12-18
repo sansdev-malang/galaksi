@@ -102,7 +102,7 @@ class TicketCheckoutController extends Controller
         if ($searchQuery !== '') {
             $digits = preg_replace('/\D+/', '', $searchQuery) ?? '';
             if (str_starts_with($digits, '62')) {
-                $digits = '0' . substr($digits, 2);
+                $digits = '0'.substr($digits, 2);
             }
 
             $searchedTickets = Ticket::query()
@@ -169,9 +169,9 @@ class TicketCheckoutController extends Controller
             'seatLabel' => $t->seat_code ? "Kursi {$t->seat_code}" : ($t->currentTier?->name ?? 'Zona Festival'),
             'gateLabel' => $t->currentTier?->code === 'VVIP' ? 'Lounge VVIP Selatan · 07.30 WIB' : ($t->currentTier?->code === 'VIP1' || $t->currentTier?->code === 'VIP2' ? 'Gate VIP Selatan · 07.30 WIB' : 'Gate Utama Timur · 07.30 WIB'),
             'status' => $t->status->value,
-            'checkedInAt' => $t->checked_in_at?->timezone('Asia/Jakarta')->format('d M Y, H:i') . ($t->checked_in_at ? ' WIB' : ''),
+            'checkedInAt' => $t->checked_in_at?->timezone('Asia/Jakarta')->format('d M Y, H:i').($t->checked_in_at ? ' WIB' : ''),
             'paidAmount' => (int) $t->total_paid_amount,
-            'issuedAt' => ($t->order?->paid_at ?? $t->created_at)?->timezone('Asia/Jakarta')->format('d M Y, H:i') . ' WIB',
+            'issuedAt' => ($t->order?->paid_at ?? $t->created_at)?->timezone('Asia/Jakarta')->format('d M Y, H:i').' WIB',
             'hasVoucher' => $t->bazarVoucher !== null,
             'voucherCode' => $t->bazarVoucher?->code,
         ];
@@ -279,7 +279,7 @@ class TicketCheckoutController extends Controller
         return redirect()->route('payments.show', $result['payment']->payment_code);
     }
 
-    public function showPayment(string $paymentCode): Response
+    public function showPayment(Request $request, string $paymentCode): Response
     {
         $payment = Payment::where('payment_code', $paymentCode)
             ->with('payable')
@@ -292,9 +292,9 @@ class TicketCheckoutController extends Controller
 
         $payable = $payment->payable;
         $event = Event::where('is_active', true)->first();
-        $qrisPctLabel = rtrim(rtrim(number_format((float) ($event?->qris_fee_percent ?? 0.7), 2, ',', '.'), '0'), ',') . '%';
+        $qrisPctLabel = rtrim(rtrim(number_format((float) ($event?->qris_fee_percent ?? 0.7), 2, ',', '.'), '0'), ',').'%';
         $qrisFeeFormatted = $payment->qris_fee_amount > 0
-            ? 'Rp ' . number_format((int) $payment->qris_fee_amount, 0, ',', '.')
+            ? 'Rp '.number_format((int) $payment->qris_fee_amount, 0, ',', '.')
             : null;
 
         if ($payable instanceof TicketOrder) {
@@ -309,9 +309,9 @@ class TicketCheckoutController extends Controller
             $summaryLines = array_filter([
                 'No. Order' => $payable->order_number,
                 'Pemesan' => $payable->family?->parent_name ?? $payable->buyer?->name,
-                'Jumlah Tiket' => $payable->tickets->count() . ' tiket',
+                'Jumlah Tiket' => $payable->tickets->count().' tiket',
                 'Kursi VVIP' => $seatList ?: null,
-                'Harga Tiket' => $qrisFeeFormatted ? 'Rp ' . number_format((int) $payable->total_amount, 0, ',', '.') : null,
+                'Harga Tiket' => $qrisFeeFormatted ? 'Rp '.number_format((int) $payable->total_amount, 0, ',', '.') : null,
                 "Biaya Layanan QRIS ({$qrisPctLabel})" => $qrisFeeFormatted,
             ]);
         } elseif ($payable instanceof TicketUpgrade) {
@@ -322,7 +322,7 @@ class TicketCheckoutController extends Controller
                 'No. Upgrade' => $payable->upgrade_number,
                 'Dari Kelas' => $payable->fromTier?->name,
                 'Ke Kelas' => $payable->toTier?->name,
-                'Nominal Upgrade' => $qrisFeeFormatted ? 'Rp ' . number_format((int) $payable->total_amount, 0, ',', '.') : null,
+                'Nominal Upgrade' => $qrisFeeFormatted ? 'Rp '.number_format((int) $payable->total_amount, 0, ',', '.') : null,
                 "Biaya Layanan QRIS ({$qrisPctLabel})" => $qrisFeeFormatted,
             ]);
         } elseif ($payable instanceof FoodPaymentBatch) {
@@ -333,10 +333,10 @@ class TicketCheckoutController extends Controller
                 'No. Batch' => $payable->batch_number,
                 'Pemesan' => $payable->buyer?->name,
                 'Hub Antar' => $payable->hub?->name,
-                'Jumlah Booth' => $payable->foodOrders->count() . ' tenant',
-                'Subtotal Menu' => 'Rp ' . number_format((int) $payable->gross_amount, 0, ',', '.'),
-                'Biaya Runner Bazar' => $payable->runner_fee_amount > 0 ? 'Rp ' . number_format((int) $payable->runner_fee_amount, 0, ',', '.') : null,
-                'Voucher Bazar VVIP' => $payable->voucher_discount_amount > 0 ? '-Rp ' . number_format((int) $payable->voucher_discount_amount, 0, ',', '.') . ($payable->voucher ? " ({$payable->voucher->code})" : '') : null,
+                'Jumlah Booth' => $payable->foodOrders->count().' tenant',
+                'Subtotal Menu' => 'Rp '.number_format((int) $payable->gross_amount, 0, ',', '.'),
+                'Biaya Runner Bazar' => $payable->runner_fee_amount > 0 ? 'Rp '.number_format((int) $payable->runner_fee_amount, 0, ',', '.') : null,
+                'Voucher Bazar VVIP' => $payable->voucher_discount_amount > 0 ? '-Rp '.number_format((int) $payable->voucher_discount_amount, 0, ',', '.').($payable->voucher ? " ({$payable->voucher->code})" : '') : null,
                 "Biaya Layanan QRIS ({$qrisPctLabel})" => $qrisFeeFormatted,
             ]);
         }
@@ -362,13 +362,16 @@ class TicketCheckoutController extends Controller
                 'lines' => $summaryLines,
             ],
             'portalUrl' => $portalUrl,
-            'canSimulate' => app()->environment('local', 'testing') && $payment->gateway === 'manual_sim' && $payment->status === PaymentStatus::PENDING,
+            'canSimulate' => (app()->environment('local', 'testing') || ($request->user()?->isAdmin() ?? false))
+                && $payment->gateway === 'manual_sim'
+                && $payment->status === PaymentStatus::PENDING,
         ]);
     }
 
-    public function simulatePaid(string $paymentCode, PaymentFulfillmentService $fulfillment): RedirectResponse
+    public function simulatePaid(Request $request, string $paymentCode, PaymentFulfillmentService $fulfillment): RedirectResponse
     {
-        abort_unless(app()->environment('local', 'testing'), 403);
+        $canSimulate = app()->environment('local', 'testing') || ($request->user()?->isAdmin() ?? false);
+        abort_unless($canSimulate, 403);
 
         $payment = Payment::where('payment_code', $paymentCode)->firstOrFail();
         if ($payment->gateway !== 'manual_sim') {

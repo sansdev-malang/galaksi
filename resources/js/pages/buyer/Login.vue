@@ -77,9 +77,11 @@ function submitAccount() {
 <template>
     <Head title="Login Pembeli Tiket &amp; Akun Umum — GALAKSI 2027" />
 
-    <main class="relative z-10 mx-auto max-w-lg px-4 pb-24 pt-6 sm:pt-10 lg:pb-16">
-        <div class="rounded-3xl bg-white p-6 shadow-[0_24px_64px_rgba(16,42,35,0.09)] ring-1 ring-black/[0.06] sm:p-9">
-            <div class="mb-4">
+    <main class="relative z-10 mx-auto max-w-xl px-4 pb-6 pt-3 sm:pt-8 lg:max-w-lg lg:pb-16">
+        <div
+            class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-8 lg:border-0 lg:shadow-[0_24px_64px_rgba(16,42,35,0.09)] lg:ring-1 lg:ring-black/[0.06]"
+        >
+            <div class="mb-4 hidden lg:block">
                 <Link href="/masuk" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#60706D] transition hover:text-[#007B69]">
                     <ArrowLeft class="h-3.5 w-3.5" />
                     <span>Pilih Peran Lain</span>
@@ -100,12 +102,12 @@ function submitAccount() {
             </div>
 
             <!-- Mode Switcher -->
-            <div class="mt-6 grid grid-cols-2 rounded-2xl bg-[#F3F5F4] p-1">
+            <div class="mt-5 grid grid-cols-2 gap-1 rounded-2xl bg-slate-200/70 p-1 lg:mt-6 lg:bg-[#F3F5F4]">
                 <button
                     type="button"
                     @click="loginMode = 'ticket'"
                     :class="[
-                        'cursor-pointer rounded-xl py-2 text-xs font-bold transition',
+                        'cursor-pointer rounded-xl py-2.5 text-xs font-extrabold transition',
                         loginMode === 'ticket' ? 'shadow-xs bg-white text-[#005E50]' : 'text-[#546460] hover:text-[#14201E]',
                     ]"
                 >
@@ -115,7 +117,7 @@ function submitAccount() {
                     type="button"
                     @click="loginMode = 'account'"
                     :class="[
-                        'cursor-pointer rounded-xl py-2 text-xs font-bold transition',
+                        'cursor-pointer rounded-xl py-2.5 text-xs font-extrabold transition',
                         loginMode === 'account' ? 'shadow-xs bg-white text-[#005E50]' : 'text-[#546460] hover:text-[#14201E]',
                     ]"
                 >
@@ -144,7 +146,7 @@ function submitAccount() {
                 <button
                     type="submit"
                     :disabled="lookupForm.processing"
-                    class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#007B69] px-5 py-3.5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] disabled:opacity-50"
+                    class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#007B69] px-5 py-3.5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] disabled:opacity-50 lg:rounded-full"
                 >
                     <LoaderCircle v-if="lookupForm.processing" class="h-4 w-4 animate-spin" />
                     <span>{{ lookupForm.processing ? 'Membuka Portal...' : 'Masuk ke Portal e-Ticket Saya' }}</span>
@@ -234,7 +236,7 @@ function submitAccount() {
                 <button
                     type="submit"
                     :disabled="accountForm.processing"
-                    class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#007B69] px-5 py-3.5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] disabled:opacity-50"
+                    class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#007B69] px-5 py-3.5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] disabled:opacity-50 lg:rounded-full"
                 >
                     <KeyRound v-if="!accountForm.processing" class="h-4 w-4 text-[#F2C24E]" />
                     <LoaderCircle v-else class="h-4 w-4 animate-spin" />
