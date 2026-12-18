@@ -83,7 +83,7 @@ class TicketCheckoutController extends Controller
                 }
             })
                 ->where('status', '!=', TicketStatus::CANCELLED->value)
-                ->whereHas('order', fn ($q) => $q->where('status', '!=', 'in_cart'))
+                ->where(fn ($oq) => $oq->whereDoesntHave('order')->orWhereHas('order', fn ($q) => $q->where('status', '!=', 'in_cart')))
                 ->with(['currentTier:id,code,name,wristband_color', 'order:id,paid_at,created_at', 'bazarVoucher:id,ticket_id,code,amount,status'])
                 ->latest()
                 ->get()
@@ -98,29 +98,9 @@ class TicketCheckoutController extends Controller
         }
 
         $searchQuery = trim((string) $request->query('q', ''));
-        $searchedTickets = collect();
-        if ($searchQuery !== '') {
-            $digits = preg_replace('/\D+/', '', $searchQuery) ?? '';
-            if (str_starts_with($digits, '62')) {
-                $digits = '0'.substr($digits, 2);
-            }
-
-            $searchedTickets = Ticket::query()
-                ->where('status', '!=', TicketStatus::CANCELLED->value)
-                ->whereHas('order', fn ($q) => $q->where('status', '!=', 'in_cart'))
-                ->where(function ($q) use ($searchQuery, $digits) {
-                    $q->where('ticket_code', strtoupper($searchQuery));
-                    if ($digits !== '' && strlen($digits) >= 8) {
-                        $q->orWhere('holder_phone', $digits)
-                            ->orWhereHas('buyer', fn ($bq) => $bq->where('phone', $digits));
-                    }
-                })
-                ->with(['currentTier:id,code,name,wristband_color', 'order:id,paid_at,created_at', 'bazarVoucher:id,ticket_id,code,amount,status'])
-                ->latest()
-                ->limit(10)
-                ->get()
-                ->map(fn (Ticket $t) => $this->formatDigitalTicket($t));
-        }
+        $searchedTickets = $searchQuery !== ''
+            ? $purchaseService->searchPublicTickets($searchQuery, 10)->map(fn (Ticket $t) => $this->formatDigitalTicket($t))
+            : collect();
 
         $demoBuyerAccounts = app()->environment('local', 'testing')
             ? User::where('role', UserRole::BUYER)
@@ -152,6 +132,29 @@ class TicketCheckoutController extends Controller
             'vvipSeatsPreview' => $vvipSeatsPreview,
             'cms' => $siteSettings->getCmsContent(),
             'feeSettings' => $event?->feeSettingsSummary() ?? ['qris_fee_percent' => 0.7, 'fb_runner_fee' => 2000],
+        ]);
+    }
+
+    public function lookupPublic(Request $request, TicketPurchaseService $purchaseService): RedirectResponse
+    {
+        $validated = $request->validate([
+            'query' => 'required|string|max:120',
+        ], [
+            'query.required' => 'Silakan masukkan kode e-Ticket, No. HP, atau email Anda.',
+        ]);
+
+        $query = trim($validated['query']);
+        $tickets = $purchaseService->searchPublicTickets($query, 10);
+
+        if ($tickets->isEmpty()) {
+            return back()->withErrors([
+                'query' => 'e-Ticket tidak ditemukan. Periksa kembali kode tiket, No. HP, atau email Anda.',
+            ]);
+        }
+
+        return redirect()->route('tickets.center', [
+            'tab' => 'my',
+            'q' => $query,
         ]);
     }
 

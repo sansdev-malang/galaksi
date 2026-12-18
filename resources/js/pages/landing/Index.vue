@@ -362,7 +362,12 @@ const lookupForm = useForm({
 });
 
 function submitLookup() {
-    lookupForm.post('/portal/lookup');
+    lookupForm.post('/tickets/lookup');
+}
+
+function resetLookup() {
+    lookupForm.query = '';
+    lookupForm.clearErrors();
 }
 
 const festivalTier = computed(() => tiersList.value.find((t) => t.code === 'FESTIVAL') ?? tiersList.value[0]);
@@ -669,15 +674,26 @@ function tenantPhoto(name: string): string {
         <!-- SEARCH E-TICKET APP INPUT -->
         <form v-if="visibility.home_sections.ticket_lookup" @submit.prevent="submitLookup" class="space-y-2">
             <div class="flex items-center gap-2">
-                <div class="relative min-w-0 flex-1">
-                    <Search class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <div
+                    class="relative flex min-w-0 flex-1 items-center rounded-2xl border border-slate-200 bg-white pr-1.5 focus-within:border-[#007B69] focus-within:ring-2 focus-within:ring-[#007B69]/15"
+                >
+                    <Search class="pointer-events-none ml-3.5 h-4 w-4 shrink-0 text-slate-400" />
                     <input
                         v-model="lookupForm.query"
                         type="text"
                         @input="lookupForm.clearErrors('query')"
-                        placeholder="Cari kode GLK-... atau No. HP"
-                        class="h-11 w-full rounded-2xl border border-slate-200 bg-white pl-10 pr-3.5 text-xs font-medium text-slate-800 placeholder-slate-400 outline-none focus:border-[#007B69] focus:ring-2 focus:ring-[#007B69]/15"
+                        placeholder="Cari kode GLK-..., No. HP, email, atau no. order"
+                        class="h-11 w-full border-0 bg-transparent px-2.5 text-xs font-medium text-slate-800 placeholder-slate-400 outline-none focus:ring-0"
                     />
+                    <button
+                        v-if="lookupForm.query.length > 0 || lookupForm.errors.query"
+                        type="button"
+                        @click="resetLookup"
+                        aria-label="Reset pencarian"
+                        class="shrink-0 cursor-pointer rounded-full px-2 py-1 text-[11px] font-bold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 active:scale-95"
+                    >
+                        Reset
+                    </button>
                 </div>
                 <button
                     type="submit"
@@ -692,7 +708,7 @@ function tenantPhoto(name: string): string {
                 class="flex items-center justify-between gap-2 rounded-2xl bg-[#FFF7ED] px-3.5 py-2 text-[11px] font-semibold text-[#9A4D10] ring-1 ring-[#F4D9BA]"
             >
                 <span class="truncate">{{ lookupForm.errors.query }}</span>
-                <button type="button" @click="lookupForm.clearErrors('query')" class="shrink-0 p-0.5 text-[#B45309]">
+                <button type="button" @click="lookupForm.clearErrors('query')" class="shrink-0 cursor-pointer p-0.5 text-[#B45309]">
                     <X class="h-3.5 w-3.5" />
                 </button>
             </div>
@@ -1135,18 +1151,26 @@ function tenantPhoto(name: string): string {
                 </div>
 
                 <!-- Refined Fixed-Height Compact Search Pill -->
-                <form v-if="visibility.home_sections.ticket_lookup" @submit.prevent="submitLookup" class="mt-5 w-full max-w-sm sm:max-w-md">
+                <form v-if="visibility.home_sections.ticket_lookup" @submit.prevent="submitLookup" class="mt-5 w-full max-w-md sm:max-w-lg">
                     <div
-                        class="flex h-11 items-center gap-2 rounded-full border border-black/[0.07] bg-white/95 pl-4 pr-1.5 shadow-[0_6px_20px_rgba(16,42,35,0.05)] backdrop-blur-sm transition-all duration-200 focus-within:border-[#007B69]/40 focus-within:bg-white focus-within:shadow-[0_10px_28px_rgba(0,123,105,0.10)] sm:h-12 sm:pl-5 sm:pr-2"
+                        class="flex h-11 items-center gap-1.5 rounded-full border border-black/[0.07] bg-white/95 pl-4 pr-1.5 shadow-[0_6px_20px_rgba(16,42,35,0.05)] backdrop-blur-sm transition-all duration-200 focus-within:border-[#007B69]/40 focus-within:bg-white focus-within:shadow-[0_10px_28px_rgba(0,123,105,0.10)] sm:h-12 sm:pl-5 sm:pr-2"
                     >
                         <Search class="h-4 w-4 shrink-0 text-[#7A8885]" />
                         <input
                             v-model="lookupForm.query"
                             type="text"
                             @input="lookupForm.clearErrors('query')"
-                            placeholder="Cari e-Ticket Anda"
+                            placeholder="Cari e-Ticket (kode GLK-..., No. HP, email, atau no. order)"
                             class="h-full w-full border-0 bg-transparent p-0 text-xs font-medium text-[#14201E] placeholder-[#8E9A97] shadow-none outline-none focus:ring-0 sm:text-[13px]"
                         />
+                        <button
+                            v-if="lookupForm.query.length > 0 || lookupForm.errors.query"
+                            type="button"
+                            @click="resetLookup"
+                            class="shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-bold text-[#60706D] transition hover:bg-[#F3F5F4] hover:text-[#14201E]"
+                        >
+                            Reset
+                        </button>
                         <button
                             type="submit"
                             :disabled="lookupForm.processing || lookupForm.query.trim().length === 0"
@@ -1624,22 +1648,41 @@ function tenantPhoto(name: string): string {
             <div class="flex items-start justify-between">
                 <div>
                     <h3 class="text-base font-extrabold text-[#14201E]">Cek e-Ticket Saya</h3>
-                    <p class="mt-0.5 text-xs text-[#5C6B68]">Masukkan Kode e-Ticket (mis. GLK-XXXXXX) atau Email Anda.</p>
+                    <p class="mt-0.5 text-xs text-[#5C6B68]">Masukkan kode GLK-..., No. HP, email, atau nomor order Anda.</p>
                 </div>
-                <button type="button" @click="showLookupModal = false" class="cursor-pointer rounded-lg p-1 text-[#6E7C79] hover:bg-[#F3F4F6]">
+                <button
+                    type="button"
+                    @click="
+                        showLookupModal = false;
+                        lookupForm.clearErrors();
+                    "
+                    class="cursor-pointer rounded-lg p-1 text-[#6E7C79] hover:bg-[#F3F4F6]"
+                >
                     <X class="h-5 w-5" />
                 </button>
             </div>
 
             <form @submit.prevent="submitLookup" class="mt-4 space-y-3">
-                <input
-                    v-model="lookupForm.query"
-                    type="text"
-                    required
-                    @input="lookupForm.clearErrors('query')"
-                    placeholder="Contoh: GLK-AB12CD"
-                    class="w-full rounded-xl border border-[#E2E4E3] bg-[#F8F9FA] px-3.5 py-2.5 text-sm text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white"
-                />
+                <div
+                    class="flex items-center gap-1.5 rounded-xl border border-[#E2E4E3] bg-[#F8F9FA] pr-2 focus-within:border-[#007B69] focus-within:bg-white"
+                >
+                    <input
+                        v-model="lookupForm.query"
+                        type="text"
+                        required
+                        @input="lookupForm.clearErrors('query')"
+                        placeholder="Contoh: GLK-AB12CD atau 0812..."
+                        class="w-full border-0 bg-transparent px-3.5 py-2.5 text-sm text-[#14201E] outline-none focus:ring-0"
+                    />
+                    <button
+                        v-if="lookupForm.query.length > 0 || lookupForm.errors.query"
+                        type="button"
+                        @click="resetLookup"
+                        class="shrink-0 cursor-pointer rounded-lg px-2 py-1 text-xs font-bold text-[#60706D] hover:bg-[#ECEFEF]"
+                    >
+                        Reset
+                    </button>
+                </div>
                 <div
                     v-if="lookupForm.errors.query"
                     class="flex items-center justify-between gap-2 rounded-xl bg-[#FFF7ED] px-3 py-2 text-xs font-semibold text-[#9A4D10] ring-1 ring-[#F4D9BA]"

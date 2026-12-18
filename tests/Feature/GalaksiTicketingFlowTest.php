@@ -2,16 +2,23 @@
 
 namespace Tests\Feature;
 
+use App\Enums\FoodOrderStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
+use App\Models\BazarVoucher;
 use App\Models\Buyer;
 use App\Models\Family;
+use App\Models\FoodOrder;
+use App\Models\Hub;
+use App\Models\MenuItem;
 use App\Models\Payment;
 use App\Models\Ticket;
+use App\Models\TicketOrder;
 use App\Models\TicketTier;
 use App\Models\User;
 use App\Models\VvipSeat;
+use App\Services\Ticketing\TicketUpgradeService;
 use Database\Seeders\GalaksiSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -276,7 +283,7 @@ class GalaksiTicketingFlowTest extends TestCase
         $festivalTicket = Ticket::where('buyer_id', $buyer->id)->where('current_tier_id', $festival->id)->firstOrFail();
         $vip1Ticket = Ticket::where('buyer_id', $buyer->id)->where('current_tier_id', $vip1->id)->firstOrFail();
 
-        $upgradeService = app(\App\Services\Ticketing\TicketUpgradeService::class);
+        $upgradeService = app(TicketUpgradeService::class);
 
         // FESTIVAL can only upgrade to VIP2 or VIP1 (not VVIP)
         $festivalTargetCodes = $upgradeService->availableTargets($festivalTicket)->pluck('to_tier_code')->all();
@@ -326,7 +333,7 @@ class GalaksiTicketingFlowTest extends TestCase
         $this->post("/payments/{$vvipPayment->payment_code}/simulate-paid")->assertRedirect();
 
         $buyer = Buyer::where('phone', $family->phone)->firstOrFail();
-        $vouchers = \App\Models\BazarVoucher::where('buyer_id', $buyer->id)->orderBy('id')->get();
+        $vouchers = BazarVoucher::where('buyer_id', $buyer->id)->orderBy('id')->get();
         $this->assertCount(2, $vouchers);
         $this->assertSame(25000, (int) $vouchers[0]->amount);
         $this->assertSame('active', $vouchers[0]->status);
@@ -336,9 +343,9 @@ class GalaksiTicketingFlowTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page->has('vouchers', 2));
 
-        $hub = \App\Models\Hub::where('is_active', true)->firstOrFail();
-        $kopi = \App\Models\MenuItem::where('name', 'Es Kopi Susu Galaksi')->firstOrFail(); // 22.000
-        $croissant = \App\Models\MenuItem::where('name', 'Croissant Cokelat')->firstOrFail(); // 25.000
+        $hub = Hub::where('is_active', true)->firstOrFail();
+        $kopi = MenuItem::where('name', 'Es Kopi Susu Galaksi')->firstOrFail(); // 22.000
+        $croissant = MenuItem::where('name', 'Croissant Cokelat')->firstOrFail(); // 25.000
 
         // 1. Order > Rp 25.000 (2x Croissant = 50.000 - 25.000 = 25.000 via QRIS)
         $this->post('/bazar/checkout', [
@@ -380,8 +387,8 @@ class GalaksiTicketingFlowTest extends TestCase
         ])->assertRedirect(route('buyer.portal', ['token' => $buyer->portal_token, 'tab' => 'orders']));
 
         $this->assertSame('used', $vouchers[1]->fresh()->status);
-        $freeFoodOrder = \App\Models\FoodOrder::latest('id')->firstOrFail();
-        $this->assertSame(\App\Enums\FoodOrderStatus::WAITING_TENANT, $freeFoodOrder->status);
+        $freeFoodOrder = FoodOrder::latest('id')->firstOrFail();
+        $this->assertSame(FoodOrderStatus::WAITING_TENANT, $freeFoodOrder->status);
         $this->assertSame(22000, (int) $freeFoodOrder->subtotal_amount);
     }
 
@@ -408,7 +415,7 @@ class GalaksiTicketingFlowTest extends TestCase
         $this->assertSame($initialAvailable - 2, $vip1->availableQuota());
         $this->assertSame(0, Payment::count());
 
-        $cartOrder = \App\Models\TicketOrder::where('buyer_id', $buyer->id)->where('status', 'in_cart')->firstOrFail();
+        $cartOrder = TicketOrder::where('buyer_id', $buyer->id)->where('status', 'in_cart')->firstOrFail();
 
         // Portal displays the active cart item
         $this->get("/my/{$buyer->portal_token}")
@@ -451,7 +458,7 @@ class GalaksiTicketingFlowTest extends TestCase
 
         $this->assertSame(0, $vip1->fresh()->reserved_count);
         $this->assertSame($initialAvailable, $vip1->fresh()->availableQuota());
-        $this->assertSame('expired', \App\Models\TicketOrder::where('buyer_id', $existingBuyer->id)->latest('id')->firstOrFail()->status);
+        $this->assertSame('expired', TicketOrder::where('buyer_id', $existingBuyer->id)->latest('id')->firstOrFail()->status);
 
         // Re-adding 3 tickets to cart then checking out to QRIS reuses SAME buyer and surfaces 3 real tickets on /e-ticket?tab=my
         $this->post('/tickets/public/cart', [
@@ -460,7 +467,7 @@ class GalaksiTicketingFlowTest extends TestCase
             'phone' => '081377776666',
         ])->assertRedirect(route('buyer.portal', $existingBuyer->portal_token));
 
-        $activeCart = \App\Models\TicketOrder::where('buyer_id', $existingBuyer->id)->where('status', 'in_cart')->firstOrFail();
+        $activeCart = TicketOrder::where('buyer_id', $existingBuyer->id)->where('status', 'in_cart')->firstOrFail();
 
         $this->post("/my/{$existingBuyer->portal_token}/cart/{$activeCart->id}/checkout")
             ->assertRedirect();
@@ -483,7 +490,7 @@ class GalaksiTicketingFlowTest extends TestCase
             'quantities' => [$festival->id => 2, $vip2->id => 1],
         ])->assertRedirect(route('buyer.portal', $existingBuyer->portal_token));
 
-        $mixedCart = \App\Models\TicketOrder::where('buyer_id', $existingBuyer->id)->where('status', 'in_cart')->latest('id')->firstOrFail();
+        $mixedCart = TicketOrder::where('buyer_id', $existingBuyer->id)->where('status', 'in_cart')->latest('id')->firstOrFail();
         $this->assertSame(3, $mixedCart->tickets()->count());
         $this->post("/my/{$existingBuyer->portal_token}/cart/{$mixedCart->id}/cancel");
 
@@ -504,5 +511,95 @@ class GalaksiTicketingFlowTest extends TestCase
 
         $this->assertSame('Pembeli Lama Update', $buyerUser->fresh()->name);
         $this->assertSame('081399990000', $existingBuyer->fresh()->phone);
+    }
+
+    public function test_public_search_and_portal_lookup_support_code_phone_email_order_and_name(): void
+    {
+        $festival = TicketTier::where('code', 'FESTIVAL')->firstOrFail();
+
+        $buyerUser = User::factory()->create([
+            'name' => 'Rina Kartika',
+            'email' => 'rina.kartika@example.test',
+            'phone' => '085200112233',
+            'role' => UserRole::BUYER,
+        ]);
+
+        $this->actingAs($buyerUser)->post('/tickets/public/checkout', [
+            'quantities' => [$festival->id => 1],
+            'name' => 'Rina Kartika',
+            'phone' => '085200112233',
+            'email' => 'rina.kartika@example.test',
+        ])->assertRedirect();
+
+        $payment = Payment::latest('id')->firstOrFail();
+        $this->post("/payments/{$payment->payment_code}/simulate-paid")->assertRedirect();
+
+        $ticket = Ticket::latest('id')->firstOrFail();
+        $buyer = $ticket->buyer;
+        $orderNumber = $ticket->order->order_number;
+        $shortSuffix = str_replace('GLK-', '', $ticket->ticket_code);
+
+        // Logout so searches happen as public visitor
+        $this->post('/logout');
+
+        // 1. Home public search (/tickets/lookup) matches code, short suffix, phone variants, email, order, & payment WITHOUT logging in!
+        foreach ([
+            $ticket->ticket_code,
+            strtolower($ticket->ticket_code),
+            $shortSuffix,
+            '085200112233',
+            '6285200112233',
+            '85200112233',
+            'RINA.KARTIKA@EXAMPLE.TEST',
+            $orderNumber,
+            $payment->payment_code,
+        ] as $query) {
+            $this->post('/tickets/lookup', ['query' => $query])
+                ->assertRedirect(route('tickets.center', [
+                    'tab' => 'my',
+                    'q' => $query,
+                ]));
+
+            $this->assertNull(session('buyer_portal_id'));
+        }
+
+        // Visitor remains unauthenticated after searching from Home
+        $this->get('/')->assertOk()->assertInertia(fn ($page) => $page->where('auth.buyer', null));
+
+        // Searching by name alone must NOT leak tickets or auto-login
+        $this->from('/')
+            ->post('/tickets/lookup', ['query' => 'Rina Kartika'])
+            ->assertRedirect('/')
+            ->assertSessionHasErrors('query');
+
+        // Unmatched query returns validation error on 'query'
+        $this->from('/')
+            ->post('/tickets/lookup', ['query' => 'TIDAK-ADA-999'])
+            ->assertRedirect('/')
+            ->assertSessionHasErrors('query');
+
+        // 2. Public e-Ticket search (/e-ticket?tab=my&q=...) finds tickets without logging in
+        foreach ([
+            $ticket->ticket_code,
+            $shortSuffix,
+            '085200112233',
+            '85200112233',
+            'rina.kartika@example.test',
+            $orderNumber,
+        ] as $query) {
+            $this->get('/e-ticket?tab=my&q='.urlencode($query))
+                ->assertOk()
+                ->assertInertia(fn ($page) => $page
+                    ->where('auth.buyer', null)
+                    ->has('searchedTickets', 1)
+                    ->where('searchedTickets.0.code', $ticket->ticket_code)
+                );
+        }
+
+        // Portal login (/portal/lookup) rejects name-only guesses
+        $this->from('/buyer/login')
+            ->post('/portal/lookup', ['query' => 'Rina Kartika'])
+            ->assertRedirect('/buyer/login')
+            ->assertSessionHasErrors('query');
     }
 }

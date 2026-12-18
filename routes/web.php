@@ -26,6 +26,7 @@ Route::get('/', [LandingController::class, 'index'])->name('home');
 // Public Ticketing, e-Ticket Center, WINPAY, Bazar F&B, & Buyer Magic Portal
 Route::middleware('public.feature:eticket')->group(function () {
     Route::get('/e-ticket', [TicketCheckoutController::class, 'showETicketCenter'])->name('tickets.center');
+    Route::post('/tickets/lookup', [TicketCheckoutController::class, 'lookupPublic'])->name('tickets.lookup');
     Route::get('/tickets/public', [TicketCheckoutController::class, 'showPublic'])->name('tickets.public');
 });
 

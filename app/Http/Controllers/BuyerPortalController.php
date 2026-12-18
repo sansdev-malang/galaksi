@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\FoodOrderStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\TicketStatus;
+use App\Enums\UserRole;
 use App\Models\BazarVoucher;
 use App\Models\Buyer;
 use App\Models\Event;
@@ -17,12 +18,15 @@ use App\Models\Tenant;
 use App\Models\Ticket;
 use App\Models\TicketOrder;
 use App\Models\TicketUpgrade;
+use App\Models\User;
 use App\Services\Fnb\FoodOrderWorkflowService;
 use App\Services\Settings\SiteSettingService;
 use App\Services\Ticketing\TicketPurchaseService;
 use App\Services\Ticketing\TicketUpgradeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -62,7 +66,7 @@ class BuyerPortalController extends Controller
             : collect();
 
         $demoAccounts = $isLocal
-            ? \App\Models\User::where('role', \App\Enums\UserRole::BUYER)
+            ? User::where('role', UserRole::BUYER)
                 ->where('is_active', true)
                 ->orderBy('id')
                 ->limit(4)
@@ -78,7 +82,7 @@ class BuyerPortalController extends Controller
             'demoTickets' => $demoTickets,
             'demoBuyers' => $demoBuyers,
             'demoAccounts' => $demoAccounts,
-            'canResetPassword' => \Illuminate\Support\Facades\Route::has('password.request'),
+            'canResetPassword' => Route::has('password.request'),
         ]);
     }
 
@@ -86,8 +90,8 @@ class BuyerPortalController extends Controller
     {
         $request->session()->forget('buyer_portal_id');
 
-        if ($request->user()?->hasRole(\App\Enums\UserRole::BUYER)) {
-            \Illuminate\Support\Facades\Auth::guard('web')->logout();
+        if ($request->user()?->hasRole(UserRole::BUYER)) {
+            Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
         }
@@ -95,29 +99,19 @@ class BuyerPortalController extends Controller
         return redirect()->route('home');
     }
 
-    public function lookup(Request $request): RedirectResponse
+    public function lookup(Request $request, TicketPurchaseService $purchaseService): RedirectResponse
     {
         $validated = $request->validate([
             'query' => 'required|string|max:120',
         ], [
-            'query.required' => 'Silakan masukkan kode e-Ticket Anda.',
+            'query.required' => 'Silakan masukkan kode e-Ticket, No. HP, email, atau nama Anda.',
         ]);
 
-        $raw = trim($validated['query']);
-        $digits = preg_replace('/\D+/', '', $raw) ?? '';
-        if (str_starts_with($digits, '62')) {
-            $digits = '0' . substr($digits, 2);
-        }
-
-        $ticket = Ticket::where('ticket_code', strtoupper($raw))->with('buyer')->first();
-        $buyer = $ticket?->buyer ?? Buyer::query()
-            ->when($digits !== '' && strlen($digits) >= 8, fn ($q) => $q->where('phone', $digits))
-            ->orWhere('email', strtolower($raw))
-            ->first();
+        $buyer = $purchaseService->resolveBuyerByLookupQuery($validated['query']);
 
         if (! $buyer) {
             return back()->withErrors([
-                'query' => 'e-Ticket tidak ditemukan. Periksa kembali kode tiket Anda.',
+                'query' => 'e-Ticket tidak ditemukan. Periksa kembali kode tiket, No. HP, email, atau nama Anda.',
             ]);
         }
 
@@ -155,7 +149,7 @@ class BuyerPortalController extends Controller
             }
         })
             ->where('status', '!=', TicketStatus::CANCELLED->value)
-            ->whereHas('order', fn ($q) => $q->where('status', '!=', 'in_cart'))
+            ->where(fn ($oq) => $oq->whereDoesntHave('order')->orWhereHas('order', fn ($q) => $q->where('status', '!=', 'in_cart')))
             ->with([
                 'event:id,name,start_at,venue_name',
                 'order:id,paid_at,created_at',
@@ -179,7 +173,7 @@ class BuyerPortalController extends Controller
                     'channel' => $ticket->channel,
                     'status' => $ticket->status->value,
                     'checked_in_at' => $ticket->checked_in_at?->format('d M Y, H:i'),
-                    'purchased_at' => ($ticket->order?->paid_at ?? $ticket->created_at)?->timezone('Asia/Jakarta')->format('d M Y, H:i') . ' WIB',
+                    'purchased_at' => ($ticket->order?->paid_at ?? $ticket->created_at)?->timezone('Asia/Jakarta')->format('d M Y, H:i').' WIB',
                     'initial_tier_name' => $ticket->initialTier?->name,
                     'total_paid_amount' => $ticket->total_paid_amount,
                     'bazar_voucher' => $ticket->bazarVoucher ? [
@@ -333,9 +327,9 @@ class BuyerPortalController extends Controller
                     'type_label' => $typeLabel,
                     'amount' => (int) ($p->amount ?? 0),
                     'status' => $isExpired ? PaymentStatus::EXPIRED->value : $p->status->value,
-                    'expires_at' => $p->expires_at?->timezone('Asia/Jakarta')->format('d M Y, H:i') . ($p->expires_at ? ' WIB' : ''),
-                    'paid_at' => $p->paid_at?->timezone('Asia/Jakarta')->format('d M Y, H:i') . ($p->paid_at ? ' WIB' : ''),
-                    'created_at' => $p->created_at?->timezone('Asia/Jakarta')->format('d M Y, H:i') . ($p->created_at ? ' WIB' : ''),
+                    'expires_at' => $p->expires_at?->timezone('Asia/Jakarta')->format('d M Y, H:i').($p->expires_at ? ' WIB' : ''),
+                    'paid_at' => $p->paid_at?->timezone('Asia/Jakarta')->format('d M Y, H:i').($p->paid_at ? ' WIB' : ''),
+                    'created_at' => $p->created_at?->timezone('Asia/Jakarta')->format('d M Y, H:i').($p->created_at ? ' WIB' : ''),
                 ];
             });
 
@@ -405,7 +399,7 @@ class BuyerPortalController extends Controller
                 'end_at' => $event->end_at?->toIso8601String(),
                 'venue_name' => $venueName,
                 'venue_address' => $venueAddress,
-                'venue_maps_url' => 'https://www.google.com/maps/search/?api=1&query=' . urlencode($venueName . ' ' . $venueAddress),
+                'venue_maps_url' => 'https://www.google.com/maps/search/?api=1&query='.urlencode($venueName.' '.$venueAddress),
                 'event_date_label' => $cms['event_date_label'] ?? 'Sabtu, 16 Januari 2027',
                 'open_gate_label' => $cms['open_gate_label'] ?? 'Open Gate 07.30 WIB',
                 'ticket_sales_open' => $event->ticket_sales_open,
@@ -520,13 +514,13 @@ class BuyerPortalController extends Controller
                 'lowercase',
                 'email',
                 'max:150',
-                $user ? Rule::unique(\App\Models\User::class)->ignore($user->id) : null,
+                $user ? Rule::unique(User::class)->ignore($user->id) : null,
             ]),
         ]);
 
         $digits = preg_replace('/\D+/', '', (string) $validated['phone']) ?? '';
         if (str_starts_with($digits, '62')) {
-            $digits = '0' . substr($digits, 2);
+            $digits = '0'.substr($digits, 2);
         }
 
         if ($user) {

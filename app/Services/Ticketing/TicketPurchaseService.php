@@ -15,6 +15,7 @@ use App\Models\TicketOrder;
 use App\Models\TicketTier;
 use App\Services\Payment\PaymentFulfillmentService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -55,9 +56,9 @@ class TicketPurchaseService
             if (! $buyer) {
                 $buyer = Buyer::create([
                     'name' => trim((string) ($fallbackName ?: $user->name)),
-                    'phone' => $phone !== '' ? $phone : '0800' . random_int(10000000, 99999999),
+                    'phone' => $phone !== '' ? $phone : '0800'.random_int(10000000, 99999999),
                     'email' => $email !== '' ? $email : null,
-                    'portal_token' => 'BYR-' . strtoupper(Str::random(12)),
+                    'portal_token' => 'BYR-'.strtoupper(Str::random(12)),
                     'default_hub_id' => Hub::where('is_active', true)->value('id'),
                 ]);
             }
@@ -173,7 +174,7 @@ class TicketPurchaseService
             $order = TicketOrder::create([
                 'event_id' => $event->id,
                 'buyer_id' => $buyer->id,
-                'order_number' => 'CRT-' . now()->format('ymd') . '-' . strtoupper(Str::random(5)),
+                'order_number' => 'CRT-'.now()->format('ymd').'-'.strtoupper(Str::random(5)),
                 'channel' => 'public',
                 'total_amount' => $totalAmount,
                 'qris_fee_amount' => $qrisFee,
@@ -196,7 +197,7 @@ class TicketPurchaseService
                         'buyer_id' => $buyer->id,
                         'initial_tier_id' => $tier->id,
                         'current_tier_id' => $tier->id,
-                        'ticket_code' => 'GLK-' . strtoupper(Str::random(6)),
+                        'ticket_code' => 'GLK-'.strtoupper(Str::random(6)),
                         'qr_token' => bin2hex(random_bytes(24)),
                         'holder_name' => $totalQty === 1 ? $holderName : "{$holderName} #{$ticketCounter}",
                         'holder_phone' => $holderPhone,
@@ -252,7 +253,7 @@ class TicketPurchaseService
 
             $gateway = PaymentFulfillmentService::resolveGateway();
             $payment = Payment::create([
-                'payment_code' => 'PAY-' . now()->format('ymd') . '-' . strtoupper(Str::random(6)),
+                'payment_code' => 'PAY-'.now()->format('ymd').'-'.strtoupper(Str::random(6)),
                 'payable_type' => TicketOrder::class,
                 'payable_id' => $lockedOrder->id,
                 'gateway' => $gateway->gatewayName(),
@@ -411,7 +412,7 @@ class TicketPurchaseService
             $order = TicketOrder::create([
                 'event_id' => $event->id,
                 'buyer_id' => $buyer->id,
-                'order_number' => 'TKT-' . now()->format('ymd') . '-' . strtoupper(Str::random(5)),
+                'order_number' => 'TKT-'.now()->format('ymd').'-'.strtoupper(Str::random(5)),
                 'channel' => 'public',
                 'total_amount' => $totalAmount,
                 'qris_fee_amount' => $qrisFee,
@@ -434,7 +435,7 @@ class TicketPurchaseService
                         'buyer_id' => $buyer->id,
                         'initial_tier_id' => $tier->id,
                         'current_tier_id' => $tier->id,
-                        'ticket_code' => 'GLK-' . strtoupper(Str::random(6)),
+                        'ticket_code' => 'GLK-'.strtoupper(Str::random(6)),
                         'qr_token' => bin2hex(random_bytes(24)),
                         'holder_name' => $totalQty === 1 ? $holderName : "{$holderName} #{$ticketCounter}",
                         'holder_phone' => $phone ?: $buyer->phone,
@@ -448,7 +449,7 @@ class TicketPurchaseService
 
             $gateway = PaymentFulfillmentService::resolveGateway();
             $payment = Payment::create([
-                'payment_code' => 'PAY-' . now()->format('ymd') . '-' . strtoupper(Str::random(6)),
+                'payment_code' => 'PAY-'.now()->format('ymd').'-'.strtoupper(Str::random(6)),
                 'payable_type' => TicketOrder::class,
                 'payable_id' => $order->id,
                 'gateway' => $gateway->gatewayName(),
@@ -512,7 +513,7 @@ class TicketPurchaseService
                 $unitAmount = (int) ($data['donation_amount'] ?? 0);
                 if ($unitAmount < (int) $tier->min_price) {
                     throw ValidationException::withMessages([
-                        'donation_amount' => 'Nominal VVIP minimal Rp ' . number_format($tier->min_price, 0, ',', '.'),
+                        'donation_amount' => 'Nominal VVIP minimal Rp '.number_format($tier->min_price, 0, ',', '.'),
                     ]);
                 }
             } else {
@@ -553,7 +554,7 @@ class TicketPurchaseService
             $order = TicketOrder::create([
                 'event_id' => $event->id,
                 'buyer_id' => $buyer->id,
-                'order_number' => 'TKT-' . now()->format('ymd') . '-' . strtoupper(Str::random(5)),
+                'order_number' => 'TKT-'.now()->format('ymd').'-'.strtoupper(Str::random(5)),
                 'channel' => 'public',
                 'total_amount' => $totalAmount,
                 'qris_fee_amount' => $qrisFee,
@@ -568,9 +569,9 @@ class TicketPurchaseService
                     'buyer_id' => $buyer->id,
                     'initial_tier_id' => $tier->id,
                     'current_tier_id' => $tier->id,
-                    'ticket_code' => 'GLK-' . strtoupper(Str::random(6)),
+                    'ticket_code' => 'GLK-'.strtoupper(Str::random(6)),
                     'qr_token' => bin2hex(random_bytes(24)),
-                    'holder_name' => $qty === 1 ? $holderName : "{$holderName} #" . ($i + 1),
+                    'holder_name' => $qty === 1 ? $holderName : "{$holderName} #".($i + 1),
                     'holder_phone' => $phone ?: $buyer->phone,
                     'channel' => 'public',
                     'initial_paid_amount' => $unitAmount,
@@ -581,7 +582,7 @@ class TicketPurchaseService
 
             $gateway = PaymentFulfillmentService::resolveGateway();
             $payment = Payment::create([
-                'payment_code' => 'PAY-' . now()->format('ymd') . '-' . strtoupper(Str::random(6)),
+                'payment_code' => 'PAY-'.now()->format('ymd').'-'.strtoupper(Str::random(6)),
                 'payable_type' => TicketOrder::class,
                 'payable_id' => $order->id,
                 'gateway' => $gateway->gatewayName(),
@@ -611,11 +612,223 @@ class TicketPurchaseService
         });
     }
 
+    /**
+     * @return array<int, string>
+     */
+    public function buildPhoneSearchCandidates(string $raw): array
+    {
+        $digits = preg_replace('/\D+/', '', $raw) ?? '';
+        if ($digits === '' || strlen($digits) < 8) {
+            return [];
+        }
+
+        $candidates = [$digits];
+
+        if (str_starts_with($digits, '62')) {
+            $local = substr($digits, 2);
+            $candidates[] = '0'.$local;
+            $candidates[] = $local;
+        } elseif (str_starts_with($digits, '0')) {
+            $local = substr($digits, 1);
+            $candidates[] = '62'.$local;
+            $candidates[] = $local;
+        } elseif (str_starts_with($digits, '8')) {
+            $candidates[] = '0'.$digits;
+            $candidates[] = '62'.$digits;
+        }
+
+        return array_values(array_unique(array_filter($candidates)));
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public function buildCodeCandidates(string $raw): array
+    {
+        $trimmed = strtoupper(trim($raw));
+        if ($trimmed === '') {
+            return [];
+        }
+
+        $collapsed = preg_replace('/\s+/', '', $trimmed) ?? $trimmed;
+        $candidates = [$trimmed, $collapsed];
+
+        if (preg_match('/^[A-Z0-9]{6}$/', $collapsed)) {
+            $candidates[] = 'GLK-'.$collapsed;
+        } elseif (preg_match('/^GLK([A-Z0-9]{6})$/', $collapsed, $m)) {
+            $candidates[] = 'GLK-'.$m[1];
+        }
+
+        return array_values(array_unique(array_filter($candidates)));
+    }
+
+    /**
+     * @return Collection<int, Ticket>
+     */
+    public function searchPublicTickets(string $query, int $limit = 10)
+    {
+        $raw = trim($query);
+        if ($raw === '') {
+            return collect();
+        }
+
+        $lower = strtolower($raw);
+        $digits = preg_replace('/\D+/', '', $raw) ?? '';
+        $phoneCandidates = $this->buildPhoneSearchCandidates($raw);
+        $codeCandidates = $this->buildCodeCandidates($raw);
+        $upper = strtoupper($raw);
+        $collapsed = preg_replace('/\s+/', '', $upper) ?? $upper;
+
+        return Ticket::query()
+            ->where('status', '!=', TicketStatus::CANCELLED->value)
+            ->where(fn ($oq) => $oq
+                ->whereDoesntHave('order')
+                ->orWhereHas('order', fn ($q) => $q->where('status', '!=', 'in_cart')))
+            ->where(function ($q) use ($raw, $lower, $digits, $phoneCandidates, $codeCandidates, $upper, $collapsed) {
+                $q->whereIn('ticket_code', $codeCandidates)
+                    ->orWhere('qr_token', $raw)
+                    ->orWhereHas('order', fn ($oq) => $oq
+                        ->whereIn('order_number', [$upper, $collapsed])
+                        ->orWhereHas('payment', fn ($pq) => $pq->whereIn('payment_code', [$upper, $collapsed])));
+
+                if (! empty($phoneCandidates)) {
+                    $q->orWhereIn('holder_phone', $phoneCandidates)
+                        ->orWhereHas('buyer', fn ($bq) => $bq->whereIn('phone', $phoneCandidates))
+                        ->orWhereHas('family', fn ($fq) => $fq->whereIn('phone', $phoneCandidates));
+                }
+
+                if ($digits !== '' && strlen($digits) >= 12) {
+                    $q->orWhereHas('family', fn ($fq) => $fq->where('kk_number', $digits));
+                }
+
+                if (str_contains($raw, '@')) {
+                    $q->orWhereHas('buyer', fn ($bq) => $bq->whereRaw('LOWER(email) = ?', [$lower]));
+                }
+            })
+            ->with(['currentTier:id,code,name,wristband_color', 'order:id,paid_at,created_at', 'bazarVoucher:id,ticket_id,code,amount,status'])
+            ->latest()
+            ->limit($limit)
+            ->get();
+    }
+
+    public function resolveBuyerByLookupQuery(string $query): ?Buyer
+    {
+        $raw = trim($query);
+        if ($raw === '') {
+            return null;
+        }
+
+        $lower = strtolower($raw);
+        $digits = preg_replace('/\D+/', '', $raw) ?? '';
+        $phoneCandidates = $this->buildPhoneSearchCandidates($raw);
+        $codeCandidates = $this->buildCodeCandidates($raw);
+        $upper = strtoupper($raw);
+        $collapsed = preg_replace('/\s+/', '', $upper) ?? $upper;
+
+        // 1. Prioritise active/non-cancelled ticket matches (ticket code, QR, order, payment, or holder phone)
+        $ticket = Ticket::query()
+            ->where('status', '!=', TicketStatus::CANCELLED->value)
+            ->where(function ($q) use ($raw, $codeCandidates, $upper, $collapsed, $phoneCandidates) {
+                $q->whereIn('ticket_code', $codeCandidates)
+                    ->orWhere('qr_token', $raw)
+                    ->orWhereHas('order', fn ($oq) => $oq
+                        ->whereIn('order_number', [$upper, $collapsed])
+                        ->orWhereHas('payment', fn ($pq) => $pq->whereIn('payment_code', [$upper, $collapsed])));
+
+                if (! empty($phoneCandidates)) {
+                    $q->orWhereIn('holder_phone', $phoneCandidates);
+                }
+            })
+            ->with(['buyer', 'family'])
+            ->latest()
+            ->first();
+
+        if ($ticket) {
+            if ($ticket->buyer) {
+                return $ticket->buyer;
+            }
+            if ($ticket->family) {
+                return app(ParentTicketingService::class)->ensureFamilyBuyer($ticket->family);
+            }
+        }
+
+        // 2. Match Buyer strictly by private identifiers: email, portal token, or normalized phone
+        $buyer = Buyer::query()
+            ->where(function ($q) use ($raw, $lower, $phoneCandidates, $upper, $collapsed) {
+                $hasCondition = false;
+                if (str_contains($raw, '@')) {
+                    $q->whereRaw('LOWER(email) = ?', [$lower]);
+                    $hasCondition = true;
+                }
+                if (str_starts_with($collapsed, 'BYR-') || strlen($collapsed) >= 16) {
+                    $hasCondition
+                        ? $q->orWhereIn('portal_token', [$upper, $collapsed])
+                        : $q->whereIn('portal_token', [$upper, $collapsed]);
+                    $hasCondition = true;
+                }
+                if (! empty($phoneCandidates)) {
+                    $hasCondition
+                        ? $q->orWhereIn('phone', $phoneCandidates)
+                        : $q->whereIn('phone', $phoneCandidates);
+                    $hasCondition = true;
+                }
+                if (! $hasCondition) {
+                    $q->whereRaw('1 = 0');
+                }
+            })
+            ->orderByRaw('(select count(*) from tickets where tickets.buyer_id = buyers.id and tickets.status != ?) desc', [TicketStatus::CANCELLED->value])
+            ->latest('id')
+            ->first();
+
+        if ($buyer) {
+            return $buyer;
+        }
+
+        // 3. Match Family strictly by KK or phone
+        $family = Family::query()
+            ->where('is_active', true)
+            ->where(function ($q) use ($digits, $phoneCandidates) {
+                $hasCondition = false;
+                if ($digits !== '' && strlen($digits) >= 12) {
+                    $q->where('kk_number', $digits);
+                    $hasCondition = true;
+                }
+                if (! empty($phoneCandidates)) {
+                    $hasCondition ? $q->orWhereIn('phone', $phoneCandidates) : $q->whereIn('phone', $phoneCandidates);
+                    $hasCondition = true;
+                }
+                if (! $hasCondition) {
+                    $q->whereRaw('1 = 0');
+                }
+            })
+            ->first();
+
+        if ($family) {
+            return app(ParentTicketingService::class)->ensureFamilyBuyer($family);
+        }
+
+        // 4. Fallback: even if a searched ticket code was previously expired/cancelled, still open its buyer portal
+        $fallbackTicket = Ticket::query()
+            ->whereIn('ticket_code', $codeCandidates)
+            ->with(['buyer', 'family'])
+            ->latest()
+            ->first();
+
+        if ($fallbackTicket?->buyer) {
+            return $fallbackTicket->buyer;
+        }
+        if ($fallbackTicket?->family) {
+            return app(ParentTicketingService::class)->ensureFamilyBuyer($fallbackTicket->family);
+        }
+
+        return null;
+    }
+
     private function normalizePhone(string $raw): string
     {
         $digits = preg_replace('/\D+/', '', $raw) ?? '';
         if (str_starts_with($digits, '62')) {
-            return '0' . substr($digits, 2);
+            return '0'.substr($digits, 2);
         }
 
         return $digits;

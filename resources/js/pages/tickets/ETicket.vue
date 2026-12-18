@@ -24,7 +24,7 @@ import {
     UserPlus,
     X,
 } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 defineOptions({ layout: PublicLayout });
 
@@ -375,6 +375,23 @@ const lookupForm = useForm({
 const searchError = ref('');
 const justIssuedMessage = ref('');
 
+watch(
+    () => props.initialQuery,
+    (val) => {
+        lookupForm.query = val || '';
+    },
+);
+
+watch(
+    () => [props.initialQuery, props.searchedTickets, props.myTickets] as const,
+    () => {
+        const list = hasSearchQuery.value ? props.searchedTickets : props.myTickets;
+        if (!list.some((t) => t.code === activeTicketCode.value)) {
+            activeTicketCode.value = list[0]?.code || '';
+        }
+    },
+);
+
 const currentTicket = computed<StaticDigitalTicket | null>(
     () => displayedTickets.value.find((t) => t.code === activeTicketCode.value) ?? displayedTickets.value[0] ?? null,
 );
@@ -515,7 +532,10 @@ function submitLookup() {
 function clearLookup() {
     searchError.value = '';
     lookupForm.query = '';
-    router.get('/e-ticket', { tab: 'my' }, { preserveState: true, preserveScroll: true });
+    lookupForm.clearErrors();
+    if (hasSearchQuery.value) {
+        router.get('/e-ticket', { tab: 'my' }, { preserveState: true, preserveScroll: true });
+    }
 }
 
 function normalizeTierColor(color: string | null | undefined): 'emerald' | 'sky' | 'violet' | 'amber' {
@@ -1194,11 +1214,11 @@ function handleMobileCheckoutClick() {
                             v-model="lookupForm.query"
                             type="text"
                             @input="searchError = ''"
-                            placeholder="Cari kode GLK-... atau No. HP"
+                            placeholder="Cari kode GLK-..., No. HP, email, atau no. order"
                             class="h-full w-full border-0 bg-transparent p-0 text-xs font-medium text-[#14201E] placeholder-slate-400 outline-none focus:ring-0 sm:text-sm"
                         />
                         <button
-                            v-if="hasSearchQuery"
+                            v-if="hasSearchQuery || lookupForm.query.trim().length > 0 || searchError !== ''"
                             type="button"
                             @click="clearLookup"
                             class="cursor-pointer rounded-full px-2 py-1 text-[11px] font-bold text-[#60706D] hover:bg-[#F3F5F4]"
@@ -1247,7 +1267,9 @@ function handleMobileCheckoutClick() {
 
                 <!-- Real Ticket Selector -->
                 <div v-if="displayedTickets.length > 0" class="mt-5 flex flex-wrap items-center justify-center gap-2">
-                    <span class="text-[11px] font-bold text-[#7D8A87]"> Tiket Anda ({{ displayedTickets.length }}): </span>
+                    <span class="text-[11px] font-bold text-[#7D8A87]">
+                        {{ hasSearchQuery ? 'Hasil Pencarian' : 'Daftar e-Ticket' }} ({{ displayedTickets.length }}):
+                    </span>
                     <button
                         v-for="(t, idx) in displayedTickets"
                         :key="t.code"
@@ -1292,8 +1314,8 @@ function handleMobileCheckoutClick() {
                             >. Periksa kembali kode tiket atau nomor HP Anda.
                         </template>
                         <template v-else-if="!isVisitorLoggedIn">
-                            Cari e-Ticket Anda langsung tanpa perlu login menggunakan kode tiket (mis.
-                            <span class="font-mono font-bold">GLK-...</span>) atau nomor HP pemesan.
+                            Cari e-Ticket Anda langsung tanpa perlu login menggunakan kode tiket (<span class="font-mono font-bold">GLK-...</span>),
+                            No. HP, email, atau nomor order.
                         </template>
                         <template v-else-if="activeCartCount > 0">
                             Anda memiliki <strong>{{ activeCartCount }} keranjang tiket</strong> yang menunggu checkout di Home Portal.
@@ -1353,7 +1375,7 @@ function handleMobileCheckoutClick() {
                     :show-vvip-voucher-note="currentTicket.tierCode === 'VVIP'"
                 >
                     <template #footer-links>
-                        <Link v-if="portalUrl" :href="portalUrl" class="font-extrabold text-[#9A6E14] transition hover:underline">
+                        <Link v-if="portalUrl && !hasSearchQuery" :href="portalUrl" class="font-extrabold text-[#9A6E14] transition hover:underline">
                             Kelola di Home Portal →
                         </Link>
                         <Link href="/bazar" class="font-extrabold text-[#007B69] transition hover:text-[#005E50] hover:underline">
