@@ -10,6 +10,7 @@ use App\Models\BazarVoucher;
 use App\Models\Family;
 use App\Models\FoodPaymentBatch;
 use App\Models\Payment;
+use App\Models\PaymentTest;
 use App\Models\Ticket;
 use App\Models\TicketOrder;
 use App\Models\TicketTier;
@@ -60,6 +61,12 @@ class PaymentFulfillmentService
                 $dispatchedEvents[] = new TicketUpgraded($ticket, $payable->fresh(['toTier']));
             } elseif ($payable instanceof FoodPaymentBatch) {
                 $paidFoodBatch = $payable;
+            } elseif ($payable instanceof PaymentTest) {
+                $payable->update([
+                    'status' => 'paid',
+                    'paid_at' => now(),
+                    'raw_payload' => array_merge($payable->raw_payload ?? [], ['settlement' => $webhookPayload]),
+                ]);
             }
 
             $dispatchedEvents[] = new PaymentConfirmed($lockedPayment->fresh());
@@ -67,9 +74,10 @@ class PaymentFulfillmentService
             return $lockedPayment->fresh();
         });
 
+        $payable = $updated->payable;
         if ($paidFoodBatch instanceof FoodPaymentBatch) {
             app(FoodOrderWorkflowService::class)->markBatchPaid($paidFoodBatch);
-        } else {
+        } elseif (! ($payable instanceof PaymentTest)) {
             app(OrderNotificationDispatcher::class)->notifyBuyerTicketPaid($updated);
         }
 
@@ -139,7 +147,7 @@ class PaymentFulfillmentService
                     [
                         'event_id' => $ticket->event_id,
                         'buyer_id' => $ticket->buyer_id,
-                        'code' => 'VCR-' . strtoupper(Str::random(6)),
+                        'code' => 'VCR-'.strtoupper(Str::random(6)),
                         'amount' => BazarVoucher::DEFAULT_VVIP_AMOUNT,
                         'status' => 'active',
                     ]

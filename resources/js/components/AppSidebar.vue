@@ -16,6 +16,7 @@ import {
     Home,
     LayoutDashboard,
     MapPin,
+    QrCode,
     ReceiptText,
     ScanLine,
     Sliders,
@@ -79,6 +80,7 @@ const managementDropdownItems: NavItem[] = [
         items: [
             { title: 'Menu & Visibilitas', href: '/admin?tab=visibility', icon: Eye },
             { title: 'Manajemen User', href: '/admin?tab=users', icon: UserCog },
+            { title: 'Uji Bayar & Reimburse', href: '/admin?tab=payment-tests', icon: QrCode },
             { title: 'Integrasi & .env', href: '/admin?tab=integrations', icon: Sliders },
         ],
     },

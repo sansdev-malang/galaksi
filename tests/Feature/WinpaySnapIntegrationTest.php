@@ -6,7 +6,9 @@ use App\Enums\PaymentStatus;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Models\Payment;
+use App\Models\PaymentTest;
 use App\Models\Ticket;
+use App\Models\TicketOrder;
 use App\Models\TicketTier;
 use App\Models\User;
 use App\Services\Payment\WinpayDriver;
@@ -391,5 +393,114 @@ PEM;
                 ->where('integrations.sandbox_ready', true)
                 ->where('integrations.production_ready', true)
             );
+    }
+
+    public function test_isolated_payment_test_lab_reimburse_and_reset_simulation_transactions(): void
+    {
+        $admin = User::where('role', UserRole::SUPER_ADMIN)->firstOrFail();
+
+        config([
+            'services.winpay.driver' => 'winpay',
+            'services.winpay.env' => 'production',
+            'services.winpay.production_base_url' => 'https://snap.winpay.id',
+            'services.winpay.production_partner_id' => 'partner-prod-test',
+            'services.winpay.production_private_key' => self::TEST_PRIVATE_KEY,
+            'services.winpay.production_public_key' => self::TEST_PUBLIC_KEY,
+        ]);
+
+        Http::fake([
+            'https://snap.winpay.id/v1.0/qr/qr-mpm-generate' => Http::response([
+                'responseCode' => '2004700',
+                'responseMessage' => 'Successful',
+                'referenceNo' => 'WP-TST-001',
+                'qrContent' => '00020101021226680016ID.CO.WINPAY.TEST520454995802ID5910GALAKSI6304ABCD',
+                'qrUrl' => 'https://snap.winpay.id/qr/wp-tst-001',
+                'additionalInfo' => ['contractId' => 'contract-tst-001'],
+            ], 200),
+            'https://snap.winpay.id/v1.0/qr/qr-mpm-query' => Http::response([
+                'responseCode' => '2005100',
+                'responseMessage' => 'Successful',
+                'latestTransactionStatus' => '00',
+            ], 200),
+        ]);
+
+        // 1. Create an isolated Rp 1.000 test charge in Production mode
+        $this->actingAs($admin)
+            ->post('/admin/payment-tests', [
+                'amount' => 1000,
+                'tester_name' => 'Ustadz Ihwan',
+                'notes' => 'Uji Production Rp 1.000',
+            ])
+            ->assertRedirect('/admin?tab=payment-tests');
+
+        $test = PaymentTest::latest('id')->firstOrFail();
+        $this->assertSame(1000, $test->amount);
+        $this->assertSame('pending', $test->status);
+        $this->assertSame('contract-tst-001', $test->external_id);
+
+        // Real ticket orders & tickets stay untouched (0 created)
+        $this->assertSame(0, TicketOrder::count());
+        $this->assertSame(0, Ticket::count());
+
+        // 2. Verify status via WINPAY query endpoint marks PaymentTest paid without touching tickets or revenue
+        $this->actingAs($admin)
+            ->post("/admin/payment-tests/{$test->id}/check-status")
+            ->assertRedirect();
+
+        $test->refresh();
+        $this->assertSame('paid', $test->status);
+        $this->assertNotNull($test->paid_at);
+        $this->assertNull($test->reimbursed_at);
+
+        // Admin summary shows unreimbursed_total = 1000 while real stats remain 0
+        $this->actingAs($admin)
+            ->get('/admin?tab=payment-tests')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('paymentTestSummary.paid_total', 1000)
+                ->where('paymentTestSummary.unreimbursed_total', 1000)
+                ->where('paymentTestSummary.reimbursed_total', 0)
+                ->where('stats.ticket_revenue', 0)
+                ->where('stats.tickets_sold', 0)
+            );
+
+        // 3. Toggle Reimburse -> moves Rp 1.000 into reimbursed_total
+        $this->actingAs($admin)
+            ->post("/admin/payment-tests/{$test->id}/reimburse", [
+                'reimbursed_note' => 'Transfer BCA Bendahara',
+            ])
+            ->assertRedirect();
+
+        $this->assertNotNull($test->fresh()->reimbursed_at);
+        $this->actingAs($admin)
+            ->get('/admin?tab=payment-tests')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('paymentTestSummary.unreimbursed_total', 0)
+                ->where('paymentTestSummary.reimbursed_total', 1000)
+            );
+
+        // 4. Create a real simulation ticket order then reset simulation transactions -> real order wiped, PaymentTest preserved!
+        config(['services.winpay.driver' => 'manual_sim']);
+        $festival = TicketTier::where('code', 'FESTIVAL')->firstOrFail();
+        $buyerUser = User::factory()->create(['role' => UserRole::BUYER]);
+        $this->actingAs($buyerUser)->post('/tickets/public/checkout', [
+            'quantities' => [$festival->id => 1],
+            'name' => 'Simulasi User',
+            'phone' => '081234567890',
+        ])->assertRedirect();
+
+        $this->assertSame(1, TicketOrder::count());
+
+        $this->actingAs($admin)
+            ->post('/admin/reset-simulation-transactions', ['confirm_text' => 'RESET'])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame(0, TicketOrder::count());
+        $this->assertSame(0, Ticket::count());
+        $this->assertSame(0, (int) $festival->fresh()->sold_count);
+        // PaymentTest & its Payment record remain intact for reimburse audit
+        $this->assertDatabaseHas('payment_tests', ['id' => $test->id, 'test_code' => $test->test_code]);
     }
 }

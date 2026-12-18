@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\FoodOrderStatus;
+use App\Enums\PaymentStatus;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Models\Coverage;
@@ -13,6 +14,7 @@ use App\Models\FoodPaymentBatch;
 use App\Models\Hub;
 use App\Models\MenuItem;
 use App\Models\Payment;
+use App\Models\PaymentTest;
 use App\Models\Runner;
 use App\Models\Sponsor;
 use App\Models\SponsorInquiry;
@@ -26,12 +28,14 @@ use App\Models\User;
 use App\Models\VvipSeat;
 use App\Services\Families\FamilyImportService;
 use App\Services\Notification\FonnteWhatsappService;
+use App\Services\Payment\PaymentFulfillmentService;
 use App\Services\Payment\WinpayDriver;
 use App\Services\Settings\SiteSettingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -127,7 +131,9 @@ class AdminController extends Controller
         $fbGross = (int) FoodOrder::where('event_id', $event->id)->whereIn('status', $fbPaidStatuses)->sum('subtotal_amount');
         $fbCommission = (int) FoodOrder::where('event_id', $event->id)->whereIn('status', $fbPaidStatuses)->sum('commission_amount');
         $runnerFeeTotal = (int) FoodPaymentBatch::where('event_id', $event->id)->where('status', 'paid')->sum('runner_fee_amount');
-        $qrisFeeTotal = (int) Payment::where('status', 'paid')->sum('qris_fee_amount');
+        $qrisFeeTotal = (int) Payment::where('status', 'paid')
+            ->where('payable_type', '!=', PaymentTest::class)
+            ->sum('qris_fee_amount');
 
         return Inertia::render('Dashboard', [
             'role' => $user?->role?->value ?? 'admin',
@@ -305,7 +311,45 @@ class AdminController extends Controller
         $fbGross = (int) FoodOrder::where('event_id', $event->id)->whereIn('status', $fbPaidStatuses)->sum('subtotal_amount');
         $fbCommission = (int) FoodOrder::where('event_id', $event->id)->whereIn('status', $fbPaidStatuses)->sum('commission_amount');
         $runnerFeeTotal = (int) FoodPaymentBatch::where('event_id', $event->id)->where('status', 'paid')->sum('runner_fee_amount');
-        $qrisFeeTotal = (int) Payment::where('status', 'paid')->sum('qris_fee_amount');
+        $qrisFeeTotal = (int) Payment::where('status', 'paid')
+            ->where('payable_type', '!=', PaymentTest::class)
+            ->sum('qris_fee_amount');
+
+        $paymentTests = PaymentTest::with('payment:id,payable_type,payable_id,payment_code,gateway,status')
+            ->latest()
+            ->limit(100)
+            ->get()
+            ->map(fn (PaymentTest $pt) => [
+                'id' => $pt->id,
+                'test_code' => $pt->test_code,
+                'tester_name' => $pt->tester_name,
+                'mode' => $pt->mode,
+                'gateway' => $pt->payment?->gateway ?? ($pt->mode === 'manual_sim' ? 'manual_sim' : 'winpay'),
+                'amount' => (int) $pt->amount,
+                'status' => $pt->status,
+                'external_id' => $pt->external_id,
+                'qr_string' => $pt->qr_string,
+                'payment_url' => $pt->payment_url,
+                'notes' => $pt->notes,
+                'expires_at' => $pt->expires_at?->toIso8601String(),
+                'paid_at' => $pt->paid_at?->timezone('Asia/Jakarta')->format('d M Y, H:i'),
+                'reimbursed_at' => $pt->reimbursed_at?->timezone('Asia/Jakarta')->format('d M Y, H:i'),
+                'reimbursed_note' => $pt->reimbursed_note,
+                'created_at' => $pt->created_at?->timezone('Asia/Jakarta')->format('d M Y, H:i'),
+            ]);
+
+        $paidTests = $paymentTests->where('status', 'paid');
+        $paidTotal = (int) $paidTests->sum('amount');
+        $reimbursedTotal = (int) $paidTests->filter(fn ($pt) => $pt['reimbursed_at'] !== null)->sum('amount');
+        $unreimbursedTests = $paidTests->filter(fn ($pt) => $pt['reimbursed_at'] === null);
+        $paymentTestSummary = [
+            'total_tests' => $paymentTests->count(),
+            'paid_count' => $paidTests->count(),
+            'paid_total' => $paidTotal,
+            'reimbursed_total' => $reimbursedTotal,
+            'unreimbursed_total' => (int) $unreimbursedTests->sum('amount'),
+            'unreimbursed_count' => $unreimbursedTests->count(),
+        ];
 
         $tenantSettlement = FoodOrder::where('event_id', $event->id)
             ->whereIn('status', $fbPaidStatuses)
@@ -573,6 +617,8 @@ class AdminController extends Controller
             'cms' => $siteSettings->getCmsContent(),
             'envSettings' => $siteSettings->getEnvValuesForAdmin(),
             'paymentMode' => $siteSettings->getPaymentModeStatus(),
+            'paymentTests' => $paymentTests,
+            'paymentTestSummary' => $paymentTestSummary,
         ]);
     }
 
@@ -1519,5 +1565,172 @@ class AdminController extends Controller
             : "Mode WHATSAPP_DRIVER={$driver}: pesan dicatat di Log Notifikasi (aktifkan driver Fonnte & isi token untuk kirim WA real).";
 
         return back()->with('success', $info);
+    }
+
+    public function storePaymentTest(Request $request, SiteSettingService $siteSettings): RedirectResponse
+    {
+        $validated = $request->validate([
+            'amount' => 'required|integer|min:1|max:50000000',
+            'tester_name' => 'required|string|max:120',
+            'notes' => 'nullable|string|max:255',
+        ], [
+            'amount.required' => 'Nominal uji coba wajib diisi.',
+            'amount.min' => 'Nominal uji coba minimal Rp 1.',
+            'tester_name.required' => 'Nama penanggung / tester wajib diisi untuk catatan reimburse.',
+        ]);
+
+        $modeStatus = $siteSettings->getPaymentModeStatus();
+        $activeMode = $modeStatus['active_mode'];
+        $gateway = PaymentFulfillmentService::resolveGateway();
+        $expiresAt = now()->addMinutes(15);
+
+        try {
+            $test = DB::transaction(function () use ($validated, $activeMode, $gateway, $expiresAt, $request) {
+                $code = 'TST-'.now()->format('ymd').'-'.strtoupper(Str::random(4));
+                $test = PaymentTest::create([
+                    'test_code' => $code,
+                    'created_by' => $request->user()?->id,
+                    'tester_name' => trim($validated['tester_name']),
+                    'mode' => $activeMode,
+                    'amount' => (int) $validated['amount'],
+                    'status' => 'pending',
+                    'expires_at' => $expiresAt,
+                    'notes' => ! empty($validated['notes']) ? trim($validated['notes']) : null,
+                ]);
+
+                $payment = Payment::create([
+                    'payment_code' => $code,
+                    'payable_type' => PaymentTest::class,
+                    'payable_id' => $test->id,
+                    'gateway' => $gateway->gatewayName(),
+                    'method' => 'qris',
+                    'amount' => (int) $validated['amount'],
+                    'qris_fee_amount' => 0,
+                    'status' => PaymentStatus::PENDING,
+                    'expires_at' => $expiresAt,
+                ]);
+
+                $charge = $gateway->createQrisCharge($payment, [
+                    'description' => "Uji Bayar QRIS ({$code}) - GALAKSI",
+                ]);
+
+                $payment->update([
+                    'external_id' => $charge['external_id'],
+                    'qr_string' => $charge['qr_string'],
+                    'payment_url' => $charge['payment_url'],
+                    'raw_payload' => $charge['raw_payload'],
+                ]);
+
+                $test->update([
+                    'external_id' => $charge['external_id'],
+                    'qr_string' => $charge['qr_string'],
+                    'payment_url' => $charge['payment_url'],
+                    'raw_payload' => $charge['raw_payload'],
+                ]);
+
+                return $test;
+            });
+
+            return redirect('/admin?tab=payment-tests')->with(
+                'success',
+                "QRIS Uji Bayar {$test->test_code} (Rp ".number_format((int) $test->amount, 0, ',', '.').') berhasil dibuat. Silakan scan & bayar, lalu cek status atau tunggu webhook WINPAY.'
+            );
+        } catch (\Throwable $e) {
+            return back()->withErrors(['payment_test' => $e->getMessage()]);
+        }
+    }
+
+    public function checkPaymentTestStatus(PaymentTest $paymentTest, PaymentFulfillmentService $fulfillment): RedirectResponse
+    {
+        if ($paymentTest->status === 'paid') {
+            return back()->with('success', "Uji bayar {$paymentTest->test_code} sudah berstatus LUNAS.");
+        }
+
+        $payment = $paymentTest->payment;
+        if (! $payment) {
+            return back()->withErrors(['payment_test' => 'Data payment untuk uji coba ini tidak ditemukan.']);
+        }
+
+        if ($payment->gateway === 'winpay') {
+            $driver = PaymentFulfillmentService::resolveGateway('winpay');
+            if (method_exists($driver, 'queryQrisStatus')) {
+                $status = $driver->queryQrisStatus($payment);
+                if ($status && ! empty($status['is_paid'])) {
+                    $fulfillment->markPaid($payment, $status['raw_payload'] ?? []);
+
+                    return back()->with('success', "Pembayaran WINPAY {$paymentTest->test_code} terverifikasi LUNAS dan siap dicatat untuk reimburse.");
+                }
+
+                $latest = $status['latest_status'] ?? 'PENDING';
+
+                return back()->with('success', "Status {$paymentTest->test_code} saat ini di WINPAY: {$latest}.");
+            }
+        }
+
+        return back()->with('success', "Status {$paymentTest->test_code} masih menunggu pembayaran.");
+    }
+
+    public function simulatePaymentTestPaid(PaymentTest $paymentTest, PaymentFulfillmentService $fulfillment): RedirectResponse
+    {
+        $payment = $paymentTest->payment;
+        if (! $payment || $payment->gateway !== 'manual_sim') {
+            abort(403, 'Simulasi lunas hanya tersedia untuk mode Simulasi Lokal.');
+        }
+
+        $fulfillment->markPaid($payment, ['simulated_at' => now()->toIso8601String()]);
+
+        return back()->with('success', "Simulasi uji bayar {$paymentTest->test_code} ditandai LUNAS (terisolasi dari data riil).");
+    }
+
+    public function togglePaymentTestReimburse(Request $request, PaymentTest $paymentTest): RedirectResponse
+    {
+        if ($paymentTest->status !== 'paid') {
+            return back()->withErrors(['payment_test' => 'Hanya uji bayar yang sudah LUNAS yang dapat ditandai reimburse.']);
+        }
+
+        $validated = $request->validate([
+            'reimbursed_note' => 'nullable|string|max:255',
+        ]);
+
+        if ($paymentTest->reimbursed_at !== null) {
+            $paymentTest->update([
+                'reimbursed_at' => null,
+                'reimbursed_note' => null,
+            ]);
+
+            return back()->with('success', "Status reimburse {$paymentTest->test_code} dikembalikan ke Belum Direimburse.");
+        }
+
+        $paymentTest->update([
+            'reimbursed_at' => now(),
+            'reimbursed_note' => ! empty($validated['reimbursed_note']) ? trim($validated['reimbursed_note']) : 'Sudah diganti bendahara / panitia',
+        ]);
+
+        return back()->with('success', "Uji bayar {$paymentTest->test_code} ditandai SUDAH DIREIMBURSE.");
+    }
+
+    public function destroyPaymentTest(PaymentTest $paymentTest): RedirectResponse
+    {
+        DB::transaction(function () use ($paymentTest) {
+            $paymentTest->payment()?->delete();
+            $paymentTest->delete();
+        });
+
+        return back()->with('success', "Catatan uji bayar {$paymentTest->test_code} dihapus.");
+    }
+
+    public function resetSimulationTransactions(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'confirm_text' => 'required|string|in:RESET',
+        ], [
+            'confirm_text.in' => 'Ketik RESET dengan huruf kapital untuk mengonfirmasi pengosongan data transaksi simulasi.',
+        ]);
+
+        if ($validated['confirm_text'] === 'RESET') {
+            Artisan::call('galaksi:reset-transactions', ['--force' => true]);
+        }
+
+        return back()->with('success', 'Seluruh transaksi simulasi riil telah dikosongkan dan kuota tiket/VVIP kembali 100% utuh.');
     }
 }

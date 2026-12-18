@@ -170,6 +170,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/env-settings/payment-mode', [AdminController::class, 'switchPaymentMode'])->name('env.payment-mode');
             Route::post('/env-settings/test-winpay', [AdminController::class, 'testWinpayConfig'])->name('env.test-winpay');
             Route::post('/env-settings/test-wa', [AdminController::class, 'sendTestWhatsapp'])->name('env.test-wa');
+            Route::post('/payment-tests', [AdminController::class, 'storePaymentTest'])->name('payment-tests.store');
+            Route::post('/payment-tests/{paymentTest}/check-status', [AdminController::class, 'checkPaymentTestStatus'])->name('payment-tests.check-status');
+            Route::post('/payment-tests/{paymentTest}/simulate-paid', [AdminController::class, 'simulatePaymentTestPaid'])->name('payment-tests.simulate-paid');
+            Route::post('/payment-tests/{paymentTest}/reimburse', [AdminController::class, 'togglePaymentTestReimburse'])->name('payment-tests.reimburse');
+            Route::post('/payment-tests/{paymentTest}/delete', [AdminController::class, 'destroyPaymentTest'])->name('payment-tests.destroy');
+            Route::post('/reset-simulation-transactions', [AdminController::class, 'resetSimulationTransactions'])->name('reset-transactions');
         });
 
     Route::middleware(['role:super_admin,admin,gate_officer,hub_officer'])

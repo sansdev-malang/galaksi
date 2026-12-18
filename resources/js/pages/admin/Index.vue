@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import QrCodeCanvas from '@/components/QrCodeCanvas.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { formatRupiah } from '@/lib/galaksiFormat';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
@@ -13,6 +14,7 @@ import {
     BookOpenText,
     Camera,
     Check,
+    Copy,
     Crown,
     Download,
     ExternalLink,
@@ -25,6 +27,7 @@ import {
     Pencil,
     Plus,
     Power,
+    QrCode,
     RefreshCw,
     Save,
     Search,
@@ -336,6 +339,32 @@ interface Props {
         sandbox_missing: string[];
         production_missing: string[];
     };
+    paymentTests?: Array<{
+        id: number;
+        test_code: string;
+        tester_name: string;
+        mode: string;
+        gateway: string;
+        amount: number;
+        status: 'pending' | 'paid' | 'expired' | 'cancelled' | string;
+        external_id?: string | null;
+        qr_string?: string | null;
+        payment_url?: string | null;
+        notes?: string | null;
+        expires_at?: string | null;
+        paid_at?: string | null;
+        reimbursed_at?: string | null;
+        reimbursed_note?: string | null;
+        created_at?: string | null;
+    }>;
+    paymentTestSummary?: {
+        total_tests: number;
+        paid_count: number;
+        paid_total: number;
+        reimbursed_total: number;
+        unreimbursed_total: number;
+        unreimbursed_count: number;
+    };
 }
 
 const props = defineProps<Props>();
@@ -358,6 +387,7 @@ const sectionTitles: Record<string, string> = {
     'info-pages': 'Informasi Acara & Venue',
     coverages: 'Liputan, Foto & Video',
     sponsors: 'Sponsor & Mitra',
+    'payment-tests': 'Uji Bayar QRIS & Reimburse',
     integrations: 'Integrasi & .env',
     finance: 'Rekap Keuangan F&B',
     users: 'Manajemen User & Operator',
@@ -375,6 +405,7 @@ const sectionDescriptions: Record<string, string> = {
     'info-pages': 'Kelola kartu gambar beranda dan halaman detail informasi acara, venue, zona kursi, serta bazar (bukan liputan).',
     coverages: 'Publikasikan foto, video highlight, artikel berita, serta tautan Live Streaming.',
     sponsors: 'Kelola logo sponsor & mitra resmi serta tindak lanjut pengajuan sponsor masuk.',
+    'payment-tests': 'Uji coba pembayaran QRIS (Sandbox/Production) nominal bebas tanpa mencampuri data transaksi riil, plus catatan reimburse.',
     integrations: 'Atur mode Sandbox/Production WINPAY SNAP API, WhatsApp Fonnte, Reverb, & .env.',
     finance: 'Pantau omzet kotor bazar, komisi panitia, dan hak bersih masing-masing tenant.',
     users: 'Kelola akun Super Admin, Admin Panitia, Resepsionis, Hub, Tenant, Runner & Pembeli.',
@@ -401,6 +432,7 @@ const mobileAdminSections = [
     { id: 'landing', label: 'Beranda & Rundown', href: '/admin?tab=landing' },
     { id: 'info-pages', label: 'Info Acara', href: '/admin?tab=info-pages' },
     { id: 'coverages', label: 'Liputan', href: '/admin?tab=coverages' },
+    { id: 'payment-tests', label: 'Uji Bayar', href: '/admin?tab=payment-tests' },
     { id: 'integrations', label: 'Integrasi .env', href: '/admin?tab=integrations' },
 ] as const;
 
@@ -1526,6 +1558,133 @@ const waTestForm = useForm({
 });
 function sendWaTest() {
     waTestForm.post('/admin/env-settings/test-wa', { preserveScroll: true });
+}
+
+// Isolated Payment Testing & Reimburse Lab
+const currentAdminName = computed(() => (page.props as { auth?: { user?: { name?: string } } }).auth?.user?.name || 'Admin');
+const paymentTestForm = useForm({
+    amount: 1000,
+    tester_name: (page.props as { auth?: { user?: { name?: string } } }).auth?.user?.name || 'Admin',
+    notes: 'Uji QRIS WINPAY Production & Callback',
+});
+const selectedPaymentTestId = ref<number | null>(null);
+const activePaymentTest = computed(() => {
+    const list = props.paymentTests || [];
+    if (selectedPaymentTestId.value !== null) {
+        return list.find((t) => t.id === selectedPaymentTestId.value) ?? list[0] ?? null;
+    }
+    return list.find((t) => t.status === 'pending') ?? list[0] ?? null;
+});
+const paymentTestBusyId = ref<number | null>(null);
+const paymentTestError = computed(() => {
+    const errs = paymentTestForm.errors as Record<string, string | undefined>;
+    return errs.payment_test || errs.amount || '';
+});
+const copiedReimburseSummary = ref(false);
+const resetTxForm = useForm({
+    confirm_text: '',
+});
+
+function createPaymentTest() {
+    paymentTestForm.post('/admin/payment-tests', {
+        preserveScroll: true,
+        onSuccess: () => {
+            selectedPaymentTestId.value = null;
+            markSaved('payment-test');
+        },
+    });
+}
+
+function checkPaymentTestStatus(id: number) {
+    paymentTestBusyId.value = id;
+    router.post(
+        `/admin/payment-tests/${id}/check-status`,
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                paymentTestBusyId.value = null;
+            },
+        },
+    );
+}
+
+function simulatePaymentTestPaid(id: number) {
+    paymentTestBusyId.value = id;
+    router.post(
+        `/admin/payment-tests/${id}/simulate-paid`,
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                paymentTestBusyId.value = null;
+            },
+        },
+    );
+}
+
+function togglePaymentTestReimburse(id: number, currentlyReimbursed: boolean) {
+    const note = currentlyReimbursed ? '' : window.prompt('Catatan reimburse (opsional, mis. Transfer BCA Bendahara):', 'Sudah diganti bendahara');
+    if (!currentlyReimbursed && note === null) {
+        return;
+    }
+    paymentTestBusyId.value = id;
+    router.post(
+        `/admin/payment-tests/${id}/reimburse`,
+        { reimbursed_note: note || '' },
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                paymentTestBusyId.value = null;
+            },
+        },
+    );
+}
+
+function deletePaymentTest(id: number, code: string) {
+    if (!window.confirm(`Hapus catatan uji bayar ${code}?`)) {
+        return;
+    }
+    paymentTestBusyId.value = id;
+    router.post(
+        `/admin/payment-tests/${id}/delete`,
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                paymentTestBusyId.value = null;
+            },
+        },
+    );
+}
+
+function copyReimburseSummary() {
+    const list = (props.paymentTests || []).filter((t) => t.status === 'paid' && !t.reimbursed_at);
+    const lines = [
+        `*REKAP REIMBURSE UJI BAYAR QRIS — ${props.event.name}*`,
+        `Tanggal Rekap: ${new Date().toLocaleDateString('id-ID', { dateStyle: 'long' })}`,
+        '',
+        ...list.map(
+            (t, idx) =>
+                `${idx + 1}. ${t.test_code} | ${t.tester_name} | ${formatRupiah(t.amount)} | ${t.paid_at || t.created_at || '-'}${t.notes ? ` (${t.notes})` : ''}`,
+        ),
+        '',
+        `*Total Belum Direimburse:* ${formatRupiah(props.paymentTestSummary?.unreimbursed_total || 0)} (${list.length} transaksi)`,
+    ];
+    navigator.clipboard?.writeText(lines.join('\n'));
+    copiedReimburseSummary.value = true;
+    setTimeout(() => {
+        copiedReimburseSummary.value = false;
+    }, 2000);
+}
+
+function submitResetSimulationTransactions() {
+    resetTxForm.post('/admin/reset-simulation-transactions', {
+        preserveScroll: true,
+        onSuccess: () => {
+            resetTxForm.reset('confirm_text');
+        },
+    });
 }
 </script>
 
@@ -4870,6 +5029,445 @@ function sendWaTest() {
                 </div>
             </div>
 
+            <!-- SECTION 4B-3: LAB UJI BAYAR QRIS & REKAP REIMBURSE (TERISOLASI) -->
+            <div v-else-if="activeSection === 'payment-tests'" class="space-y-6">
+                <!-- Isolation Info Banner -->
+                <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-5 py-4">
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-white">
+                                Terisolasi 100%
+                            </span>
+                            <span class="text-xs font-black text-foreground">
+                                Mode Aktif:
+                                <span class="text-emerald-700 dark:text-emerald-300">
+                                    {{
+                                        activePaymentMode === 'winpay_production'
+                                            ? 'WINPAY Production (QRIS Real)'
+                                            : activePaymentMode === 'winpay_sandbox'
+                                              ? 'WINPAY Sandbox'
+                                              : 'Simulasi Lokal'
+                                    }}
+                                </span>
+                            </span>
+                        </div>
+                        <p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                            Seluruh transaksi di halaman ini tersimpan di tabel terpisah (<code>payment_tests</code>) dan
+                            <strong>tidak masuk</strong> ke penjualan tiket, kuota kursi, order bazar F&amp;B, maupun omzet riil acara.
+                        </p>
+                    </div>
+                    <Link
+                        href="/admin?tab=integrations"
+                        class="inline-flex shrink-0 items-center gap-1.5 rounded-xl border bg-background px-3.5 py-2 text-xs font-bold hover:bg-muted"
+                    >
+                        <Sliders class="h-3.5 w-3.5" />
+                        <span>Atur Mode &amp; Key WINPAY</span>
+                    </Link>
+                </div>
+
+                <!-- Reimburse Summary KPIs -->
+                <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    <div class="shadow-xs rounded-2xl border bg-card p-4">
+                        <div class="text-[11px] font-semibold text-muted-foreground">Total Terbayar (Lunas)</div>
+                        <div class="mt-1 text-lg font-black tabular-nums">{{ formatRupiah(paymentTestSummary?.paid_total || 0) }}</div>
+                        <div class="mt-0.5 text-[11px] text-muted-foreground">{{ paymentTestSummary?.paid_count || 0 }} transaksi uji lunas</div>
+                    </div>
+                    <div class="shadow-xs rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4">
+                        <div class="text-[11px] font-bold text-amber-800 dark:text-amber-300">Belum Direimburse (Talangan)</div>
+                        <div class="mt-1 text-lg font-black tabular-nums text-amber-700 dark:text-amber-300">
+                            {{ formatRupiah(paymentTestSummary?.unreimbursed_total || 0) }}
+                        </div>
+                        <div class="mt-0.5 text-[11px] text-amber-700/80 dark:text-amber-300/80">
+                            {{ paymentTestSummary?.unreimbursed_count || 0 }} transaksi perlu diganti
+                        </div>
+                    </div>
+                    <div class="shadow-xs rounded-2xl border bg-card p-4">
+                        <div class="text-[11px] font-semibold text-muted-foreground">Sudah Direimburse</div>
+                        <div class="mt-1 text-lg font-black tabular-nums text-emerald-600">
+                            {{ formatRupiah(paymentTestSummary?.reimbursed_total || 0) }}
+                        </div>
+                        <div class="mt-0.5 text-[11px] text-muted-foreground">Sudah diganti bendahara</div>
+                    </div>
+                    <div class="shadow-xs flex flex-col justify-between rounded-2xl border bg-card p-4">
+                        <div>
+                            <div class="text-[11px] font-semibold text-muted-foreground">Kirim ke Bendahara</div>
+                            <div class="mt-0.5 text-[11px] text-muted-foreground">Salin daftar talangan belum direimburse</div>
+                        </div>
+                        <button
+                            type="button"
+                            @click="copyReimburseSummary"
+                            :disabled="(paymentTestSummary?.unreimbursed_count || 0) === 0"
+                            class="mt-2 inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-black text-primary-foreground transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            <Check v-if="copiedReimburseSummary" class="h-3.5 w-3.5" />
+                            <Copy v-else class="h-3.5 w-3.5" />
+                            <span>{{ copiedReimburseSummary ? 'Rekap Tersalin!' : 'Salin Rekap Reimburse' }}</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Create Test QRIS + Active QR Preview -->
+                <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                    <form @submit.prevent="createPaymentTest" class="shadow-xs space-y-4 rounded-2xl border bg-card p-5 lg:col-span-6">
+                        <div>
+                            <h3 class="text-sm font-black">Buat QRIS Uji Pembayaran (Nominal Bebas)</h3>
+                            <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                Ubah harga tiket tidak diperlukan. Masukkan nominal kecil (misal Rp 1.000) untuk tes QRIS &amp; webhook secara
+                                langsung.
+                            </p>
+                        </div>
+
+                        <div>
+                            <label class="mb-1.5 block text-xs font-bold">Pilih Cepat Nominal</label>
+                            <div class="flex flex-wrap gap-2">
+                                <button
+                                    v-for="preset in [100, 500, 1000, 2500, 5000]"
+                                    :key="preset"
+                                    type="button"
+                                    @click="paymentTestForm.amount = preset"
+                                    :class="[
+                                        'cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-bold transition active:scale-95',
+                                        Number(paymentTestForm.amount) === preset
+                                            ? 'border-primary bg-primary text-primary-foreground'
+                                            : 'bg-background hover:bg-muted',
+                                    ]"
+                                >
+                                    {{ formatRupiah(preset) }}
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                                <label class="mb-1 block text-xs font-bold">Nominal Uji Coba (Rp)</label>
+                                <input
+                                    v-model.number="paymentTestForm.amount"
+                                    type="number"
+                                    min="1"
+                                    max="50000000"
+                                    required
+                                    class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-black tabular-nums"
+                                />
+                            </div>
+                            <div>
+                                <label class="mb-1 block text-xs font-bold">Nama Penanggung / Tester</label>
+                                <input
+                                    v-model="paymentTestForm.tester_name"
+                                    type="text"
+                                    required
+                                    :placeholder="currentAdminName"
+                                    class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                                />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Catatan Uji / Reimburse (Opsional)</label>
+                            <input
+                                v-model="paymentTestForm.notes"
+                                type="text"
+                                placeholder="Mis. Tes QRIS Production + Callback dari HP"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
+                        </div>
+
+                        <div
+                            v-if="paymentTestError"
+                            class="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs font-bold text-rose-600"
+                        >
+                            {{ paymentTestError }}
+                        </div>
+
+                        <button
+                            type="submit"
+                            :disabled="paymentTestForm.processing"
+                            class="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-black text-white shadow-sm transition hover:bg-emerald-500 active:scale-[0.99] disabled:opacity-60"
+                        >
+                            <Loader2 v-if="paymentTestForm.processing" class="h-4 w-4 animate-spin" />
+                            <QrCode v-else class="h-4 w-4" />
+                            <span>{{
+                                paymentTestForm.processing
+                                    ? 'Membuat QRIS...'
+                                    : `Generate QRIS Uji Bayar (${formatRupiah(Number(paymentTestForm.amount || 0))})`
+                            }}</span>
+                        </button>
+                    </form>
+
+                    <!-- Active QR Card -->
+                    <div class="shadow-xs flex flex-col justify-between rounded-2xl border bg-card p-5 lg:col-span-6">
+                        <template v-if="activePaymentTest">
+                            <div class="flex flex-wrap items-start justify-between gap-2 border-b pb-3">
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-mono text-sm font-black">{{ activePaymentTest.test_code }}</span>
+                                        <span
+                                            :class="[
+                                                'rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase',
+                                                activePaymentTest.status === 'paid'
+                                                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                                                    : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+                                            ]"
+                                        >
+                                            {{ activePaymentTest.status === 'paid' ? 'LUNAS' : 'MENUNGGU BAYAR' }}
+                                        </span>
+                                    </div>
+                                    <div class="mt-0.5 text-[11px] text-muted-foreground">
+                                        {{ activePaymentTest.tester_name }} · {{ activePaymentTest.mode }}
+                                        <span v-if="activePaymentTest.notes"> · {{ activePaymentTest.notes }}</span>
+                                    </div>
+                                </div>
+                                <div class="text-right">
+                                    <div class="text-lg font-black tabular-nums text-emerald-600">
+                                        {{ formatRupiah(activePaymentTest.amount) }}
+                                    </div>
+                                    <div v-if="activePaymentTest.paid_at" class="text-[10px] font-semibold text-muted-foreground">
+                                        Lunas: {{ activePaymentTest.paid_at }}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="my-4 flex flex-col items-center justify-center">
+                                <QrCodeCanvas
+                                    v-if="activePaymentTest.qr_string"
+                                    :value="activePaymentTest.qr_string"
+                                    :size="190"
+                                    :with-logo="false"
+                                    :download-file-name="`qris-uji-${activePaymentTest.test_code}.png`"
+                                    :download-label="`${activePaymentTest.test_code} · ${formatRupiah(activePaymentTest.amount)}`"
+                                />
+                                <p v-else class="text-xs text-muted-foreground">QR string belum tersedia.</p>
+                            </div>
+
+                            <div class="flex flex-wrap items-center justify-center gap-2 border-t pt-3">
+                                <button
+                                    v-if="activePaymentTest.status === 'pending' && activePaymentTest.gateway === 'winpay'"
+                                    type="button"
+                                    :disabled="paymentTestBusyId === activePaymentTest.id"
+                                    @click="checkPaymentTestStatus(activePaymentTest.id)"
+                                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground active:scale-95 disabled:opacity-60"
+                                >
+                                    <RefreshCw :class="['h-3.5 w-3.5', paymentTestBusyId === activePaymentTest.id ? 'animate-spin' : '']" />
+                                    <span>Cek Status WINPAY</span>
+                                </button>
+                                <button
+                                    v-if="activePaymentTest.status === 'pending' && activePaymentTest.gateway === 'manual_sim'"
+                                    type="button"
+                                    :disabled="paymentTestBusyId === activePaymentTest.id"
+                                    @click="simulatePaymentTestPaid(activePaymentTest.id)"
+                                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-black text-slate-950 active:scale-95 disabled:opacity-60"
+                                >
+                                    <Zap class="h-3.5 w-3.5" />
+                                    <span>Simulasikan Lunas</span>
+                                </button>
+                                <button
+                                    v-if="activePaymentTest.status === 'paid'"
+                                    type="button"
+                                    :disabled="paymentTestBusyId === activePaymentTest.id"
+                                    @click="togglePaymentTestReimburse(activePaymentTest.id, Boolean(activePaymentTest.reimbursed_at))"
+                                    :class="[
+                                        'inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-black active:scale-95 disabled:opacity-60',
+                                        activePaymentTest.reimbursed_at
+                                            ? 'border bg-background text-foreground hover:bg-muted'
+                                            : 'bg-emerald-600 text-white hover:bg-emerald-500',
+                                    ]"
+                                >
+                                    <Check class="h-3.5 w-3.5" />
+                                    <span>{{ activePaymentTest.reimbursed_at ? 'Batalkan Tanda Reimburse' : 'Tandai Sudah Direimburse' }}</span>
+                                </button>
+                                <a
+                                    v-if="activePaymentTest.payment_url"
+                                    :href="activePaymentTest.payment_url"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="inline-flex items-center gap-1.5 rounded-xl border bg-background px-3.5 py-2 text-xs font-bold hover:bg-muted"
+                                >
+                                    <span>Buka URL Bayar</span>
+                                    <ExternalLink class="h-3.5 w-3.5" />
+                                </a>
+                            </div>
+                        </template>
+                        <div v-else class="flex min-h-[260px] flex-col items-center justify-center text-center">
+                            <QrCode class="h-10 w-10 text-muted-foreground/40" />
+                            <div class="mt-2 text-sm font-black">Belum Ada QRIS Uji Coba</div>
+                            <p class="mt-1 max-w-xs text-xs text-muted-foreground">
+                                Buat QRIS uji coba di formulir sebelah kiri untuk langsung memindai &amp; mencatat status reimburse.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ledger Table of Payment Tests & Reimbursements -->
+                <div class="shadow-xs overflow-hidden rounded-2xl border bg-card">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3.5">
+                        <div>
+                            <h3 class="text-sm font-black">Daftar Uji Pembayaran &amp; Status Reimburse</h3>
+                            <p class="text-[11px] text-muted-foreground">
+                                Setiap pembayaran uji coba lunas tercatat lengkap dengan nama tester &amp; status penggantian dana.
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            @click="refreshAdminSection"
+                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border bg-background px-3 py-1.5 text-xs font-bold hover:bg-muted"
+                        >
+                            <RefreshCw :class="['h-3.5 w-3.5', isRefreshingSection ? 'animate-spin' : '']" />
+                            <span>Segarkan Status</span>
+                        </button>
+                    </div>
+                    <div v-if="(paymentTests || []).length === 0" class="p-8 text-center text-xs text-muted-foreground">
+                        Belum ada riwayat uji pembayaran terisolasi.
+                    </div>
+                    <div v-else class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="border-b bg-muted/40 text-[10px] font-bold uppercase text-muted-foreground">
+                                <tr>
+                                    <th class="px-4 py-2.5">Kode &amp; Catatan</th>
+                                    <th class="px-4 py-2.5">Tester &amp; Mode</th>
+                                    <th class="px-4 py-2.5">Nominal</th>
+                                    <th class="px-4 py-2.5">Status Bayar</th>
+                                    <th class="px-4 py-2.5">Status Reimburse</th>
+                                    <th class="px-4 py-2.5 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y">
+                                <tr v-for="pt in paymentTests" :key="pt.id" class="hover:bg-muted/20">
+                                    <td class="px-4 py-3">
+                                        <div class="font-mono font-black">{{ pt.test_code }}</div>
+                                        <div class="text-[11px] text-muted-foreground">{{ pt.notes || '-' }}</div>
+                                        <div class="text-[10px] text-muted-foreground/75">{{ pt.created_at }}</div>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <div class="font-bold">{{ pt.tester_name }}</div>
+                                        <span class="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px]">{{ pt.mode }}</span>
+                                    </td>
+                                    <td class="px-4 py-3 font-black tabular-nums">{{ formatRupiah(pt.amount) }}</td>
+                                    <td class="px-4 py-3">
+                                        <span
+                                            :class="[
+                                                'inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase',
+                                                pt.status === 'paid'
+                                                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                                                    : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+                                            ]"
+                                        >
+                                            {{ pt.status === 'paid' ? 'Lunas' : 'Pending' }}
+                                        </span>
+                                        <div v-if="pt.paid_at" class="mt-0.5 text-[10px] text-muted-foreground">{{ pt.paid_at }}</div>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <template v-if="pt.status !== 'paid'">
+                                            <span class="text-[11px] text-muted-foreground">-</span>
+                                        </template>
+                                        <template v-else-if="pt.reimbursed_at">
+                                            <span
+                                                class="inline-flex rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
+                                            >
+                                                Sudah Direimburse
+                                            </span>
+                                            <div class="mt-0.5 text-[10px] text-muted-foreground">
+                                                {{ pt.reimbursed_at }}<span v-if="pt.reimbursed_note"> · {{ pt.reimbursed_note }}</span>
+                                            </div>
+                                        </template>
+                                        <template v-else>
+                                            <span
+                                                class="inline-flex rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                                            >
+                                                Belum Direimburse
+                                            </span>
+                                        </template>
+                                    </td>
+                                    <td class="px-4 py-3 text-right">
+                                        <div class="flex flex-wrap justify-end gap-1.5">
+                                            <button
+                                                type="button"
+                                                @click="selectedPaymentTestId = pt.id"
+                                                class="cursor-pointer rounded-lg border bg-background px-2.5 py-1 text-[11px] font-bold hover:bg-muted"
+                                            >
+                                                QR
+                                            </button>
+                                            <button
+                                                v-if="pt.status === 'pending' && pt.gateway === 'winpay'"
+                                                type="button"
+                                                :disabled="paymentTestBusyId === pt.id"
+                                                @click="checkPaymentTestStatus(pt.id)"
+                                                class="cursor-pointer rounded-lg bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary hover:bg-primary/20"
+                                            >
+                                                Cek Status
+                                            </button>
+                                            <button
+                                                v-if="pt.status === 'pending' && pt.gateway === 'manual_sim'"
+                                                type="button"
+                                                :disabled="paymentTestBusyId === pt.id"
+                                                @click="simulatePaymentTestPaid(pt.id)"
+                                                class="cursor-pointer rounded-lg bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-700 hover:bg-amber-500/25"
+                                            >
+                                                Simulasikan
+                                            </button>
+                                            <button
+                                                v-if="pt.status === 'paid'"
+                                                type="button"
+                                                :disabled="paymentTestBusyId === pt.id"
+                                                @click="togglePaymentTestReimburse(pt.id, Boolean(pt.reimbursed_at))"
+                                                class="cursor-pointer rounded-lg bg-emerald-500/15 px-2.5 py-1 text-[11px] font-bold text-emerald-700 hover:bg-emerald-500/25"
+                                            >
+                                                {{ pt.reimbursed_at ? 'Batal Reimburse' : 'Tandai Reimburse' }}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                :disabled="paymentTestBusyId === pt.id"
+                                                @click="deletePaymentTest(pt.id, pt.test_code)"
+                                                class="cursor-pointer rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10"
+                                                title="Hapus catatan uji coba"
+                                            >
+                                                <Trash2 class="h-3.5 w-3.5" />
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Guarded Simulation Transaction Reset Box -->
+                <form
+                    @submit.prevent="submitResetSimulationTransactions"
+                    class="shadow-xs space-y-3 rounded-2xl border border-rose-500/30 bg-rose-500/5 p-5"
+                >
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <h3 class="flex items-center gap-2 text-sm font-black text-rose-700 dark:text-rose-400">
+                                <AlertTriangle class="h-4 w-4" />
+                                <span>Kosongkan Data Transaksi Simulasi Riil (Persiapan Live)</span>
+                            </h3>
+                            <p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                                Menghapus transaksi simulasi di tabel utama (tiket, order, F&amp;B, pembayaran riil) dan mereset kuota terjual ke 0.
+                                Data Lab Uji Bayar (di atas), User, Wali Murid KK, Tenant, Menu, &amp; WINPAY tetap aman.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                        <input
+                            v-model="resetTxForm.confirm_text"
+                            type="text"
+                            placeholder="Ketik RESET untuk konfirmasi"
+                            class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs font-bold sm:w-64"
+                        />
+                        <button
+                            type="submit"
+                            :disabled="resetTxForm.processing || resetTxForm.confirm_text !== 'RESET'"
+                            class="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-black text-white transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            <Trash2 class="h-3.5 w-3.5" />
+                            <span>{{ resetTxForm.processing ? 'Mengosongkan...' : 'Kosongkan Transaksi Simulasi' }}</span>
+                        </button>
+                    </div>
+                    <p v-if="resetTxForm.errors.confirm_text" class="text-xs font-bold text-rose-600">
+                        {{ resetTxForm.errors.confirm_text }}
+                    </p>
+                </form>
+            </div>
+
             <!-- SECTION 4C: INTEGRASI & KONFIGURASI .ENV (PER-SECTION SAVE) -->
             <div v-else-if="activeSection === 'integrations'" class="space-y-6">
                 <div class="shadow-xs flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card px-5 py-3.5">
@@ -4957,6 +5555,13 @@ function sendWaTest() {
                                         : 'Mode Simulasi Lokal (manual_sim)'
                                 }}
                             </span>
+                            <Link
+                                href="/admin?tab=payment-tests"
+                                class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+                            >
+                                <QrCode class="h-3.5 w-3.5" />
+                                <span>Lab Uji Bayar &amp; Reimburse →</span>
+                            </Link>
                             <button
                                 type="button"
                                 :disabled="testingWinpay"

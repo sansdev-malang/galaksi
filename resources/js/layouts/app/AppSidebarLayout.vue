@@ -19,6 +19,7 @@ import {
     LayoutGrid,
     LogOut,
     MapPin,
+    QrCode,
     ReceiptText,
     ScanLine,
     Sliders,
@@ -106,7 +107,9 @@ const currentAdminTab = computed(() => {
 const isTicketBottomActive = computed(() => ['ticket-sales', 'eticket', 'families'].includes(currentAdminTab.value));
 const isBazarBottomActive = computed(() => ['bazar', 'logistics', 'finance', 'sponsors'].includes(currentAdminTab.value));
 const isMoreBottomActive = computed(
-    () => showAdminMobileMenu.value || ['users', 'visibility', 'landing', 'info-pages', 'coverages', 'integrations'].includes(currentAdminTab.value),
+    () =>
+        showAdminMobileMenu.value ||
+        ['users', 'visibility', 'landing', 'info-pages', 'coverages', 'payment-tests', 'integrations'].includes(currentAdminTab.value),
 );
 
 const adminMenuGroups = [
@@ -139,6 +142,7 @@ const adminMenuGroups = [
             { title: 'Info Acara & Venue', desc: 'Kartu & Halaman', href: '/admin?tab=info-pages', icon: BookOpenText, match: 'info-pages' },
             { title: 'Liputan & Live', desc: 'Foto & Video', href: '/admin?tab=coverages', icon: Camera, match: 'coverages' },
             { title: 'Manajemen User', desc: 'Akun & Role', href: '/admin?tab=users', icon: UserCog, match: 'users' },
+            { title: 'Uji Bayar & Reimburse', desc: 'Tes QRIS Terisolasi', href: '/admin?tab=payment-tests', icon: QrCode, match: 'payment-tests' },
             { title: 'Integrasi & .env', desc: 'WINPAY & WA', href: '/admin?tab=integrations', icon: Sliders, match: 'integrations' },
         ],
     },
