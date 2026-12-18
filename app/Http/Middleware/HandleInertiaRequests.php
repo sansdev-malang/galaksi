@@ -109,6 +109,7 @@ class HandleInertiaRequests extends Middleware
                         'venue_address' => $event?->venue_address ?? 'Jl. Ambarawa, Sumbersari, Kec. Lowokwaru, Kota Malang',
                         'organizer_name' => $cms['organizer_name'] ?? 'Sekolah Alam Anak Saleh',
                         'social_links' => $cms['social_links'] ?? [],
+                        'visibility' => $cms['public_visibility'] ?? SiteSettingService::defaultPublicVisibility(),
                     ];
                 } catch (\Throwable) {
                     return [

@@ -388,4 +388,189 @@ class GalaksiAdminCmsAndEnvTest extends TestCase
             ->assertRedirect();
         $this->assertDatabaseMissing('families', ['id' => $imported->id]);
     }
+
+    public function test_admin_can_manage_dedicated_info_pages_and_public_routes_render(): void
+    {
+        $admin = User::where('role', UserRole::ADMIN)->firstOrFail();
+
+        $this->actingAs($admin)
+            ->post('/admin/info-pages', [
+                'items' => [
+                    [
+                        'slug' => 'denah-graha-cakrawala',
+                        'badge' => 'Panduan Venue',
+                        'title' => 'Denah & Akses Parkir Graha Cakrawala',
+                        'subtitle' => 'Panduan pintu masuk gate dan parkir kendaraan.',
+                        'detail' => "Pintu masuk utama dibuka pukul 07.30 WIB.\n\nArea parkir tersedia di sisi selatan gedung.",
+                        'highlights' => ['Open Gate 07.30 WIB', 'Parkir Selatan UM'],
+                        'widget' => 'venue_guides',
+                        'cta_label' => 'Pesan Tiket Sekarang',
+                        'cta_href' => '/e-ticket',
+                        'secondary_cta_label' => 'Info Booth',
+                        'secondary_cta_href' => '/info-booth',
+                        'image' => '/images/galaksi/promo-vvip.jpg?v=2',
+                        'is_active' => true,
+                        'show_on_home' => true,
+                    ],
+                ],
+            ])
+            ->assertRedirect();
+
+        $this->get('/informasi')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('infoCards.0.slug', 'denah-graha-cakrawala')
+                ->where('infoCards.0.title', 'Denah & Akses Parkir Graha Cakrawala')
+            );
+
+        $this->get('/informasi/denah-graha-cakrawala')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('infoItem.badge', 'Panduan Venue')
+                ->where('infoItem.widget', 'venue_guides')
+                ->where('infoItem.highlights.0', 'Open Gate 07.30 WIB')
+            );
+    }
+
+    public function test_admin_can_toggle_public_visibility_and_item_active_status(): void
+    {
+        $admin = User::where('role', UserRole::ADMIN)->firstOrFail();
+
+        // 1. Default visibility shares enabled flags on home
+        $this->get('/')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('publicShell.visibility.disabled_behavior', 'redirect_home')
+                ->where('publicShell.visibility.pages.bazar', true)
+                ->where('publicShell.visibility.home_sections.countdown', true)
+            );
+
+        // 2. Disable bazar, sponsor, & informasi with redirect_home behavior
+        $this->actingAs($admin)
+            ->post('/admin/visibility', [
+                'disabled_behavior' => 'redirect_home',
+                'pages' => [
+                    'eticket' => true,
+                    'bazar' => false,
+                    'info_booth' => true,
+                    'informasi' => false,
+                    'sponsor' => false,
+                    'liputan' => true,
+                    'parent_portal' => false,
+                ],
+                'home_sections' => [
+                    'countdown' => false,
+                    'ticket_lookup' => true,
+                    'parent_banner' => false,
+                    'info_cards' => true,
+                    'rundown' => true,
+                    'tiers' => true,
+                    'venue_guides' => true,
+                    'bazar_showcase' => false,
+                    'sponsors' => false,
+                ],
+            ])
+            ->assertRedirect();
+
+        $this->get('/bazar')
+            ->assertRedirect('/')
+            ->assertSessionHas('error');
+
+        $this->get('/sponsor')
+            ->assertRedirect('/')
+            ->assertSessionHas('error');
+
+        $this->get('/informasi')
+            ->assertRedirect('/')
+            ->assertSessionHas('error');
+
+        $this->get('/parent/login')
+            ->assertRedirect('/')
+            ->assertSessionHas('error');
+
+        // Enabled public route & admin/operator routes remain accessible
+        $this->get('/e-ticket')->assertOk();
+        $this->actingAs($admin)->get('/admin?tab=visibility')->assertOk();
+        $this->actingAs($admin)->get('/gate')->assertOk();
+
+        // Home page receives updated visibility flags
+        $this->get('/')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('publicShell.visibility.pages.bazar', false)
+                ->where('publicShell.visibility.home_sections.countdown', false)
+                ->where('publicShell.visibility.home_sections.sponsors', false)
+            );
+
+        // 3. Switch disabled_behavior to coming_soon
+        $this->actingAs($admin)
+            ->post('/admin/visibility', [
+                'disabled_behavior' => 'coming_soon',
+                'pages' => [
+                    'eticket' => true,
+                    'bazar' => false,
+                    'info_booth' => true,
+                    'informasi' => true,
+                    'sponsor' => false,
+                    'liputan' => true,
+                    'parent_portal' => true,
+                ],
+                'home_sections' => [
+                    'countdown' => true,
+                    'ticket_lookup' => true,
+                    'parent_banner' => true,
+                    'info_cards' => true,
+                    'rundown' => true,
+                    'tiers' => true,
+                    'venue_guides' => true,
+                    'bazar_showcase' => true,
+                    'sponsors' => true,
+                ],
+            ])
+            ->assertRedirect();
+
+        $this->get('/bazar')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('public/Unavailable')
+                ->where('featureKey', 'bazar')
+            );
+
+        // 4. Per-item is_active toggle on rundown_items & venue_guides persists
+        $this->actingAs($admin)
+            ->post('/admin/cms', [
+                'rundown_items' => [
+                    [
+                        'time' => '07.30 WIB',
+                        'title' => 'Open Gate',
+                        'desc' => 'Sesi aktif',
+                        'is_active' => true,
+                    ],
+                    [
+                        'time' => '10.00 WIB',
+                        'title' => 'Sesi Rahasia',
+                        'desc' => 'Disembunyikan',
+                        'is_active' => false,
+                    ],
+                ],
+                'venue_guides' => [
+                    [
+                        'key' => 'lokasi',
+                        'title' => 'Lokasi',
+                        'desc' => 'Graha Cakrawala UM',
+                        'badgeClass' => 'bg-[#E3F4F0] text-[#007B69]',
+                        'is_active' => false,
+                    ],
+                ],
+            ])
+            ->assertRedirect();
+
+        $this->get('/')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('cms.rundown_items.0.is_active', true)
+                ->where('cms.rundown_items.1.is_active', false)
+                ->where('cms.venue_guides.0.is_active', false)
+            );
+    }
 }

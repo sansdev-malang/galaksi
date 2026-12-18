@@ -4,6 +4,7 @@ namespace App\Services\Settings;
 
 use App\Models\SiteSetting;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 class SiteSettingService
 {
@@ -76,24 +77,73 @@ class SiteSettingService
             'parent_dialog_button' => 'Login Wali Murid',
             'promo_cards' => [
                 [
+                    'slug' => 'pentas-seni-tiket-festival',
+                    'badge' => 'Informasi Acara & Pentas',
                     'title' => 'Pentas Seni & Tiket Festival',
                     'subtitle' => 'Tiket Festival terbuka untuk Umum · Wali Murid otomatis dapat 2 tiket gratis',
-                    'href' => '/e-ticket?tier=FESTIVAL',
+                    'detail' => "Panggung Utama GALAKSI 2027 menghadirkan kolaborasi seni, tahfidz, musik, dan karya prestasi siswa jenjang PAUD, SD, hingga SMP Sekolah Alam Anak Saleh di Graha Cakrawala Universitas Negeri Malang.\n\nOpen Gate dimulai pukul 07.30 WIB dengan alur registrasi cepat berbasis QR e-Ticket. Wali Murid SAANS berhak mengklaim 2 tiket Festival gratis menggunakan Nomor KK, sementara masyarakat umum dapat membeli tiket Festival langsung secara online.",
+                    'highlights' => [
+                        'Lokasi: Graha Cakrawala, Universitas Negeri Malang',
+                        'Jadwal: Sabtu, 16 Januari 2027 · Open Gate 07.30 WIB',
+                        'Penampilan kolaborasi siswa PAUD, SD, dan SMP SAANS',
+                        'Wali Murid otomatis mendapat 2 tiket Festival gratis via Nomor KK',
+                    ],
+                    'widget' => 'rundown',
+                    'cta_label' => 'Pesan / Klaim Tiket Festival',
+                    'cta_href' => '/e-ticket?tier=FESTIVAL',
+                    'secondary_cta_label' => 'Login Wali Murid (KK)',
+                    'secondary_cta_href' => '/parent/login',
+                    'href' => '/informasi/pentas-seni-tiket-festival',
                     'image' => '/images/galaksi/promo-festival.jpg?v=2',
+                    'is_active' => true,
+                    'show_on_home' => true,
                 ],
                 [
+                    'slug' => 'zona-vip-kursi-vvip',
+                    'badge' => 'Informasi Venue & Zona Kursi',
                     'title' => 'Zona VIP & Kursi VVIP',
                     'subtitle' => 'VIP 1 & VIP 2 untuk Umum · Kursi VVIP khusus Wali Murid SAANS',
-                    'href' => '/e-ticket',
+                    'detail' => "Auditorium Graha Cakrawala UM ditata ke dalam beberapa zona menonton agar seluruh keluarga dan tamu undangan mendapatkan kenyamanan serta sudut pandang terbaik ke panggung utama.\n\nTersedia Zona Festival, Zona Sayap VIP 2, Barisan Depan VIP 1 (terdekat ke panggung) untuk umum maupun upgrade Wali Murid, serta Kursi Bernomor VVIP khusus Wali Murid SAANS (paket 2 kursi lengkap dengan bonus Voucher Bazar Rp25.000/tiket). Penukaran gelang warna zona dilakukan saat check-in QR di meja resepsionis.",
+                    'highlights' => [
+                        'Festival: Area tribun/reguler terbuka untuk umum & gratis 2× via KK',
+                        'VIP 2: Zona sayap kanan/kiri dengan sudut pandang luas ke panggung',
+                        'VIP 1: Barisan depan terdekat menuju panggung utama',
+                        'VVIP: Kursi bernomor khusus Wali Murid (paket 2 kursi + voucher bazar)',
+                    ],
+                    'widget' => 'tiers',
+                    'cta_label' => 'Lihat Kategori & Pilih Kursi',
+                    'cta_href' => '/e-ticket',
+                    'secondary_cta_label' => 'Masuk Seat Map VVIP (KK)',
+                    'secondary_cta_href' => '/parent/login',
+                    'href' => '/informasi/zona-vip-kursi-vvip',
                     'image' => '/images/galaksi/promo-vvip.jpg?v=2',
+                    'is_active' => true,
+                    'show_on_home' => true,
                 ],
                 [
+                    'slug' => 'bazar-kuliner-galaksi',
+                    'badge' => 'Informasi Bazar & Booth',
                     'title' => 'Bazar Kuliner GALAKSI',
                     'subtitle' => 'Pesan menu tenant tanpa antre lewat HP',
-                    'href' => '/bazar',
+                    'detail' => "Selain pentas seni di auditorium utama, halaman plaza Graha Cakrawala UM diramaikan oleh Bazar Kuliner & Karya UMKM GALAKSI 2027. Puluhan booth terkurasi terbagi ke dalam 4 zona utama mulai dari minuman & pastry, makanan berat, dessert, hingga mitra UMKM.\n\nSistem pemesanan dirancang serba digital: pengunjung cukup memilih menu dari katalog HP, bayar lewat QRIS, lalu mengambil pesanan matang di Hub Bazar Utama tanpa harus berdiri mengantre di depan stan.",
+                    'highlights' => [
+                        'Bazar dibuka bersamaan dengan Open Gate pukul 07.30 WIB',
+                        '4 Zona Teratur: Minuman/Pastry, Makanan Berat, Dessert & UMKM',
+                        'Order online dari kursi auditorium & ambil di Hub Bazar Utama',
+                        'Voucher Bazar dari tiket VVIP bisa langsung ditukarkan saat checkout',
+                    ],
+                    'widget' => 'bazar_zones',
+                    'cta_label' => 'Buka Katalog & Pesan Menu',
+                    'cta_href' => '/bazar',
+                    'secondary_cta_label' => 'Lihat Info & Denah Booth',
+                    'secondary_cta_href' => '/info-booth',
+                    'href' => '/informasi/bazar-kuliner-galaksi',
                     'image' => '/images/galaksi/promo-bazar.jpg',
+                    'is_active' => true,
+                    'show_on_home' => true,
                 ],
             ],
+            'public_visibility' => self::defaultPublicVisibility(),
             'rundown_items' => [
                 [
                     'time' => '07.30 WIB',
@@ -289,7 +339,172 @@ class SiteSettingService
             return $defaults;
         }
 
+        $defaults['promo_cards'] = self::normalizePromoCards($defaults['promo_cards'] ?? []);
+        $defaults['public_visibility'] = self::normalizePublicVisibility($defaults['public_visibility'] ?? []);
+        $defaults['rundown_items'] = self::normalizeActiveItems($defaults['rundown_items'] ?? []);
+        $defaults['venue_guides'] = self::normalizeActiveItems($defaults['venue_guides'] ?? []);
+
         return $defaults;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $cards
+     * @return array<int, array<string, mixed>>
+     */
+    public static function normalizePromoCards(array $cards): array
+    {
+        $defaultCards = self::defaultCms()['promo_cards'];
+        $usedSlugs = [];
+        $normalized = [];
+
+        foreach (array_values($cards) as $index => $rawCard) {
+            if (! is_array($rawCard)) {
+                continue;
+            }
+
+            $fallback = $defaultCards[$index] ?? $defaultCards[0];
+            $title = trim((string) ($rawCard['title'] ?? $fallback['title']));
+            $baseSlug = Str::slug((string) ($rawCard['slug'] ?? ''))
+                ?: Str::slug($title)
+                ?: ('informasi-'.($index + 1));
+
+            $slug = $baseSlug;
+            $suffix = 2;
+            while (in_array($slug, $usedSlugs, true)) {
+                $slug = "{$baseSlug}-{$suffix}";
+                $suffix++;
+            }
+            $usedSlugs[] = $slug;
+
+            $rawHref = trim((string) ($rawCard['href'] ?? ''));
+            $rawCtaHref = trim((string) ($rawCard['cta_href'] ?? ''));
+            if ($rawCtaHref === '') {
+                $rawCtaHref = ($rawHref !== '' && ! str_starts_with($rawHref, '/informasi'))
+                    ? $rawHref
+                    : ($fallback['cta_href'] ?? '/e-ticket');
+            }
+
+            $rawHighlights = $rawCard['highlights'] ?? ($fallback['highlights'] ?? []);
+            $highlights = is_array($rawHighlights)
+                ? array_values(array_filter(array_map(fn ($h) => trim((string) $h), $rawHighlights), fn ($h) => $h !== ''))
+                : [];
+
+            $widget = (string) ($rawCard['widget'] ?? ($fallback['widget'] ?? 'venue_guides'));
+            if (! in_array($widget, ['rundown', 'tiers', 'bazar_zones', 'venue_guides', 'none'], true)) {
+                $widget = 'venue_guides';
+            }
+
+            $normalized[] = [
+                'slug' => $slug,
+                'badge' => trim((string) ($rawCard['badge'] ?? '')) ?: ($fallback['badge'] ?? 'Informasi Acara'),
+                'title' => $title,
+                'subtitle' => trim((string) ($rawCard['subtitle'] ?? ($fallback['subtitle'] ?? ''))),
+                'detail' => trim((string) ($rawCard['detail'] ?? '')) ?: ($fallback['detail'] ?? ''),
+                'highlights' => $highlights,
+                'widget' => $widget,
+                'cta_label' => trim((string) ($rawCard['cta_label'] ?? '')) ?: ($fallback['cta_label'] ?? 'Selengkapnya'),
+                'cta_href' => $rawCtaHref,
+                'secondary_cta_label' => array_key_exists('secondary_cta_label', $rawCard)
+                    ? trim((string) ($rawCard['secondary_cta_label'] ?? ''))
+                    : ($fallback['secondary_cta_label'] ?? ''),
+                'secondary_cta_href' => array_key_exists('secondary_cta_href', $rawCard)
+                    ? trim((string) ($rawCard['secondary_cta_href'] ?? ''))
+                    : ($fallback['secondary_cta_href'] ?? ''),
+                'href' => "/informasi/{$slug}",
+                'image' => trim((string) ($rawCard['image'] ?? '')) ?: ($fallback['image'] ?? '/images/galaksi/promo-festival.jpg'),
+                'is_active' => array_key_exists('is_active', $rawCard) ? filter_var($rawCard['is_active'], FILTER_VALIDATE_BOOLEAN) : true,
+                'show_on_home' => array_key_exists('show_on_home', $rawCard) ? filter_var($rawCard['show_on_home'], FILTER_VALIDATE_BOOLEAN) : true,
+            ];
+        }
+
+        return $normalized;
+    }
+
+    public static function defaultPublicVisibility(): array
+    {
+        return [
+            'disabled_behavior' => 'redirect_home',
+            'pages' => [
+                'eticket' => true,
+                'bazar' => true,
+                'info_booth' => true,
+                'informasi' => true,
+                'sponsor' => true,
+                'liputan' => true,
+                'parent_portal' => true,
+            ],
+            'home_sections' => [
+                'countdown' => true,
+                'ticket_lookup' => true,
+                'parent_banner' => true,
+                'info_cards' => true,
+                'rundown' => true,
+                'tiers' => true,
+                'venue_guides' => true,
+                'bazar_showcase' => true,
+                'sponsors' => true,
+            ],
+        ];
+    }
+
+    public static function normalizePublicVisibility(mixed $raw): array
+    {
+        $defaults = self::defaultPublicVisibility();
+        $rawArray = is_array($raw) ? $raw : [];
+
+        $behavior = (string) ($rawArray['disabled_behavior'] ?? $defaults['disabled_behavior']);
+        if (! in_array($behavior, ['redirect_home', 'coming_soon'], true)) {
+            $behavior = $defaults['disabled_behavior'];
+        }
+
+        $pages = [];
+        $rawPages = is_array($rawArray['pages'] ?? null) ? $rawArray['pages'] : [];
+        foreach ($defaults['pages'] as $key => $defaultVal) {
+            $pages[$key] = array_key_exists($key, $rawPages)
+                ? filter_var($rawPages[$key], FILTER_VALIDATE_BOOLEAN)
+                : $defaultVal;
+        }
+
+        $homeSections = [];
+        $rawSections = is_array($rawArray['home_sections'] ?? null) ? $rawArray['home_sections'] : [];
+        foreach ($defaults['home_sections'] as $key => $defaultVal) {
+            $homeSections[$key] = array_key_exists($key, $rawSections)
+                ? filter_var($rawSections[$key], FILTER_VALIDATE_BOOLEAN)
+                : $defaultVal;
+        }
+
+        return [
+            'disabled_behavior' => $behavior,
+            'pages' => $pages,
+            'home_sections' => $homeSections,
+        ];
+    }
+
+    public static function normalizeActiveItems(mixed $raw): array
+    {
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        $normalized = [];
+        foreach ($raw as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $item['is_active'] = array_key_exists('is_active', $item)
+                ? filter_var($item['is_active'], FILTER_VALIDATE_BOOLEAN)
+                : true;
+            $normalized[] = $item;
+        }
+
+        return $normalized;
+    }
+
+    public static function isPublicFeatureEnabled(string $feature): bool
+    {
+        $cms = app(self::class)->getCmsContent();
+
+        return (bool) data_get($cms, "public_visibility.pages.{$feature}", true);
     }
 
     public function saveCmsContent(array $payload): void

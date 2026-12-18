@@ -8,10 +8,12 @@ import { Link, usePage } from '@inertiajs/vue3';
 import {
     Award,
     Bike,
+    BookOpenText,
     Camera,
     CheckCircle2,
     Coins,
     ExternalLink,
+    Eye,
     Home,
     LayoutDashboard,
     LayoutGrid,
@@ -29,7 +31,7 @@ import {
     X,
     XCircle,
 } from 'lucide-vue-next';
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
 interface Props {
     breadcrumbs?: BreadcrumbItemType[];
@@ -43,10 +45,42 @@ const page = usePage<{
     auth?: { user?: { name?: string; email?: string; role?: string } };
     flash?: { success?: string | null; error?: string | null };
 }>();
-const flashSuccess = computed(() => page.props.flash?.success ?? null);
-const flashError = computed(() => page.props.flash?.error ?? null);
-const dismissedSuccess = ref<string | null>(null);
-const dismissedError = ref<string | null>(null);
+const toastItem = ref<{ id: number; tone: 'success' | 'error'; text: string } | null>(null);
+let toastTimer: number | null = null;
+let toastCounter = 0;
+
+function showToast(tone: 'success' | 'error', text: string) {
+    toastCounter += 1;
+    toastItem.value = { id: toastCounter, tone, text };
+    if (toastTimer !== null && typeof window !== 'undefined') {
+        window.clearTimeout(toastTimer);
+        toastTimer = null;
+    }
+    if (typeof window !== 'undefined') {
+        toastTimer = window.setTimeout(
+            () => {
+                toastItem.value = null;
+                toastTimer = null;
+            },
+            tone === 'error' ? 6000 : 4000,
+        );
+    }
+}
+
+function dismissToast() {
+    if (toastTimer !== null && typeof window !== 'undefined') {
+        window.clearTimeout(toastTimer);
+        toastTimer = null;
+    }
+    toastItem.value = null;
+}
+
+onBeforeUnmount(() => {
+    if (toastTimer !== null && typeof window !== 'undefined') {
+        window.clearTimeout(toastTimer);
+    }
+});
+
 const showAdminMobileMenu = ref(false);
 
 const staffUser = computed(() => page.props.auth?.user ?? null);
@@ -72,7 +106,7 @@ const currentAdminTab = computed(() => {
 const isTicketBottomActive = computed(() => ['ticket-sales', 'eticket', 'families'].includes(currentAdminTab.value));
 const isBazarBottomActive = computed(() => ['bazar', 'logistics', 'finance', 'sponsors'].includes(currentAdminTab.value));
 const isMoreBottomActive = computed(
-    () => showAdminMobileMenu.value || ['users', 'landing', 'coverages', 'integrations'].includes(currentAdminTab.value),
+    () => showAdminMobileMenu.value || ['users', 'visibility', 'landing', 'info-pages', 'coverages', 'integrations'].includes(currentAdminTab.value),
 );
 
 const adminMenuGroups = [
@@ -100,7 +134,9 @@ const adminMenuGroups = [
             { title: 'Hub & Runner', desc: 'Komisi & Kurir', href: '/admin?tab=logistics', icon: Bike, match: 'logistics' },
             { title: 'Keuangan F&B', desc: 'Settlement', href: '/admin?tab=finance', icon: Coins, match: 'finance' },
             { title: 'Sponsor & Mitra', desc: 'Logo & Inquiry', href: '/admin?tab=sponsors', icon: Award, match: 'sponsors' },
+            { title: 'Menu & Visibilitas', desc: 'Tampil/Sembunyi', href: '/admin?tab=visibility', icon: Eye, match: 'visibility' },
             { title: 'Beranda & Rundown', desc: 'Konten Acara', href: '/admin?tab=landing', icon: Sparkles, match: 'landing' },
+            { title: 'Info Acara & Venue', desc: 'Kartu & Halaman', href: '/admin?tab=info-pages', icon: BookOpenText, match: 'info-pages' },
             { title: 'Liputan & Live', desc: 'Foto & Video', href: '/admin?tab=coverages', icon: Camera, match: 'coverages' },
             { title: 'Manajemen User', desc: 'Akun & Role', href: '/admin?tab=users', icon: UserCog, match: 'users' },
             { title: 'Integrasi & .env', desc: 'WINPAY & WA', href: '/admin?tab=integrations', icon: Sliders, match: 'integrations' },
@@ -154,12 +190,17 @@ watch(currentUrl, () => {
     showAdminMobileMenu.value = false;
 });
 
-watch(flashSuccess, (val) => {
-    if (val) dismissedSuccess.value = null;
-});
-watch(flashError, (val) => {
-    if (val) dismissedError.value = null;
-});
+watch(
+    () => page.props.flash,
+    (flash) => {
+        if (flash?.error) {
+            showToast('error', flash.error);
+        } else if (flash?.success) {
+            showToast('success', flash.success);
+        }
+    },
+    { immediate: true, deep: true },
+);
 </script>
 
 <template>
@@ -167,38 +208,44 @@ watch(flashError, (val) => {
         <AppSidebar />
         <AppContent variant="sidebar" :class="isAdmin && !hasDedicatedMobileNav ? 'pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-0' : ''">
             <AppSidebarHeader :breadcrumbs="breadcrumbs" @open-mobile-menu="showAdminMobileMenu = true" />
-            <div
-                v-if="(flashSuccess && dismissedSuccess !== flashSuccess) || (flashError && dismissedError !== flashError)"
-                class="w-full space-y-2 px-3.5 pt-3.5 sm:px-6 sm:pt-4"
-            >
-                <div
-                    v-if="flashSuccess && dismissedSuccess !== flashSuccess"
-                    class="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs font-bold text-emerald-800 dark:text-emerald-200"
-                >
-                    <div class="flex items-center gap-2">
-                        <CheckCircle2 class="h-4 w-4 shrink-0 text-emerald-600" />
-                        <span>{{ flashSuccess }}</span>
-                    </div>
-                    <button type="button" @click="dismissedSuccess = flashSuccess" class="cursor-pointer opacity-70 hover:opacity-100">
-                        <X class="h-3.5 w-3.5" />
-                    </button>
-                </div>
-                <div
-                    v-if="flashError && dismissedError !== flashError"
-                    class="flex items-center justify-between gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-2.5 text-xs font-bold text-rose-800 dark:text-rose-200"
-                >
-                    <div class="flex items-center gap-2">
-                        <XCircle class="h-4 w-4 shrink-0 text-rose-600" />
-                        <span>{{ flashError }}</span>
-                    </div>
-                    <button type="button" @click="dismissedError = flashError" class="cursor-pointer opacity-70 hover:opacity-100">
-                        <X class="h-3.5 w-3.5" />
-                    </button>
-                </div>
-            </div>
             <slot />
         </AppContent>
     </AppShell>
+
+    <!-- Floating Toast Notification -->
+    <Transition
+        enter-active-class="transition duration-200 ease-out"
+        enter-from-class="translate-y-2 opacity-0 sm:translate-x-4 sm:translate-y-0"
+        enter-to-class="translate-y-0 opacity-100 sm:translate-x-0"
+        leave-active-class="transition duration-150 ease-in"
+        leave-from-class="opacity-100"
+        leave-to-class="opacity-0"
+    >
+        <div
+            v-if="toastItem"
+            :key="toastItem.id"
+            role="status"
+            aria-live="polite"
+            class="fixed inset-x-4 top-[64px] z-50 flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs font-bold shadow-lg backdrop-blur-md sm:inset-x-auto sm:right-5 sm:top-[68px] sm:w-full sm:max-w-sm"
+            :class="
+                toastItem.tone === 'success'
+                    ? 'border-emerald-500/30 bg-white/95 text-emerald-800 dark:border-emerald-700/60 dark:bg-zinc-900/95 dark:text-emerald-200'
+                    : 'border-rose-500/35 bg-white/95 text-rose-800 dark:border-rose-700/60 dark:bg-zinc-900/95 dark:text-rose-200'
+            "
+        >
+            <CheckCircle2 v-if="toastItem.tone === 'success'" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <XCircle v-else class="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+            <div class="flex-1 leading-relaxed">{{ toastItem.text }}</div>
+            <button
+                type="button"
+                @click="dismissToast"
+                aria-label="Tutup notifikasi"
+                class="cursor-pointer rounded-lg p-0.5 opacity-60 transition hover:bg-muted hover:opacity-100"
+            >
+                <X class="h-3.5 w-3.5" />
+            </button>
+        </div>
+    </Transition>
 
     <!-- Mobile Bottom Navigation Bar (Admin & Super Admin outside /gate & /tenant) -->
     <nav

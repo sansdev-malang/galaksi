@@ -1088,20 +1088,34 @@ class AdminController extends Controller
             'parent_dialog_title' => 'nullable|string|max:100',
             'parent_dialog_body' => 'nullable|string|max:255',
             'parent_dialog_button' => 'nullable|string|max:60',
-            'promo_cards' => 'nullable|array|max:6',
+            'promo_cards' => 'nullable|array|max:8',
+            'promo_cards.*.slug' => 'nullable|string|max:120',
+            'promo_cards.*.badge' => 'nullable|string|max:80',
             'promo_cards.*.title' => 'required|string|max:120',
             'promo_cards.*.subtitle' => 'nullable|string|max:255',
+            'promo_cards.*.detail' => 'nullable|string|max:4000',
+            'promo_cards.*.highlights' => 'nullable|array|max:12',
+            'promo_cards.*.highlights.*' => 'nullable|string|max:255',
+            'promo_cards.*.widget' => 'nullable|string|in:rundown,tiers,bazar_zones,venue_guides,none',
+            'promo_cards.*.cta_label' => 'nullable|string|max:80',
+            'promo_cards.*.cta_href' => 'nullable|string|max:255',
+            'promo_cards.*.secondary_cta_label' => 'nullable|string|max:80',
+            'promo_cards.*.secondary_cta_href' => 'nullable|string|max:255',
             'promo_cards.*.href' => 'required|string|max:255',
             'promo_cards.*.image' => 'required|string|max:255',
+            'promo_cards.*.is_active' => 'nullable|boolean',
+            'promo_cards.*.show_on_home' => 'nullable|boolean',
             'rundown_items' => 'nullable|array|max:15',
             'rundown_items.*.time' => 'required|string|max:50',
             'rundown_items.*.title' => 'required|string|max:150',
             'rundown_items.*.desc' => 'nullable|string|max:300',
+            'rundown_items.*.is_active' => 'nullable|boolean',
             'venue_guides' => 'nullable|array|max:6',
             'venue_guides.*.key' => 'nullable|string|max:40',
             'venue_guides.*.title' => 'required|string|max:120',
             'venue_guides.*.desc' => 'nullable|string|max:350',
             'venue_guides.*.badgeClass' => 'nullable|string|max:120',
+            'venue_guides.*.is_active' => 'nullable|boolean',
             'tier_notes' => 'nullable|array',
             'bazar_eyebrow' => 'nullable|string|max:100',
             'bazar_heading' => 'nullable|string|max:150',
@@ -1136,9 +1150,76 @@ class AdminController extends Controller
             'sponsor_impacts.*.badgeClass' => 'nullable|string|max:120',
         ]);
 
+        if (isset($validated['promo_cards'])) {
+            $validated['promo_cards'] = SiteSettingService::normalizePromoCards($validated['promo_cards']);
+        }
+        if (isset($validated['rundown_items'])) {
+            $validated['rundown_items'] = SiteSettingService::normalizeActiveItems($validated['rundown_items']);
+        }
+        if (isset($validated['venue_guides'])) {
+            $validated['venue_guides'] = SiteSettingService::normalizeActiveItems($validated['venue_guides']);
+        }
+
         $siteSettings->saveCmsContent($validated);
 
         return back()->with('success', 'Konten halaman publik berhasil disimpan dan langsung live.');
+    }
+
+    public function updateInfoPages(Request $request, SiteSettingService $siteSettings): RedirectResponse
+    {
+        $validated = $request->validate([
+            'items' => 'required|array|min:1|max:8',
+            'items.*.slug' => 'nullable|string|max:120',
+            'items.*.badge' => 'nullable|string|max:80',
+            'items.*.title' => 'required|string|max:120',
+            'items.*.subtitle' => 'nullable|string|max:255',
+            'items.*.detail' => 'required|string|max:4000',
+            'items.*.highlights' => 'nullable|array|max:12',
+            'items.*.highlights.*' => 'nullable|string|max:255',
+            'items.*.widget' => 'nullable|string|in:rundown,tiers,bazar_zones,venue_guides,none',
+            'items.*.cta_label' => 'nullable|string|max:80',
+            'items.*.cta_href' => 'nullable|string|max:255',
+            'items.*.secondary_cta_label' => 'nullable|string|max:80',
+            'items.*.secondary_cta_href' => 'nullable|string|max:255',
+            'items.*.image' => 'required|string|max:255',
+            'items.*.is_active' => 'nullable|boolean',
+            'items.*.show_on_home' => 'nullable|boolean',
+        ]);
+
+        $normalized = SiteSettingService::normalizePromoCards($validated['items']);
+        $siteSettings->saveCmsContent(['promo_cards' => $normalized]);
+
+        return back()->with('success', 'Halaman & kartu informasi acara berhasil diperbarui.');
+    }
+
+    public function updatePublicVisibility(Request $request, SiteSettingService $siteSettings): RedirectResponse
+    {
+        $validated = $request->validate([
+            'disabled_behavior' => 'required|string|in:redirect_home,coming_soon',
+            'pages' => 'required|array',
+            'pages.eticket' => 'required|boolean',
+            'pages.bazar' => 'required|boolean',
+            'pages.info_booth' => 'required|boolean',
+            'pages.informasi' => 'required|boolean',
+            'pages.sponsor' => 'required|boolean',
+            'pages.liputan' => 'required|boolean',
+            'pages.parent_portal' => 'required|boolean',
+            'home_sections' => 'required|array',
+            'home_sections.countdown' => 'required|boolean',
+            'home_sections.ticket_lookup' => 'required|boolean',
+            'home_sections.parent_banner' => 'required|boolean',
+            'home_sections.info_cards' => 'required|boolean',
+            'home_sections.rundown' => 'required|boolean',
+            'home_sections.tiers' => 'required|boolean',
+            'home_sections.venue_guides' => 'required|boolean',
+            'home_sections.bazar_showcase' => 'required|boolean',
+            'home_sections.sponsors' => 'required|boolean',
+        ]);
+
+        $normalized = SiteSettingService::normalizePublicVisibility($validated);
+        $siteSettings->saveCmsContent(['public_visibility' => $normalized]);
+
+        return back()->with('success', 'Pengaturan visibilitas menu & halaman publik berhasil disimpan.');
     }
 
     public function uploadMedia(Request $request): JsonResponse

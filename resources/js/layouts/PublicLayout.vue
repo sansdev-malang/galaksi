@@ -293,6 +293,11 @@ const eventMeta = computed(() => {
             venue_address?: string;
             organizer_name?: string;
             social_links?: Array<{ platform: string; label: string; url: string }>;
+            visibility?: {
+                disabled_behavior?: 'redirect_home' | 'coming_soon';
+                pages?: Record<string, boolean>;
+                home_sections?: Record<string, boolean>;
+            };
         };
     };
     const venueName = props.event?.venue_name || props.publicShell?.venue_name || 'Graha Cakrawala, Universitas Negeri Malang';
@@ -309,16 +314,72 @@ const eventMeta = computed(() => {
     };
 });
 
+const publicVisibility = computed(() => {
+    const raw =
+        (
+            page.props.publicShell as {
+                visibility?: {
+                    disabled_behavior?: 'redirect_home' | 'coming_soon';
+                    pages?: Record<string, boolean>;
+                    home_sections?: Record<string, boolean>;
+                };
+            } | null
+        )?.visibility ?? props.publicShell?.visibility;
+
+    return {
+        disabled_behavior: raw?.disabled_behavior || 'redirect_home',
+        pages: {
+            eticket: raw?.pages?.eticket ?? true,
+            bazar: raw?.pages?.bazar ?? true,
+            info_booth: raw?.pages?.info_booth ?? true,
+            informasi: raw?.pages?.informasi ?? true,
+            sponsor: raw?.pages?.sponsor ?? true,
+            liputan: raw?.pages?.liputan ?? true,
+            parent_portal: raw?.pages?.parent_portal ?? true,
+        },
+        home_sections: {
+            countdown: raw?.home_sections?.countdown ?? true,
+            ticket_lookup: raw?.home_sections?.ticket_lookup ?? true,
+            parent_banner: raw?.home_sections?.parent_banner ?? true,
+            info_cards: raw?.home_sections?.info_cards ?? true,
+            rundown: raw?.home_sections?.rundown ?? true,
+            tiers: raw?.home_sections?.tiers ?? true,
+            venue_guides: raw?.home_sections?.venue_guides ?? true,
+            bazar_showcase: raw?.home_sections?.bazar_showcase ?? true,
+            sponsors: raw?.home_sections?.sponsors ?? true,
+        },
+    };
+});
+
 const homeHref = computed(() => (authSession.value.loggedIn ? authSession.value.portalHref : '/'));
 
-const navItems = computed(() => [
-    { label: 'Home', href: homeHref.value },
-    { label: 'e-Ticket', href: '/e-ticket' },
-    { label: 'Bazar F&B', href: '/bazar' },
-    { label: 'Info Booth', href: '/info-booth' },
-    { label: 'Sponsor', href: '/sponsor' },
-    { label: 'Liputan', href: '/liputan' },
-]);
+const navItems = computed(() => {
+    const pages = publicVisibility.value.pages;
+    return [
+        { label: 'Home', href: homeHref.value, visible: true },
+        { label: 'e-Ticket', href: '/e-ticket', visible: pages.eticket },
+        { label: 'Bazar F&B', href: '/bazar', visible: pages.bazar },
+        { label: 'Info Booth', href: '/info-booth', visible: pages.info_booth },
+        { label: 'Sponsor', href: '/sponsor', visible: pages.sponsor },
+        { label: 'Liputan', href: '/liputan', visible: pages.liputan },
+    ].filter((item) => item.visible);
+});
+
+const bottomNavGridClass = computed(() => {
+    const pages = publicVisibility.value.pages;
+    const count = 2 + (pages.eticket ? 1 : 0) + (pages.bazar ? 1 : 0) + (pages.info_booth ? 1 : 0);
+
+    switch (count) {
+        case 2:
+            return 'grid-cols-2';
+        case 3:
+            return 'grid-cols-3';
+        case 4:
+            return 'grid-cols-4';
+        default:
+            return 'grid-cols-5';
+    }
+});
 
 function isNavActive(href: string): boolean {
     if (href === homeHref.value) return activePath.value === normalizePath(homeHref.value);
@@ -1082,6 +1143,7 @@ function goMobileBack() {
                             </Link>
                         </div>
                         <Link
+                            v-if="publicVisibility.pages.parent_portal"
                             href="/parent/login"
                             @click="showMobileSheet = false"
                             class="mt-2 flex items-center justify-between rounded-xl bg-[#064E3B] px-3.5 py-2.5 text-xs font-extrabold text-[#F2C24E] active:scale-[0.99]"
@@ -1099,6 +1161,25 @@ function goMobileBack() {
                         <div class="mb-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#7D8A87]">Semua Menu Acara</div>
                         <div class="grid grid-cols-2 gap-2.5">
                             <Link
+                                v-if="publicVisibility.pages.informasi"
+                                href="/informasi"
+                                @click="showMobileSheet = false"
+                                :class="[
+                                    'flex items-center gap-3 rounded-2xl p-3.5 ring-1 transition active:scale-95',
+                                    activePath.startsWith('/informasi') ? 'bg-[#EBF6F3] ring-[#007B69]/35' : 'bg-[#FAFBF9] ring-black/[0.06]',
+                                ]"
+                            >
+                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EBF6F3] text-[#007B69]">
+                                    <LayoutGrid class="h-4 w-4" />
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="truncate text-xs font-extrabold text-[#14201E]">Info Acara</div>
+                                    <div class="truncate text-[10px] text-[#60706D]">Venue &amp; Zona</div>
+                                </div>
+                            </Link>
+
+                            <Link
+                                v-if="publicVisibility.pages.liputan"
                                 href="/liputan"
                                 @click="showMobileSheet = false"
                                 :class="[
@@ -1116,6 +1197,7 @@ function goMobileBack() {
                             </Link>
 
                             <Link
+                                v-if="publicVisibility.pages.sponsor"
                                 href="/sponsor"
                                 @click="showMobileSheet = false"
                                 :class="[
@@ -1133,6 +1215,7 @@ function goMobileBack() {
                             </Link>
 
                             <Link
+                                v-if="publicVisibility.pages.info_booth"
                                 href="/info-booth#form-daftar-tenant"
                                 @click="showMobileSheet = false"
                                 class="flex items-center gap-3 rounded-2xl bg-[#FAFBF9] p-3.5 ring-1 ring-black/[0.06] transition active:scale-95"
@@ -1225,7 +1308,7 @@ function goMobileBack() {
         <nav
             class="safe-pb-nav fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-white/95 shadow-[0_-4px_20px_rgba(0,0,0,0.04)] backdrop-blur-lg lg:hidden"
         >
-            <div class="mx-auto grid max-w-xl grid-cols-5 gap-1 px-2 pb-1 pt-1.5">
+            <div :class="['mx-auto grid max-w-xl gap-1 px-2 pb-1 pt-1.5', bottomNavGridClass]">
                 <Link :href="homeHref" prefetch class="flex flex-col items-center justify-center rounded-2xl py-1 transition-all active:scale-95">
                     <span
                         :class="[
@@ -1245,7 +1328,12 @@ function goMobileBack() {
                     </span>
                 </Link>
 
-                <Link href="/e-ticket" prefetch class="flex flex-col items-center justify-center rounded-2xl py-1 transition-all active:scale-95">
+                <Link
+                    v-if="publicVisibility.pages.eticket"
+                    href="/e-ticket"
+                    prefetch
+                    class="flex flex-col items-center justify-center rounded-2xl py-1 transition-all active:scale-95"
+                >
                     <span
                         :class="[
                             'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
@@ -1264,7 +1352,12 @@ function goMobileBack() {
                     </span>
                 </Link>
 
-                <Link href="/bazar" prefetch class="flex flex-col items-center justify-center rounded-2xl py-1 transition-all active:scale-95">
+                <Link
+                    v-if="publicVisibility.pages.bazar"
+                    href="/bazar"
+                    prefetch
+                    class="flex flex-col items-center justify-center rounded-2xl py-1 transition-all active:scale-95"
+                >
                     <span
                         :class="[
                             'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
@@ -1283,7 +1376,12 @@ function goMobileBack() {
                     </span>
                 </Link>
 
-                <Link href="/info-booth" prefetch class="flex flex-col items-center justify-center rounded-2xl py-1 transition-all active:scale-95">
+                <Link
+                    v-if="publicVisibility.pages.info_booth"
+                    href="/info-booth"
+                    prefetch
+                    class="flex flex-col items-center justify-center rounded-2xl py-1 transition-all active:scale-95"
+                >
                     <span
                         :class="[
                             'flex h-7 w-12 items-center justify-center rounded-full transition-colors',

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsurePublicFeatureEnabled;
 use App\Http\Middleware\EnsureUserRole;
 use App\Http\Middleware\EnsureVisitorAuthenticated;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -19,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => EnsureUserRole::class,
             'visitor.auth' => EnsureVisitorAuthenticated::class,
+            'public.feature' => EnsurePublicFeatureEnabled::class,
         ]);
 
         $middleware->validateCsrfTokens(except: [

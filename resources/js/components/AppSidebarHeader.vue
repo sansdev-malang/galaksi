@@ -63,15 +63,17 @@ const isOnGatePage = computed(() => (page.url || '').startsWith('/gate'));
                 <ScanLine class="h-3.5 w-3.5" />
                 <span class="hidden sm:inline">Gate Check-in</span>
             </Link>
-            <Link
+            <a
                 href="/"
-                title="Situs Publik"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Situs Publik (Buka di tab baru)"
                 class="inline-flex h-8 items-center gap-1.5 rounded-full border bg-background px-2.5 text-[11px] font-bold text-foreground transition hover:border-primary hover:text-primary sm:h-auto sm:px-3 sm:py-1"
             >
                 <span class="hidden sm:inline">Situs Publik</span>
                 <span class="sm:hidden">Web</span>
                 <ExternalLink class="h-3 w-3" />
-            </Link>
+            </a>
             <button
                 type="button"
                 @click="$emit('openMobileMenu')"

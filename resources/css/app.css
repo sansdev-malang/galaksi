@@ -60,6 +60,55 @@ html {
     scrollbar-width: none;
 }
 
+/* Thin sidebar scrollbar that only appears cleanly on hover */
+.sidebar-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+}
+
+.sidebar-scrollbar:hover,
+[data-sidebar='sidebar']:hover .sidebar-scrollbar {
+    scrollbar-color: rgba(100, 116, 139, 0.3) transparent;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-thumb {
+    background-color: transparent;
+    border-radius: 9999px;
+    transition: background-color 150ms ease;
+}
+
+.sidebar-scrollbar:hover::-webkit-scrollbar-thumb,
+[data-sidebar='sidebar']:hover .sidebar-scrollbar::-webkit-scrollbar-thumb {
+    background-color: rgba(100, 116, 139, 0.28);
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(100, 116, 139, 0.5);
+}
+
+.dark .sidebar-scrollbar:hover,
+.dark [data-sidebar='sidebar']:hover .sidebar-scrollbar {
+    scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
+}
+
+.dark .sidebar-scrollbar:hover::-webkit-scrollbar-thumb,
+.dark [data-sidebar='sidebar']:hover .sidebar-scrollbar::-webkit-scrollbar-thumb {
+    background-color: rgba(148, 163, 184, 0.28);
+}
+
+.dark .sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(148, 163, 184, 0.45);
+}
+
 @keyframes galaksiSlideUp {
     0% {
         opacity: 0;

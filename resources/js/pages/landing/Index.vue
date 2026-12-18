@@ -2,7 +2,7 @@
 import PwaInstallCard from '@/components/PwaInstallCard.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import {
     Armchair,
     ArrowRight,
@@ -78,6 +78,20 @@ interface SponsorItem {
     website_url?: string | null;
 }
 
+interface PromoCardItem {
+    slug?: string;
+    badge?: string;
+    title: string;
+    subtitle: string;
+    detail?: string;
+    cta_label?: string;
+    cta_href?: string;
+    href: string;
+    image: string;
+    is_active?: boolean;
+    show_on_home?: boolean;
+}
+
 interface CmsContent {
     organizer_name?: string;
     open_gate_label?: string;
@@ -85,13 +99,19 @@ interface CmsContent {
     parent_dialog_title?: string;
     parent_dialog_body?: string;
     parent_dialog_button?: string;
-    promo_cards?: Array<{ title: string; subtitle: string; href: string; image: string }>;
-    rundown_items?: Array<{ time: string; title: string; desc: string }>;
-    venue_guides?: Array<{ key: string; title: string; desc: string; badgeClass: string }>;
+    promo_cards?: PromoCardItem[];
+    rundown_items?: Array<{ time: string; title: string; desc: string; is_active?: boolean }>;
+    venue_guides?: Array<{ key: string; title: string; desc: string; badgeClass: string; is_active?: boolean }>;
+    public_visibility?: {
+        disabled_behavior?: 'redirect_home' | 'coming_soon';
+        pages?: Record<string, boolean>;
+        home_sections?: Record<string, boolean>;
+    };
     tier_notes?: Record<string, string>;
     bazar_eyebrow?: string;
     bazar_heading?: string;
     bazar_subheading?: string;
+    bazar_zones?: Array<{ code: string; title: string; booths: string; dotClass?: string }>;
 }
 
 interface Props {
@@ -390,58 +410,114 @@ function tierPositionNote(code: string): string {
     }
 }
 
-const defaultPromoCards = [
+const defaultPromoCards: PromoCardItem[] = [
     {
+        slug: 'pentas-seni-tiket-festival',
+        badge: 'Informasi Acara & Pentas',
         title: 'Pentas Seni & Tiket Festival',
         subtitle: 'Tiket Festival terbuka untuk Umum · Wali Murid otomatis dapat 2 tiket gratis',
-        href: '/e-ticket?tier=FESTIVAL',
+        href: '/informasi/pentas-seni-tiket-festival',
         image: '/images/galaksi/promo-festival.jpg?v=2',
+        is_active: true,
+        show_on_home: true,
     },
     {
+        slug: 'zona-vip-kursi-vvip',
+        badge: 'Informasi Venue & Zona Kursi',
         title: 'Zona VIP & Kursi VVIP',
         subtitle: 'VIP 1 & VIP 2 untuk Umum · Kursi VVIP khusus Wali Murid SAANS',
-        href: '/e-ticket',
+        href: '/informasi/zona-vip-kursi-vvip',
         image: '/images/galaksi/promo-vvip.jpg?v=2',
+        is_active: true,
+        show_on_home: true,
     },
     {
+        slug: 'bazar-kuliner-galaksi',
+        badge: 'Informasi Bazar & Booth',
         title: 'Bazar Kuliner GALAKSI',
         subtitle: 'Pesan menu tenant tanpa antre lewat HP',
-        href: '/bazar',
+        href: '/informasi/bazar-kuliner-galaksi',
         image: '/images/galaksi/promo-bazar.jpg',
+        is_active: true,
+        show_on_home: true,
     },
 ];
 
-const promoCards = computed(() => (props.cms?.promo_cards && props.cms.promo_cards.length > 0 ? props.cms.promo_cards : defaultPromoCards));
+const promoCards = computed(() => {
+    const source = props.cms?.promo_cards && props.cms.promo_cards.length > 0 ? props.cms.promo_cards : defaultPromoCards;
+    return source
+        .filter((c) => c.is_active !== false && c.show_on_home !== false)
+        .map((c) => ({
+            ...c,
+            targetHref: c.slug ? `/informasi/${c.slug}` : c.href || '/informasi',
+        }));
+});
+
+const page = usePage();
+
+const visibility = computed(() => {
+    const raw =
+        (page.props.publicShell as { visibility?: { pages?: Record<string, boolean>; home_sections?: Record<string, boolean> } } | undefined)
+            ?.visibility ?? props.cms?.public_visibility;
+
+    return {
+        pages: {
+            eticket: raw?.pages?.eticket ?? true,
+            bazar: raw?.pages?.bazar ?? true,
+            info_booth: raw?.pages?.info_booth ?? true,
+            informasi: raw?.pages?.informasi ?? true,
+            sponsor: raw?.pages?.sponsor ?? true,
+            liputan: raw?.pages?.liputan ?? true,
+            parent_portal: raw?.pages?.parent_portal ?? true,
+        },
+        home_sections: {
+            countdown: raw?.home_sections?.countdown ?? true,
+            ticket_lookup: raw?.home_sections?.ticket_lookup ?? true,
+            parent_banner: raw?.home_sections?.parent_banner ?? true,
+            info_cards: raw?.home_sections?.info_cards ?? true,
+            rundown: raw?.home_sections?.rundown ?? true,
+            tiers: raw?.home_sections?.tiers ?? true,
+            venue_guides: raw?.home_sections?.venue_guides ?? true,
+            bazar_showcase: raw?.home_sections?.bazar_showcase ?? true,
+            sponsors: raw?.home_sections?.sponsors ?? true,
+        },
+    };
+});
 
 const rundownItems = computed(() =>
-    props.cms?.rundown_items && props.cms.rundown_items.length > 0
+    (props.cms?.rundown_items && props.cms.rundown_items.length > 0
         ? props.cms.rundown_items
         : [
               {
                   time: '07.30 WIB',
                   title: 'Open Gate & Bazar Kuliner',
                   desc: 'Registrasi QR e-Ticket dan pembukaan seluruh booth kuliner.',
+                  is_active: true,
               },
               {
                   time: '08.30 WIB',
                   title: 'Opening & Tari Kolosal',
                   desc: 'Pembukaan resmi GALAKSI 2027 beserta parade talenta pembuka.',
+                  is_active: true,
               },
               {
                   time: '09.30 WIB',
                   title: 'Pentas Talenta Seni & Prestasi',
                   desc: 'Penampilan kolaborasi siswa PAUD, SD, hingga SMP SAANS.',
+                  is_active: true,
               },
               {
                   time: '12.00 WIB',
                   title: 'Puncak Apresiasi & Penutup',
                   desc: 'Penganugerahan karya prestasi siswa dan penutupan acara.',
+                  is_active: true,
               },
-          ],
+          ]
+    ).filter((item) => item.is_active !== false),
 );
 
 const venueGuides = computed(() =>
-    props.cms?.venue_guides && props.cms.venue_guides.length > 0
+    (props.cms?.venue_guides && props.cms.venue_guides.length > 0
         ? props.cms.venue_guides
         : [
               {
@@ -449,20 +525,24 @@ const venueGuides = computed(() =>
                   title: 'Lokasi & Area Parkir',
                   desc: 'Graha Cakrawala UM, Jl. Cakrawala Malang. Area parkir tersedia di halaman selatan gedung.',
                   badgeClass: 'bg-[#E3F4F0] text-[#007B69]',
+                  is_active: true,
               },
               {
                   key: 'gate',
                   title: 'Waktu Open Gate',
                   desc: 'Gerbang dibuka pukul 07.30 WIB. Disarankan hadir 30 menit sebelum sesi pembukaan.',
                   badgeClass: 'bg-[#FCF2DC] text-[#B87D14]',
+                  is_active: true,
               },
               {
                   key: 'checkin',
                   title: 'Check-in QR e-Ticket',
                   desc: 'Tunjukkan QR e-Ticket di HP Anda saat masuk untuk pemindaian cepat dan penukaran gelang.',
                   badgeClass: 'bg-[#E8F3FC] text-[#155E95]',
+                  is_active: true,
               },
-          ],
+          ]
+    ).filter((item) => item.is_active !== false),
 );
 
 const mainSponsors = computed<SponsorItem[]>(() =>
@@ -543,7 +623,7 @@ function tenantPhoto(name: string): string {
             </div>
 
             <!-- Live Countdown Grid -->
-            <div class="relative mt-3.5 grid grid-cols-4 gap-2 text-center">
+            <div v-if="visibility.home_sections.countdown" class="relative mt-3.5 grid grid-cols-4 gap-2 text-center">
                 <div
                     v-for="(val, label) in { Hari: countdown.days, Jam: countdown.hours, Menit: countdown.mins, Detik: countdown.secs }"
                     :key="label"
@@ -557,8 +637,15 @@ function tenantPhoto(name: string): string {
             </div>
 
             <!-- Primary Quick Action Buttons -->
-            <div class="relative mt-3.5 grid grid-cols-2 gap-2.5 border-t border-white/15 pt-3">
+            <div
+                v-if="visibility.pages.eticket || visibility.pages.parent_portal"
+                :class="[
+                    'relative mt-3.5 grid gap-2.5 border-t border-white/15 pt-3',
+                    visibility.pages.eticket && visibility.pages.parent_portal ? 'grid-cols-2' : 'grid-cols-1',
+                ]"
+            >
                 <Link
+                    v-if="visibility.pages.eticket"
                     href="/e-ticket"
                     class="shadow-xs flex h-10 items-center justify-center gap-1.5 rounded-2xl bg-[#F2C24E] text-xs font-extrabold text-[#052920] transition-transform active:scale-95"
                 >
@@ -566,6 +653,7 @@ function tenantPhoto(name: string): string {
                     <span>Pesan e-Ticket</span>
                 </Link>
                 <Link
+                    v-if="visibility.pages.parent_portal"
                     href="/parent/login"
                     class="flex h-10 items-center justify-center gap-1.5 rounded-2xl bg-white/15 text-xs font-extrabold text-white ring-1 ring-white/20 transition-transform active:scale-95"
                 >
@@ -579,7 +667,7 @@ function tenantPhoto(name: string): string {
         <PwaInstallCard :app-name="staticEvent.name" />
 
         <!-- SEARCH E-TICKET APP INPUT -->
-        <form @submit.prevent="submitLookup" class="space-y-2">
+        <form v-if="visibility.home_sections.ticket_lookup" @submit.prevent="submitLookup" class="space-y-2">
             <div class="flex items-center gap-2">
                 <div class="relative min-w-0 flex-1">
                     <Search class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -610,18 +698,35 @@ function tenantPhoto(name: string): string {
             </div>
         </form>
 
-        <!-- LAYANAN CEPAT & TIKET (4x2 SQUIRCLE APP GRID) -->
-        <section class="shadow-2xs space-y-3 rounded-3xl border border-slate-200/80 bg-white p-4">
+        <!-- LAYANAN CEPAT & TIKET (SQUIRCLE APP GRID) -->
+        <section
+            v-if="
+                visibility.pages.eticket ||
+                visibility.pages.bazar ||
+                visibility.pages.info_booth ||
+                visibility.pages.liputan ||
+                visibility.pages.sponsor
+            "
+            class="shadow-2xs space-y-3 rounded-3xl border border-slate-200/80 bg-white p-4"
+        >
             <div class="flex items-center justify-between">
                 <h2 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Layanan &amp; Tiket</h2>
-                <Link href="/e-ticket" class="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#007B69]">
+                <Link
+                    v-if="visibility.pages.eticket"
+                    href="/e-ticket"
+                    class="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#007B69]"
+                >
                     <span>Semua Tiket</span>
                     <ChevronRight class="h-3.5 w-3.5" />
                 </Link>
             </div>
 
             <div class="grid grid-cols-4 gap-x-2 gap-y-4 text-center">
-                <Link href="/e-ticket?tier=FESTIVAL" class="flex flex-col items-center gap-1.5 transition-transform active:scale-95">
+                <Link
+                    v-if="visibility.pages.eticket"
+                    href="/e-ticket?tier=FESTIVAL"
+                    class="flex flex-col items-center gap-1.5 transition-transform active:scale-95"
+                >
                     <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#E3F4F0] text-[#007B69]">
                         <Ticket class="h-5 w-5" />
                     </span>
@@ -629,7 +734,11 @@ function tenantPhoto(name: string): string {
                     <span class="-mt-1 text-[9px] font-bold text-[#007B69]">{{ festivalTier.available_quota }} sisa</span>
                 </Link>
 
-                <Link href="/e-ticket?tier=VIP2" class="flex flex-col items-center gap-1.5 transition-transform active:scale-95">
+                <Link
+                    v-if="visibility.pages.eticket"
+                    href="/e-ticket?tier=VIP2"
+                    class="flex flex-col items-center gap-1.5 transition-transform active:scale-95"
+                >
                     <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#E8F3FC] text-[#155E95]">
                         <Ticket class="h-5 w-5" />
                     </span>
@@ -637,7 +746,11 @@ function tenantPhoto(name: string): string {
                     <span class="-mt-1 text-[9px] font-bold text-[#155E95]">{{ vip2Tier.available_quota }} sisa</span>
                 </Link>
 
-                <Link href="/e-ticket?tier=VIP1" class="flex flex-col items-center gap-1.5 transition-transform active:scale-95">
+                <Link
+                    v-if="visibility.pages.eticket"
+                    href="/e-ticket?tier=VIP1"
+                    class="flex flex-col items-center gap-1.5 transition-transform active:scale-95"
+                >
                     <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#FDECEC] text-[#B91C1C]">
                         <Ticket class="h-5 w-5" />
                     </span>
@@ -645,7 +758,11 @@ function tenantPhoto(name: string): string {
                     <span class="-mt-1 text-[9px] font-bold text-[#B91C1C]">{{ vip1Tier.available_quota }} sisa</span>
                 </Link>
 
-                <Link href="/e-ticket?tier=VVIP" class="flex flex-col items-center gap-1.5 transition-transform active:scale-95">
+                <Link
+                    v-if="visibility.pages.eticket"
+                    href="/e-ticket?tier=VVIP"
+                    class="flex flex-col items-center gap-1.5 transition-transform active:scale-95"
+                >
                     <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#FCF2DC] text-[#B87D14]">
                         <Armchair class="h-5 w-5" />
                     </span>
@@ -653,28 +770,32 @@ function tenantPhoto(name: string): string {
                     <span class="-mt-1 text-[9px] font-bold text-[#B87D14]">{{ staticVvipStats.available }} sisa</span>
                 </Link>
 
-                <Link href="/bazar" class="flex flex-col items-center gap-1.5 transition-transform active:scale-95">
+                <Link v-if="visibility.pages.bazar" href="/bazar" class="flex flex-col items-center gap-1.5 transition-transform active:scale-95">
                     <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-orange-50 text-orange-600">
                         <UtensilsCrossed class="h-5 w-5" />
                     </span>
                     <span class="text-[10px] font-bold leading-tight text-slate-700">Bazar F&amp;B</span>
                 </Link>
 
-                <Link href="/info-booth" class="flex flex-col items-center gap-1.5 transition-transform active:scale-95">
+                <Link
+                    v-if="visibility.pages.info_booth"
+                    href="/info-booth"
+                    class="flex flex-col items-center gap-1.5 transition-transform active:scale-95"
+                >
                     <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
                         <LayoutGrid class="h-5 w-5" />
                     </span>
                     <span class="text-[10px] font-bold leading-tight text-slate-700">Info Booth</span>
                 </Link>
 
-                <Link href="/liputan" class="flex flex-col items-center gap-1.5 transition-transform active:scale-95">
+                <Link v-if="visibility.pages.liputan" href="/liputan" class="flex flex-col items-center gap-1.5 transition-transform active:scale-95">
                     <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-teal-50 text-teal-600">
                         <Camera class="h-5 w-5" />
                     </span>
                     <span class="text-[10px] font-bold leading-tight text-slate-700">Liputan</span>
                 </Link>
 
-                <Link href="/sponsor" class="flex flex-col items-center gap-1.5 transition-transform active:scale-95">
+                <Link v-if="visibility.pages.sponsor" href="/sponsor" class="flex flex-col items-center gap-1.5 transition-transform active:scale-95">
                     <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
                         <Award class="h-5 w-5" />
                     </span>
@@ -683,12 +804,15 @@ function tenantPhoto(name: string): string {
             </div>
         </section>
 
-        <!-- SOROTAN ACARA CARD (Clean App Highlight Feed) -->
-        <section class="shadow-2xs space-y-2.5 rounded-3xl border border-slate-200/80 bg-white p-4">
+        <!-- INFORMASI ACARA & VENUE CARD (Bukan Liputan) -->
+        <section
+            v-if="visibility.home_sections.info_cards && visibility.pages.informasi && promoCards.length > 0"
+            class="shadow-2xs space-y-2.5 rounded-3xl border border-slate-200/80 bg-white p-4"
+        >
             <div class="flex items-center justify-between">
-                <h2 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Sorotan Acara</h2>
-                <Link href="/liputan" class="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#007B69]">
-                    <span>Liputan</span>
+                <h2 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Informasi Acara &amp; Venue</h2>
+                <Link href="/informasi" class="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#007B69]">
+                    <span>Semua Info</span>
                     <ChevronRight class="h-3.5 w-3.5" />
                 </Link>
             </div>
@@ -696,7 +820,7 @@ function tenantPhoto(name: string): string {
                 <Link
                     v-for="(card, idx) in promoCards"
                     :key="`mob-promo-${idx}`"
-                    :href="card.href"
+                    :href="card.targetHref"
                     class="flex items-center gap-3 py-2.5 transition first:pt-1 last:pb-1 active:scale-[0.99]"
                 >
                     <div class="h-14 w-20 shrink-0 overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-200/80">
@@ -714,7 +838,10 @@ function tenantPhoto(name: string): string {
         </section>
 
         <!-- WALI MURID QUICK STRIP -->
-        <div v-if="showParentDialog" class="flex items-center justify-between gap-3 rounded-3xl bg-[#064E3B] p-4 text-white shadow-sm">
+        <div
+            v-if="showParentDialog && visibility.home_sections.parent_banner && visibility.pages.parent_portal"
+            class="flex items-center justify-between gap-3 rounded-3xl bg-[#064E3B] p-4 text-white shadow-sm"
+        >
             <div class="min-w-0">
                 <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#F2C24E]">
                     {{ cms?.parent_dialog_title || 'Wali Murid SAANS?' }}
@@ -732,19 +859,24 @@ function tenantPhoto(name: string): string {
         </div>
 
         <!-- PILIHAN KELAS KURSI CARD -->
-        <section class="shadow-2xs space-y-2.5 rounded-3xl border border-slate-200/80 bg-white p-4">
+        <section v-if="visibility.home_sections.tiers" class="shadow-2xs space-y-2.5 rounded-3xl border border-slate-200/80 bg-white p-4">
             <div class="flex items-center justify-between">
                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Kelas Kursi &amp; Harga</h2>
-                <Link href="/e-ticket" class="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#007B69]">
+                <Link
+                    v-if="visibility.pages.eticket"
+                    href="/e-ticket"
+                    class="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#007B69]"
+                >
                     <span>Pesan</span>
                     <ChevronRight class="h-3.5 w-3.5" />
                 </Link>
             </div>
             <div class="divide-y divide-slate-100">
-                <Link
+                <component
+                    :is="visibility.pages.eticket ? Link : 'div'"
                     v-for="tier in tiersList"
                     :key="`mob-tier-${tier.id}`"
-                    :href="tierHref(tier.code)"
+                    v-bind="visibility.pages.eticket ? { href: tierHref(tier.code) } : {}"
                     class="flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-1 active:opacity-80"
                 >
                     <div class="min-w-0">
@@ -776,20 +908,23 @@ function tenantPhoto(name: string): string {
                                 }}
                             </div>
                         </div>
-                        <ChevronRight class="h-4 w-4 text-slate-400" />
+                        <ChevronRight v-if="visibility.pages.eticket" class="h-4 w-4 text-slate-400" />
                     </div>
-                </Link>
+                </component>
             </div>
         </section>
 
         <!-- BAZAR F&B HIGHLIGHT CARD -->
-        <section class="shadow-2xs space-y-3 rounded-3xl border border-slate-200/80 bg-white p-4">
+        <section
+            v-if="visibility.home_sections.bazar_showcase && tenantsList.length > 0"
+            class="shadow-2xs space-y-3 rounded-3xl border border-slate-200/80 bg-white p-4"
+        >
             <div class="flex items-center justify-between">
                 <div>
                     <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Kuliner Bazar F&amp;B</h2>
                     <p class="mt-0.5 text-[11px] font-medium text-slate-400">{{ singleHub.name }} · {{ singleHub.zone_note }}</p>
                 </div>
-                <Link href="/bazar" class="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#007B69]">
+                <Link v-if="visibility.pages.bazar" href="/bazar" class="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#007B69]">
                     <span>Lihat Semua</span>
                     <ChevronRight class="h-3.5 w-3.5" />
                 </Link>
@@ -819,10 +954,11 @@ function tenantPhoto(name: string): string {
                         </span>
                     </div>
                     <div class="divide-y divide-slate-200/50">
-                        <Link
+                        <component
+                            :is="visibility.pages.bazar ? Link : 'div'"
                             v-for="menu in tenant.menu_preview.slice(0, 2)"
                             :key="`mob-menu-${menu.id}`"
-                            href="/bazar"
+                            v-bind="visibility.pages.bazar ? { href: '/bazar' } : {}"
                             class="flex items-center justify-between gap-2.5 py-2 last:pb-0 active:opacity-80"
                         >
                             <div class="flex min-w-0 items-center gap-2.5">
@@ -832,15 +968,22 @@ function tenantPhoto(name: string): string {
                                     <div class="text-[11px] font-extrabold tabular-nums text-[#006858]">{{ formatRupiah(menu.price) }}</div>
                                 </div>
                             </div>
-                            <span class="rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-[#007B69] ring-1 ring-slate-200">Pesan</span>
-                        </Link>
+                            <span
+                                v-if="visibility.pages.bazar"
+                                class="rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-[#007B69] ring-1 ring-slate-200"
+                                >Pesan</span
+                            >
+                        </component>
                     </div>
                 </div>
             </div>
         </section>
 
         <!-- RANGKAIAN ACARA TIMELINE CARD -->
-        <section class="shadow-2xs space-y-3 rounded-3xl border border-slate-200/80 bg-white p-4">
+        <section
+            v-if="visibility.home_sections.rundown && rundownItems.length > 0"
+            class="shadow-2xs space-y-3 rounded-3xl border border-slate-200/80 bg-white p-4"
+        >
             <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Rangkaian Acara</h2>
             <div class="relative space-y-3.5 pl-5 before:absolute before:bottom-1.5 before:left-[5px] before:top-1.5 before:w-px before:bg-slate-200">
                 <div v-for="(item, idx) in rundownItems" :key="`mob-run-${item.time}`" class="relative">
@@ -858,8 +1001,12 @@ function tenantPhoto(name: string): string {
         </section>
 
         <!-- PANDUAN VENUE & SPONSOR CARD -->
-        <section class="shadow-2xs space-y-4 rounded-3xl border border-slate-200/80 bg-white p-4">
-            <div class="space-y-3">
+        <section
+            v-if="(visibility.home_sections.venue_guides && venueGuides.length > 0) || visibility.home_sections.sponsors"
+            id="mobile-panduan"
+            class="shadow-2xs space-y-4 rounded-3xl border border-slate-200/80 bg-white p-4"
+        >
+            <div v-if="visibility.home_sections.venue_guides && venueGuides.length > 0" class="space-y-3">
                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Panduan Hari-H</h2>
                 <div v-for="guide in venueGuides" :key="`mob-guide-${guide.key}`" class="flex items-start gap-3">
                     <div :class="['flex h-9 w-9 shrink-0 items-center justify-center rounded-xl', guide.badgeClass]">
@@ -874,7 +1021,10 @@ function tenantPhoto(name: string): string {
                 </div>
             </div>
 
-            <div class="border-t border-slate-100 pt-3 text-center">
+            <div
+                v-if="visibility.home_sections.sponsors"
+                :class="['text-center', visibility.home_sections.venue_guides && venueGuides.length > 0 ? 'border-t border-slate-100 pt-3' : '']"
+            >
                 <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#9A6E14]">Didukung Oleh</div>
                 <div class="mt-3 flex flex-wrap items-center justify-center gap-4">
                     <img
@@ -892,7 +1042,11 @@ function tenantPhoto(name: string): string {
                         class="h-8 w-auto max-w-[90px] object-contain"
                     />
                 </div>
-                <Link href="/sponsor" class="mt-3 inline-flex items-center gap-1 text-[11px] font-extrabold text-[#007B69]">
+                <Link
+                    v-if="visibility.pages.sponsor"
+                    href="/sponsor"
+                    class="mt-3 inline-flex items-center gap-1 text-[11px] font-extrabold text-[#007B69]"
+                >
                     <span>Lihat Semua Sponsor &amp; Kemitraan</span>
                     <ChevronRight class="h-3.5 w-3.5" />
                 </Link>
@@ -907,7 +1061,10 @@ function tenantPhoto(name: string): string {
             class="relative mx-auto flex w-full max-w-[1520px] flex-col justify-between px-4 pb-10 pt-6 sm:px-8 sm:pt-8 lg:min-h-[calc(100vh-72px)] lg:px-14 lg:pb-12 lg:pt-10"
         >
             <!-- Floating Emerald Toast Notification (Desktop Top-Right Overlay) -->
-            <div v-if="showParentDialog" class="hidden lg:fixed lg:right-8 lg:top-20 lg:z-30 lg:block lg:w-[275px]">
+            <div
+                v-if="showParentDialog && visibility.home_sections.parent_banner && visibility.pages.parent_portal"
+                class="hidden lg:fixed lg:right-8 lg:top-20 lg:z-30 lg:block lg:w-[275px]"
+            >
                 <div
                     class="rounded-2xl bg-[#064E3B]/75 p-4 text-left text-white shadow-[0_18px_42px_rgba(4,40,32,0.16)] ring-1 ring-white/25 backdrop-blur-xl"
                 >
@@ -961,6 +1118,7 @@ function tenantPhoto(name: string): string {
                     </span>
 
                     <div
+                        v-if="visibility.home_sections.countdown"
                         class="inline-flex max-w-full items-center divide-x divide-[#E8E2D4] rounded-full bg-white/85 px-1 py-1 shadow-[0_4px_14px_rgba(16,42,35,0.04)] ring-1 ring-black/[0.05] backdrop-blur-sm sm:px-1.5"
                     >
                         <div
@@ -977,7 +1135,7 @@ function tenantPhoto(name: string): string {
                 </div>
 
                 <!-- Refined Fixed-Height Compact Search Pill -->
-                <form @submit.prevent="submitLookup" class="mt-5 w-full max-w-sm sm:max-w-md">
+                <form v-if="visibility.home_sections.ticket_lookup" @submit.prevent="submitLookup" class="mt-5 w-full max-w-sm sm:max-w-md">
                     <div
                         class="flex h-11 items-center gap-2 rounded-full border border-black/[0.07] bg-white/95 pl-4 pr-1.5 shadow-[0_6px_20px_rgba(16,42,35,0.05)] backdrop-blur-sm transition-all duration-200 focus-within:border-[#007B69]/40 focus-within:bg-white focus-within:shadow-[0_10px_28px_rgba(0,123,105,0.10)] sm:h-12 sm:pl-5 sm:pr-2"
                     >
@@ -1085,6 +1243,7 @@ function tenantPhoto(name: string): string {
 
                 <!-- Desktop: Unified Frosted Horizontal Action Dock (>= 1024px) -->
                 <div
+                    v-if="visibility.pages.eticket"
                     class="mt-7 hidden w-full max-w-4xl grid-cols-4 divide-x divide-[#EAE7DE] rounded-2xl bg-white/85 p-1.5 shadow-[0_12px_36px_rgba(0,94,80,0.06)] ring-1 ring-black/[0.05] backdrop-blur-md lg:grid"
                 >
                     <Link
@@ -1151,15 +1310,19 @@ function tenantPhoto(name: string): string {
                 </div>
             </div>
 
-            <!-- Integrated Clean Editorial Image Cards (Info Unified Inside Image, No Pill Clutter) -->
-            <div id="jalur" class="mt-9 w-full lg:mt-11">
+            <!-- Integrated Clean Editorial Image Cards (Links to Dedicated Event / Venue / Bazar Information Pages) -->
+            <div
+                v-if="visibility.home_sections.info_cards && visibility.pages.informasi && promoCards.length > 0"
+                id="jalur"
+                class="mt-9 w-full lg:mt-11"
+            >
                 <div
                     class="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 lg:grid-cols-3 lg:gap-6"
                 >
                     <Link
                         v-for="(card, idx) in promoCards"
                         :key="card.title + idx"
-                        :href="card.href"
+                        :href="card.targetHref"
                         :class="[
                             'group relative flex h-44 min-w-[82%] shrink-0 snap-center items-end overflow-hidden rounded-2xl text-white shadow-[0_12px_30px_rgba(16,42,35,0.10)] active:scale-[0.99] sm:h-52 sm:min-w-0 lg:h-56',
                             idx === 0 ? 'bg-[#0B251F]' : idx === 1 ? 'bg-[#0D2136]' : 'bg-[#2E1B0C] sm:col-span-2 lg:col-span-1',
@@ -1190,7 +1353,15 @@ function tenantPhoto(name: string): string {
         </div>
 
         <!-- Seamless Content Area: Rundown, Perbedaan Kelas Kursi & Panduan Venue -->
-        <div id="kuota" class="mx-auto w-full max-w-[1520px] px-4 py-10 sm:px-8 lg:px-14 lg:py-14">
+        <div
+            v-if="
+                (visibility.home_sections.rundown && rundownItems.length > 0) ||
+                visibility.home_sections.tiers ||
+                (visibility.home_sections.venue_guides && venueGuides.length > 0)
+            "
+            id="kuota"
+            class="mx-auto w-full max-w-[1520px] px-4 py-10 sm:px-8 lg:px-14 lg:py-14"
+        >
             <div class="mb-8 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
                 <div>
                     <span class="block text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">Panduan Acara</span>
@@ -1203,9 +1374,15 @@ function tenantPhoto(name: string): string {
                 </span>
             </div>
 
-            <div class="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-14">
+            <div
+                v-if="(visibility.home_sections.rundown && rundownItems.length > 0) || visibility.home_sections.tiers"
+                class="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-14"
+            >
                 <!-- 1. Rangkaian Acara (Clean Editorial Timeline) -->
-                <div class="lg:col-span-5">
+                <div
+                    v-if="visibility.home_sections.rundown && rundownItems.length > 0"
+                    :class="visibility.home_sections.tiers ? 'lg:col-span-5' : 'lg:col-span-12'"
+                >
                     <h3 class="mb-5 text-xs font-extrabold uppercase tracking-[0.14em] text-[#006858]">Rangkaian Acara</h3>
 
                     <div
@@ -1226,14 +1403,18 @@ function tenantPhoto(name: string): string {
                 </div>
 
                 <!-- 2. Perbedaan Kelas & Posisi Kursi (Clean List Without Progress Bars) -->
-                <div class="lg:col-span-7">
+                <div
+                    v-if="visibility.home_sections.tiers"
+                    :class="visibility.home_sections.rundown && rundownItems.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'"
+                >
                     <h3 class="mb-3 text-xs font-extrabold uppercase tracking-[0.14em] text-[#006858]">Pilihan Kelas &amp; Posisi Kursi</h3>
 
                     <div class="divide-y divide-[#EEF1EF]">
-                        <Link
+                        <component
+                            :is="visibility.pages.eticket ? Link : 'div'"
                             v-for="tier in tiersList"
                             :key="tier.id"
-                            :href="tierHref(tier.code)"
+                            v-bind="visibility.pages.eticket ? { href: tierHref(tier.code) } : {}"
                             class="group flex items-center justify-between gap-4 py-3.5 transition first:pt-1.5 last:pb-1.5"
                         >
                             <div class="min-w-0">
@@ -1267,12 +1448,15 @@ function tenantPhoto(name: string): string {
                                         <div class="text-[11px] text-[#7D8A87]">Tiket Umum · per kursi</div>
                                     </template>
                                 </div>
-                                <ChevronRight class="h-4 w-4 text-[#A3AEAB] transition group-hover:translate-x-0.5 group-hover:text-[#007B69]" />
+                                <ChevronRight
+                                    v-if="visibility.pages.eticket"
+                                    class="h-4 w-4 text-[#A3AEAB] transition group-hover:translate-x-0.5 group-hover:text-[#007B69]"
+                                />
                             </div>
-                        </Link>
+                        </component>
                     </div>
 
-                    <p class="mt-3 text-[11px] text-[#60706D]">
+                    <p v-if="visibility.pages.parent_portal" class="mt-3 text-[11px] text-[#60706D]">
                         * Wali Murid SAANS otomatis mendapat 2 tiket Festival gratis, tarif khusus VIP 2 ({{
                             formatRupiah(vip2Tier.kk_upgrade_price)
                         }}) &amp; VIP 1 ({{ formatRupiah(vip1Tier.kk_upgrade_price) }}), serta akses Kursi VVIP setelah
@@ -1282,7 +1466,10 @@ function tenantPhoto(name: string): string {
             </div>
 
             <!-- 3. Info Venue & Panduan Hari-H -->
-            <div class="mt-10 grid grid-cols-1 gap-6 border-t border-[#F0EFEA] pt-8 sm:grid-cols-3 lg:gap-10">
+            <div
+                v-if="visibility.home_sections.venue_guides && venueGuides.length > 0"
+                class="mt-10 grid grid-cols-1 gap-6 border-t border-[#F0EFEA] pt-8 sm:grid-cols-3 lg:gap-10"
+            >
                 <div v-for="guide in venueGuides" :key="guide.key" class="flex items-start gap-3.5">
                     <div :class="['flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', guide.badgeClass]">
                         <MapPin v-if="guide.key === 'lokasi'" class="h-4 w-4" />
@@ -1298,7 +1485,11 @@ function tenantPhoto(name: string): string {
         </div>
 
         <!-- Seamless Content Area: Bazar F&B & Single Hub -->
-        <div id="bazar" class="mx-auto w-full max-w-[1520px] px-4 py-10 sm:px-8 lg:px-14 lg:py-14">
+        <div
+            v-if="visibility.home_sections.bazar_showcase && tenantsList.length > 0"
+            id="bazar"
+            class="mx-auto w-full max-w-[1520px] px-4 py-10 sm:px-8 lg:px-14 lg:py-14"
+        >
             <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                 <div>
                     <span class="block text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#C84B31]">{{
@@ -1310,20 +1501,9 @@ function tenantPhoto(name: string): string {
                     <p class="mt-0.5 text-xs text-[#546460] sm:text-sm">
                         {{ cms?.bazar_subheading || 'Pesan menu favorit lewat HP tanpa perlu mengantre di booth.' }}
                     </p>
-                    <div id="hubs" class="mt-3 flex flex-wrap items-center gap-2.5">
-                        <span class="inline-flex items-center gap-1.5 rounded-full bg-[#EBF6F3] px-3.5 py-1.5 text-xs font-bold text-[#005E50]">
-                            <MapPin class="h-3.5 w-3.5 shrink-0 text-[#007B69]" />
-                            {{ singleHub.name }} · {{ singleHub.zone_note }}
-                        </span>
-                        <Link
-                            href="/info-booth"
-                            class="inline-flex items-center gap-1 rounded-full bg-[#FAF6EC] px-3.5 py-1.5 text-xs font-bold text-[#9A6E14] ring-1 ring-[#EAE0C8] transition hover:bg-[#F5ECD5]"
-                        >
-                            Denah &amp; Info Booth Kosong →
-                        </Link>
-                    </div>
                 </div>
                 <Link
+                    v-if="visibility.pages.bazar"
                     href="/bazar"
                     class="shadow-xs inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full bg-[#007B69] px-5 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#006153]"
                 >
@@ -1359,10 +1539,11 @@ function tenantPhoto(name: string): string {
                     </div>
 
                     <div class="divide-y divide-[#F2F4F3] pl-14">
-                        <Link
+                        <component
+                            :is="visibility.pages.bazar ? Link : 'div'"
                             v-for="menu in tenant.menu_preview"
                             :key="menu.id"
-                            href="/bazar"
+                            v-bind="visibility.pages.bazar ? { href: '/bazar' } : {}"
                             class="group/menu flex items-center justify-between gap-3 py-3 transition"
                         >
                             <div class="flex min-w-0 items-center gap-3">
@@ -1388,19 +1569,20 @@ function tenantPhoto(name: string): string {
                                     {{ formatRupiah(menu.price) }}
                                 </span>
                                 <span
+                                    v-if="visibility.pages.bazar"
                                     class="flex h-7 w-7 items-center justify-center rounded-full bg-[#F3F6F5] text-[#5C6B68] transition group-hover/menu:bg-[#007B69] group-hover/menu:text-white"
                                 >
                                     <ChevronRight class="h-3.5 w-3.5" />
                                 </span>
                             </div>
-                        </Link>
+                        </component>
                     </div>
                 </div>
             </div>
         </div>
 
         <!-- Seamless Sponsor Area (Pure Logos, Zero Pills/Badges) -->
-        <div id="sponsor" class="mx-auto w-full max-w-[1520px] px-4 py-10 sm:px-8 lg:px-14 lg:py-14">
+        <div v-if="visibility.home_sections.sponsors" id="sponsor" class="mx-auto w-full max-w-[1520px] px-4 py-10 sm:px-8 lg:px-14 lg:py-14">
             <div class="text-center">
                 <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">Sponsored By</span>
             </div>

@@ -6,14 +6,21 @@ import { useEchoPublic } from '@laravel/echo-vue';
 import axios from 'axios';
 import {
     AlertTriangle,
+    ArrowDown,
+    ArrowUp,
     Award,
     Bike,
+    BookOpenText,
     Camera,
+    Check,
     Crown,
     Download,
+    ExternalLink,
+    Eye,
     FileSpreadsheet,
     FlaskConical,
     KeyRound,
+    Loader2,
     MapPin,
     Pencil,
     Plus,
@@ -273,9 +280,30 @@ interface Props {
         parent_dialog_title: string;
         parent_dialog_body: string;
         parent_dialog_button: string;
-        promo_cards: Array<{ title: string; subtitle: string; href: string; image: string }>;
-        rundown_items: Array<{ time: string; title: string; desc: string }>;
-        venue_guides: Array<{ key: string; title: string; desc: string; badgeClass: string }>;
+        promo_cards: Array<{
+            slug?: string;
+            badge?: string;
+            title: string;
+            subtitle: string;
+            detail?: string;
+            highlights?: string[];
+            widget?: 'rundown' | 'tiers' | 'bazar_zones' | 'venue_guides' | 'none';
+            cta_label?: string;
+            cta_href?: string;
+            secondary_cta_label?: string;
+            secondary_cta_href?: string;
+            href: string;
+            image: string;
+            is_active?: boolean;
+            show_on_home?: boolean;
+        }>;
+        rundown_items: Array<{ time: string; title: string; desc: string; is_active?: boolean }>;
+        venue_guides: Array<{ key: string; title: string; desc: string; badgeClass: string; is_active?: boolean }>;
+        public_visibility?: {
+            disabled_behavior?: 'redirect_home' | 'coming_soon';
+            pages?: Record<string, boolean>;
+            home_sections?: Record<string, boolean>;
+        };
         tier_notes: Record<string, string>;
         bazar_eyebrow: string;
         bazar_heading: string;
@@ -325,7 +353,9 @@ const sectionTitles: Record<string, string> = {
     families: 'Wali Murid (KK)',
     bazar: 'Tenant, Menu & Info Booth',
     logistics: 'Hub, Runner & Komisi F&B',
+    visibility: 'Menu & Visibilitas Publik',
     landing: 'Beranda, Jadwal & Rundown',
+    'info-pages': 'Informasi Acara & Venue',
     coverages: 'Liputan, Foto & Video',
     sponsors: 'Sponsor & Mitra',
     integrations: 'Integrasi & .env',
@@ -340,7 +370,9 @@ const sectionDescriptions: Record<string, string> = {
     families: 'Kelola & import data KK Wali Murid lintas unit PAUD, SD, dan SMP beserta kuota tiket gratis.',
     bazar: 'Setujui pendaftaran tenant baru, kelola daftar menu, gambar produk, dan Info Booth.',
     logistics: 'Atur titik pengambilan Hub Bazar, daftar kurir runner, dan persentase komisi.',
-    landing: 'Edit informasi acara, rundown, promo card beranda, dan akun media sosial resmi.',
+    visibility: 'Aktifkan atau nonaktifkan menu navbar, halaman publik, dan bagian konten di Beranda secara real-time.',
+    landing: 'Edit informasi acara, rundown, dan dialog beranda.',
+    'info-pages': 'Kelola kartu gambar beranda dan halaman detail informasi acara, venue, zona kursi, serta bazar (bukan liputan).',
     coverages: 'Publikasikan foto, video highlight, artikel berita, serta tautan Live Streaming.',
     sponsors: 'Kelola logo sponsor & mitra resmi serta tindak lanjut pengajuan sponsor masuk.',
     integrations: 'Atur mode Sandbox/Production WINPAY SNAP API, WhatsApp Fonnte, Reverb, & .env.',
@@ -365,7 +397,9 @@ const mobileAdminSections = [
     { id: 'logistics', label: 'Hub & Runner', href: '/admin?tab=logistics' },
     { id: 'finance', label: 'Keuangan', href: '/admin?tab=finance' },
     { id: 'sponsors', label: 'Sponsor', href: '/admin?tab=sponsors' },
+    { id: 'visibility', label: 'Visibilitas', href: '/admin?tab=visibility' },
     { id: 'landing', label: 'Beranda & Rundown', href: '/admin?tab=landing' },
+    { id: 'info-pages', label: 'Info Acara', href: '/admin?tab=info-pages' },
     { id: 'coverages', label: 'Liputan', href: '/admin?tab=coverages' },
     { id: 'integrations', label: 'Integrasi .env', href: '/admin?tab=integrations' },
 ] as const;
@@ -562,8 +596,41 @@ const eventForm = useForm({
     auto_complete_hub_minutes: props.event.auto_complete_hub_minutes,
 });
 
+const savingKey = ref<string | null>(null);
+const savedKey = ref<string | null>(null);
+let savedKeyTimer: number | null = null;
+
+function markSaved(key: string) {
+    savedKey.value = key;
+    if (savedKeyTimer !== null && typeof window !== 'undefined') {
+        window.clearTimeout(savedKeyTimer);
+    }
+    if (typeof window !== 'undefined') {
+        savedKeyTimer = window.setTimeout(() => {
+            if (savedKey.value === key) savedKey.value = null;
+            savedKeyTimer = null;
+        }, 1600);
+    }
+}
+
+function postRowSave(key: string, url: string, payload: Record<string, unknown>) {
+    if (savingKey.value === key) return;
+    savingKey.value = key;
+    if (savedKey.value === key) savedKey.value = null;
+    router.post(url, payload, {
+        preserveScroll: true,
+        onSuccess: () => markSaved(key),
+        onFinish: () => {
+            if (savingKey.value === key) savingKey.value = null;
+        },
+    });
+}
+
 function saveEvent() {
-    eventForm.post('/admin/event', { preserveScroll: true });
+    eventForm.post('/admin/event', {
+        preserveScroll: true,
+        onSuccess: () => markSaved('event'),
+    });
 }
 
 // Editable copies of tiers & upgrade rules
@@ -571,11 +638,11 @@ const tierEdits = reactive(props.tiers.map((t) => ({ ...t })));
 const ruleEdits = reactive(props.upgradeRules.map((r) => ({ ...r })));
 
 function saveTier(t: (typeof tierEdits)[number]) {
-    router.post(`/admin/tiers/${t.id}`, t, { preserveScroll: true });
+    postRowSave(`tier-${t.id}`, `/admin/tiers/${t.id}`, t);
 }
 
 function saveRule(r: (typeof ruleEdits)[number]) {
-    router.post(`/admin/upgrade-rules/${r.id}`, r, { preserveScroll: true });
+    postRowSave(`rule-${r.id}`, `/admin/upgrade-rules/${r.id}`, r);
 }
 
 // Hub Form
@@ -634,17 +701,13 @@ function saveMenuItem(m: {
     description?: string | null;
     image_path?: string | null;
 }) {
-    router.post(
-        `/admin/menu-items/${m.id}/update`,
-        {
-            name: m.name,
-            price: m.price,
-            stock_qty: m.stock_qty,
-            description: m.description ?? '',
-            image_path: m.image_path ?? '',
-        },
-        { preserveScroll: true },
-    );
+    postRowSave(`menu-${m.id}`, `/admin/menu-items/${m.id}/update`, {
+        name: m.name,
+        price: m.price,
+        stock_qty: m.stock_qty,
+        description: m.description ?? '',
+        image_path: m.image_path ?? '',
+    });
 }
 function toggleMenuItem(menuId: number) {
     router.post(`/admin/menu-items/${menuId}/toggle`, {}, { preserveScroll: true });
@@ -823,7 +886,7 @@ async function uploadMediaFile(event: Event, folder: 'cms' | 'sponsors' | 'menus
     }
 }
 
-// CMS Form
+// CMS Form (promo_cards dikelola terpisah di tab info-pages agar tidak saling menimpa)
 const cmsForm = useForm({
     organizer_name: props.cms.organizer_name,
     open_gate_label: props.cms.open_gate_label,
@@ -831,9 +894,8 @@ const cmsForm = useForm({
     parent_dialog_title: props.cms.parent_dialog_title,
     parent_dialog_body: props.cms.parent_dialog_body,
     parent_dialog_button: props.cms.parent_dialog_button,
-    promo_cards: props.cms.promo_cards.map((c) => ({ ...c })),
-    rundown_items: props.cms.rundown_items.map((r) => ({ ...r })),
-    venue_guides: props.cms.venue_guides.map((g) => ({ ...g })),
+    rundown_items: props.cms.rundown_items.map((r) => ({ ...r, is_active: r.is_active !== false })),
+    venue_guides: props.cms.venue_guides.map((g) => ({ ...g, is_active: g.is_active !== false })),
     tier_notes: { ...props.cms.tier_notes },
     bazar_eyebrow: props.cms.bazar_eyebrow,
     bazar_heading: props.cms.bazar_heading,
@@ -858,7 +920,7 @@ const cmsForm = useForm({
 });
 
 function addRundownItem() {
-    cmsForm.rundown_items.push({ time: '10.00 WIB', title: 'Sesi Baru', desc: 'Deskripsi acara' });
+    cmsForm.rundown_items.push({ time: '10.00 WIB', title: 'Sesi Baru', desc: 'Deskripsi acara', is_active: true });
 }
 function removeRundownItem(idx: number) {
     cmsForm.rundown_items.splice(idx, 1);
@@ -876,7 +938,221 @@ function removeSocialLink(idx: number) {
     cmsForm.social_links.splice(idx, 1);
 }
 function saveCms() {
-    cmsForm.post('/admin/cms', { preserveScroll: true });
+    cmsForm.post('/admin/cms', {
+        preserveScroll: true,
+        onSuccess: () => markSaved('cms'),
+    });
+}
+
+// Public Menu & Content Visibility Manager
+const visibilityForm = useForm({
+    disabled_behavior: (props.cms.public_visibility?.disabled_behavior || 'redirect_home') as 'redirect_home' | 'coming_soon',
+    pages: {
+        eticket: props.cms.public_visibility?.pages?.eticket ?? true,
+        bazar: props.cms.public_visibility?.pages?.bazar ?? true,
+        info_booth: props.cms.public_visibility?.pages?.info_booth ?? true,
+        informasi: props.cms.public_visibility?.pages?.informasi ?? true,
+        sponsor: props.cms.public_visibility?.pages?.sponsor ?? true,
+        liputan: props.cms.public_visibility?.pages?.liputan ?? true,
+        parent_portal: props.cms.public_visibility?.pages?.parent_portal ?? true,
+    },
+    home_sections: {
+        countdown: props.cms.public_visibility?.home_sections?.countdown ?? true,
+        ticket_lookup: props.cms.public_visibility?.home_sections?.ticket_lookup ?? true,
+        parent_banner: props.cms.public_visibility?.home_sections?.parent_banner ?? true,
+        info_cards: props.cms.public_visibility?.home_sections?.info_cards ?? true,
+        rundown: props.cms.public_visibility?.home_sections?.rundown ?? true,
+        tiers: props.cms.public_visibility?.home_sections?.tiers ?? true,
+        venue_guides: props.cms.public_visibility?.home_sections?.venue_guides ?? true,
+        bazar_showcase: props.cms.public_visibility?.home_sections?.bazar_showcase ?? true,
+        sponsors: props.cms.public_visibility?.home_sections?.sponsors ?? true,
+    },
+});
+
+const publicPageOptions = [
+    {
+        key: 'eticket',
+        label: 'Menu & Halaman e-Ticket',
+        path: '/e-ticket',
+        desc: 'Navbar, bottom bar mobile, quick action dock beranda, & checkout tiket umum.',
+    },
+    { key: 'bazar', label: 'Menu & Halaman Bazar F&B', path: '/bazar', desc: 'Navbar, bottom bar mobile, layanan cepat, & katalog order kuliner.' },
+    {
+        key: 'info_booth',
+        label: 'Menu Info Booth & Daftar Tenant',
+        path: '/info-booth',
+        desc: 'Navbar, bottom bar Booth, & formulir pendaftaran tenant bazar.',
+    },
+    {
+        key: 'informasi',
+        label: 'Halaman Info Acara & Venue',
+        path: '/informasi',
+        desc: 'Kartu informasi beranda & seluruh halaman detail /informasi/{slug}.',
+    },
+    { key: 'sponsor', label: 'Menu & Halaman Sponsor', path: '/sponsor', desc: 'Navbar, drawer mobile, layanan cepat, & pengajuan sponsor.' },
+    { key: 'liputan', label: 'Menu & Halaman Liputan & Live', path: '/liputan', desc: 'Navbar, drawer mobile, galeri foto/video, & live streaming.' },
+    {
+        key: 'parent_portal',
+        label: 'Portal Wali Murid (KK)',
+        path: '/parent/login',
+        desc: 'Akses klaim 2 tiket Festival gratis & pemesanan kursi VVIP.',
+    },
+] as const;
+
+const homeSectionOptions = [
+    { key: 'countdown', label: 'Hitung Mundur Acara (Countdown)', desc: 'Kotak / kapsul countdown menuju tanggal mulai acara di hero beranda.' },
+    { key: 'ticket_lookup', label: 'Kotak Pencarian e-Ticket', desc: 'Input cari e-Ticket berdasarkan kode GLK atau No. HP di hero beranda.' },
+    { key: 'parent_banner', label: 'Banner / Strip Wali Murid SAANS', desc: 'Dialog melayang desktop & strip klaim Wali Murid di beranda mobile.' },
+    { key: 'info_cards', label: '3 Kartu Gambar Informasi Acara', desc: 'Kartu visual Pentas Seni, Zona VIP, dan Bazar Kuliner di bawah hero.' },
+    { key: 'rundown', label: 'Timeline Rangkaian Acara (Rundown)', desc: 'Daftar jadwal sesi acara dari open gate sampai penutupan.' },
+    { key: 'tiers', label: 'Daftar Kelas & Harga Kursi', desc: 'Ringkasan kelas Festival, VIP 2, VIP 1, dan Kursi VVIP di beranda.' },
+    { key: 'venue_guides', label: 'Panduan Venue & Hari-H (3 Kolom)', desc: 'Informasi lokasi parkir, waktu open gate, & panduan check-in QR.' },
+    {
+        key: 'bazar_showcase',
+        label: 'Showcase Menu & Tenant Bazar F&B',
+        desc: 'Pratinjau tenant dan menu populer bazar F&B di bagian bawah beranda.',
+    },
+    { key: 'sponsors', label: 'Bagian Logo Sponsor & Mitra', desc: 'Logo sponsor utama dan collaboration partners di beranda.' },
+] as const;
+
+function setAllVisibility(group: 'pages' | 'home_sections', value: boolean) {
+    const target = visibilityForm[group] as Record<string, boolean>;
+    Object.keys(target).forEach((k) => {
+        target[k] = value;
+    });
+}
+
+function saveVisibility() {
+    visibilityForm.post('/admin/visibility', {
+        preserveScroll: true,
+        onSuccess: () => markSaved('visibility'),
+    });
+}
+
+// Info Acara & Venue Pages Manager
+type EditableInfoPage = {
+    slug: string;
+    badge: string;
+    title: string;
+    subtitle: string;
+    detail: string;
+    highlights: string[];
+    widget: 'rundown' | 'tiers' | 'bazar_zones' | 'venue_guides' | 'none';
+    cta_label: string;
+    cta_href: string;
+    secondary_cta_label: string;
+    secondary_cta_href: string;
+    image: string;
+    is_active: boolean;
+    show_on_home: boolean;
+};
+
+function mapInfoPagesFromProps(list: Props['cms']['promo_cards']): EditableInfoPage[] {
+    return (list || []).map((c, idx) => ({
+        slug: c.slug || `informasi-${idx + 1}`,
+        badge: c.badge || 'Informasi Acara',
+        title: c.title || '',
+        subtitle: c.subtitle || '',
+        detail: c.detail || '',
+        highlights: Array.isArray(c.highlights) ? [...c.highlights] : [],
+        widget: c.widget || 'venue_guides',
+        cta_label: c.cta_label || '',
+        cta_href: c.cta_href || '/e-ticket',
+        secondary_cta_label: c.secondary_cta_label || '',
+        secondary_cta_href: c.secondary_cta_href || '',
+        image: c.image || '/images/galaksi/promo-festival.jpg',
+        is_active: c.is_active !== false,
+        show_on_home: c.show_on_home !== false,
+    }));
+}
+
+const infoPagesForm = useForm<{ items: EditableInfoPage[] }>({
+    items: mapInfoPagesFromProps(props.cms.promo_cards),
+});
+const selectedInfoPageIdx = ref(0);
+const newHighlightText = ref('');
+
+watch(
+    () => props.cms.promo_cards,
+    (next) => {
+        infoPagesForm.items = mapInfoPagesFromProps(next);
+        if (selectedInfoPageIdx.value >= infoPagesForm.items.length) {
+            selectedInfoPageIdx.value = Math.max(0, infoPagesForm.items.length - 1);
+        }
+    },
+    { deep: true },
+);
+
+const activeInfoPage = computed(() => infoPagesForm.items[selectedInfoPageIdx.value] || null);
+
+function slugifyInfoTitle(input: string): string {
+    return input
+        .toLowerCase()
+        .replace(/[^a-z0-9\s-]/g, '')
+        .trim()
+        .replace(/\s+/g, '-')
+        .replace(/-+/g, '-');
+}
+
+function addInfoPage() {
+    if (infoPagesForm.items.length >= 8) return;
+    const idx = infoPagesForm.items.length + 1;
+    infoPagesForm.items.push({
+        slug: `informasi-baru-${idx}`,
+        badge: 'Informasi Acara',
+        title: `Informasi Baru #${idx}`,
+        subtitle: 'Ringkasan singkat informasi acara atau venue.',
+        detail: 'Tuliskan informasi lengkap mengenai jadwal, venue, ketentuan peserta, atau panduan pengunjung di sini.',
+        highlights: ['Lokasi: Graha Cakrawala UM'],
+        widget: 'venue_guides',
+        cta_label: 'Buka e-Ticket',
+        cta_href: '/e-ticket',
+        secondary_cta_label: 'Beranda GALAKSI',
+        secondary_cta_href: '/',
+        image: '/images/galaksi/promo-festival.jpg?v=2',
+        is_active: true,
+        show_on_home: true,
+    });
+    selectedInfoPageIdx.value = infoPagesForm.items.length - 1;
+}
+
+function removeInfoPage(idx: number) {
+    if (infoPagesForm.items.length <= 1) return;
+    const title = infoPagesForm.items[idx]?.title || 'halaman ini';
+    if (!window.confirm(`Hapus halaman informasi "${title}"? Jangan lupa klik Simpan Semua setelahnya.`)) return;
+    infoPagesForm.items.splice(idx, 1);
+    if (selectedInfoPageIdx.value >= infoPagesForm.items.length) {
+        selectedInfoPageIdx.value = Math.max(0, infoPagesForm.items.length - 1);
+    }
+}
+
+function moveInfoPage(idx: number, dir: -1 | 1) {
+    const target = idx + dir;
+    if (target < 0 || target >= infoPagesForm.items.length) return;
+    const [moved] = infoPagesForm.items.splice(idx, 1);
+    infoPagesForm.items.splice(target, 0, moved);
+    selectedInfoPageIdx.value = target;
+}
+
+function addHighlightToActive() {
+    const pageItem = activeInfoPage.value;
+    const val = newHighlightText.value.trim();
+    if (!pageItem || !val) return;
+    pageItem.highlights.push(val);
+    newHighlightText.value = '';
+}
+
+function removeHighlightFromActive(hIdx: number) {
+    const pageItem = activeInfoPage.value;
+    if (!pageItem) return;
+    pageItem.highlights.splice(hIdx, 1);
+}
+
+function saveInfoPages() {
+    infoPagesForm.post('/admin/info-pages', {
+        preserveScroll: true,
+        onSuccess: () => markSaved('info-pages'),
+    });
 }
 
 // Sponsor Manager
@@ -903,7 +1179,7 @@ function createSponsor() {
     });
 }
 function saveSponsorRow(s: (typeof sponsorEdits)[number]) {
-    router.post(`/admin/sponsors/${s.id}/update`, s, { preserveScroll: true });
+    postRowSave(`sponsor-${s.id}`, `/admin/sponsors/${s.id}/update`, s);
 }
 function deleteSponsorRow(id: number, name: string) {
     if (!window.confirm(`Hapus logo sponsor "${name}"?`)) return;
@@ -937,7 +1213,7 @@ function createCoverage() {
     });
 }
 function saveCoverageRow(c: (typeof coverageEdits)[number]) {
-    router.post(`/admin/coverages/${c.id}/update`, c, { preserveScroll: true });
+    postRowSave(`coverage-${c.id}`, `/admin/coverages/${c.id}/update`, c);
 }
 function deleteCoverageRow(id: number, title: string) {
     if (!window.confirm(`Hapus item liputan "${title}"?`)) return;
@@ -1286,9 +1562,16 @@ function sendWaTest() {
                     </button>
                 </div>
 
-                <div v-if="['coverages', 'bazar', 'sponsors', 'eticket', 'ticket-sales'].includes(activeSection)" class="mt-3">
+                <div v-if="['info-pages', 'coverages', 'bazar', 'sponsors', 'eticket', 'ticket-sales'].includes(activeSection)" class="mt-3">
                     <Link
-                        v-if="activeSection === 'coverages'"
+                        v-if="activeSection === 'info-pages'"
+                        href="/informasi"
+                        class="inline-flex items-center rounded-full bg-white/15 px-3.5 py-1.5 text-[11px] font-extrabold text-[#F2C24E] ring-1 ring-white/20 active:scale-95"
+                    >
+                        Lihat Halaman /informasi →
+                    </Link>
+                    <Link
+                        v-else-if="activeSection === 'coverages'"
                         href="/liputan"
                         class="inline-flex items-center rounded-full bg-white/15 px-3.5 py-1.5 text-[11px] font-extrabold text-[#F2C24E] ring-1 ring-white/20 active:scale-95"
                     >
@@ -1342,7 +1625,14 @@ function sendWaTest() {
                         <span>Muat Ulang</span>
                     </button>
                     <Link
-                        v-if="activeSection === 'coverages'"
+                        v-if="activeSection === 'info-pages'"
+                        href="/informasi"
+                        class="rounded-full bg-secondary px-3.5 py-1.5 text-[11px] font-bold text-secondary-foreground hover:bg-primary hover:text-primary-foreground"
+                    >
+                        Lihat Halaman /informasi →
+                    </Link>
+                    <Link
+                        v-else-if="activeSection === 'coverages'"
                         href="/liputan"
                         class="rounded-full bg-secondary px-3.5 py-1.5 text-[11px] font-bold text-secondary-foreground hover:bg-primary hover:text-primary-foreground"
                     >
@@ -2031,9 +2321,12 @@ function sendWaTest() {
                         <button
                             type="submit"
                             :disabled="eventForm.processing"
-                            class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground"
+                            class="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground transition-all duration-150 active:scale-95 disabled:opacity-60"
                         >
-                            Simpan Status Tiket
+                            <Loader2 v-if="eventForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                            <Check v-else-if="savedKey === 'event'" class="h-3.5 w-3.5" />
+                            <Save v-else class="h-3.5 w-3.5" />
+                            <span>{{ eventForm.processing ? 'Menyimpan...' : savedKey === 'event' ? 'Tersimpan' : 'Simpan Status Tiket' }}</span>
                         </button>
                     </div>
                     <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -2137,9 +2430,17 @@ function sendWaTest() {
                             <button
                                 type="button"
                                 @click="saveTier(t)"
-                                class="col-span-2 cursor-pointer rounded-xl bg-primary px-3 py-2.5 text-xs font-black text-primary-foreground md:col-span-1 md:py-2"
+                                :disabled="savingKey === `tier-${t.id}`"
+                                :class="[
+                                    'col-span-2 inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-black transition-all duration-150 active:scale-95 disabled:opacity-60 md:col-span-1 md:py-2',
+                                    savedKey === `tier-${t.id}` ? 'bg-emerald-600 text-white' : 'bg-primary text-primary-foreground',
+                                ]"
                             >
-                                Simpan
+                                <Loader2 v-if="savingKey === `tier-${t.id}`" class="h-3.5 w-3.5 animate-spin" />
+                                <Check v-else-if="savedKey === `tier-${t.id}`" class="h-3.5 w-3.5" />
+                                <span>{{
+                                    savingKey === `tier-${t.id}` ? 'Menyimpan...' : savedKey === `tier-${t.id}` ? 'Tersimpan' : 'Simpan'
+                                }}</span>
                             </button>
                         </div>
                     </div>
@@ -2180,9 +2481,17 @@ function sendWaTest() {
                             <button
                                 type="button"
                                 @click="saveRule(r)"
-                                class="col-span-2 cursor-pointer rounded-xl bg-primary px-3 py-2.5 text-xs font-black text-primary-foreground md:col-span-1 md:py-2"
+                                :disabled="savingKey === `rule-${r.id}`"
+                                :class="[
+                                    'col-span-2 inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-black transition-all duration-150 active:scale-95 disabled:opacity-60 md:col-span-1 md:py-2',
+                                    savedKey === `rule-${r.id}` ? 'bg-emerald-600 text-white' : 'bg-primary text-primary-foreground',
+                                ]"
                             >
-                                Simpan Rule
+                                <Loader2 v-if="savingKey === `rule-${r.id}`" class="h-3.5 w-3.5 animate-spin" />
+                                <Check v-else-if="savedKey === `rule-${r.id}`" class="h-3.5 w-3.5" />
+                                <span>{{
+                                    savingKey === `rule-${r.id}` ? 'Menyimpan...' : savedKey === `rule-${r.id}` ? 'Tersimpan' : 'Simpan Rule'
+                                }}</span>
                             </button>
                         </div>
                     </div>
@@ -2196,9 +2505,12 @@ function sendWaTest() {
                             type="button"
                             @click="saveCms"
                             :disabled="cmsForm.processing"
-                            class="cursor-pointer rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white"
+                            class="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white transition-all duration-150 active:scale-95 disabled:opacity-60"
                         >
-                            {{ cmsForm.processing ? 'Menyimpan...' : 'Simpan Konten e-Ticket' }}
+                            <Loader2 v-if="cmsForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                            <Check v-else-if="savedKey === 'cms'" class="h-3.5 w-3.5" />
+                            <Save v-else class="h-3.5 w-3.5" />
+                            <span>{{ cmsForm.processing ? 'Menyimpan...' : savedKey === 'cms' ? 'Tersimpan' : 'Simpan Konten e-Ticket' }}</span>
                         </button>
                     </div>
                     <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -2461,10 +2773,11 @@ function sendWaTest() {
                         <button
                             type="submit"
                             :disabled="familyForm.processing"
-                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-5 py-2.5 text-xs font-black text-primary-foreground disabled:opacity-50"
+                            class="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-primary px-5 py-2.5 text-xs font-black text-primary-foreground transition-all duration-150 active:scale-95 disabled:opacity-60"
                         >
-                            <Save class="h-3.5 w-3.5" />
-                            <span>{{ editingFamilyKk ? 'Perbarui Data KK' : '+ Simpan KK' }}</span>
+                            <Loader2 v-if="familyForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                            <Save v-else class="h-3.5 w-3.5" />
+                            <span>{{ familyForm.processing ? 'Menyimpan...' : editingFamilyKk ? 'Perbarui Data KK' : '+ Simpan KK' }}</span>
                         </button>
                     </div>
                 </form>
@@ -2790,9 +3103,17 @@ function sendWaTest() {
                                 <button
                                     type="button"
                                     @click="saveMenuItem(m)"
-                                    class="cursor-pointer rounded-lg bg-primary px-2.5 py-1 text-[10px] font-bold text-primary-foreground"
+                                    :disabled="savingKey === `menu-${m.id}`"
+                                    :class="[
+                                        'inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold transition-all duration-150 active:scale-95 disabled:opacity-60',
+                                        savedKey === `menu-${m.id}` ? 'bg-emerald-600 text-white' : 'bg-primary text-primary-foreground',
+                                    ]"
                                 >
-                                    Simpan
+                                    <Loader2 v-if="savingKey === `menu-${m.id}`" class="h-3 w-3 animate-spin" />
+                                    <Check v-else-if="savedKey === `menu-${m.id}`" class="h-3 w-3" />
+                                    <span>{{
+                                        savingKey === `menu-${m.id}` ? 'Menyimpan...' : savedKey === `menu-${m.id}` ? 'Tersimpan' : 'Simpan'
+                                    }}</span>
                                 </button>
                                 <button
                                     type="button"
@@ -2869,9 +3190,12 @@ function sendWaTest() {
                             type="button"
                             @click="saveCms"
                             :disabled="cmsForm.processing"
-                            class="cursor-pointer rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white"
+                            class="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white transition-all duration-150 active:scale-95 disabled:opacity-60"
                         >
-                            {{ cmsForm.processing ? 'Menyimpan...' : 'Simpan Konten Info Booth' }}
+                            <Loader2 v-if="cmsForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                            <Check v-else-if="savedKey === 'cms'" class="h-3.5 w-3.5" />
+                            <Save v-else class="h-3.5 w-3.5" />
+                            <span>{{ cmsForm.processing ? 'Menyimpan...' : savedKey === 'cms' ? 'Tersimpan' : 'Simpan Konten Info Booth' }}</span>
                         </button>
                     </div>
 
@@ -2966,9 +3290,12 @@ function sendWaTest() {
                         <button
                             type="submit"
                             :disabled="eventForm.processing"
-                            class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground"
+                            class="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground transition-all duration-150 active:scale-95 disabled:opacity-60"
                         >
-                            {{ eventForm.processing ? 'Menyimpan...' : 'Simpan Pengaturan Bazar' }}
+                            <Loader2 v-if="eventForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                            <Check v-else-if="savedKey === 'event'" class="h-3.5 w-3.5" />
+                            <Save v-else class="h-3.5 w-3.5" />
+                            <span>{{ eventForm.processing ? 'Menyimpan...' : savedKey === 'event' ? 'Tersimpan' : 'Simpan Pengaturan Bazar' }}</span>
                         </button>
                     </div>
                     <div class="grid grid-cols-1 gap-4 md:grid-cols-5">
@@ -3114,6 +3441,212 @@ function sendWaTest() {
                 </div>
             </div>
 
+            <!-- SECTION 4: MENU & VISIBILITAS PUBLIK -->
+            <div v-else-if="activeSection === 'visibility'" class="space-y-6">
+                <div class="shadow-xs flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card px-5 py-4">
+                    <div>
+                        <h2 class="flex items-center gap-2 text-sm font-black text-foreground">
+                            <Eye class="h-4 w-4 text-primary" />
+                            <span>Kontrol Menu, Halaman &amp; Seksi Halaman Publik</span>
+                        </h2>
+                        <p class="mt-0.5 text-[11px] text-muted-foreground">
+                            Item yang dinonaktifkan otomatis hilang dari navbar, menu mobile, dan beranda. Portal operator (/admin, /gate, /hub,
+                            /tenant, /runner) serta halaman tiket (/my/*) tetap aktif.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <a
+                            href="/"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="inline-flex items-center gap-1.5 rounded-xl border bg-background px-3.5 py-2 text-xs font-bold hover:bg-muted"
+                        >
+                            <span>Lihat Beranda</span>
+                            <ExternalLink class="h-3.5 w-3.5" />
+                        </a>
+                        <button
+                            type="button"
+                            @click="saveVisibility"
+                            :disabled="visibilityForm.processing"
+                            class="shadow-xs inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white transition-all duration-150 hover:bg-emerald-500 active:scale-95 disabled:opacity-60"
+                        >
+                            <Loader2 v-if="visibilityForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                            <Check v-else-if="savedKey === 'visibility'" class="h-3.5 w-3.5" />
+                            <Save v-else class="h-3.5 w-3.5" />
+                            <span>{{
+                                visibilityForm.processing ? 'Menyimpan...' : savedKey === 'visibility' ? 'Tersimpan' : 'Simpan Pengaturan Visibilitas'
+                            }}</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 1. Public Pages & Menus -->
+                <div class="shadow-xs space-y-4 rounded-2xl border bg-card p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-black">1. Menu Navigasi &amp; Halaman Publik</h3>
+                            <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                Mengatur tampilan menu di Navbar Desktop, Bottom Bar Mobile, Drawer Menu, dan akses rute URL halaman publik.
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button
+                                type="button"
+                                @click="setAllVisibility('pages', true)"
+                                class="cursor-pointer rounded-lg border bg-background px-2.5 py-1 text-[11px] font-bold hover:bg-muted"
+                            >
+                                Aktifkan Semua
+                            </button>
+                            <button
+                                type="button"
+                                @click="setAllVisibility('pages', false)"
+                                class="cursor-pointer rounded-lg border bg-background px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                            >
+                                Nonaktifkan Semua
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                        <label
+                            v-for="opt in publicPageOptions"
+                            :key="opt.key"
+                            :class="[
+                                'flex cursor-pointer items-start justify-between gap-3 rounded-xl border p-3.5 transition',
+                                visibilityForm.pages[opt.key]
+                                    ? 'border-emerald-500/35 bg-emerald-50/40 dark:bg-emerald-950/15'
+                                    : 'border-border bg-muted/25 opacity-80',
+                            ]"
+                        >
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="text-xs font-black text-foreground">{{ opt.label }}</span>
+                                    <span class="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">{{ opt.path }}</span>
+                                </div>
+                                <p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">{{ opt.desc }}</p>
+                            </div>
+                            <div class="flex shrink-0 flex-col items-end gap-1.5">
+                                <input v-model="visibilityForm.pages[opt.key]" type="checkbox" class="h-4 w-4 rounded accent-emerald-600" />
+                                <span
+                                    :class="[
+                                        'rounded-full px-2 py-0.5 text-[10px] font-extrabold',
+                                        visibilityForm.pages[opt.key]
+                                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                                            : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400',
+                                    ]"
+                                >
+                                    {{ visibilityForm.pages[opt.key] ? 'Aktif' : 'Nonaktif' }}
+                                </span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 2. Home Sections -->
+                <div class="shadow-xs space-y-4 rounded-2xl border bg-card p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-black">2. Seksi Konten Halaman Beranda (<code>/</code>)</h3>
+                            <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                Mengatur blok konten mana saja yang tampil di Beranda versi Mobile App maupun Desktop Web.
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button
+                                type="button"
+                                @click="setAllVisibility('home_sections', true)"
+                                class="cursor-pointer rounded-lg border bg-background px-2.5 py-1 text-[11px] font-bold hover:bg-muted"
+                            >
+                                Tampilkan Semua
+                            </button>
+                            <button
+                                type="button"
+                                @click="setAllVisibility('home_sections', false)"
+                                class="cursor-pointer rounded-lg border bg-background px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                            >
+                                Sembunyikan Semua
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                        <label
+                            v-for="sec in homeSectionOptions"
+                            :key="sec.key"
+                            :class="[
+                                'flex cursor-pointer items-start justify-between gap-3 rounded-xl border p-3.5 transition',
+                                visibilityForm.home_sections[sec.key]
+                                    ? 'border-emerald-500/35 bg-emerald-50/40 dark:bg-emerald-950/15'
+                                    : 'border-border bg-muted/25 opacity-80',
+                            ]"
+                        >
+                            <div class="min-w-0">
+                                <div class="text-xs font-black text-foreground">{{ sec.label }}</div>
+                                <p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">{{ sec.desc }}</p>
+                            </div>
+                            <div class="flex shrink-0 flex-col items-end gap-1.5">
+                                <input v-model="visibilityForm.home_sections[sec.key]" type="checkbox" class="h-4 w-4 rounded accent-emerald-600" />
+                                <span
+                                    :class="[
+                                        'rounded-full px-2 py-0.5 text-[10px] font-extrabold',
+                                        visibilityForm.home_sections[sec.key]
+                                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+                                            : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400',
+                                    ]"
+                                >
+                                    {{ visibilityForm.home_sections[sec.key] ? 'Tampil' : 'Sembunyi' }}
+                                </span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 3. Disabled URL Behavior -->
+                <div class="shadow-xs space-y-3 rounded-2xl border bg-card p-5">
+                    <div>
+                        <h3 class="text-sm font-black">3. Perilaku Jika URL Halaman Nonaktif Diakses Langsung</h3>
+                        <p class="mt-0.5 text-[11px] text-muted-foreground">
+                            Menentukan respons server apabila pengunjung membuka tautan halaman yang sedang dinonaktifkan (misal langsung membuka
+                            <code>/bazar</code>).
+                        </p>
+                    </div>
+                    <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                        <label
+                            :class="[
+                                'flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition',
+                                visibilityForm.disabled_behavior === 'redirect_home'
+                                    ? 'border-emerald-500/40 bg-emerald-50/40 dark:bg-emerald-950/15'
+                                    : 'border-border bg-background',
+                            ]"
+                        >
+                            <input v-model="visibilityForm.disabled_behavior" type="radio" value="redirect_home" class="mt-0.5 accent-emerald-600" />
+                            <div>
+                                <div class="text-xs font-black">Arahkan ke Beranda (<code>/</code>) + Notifikasi Toast</div>
+                                <p class="mt-1 text-[11px] text-muted-foreground">
+                                    Direkomendasikan. Pengunjung otomatis dikembalikan ke Beranda dengan pesan pemberitahuan ramah.
+                                </p>
+                            </div>
+                        </label>
+                        <label
+                            :class="[
+                                'flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition',
+                                visibilityForm.disabled_behavior === 'coming_soon'
+                                    ? 'border-emerald-500/40 bg-emerald-50/40 dark:bg-emerald-950/15'
+                                    : 'border-border bg-background',
+                            ]"
+                        >
+                            <input v-model="visibilityForm.disabled_behavior" type="radio" value="coming_soon" class="mt-0.5 accent-emerald-600" />
+                            <div>
+                                <div class="text-xs font-black">Tampilkan Halaman &ldquo;Segera Hadir / Dinonaktifkan&rdquo;</div>
+                                <p class="mt-1 text-[11px] text-muted-foreground">
+                                    Menampilkan kartu informasi khusus bahwa halaman tersebut sedang dinonaktifkan sementara oleh panitia.
+                                </p>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
             <!-- SECTION 4A: BERANDA, JADWAL ACARA, RUNDOWN & VENUE -->
             <div v-else-if="activeSection === 'landing'" class="space-y-6">
                 <form @submit.prevent="saveEvent" class="shadow-xs space-y-4 rounded-2xl border bg-card p-5">
@@ -3122,9 +3655,12 @@ function sendWaTest() {
                         <button
                             type="submit"
                             :disabled="eventForm.processing"
-                            class="cursor-pointer rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground"
+                            class="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground transition-all duration-150 active:scale-95 disabled:opacity-60"
                         >
-                            Simpan Info Event
+                            <Loader2 v-if="eventForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                            <Check v-else-if="savedKey === 'event'" class="h-3.5 w-3.5" />
+                            <Save v-else class="h-3.5 w-3.5" />
+                            <span>{{ eventForm.processing ? 'Menyimpan...' : savedKey === 'event' ? 'Tersimpan' : 'Simpan Info Event' }}</span>
                         </button>
                     </div>
                     <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -3170,9 +3706,12 @@ function sendWaTest() {
                             type="button"
                             @click="saveCms"
                             :disabled="cmsForm.processing"
-                            class="shadow-xs cursor-pointer rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white hover:bg-emerald-500 disabled:opacity-50"
+                            class="shadow-xs inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white transition-all duration-150 hover:bg-emerald-500 active:scale-95 disabled:opacity-60"
                         >
-                            {{ cmsForm.processing ? 'Menyimpan...' : 'Simpan Konten Beranda' }}
+                            <Loader2 v-if="cmsForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                            <Check v-else-if="savedKey === 'cms'" class="h-3.5 w-3.5" />
+                            <Save v-else class="h-3.5 w-3.5" />
+                            <span>{{ cmsForm.processing ? 'Menyimpan...' : savedKey === 'cms' ? 'Tersimpan' : 'Simpan Konten Beranda' }}</span>
                         </button>
                     </div>
 
@@ -3230,55 +3769,21 @@ function sendWaTest() {
                         </div>
                     </div>
 
-                    <div class="shadow-xs space-y-4 rounded-2xl border bg-card p-5">
-                        <h3 class="text-sm font-black">3 Kartu Sorotan Utama (Hero Image Cards)</h3>
-                        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
-                            <div v-for="(card, idx) in cmsForm.promo_cards" :key="idx" class="space-y-2.5 rounded-xl border p-3.5">
-                                <div class="text-[11px] font-extrabold uppercase text-primary">Kartu #{{ idx + 1 }}</div>
-                                <input
-                                    v-model="card.title"
-                                    type="text"
-                                    placeholder="Judul kartu"
-                                    class="w-full rounded-lg border bg-background px-3 py-1.5 text-xs font-bold"
-                                />
-                                <input
-                                    v-model="card.subtitle"
-                                    type="text"
-                                    placeholder="Subjudul"
-                                    class="w-full rounded-lg border bg-background px-3 py-1.5 text-xs"
-                                />
-                                <input
-                                    v-model="card.href"
-                                    type="text"
-                                    placeholder="Link tujuan (/e-ticket)"
-                                    class="w-full rounded-lg border bg-background px-3 py-1.5 font-mono text-xs"
-                                />
-                                <div class="flex items-center gap-2">
-                                    <input
-                                        v-model="card.image"
-                                        type="text"
-                                        placeholder="Path / URL gambar"
-                                        class="min-w-0 flex-1 rounded-lg border bg-background px-2.5 py-1.5 text-[11px]"
-                                    />
-                                    <label
-                                        class="inline-flex cursor-pointer items-center gap-1 rounded-lg border bg-background px-2.5 py-1.5 text-[11px] font-bold hover:bg-muted"
-                                    >
-                                        <Upload class="h-3 w-3" />
-                                        <span>{{ uploadingField === `promo-${idx}` ? '...' : 'Upload' }}</span>
-                                        <input
-                                            type="file"
-                                            accept="image/*"
-                                            class="hidden"
-                                            @change="
-                                                uploadMediaFile($event, 'cms', `promo-${idx}`, (url) => {
-                                                    card.image = url;
-                                                })
-                                            "
-                                        />
-                                    </label>
-                                </div>
-                            </div>
+                    <div class="shadow-xs flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-5">
+                        <div>
+                            <h3 class="text-sm font-black">Kartu Informasi Beranda &amp; Halaman Detail</h3>
+                            <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                Pengeditan 3 kartu gambar beranda dan halaman informasi detail (acara, venue, bazar) kini berada di menu khusus agar
+                                lebih leluasa.
+                            </p>
                         </div>
+                        <Link
+                            href="/admin?tab=info-pages"
+                            class="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground transition hover:brightness-110"
+                        >
+                            <BookOpenText class="h-3.5 w-3.5" />
+                            <span>Kelola Info Acara &amp; Venue →</span>
+                        </Link>
                     </div>
 
                     <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
@@ -3307,6 +3812,12 @@ function sendWaTest() {
                                         placeholder="Judul Sesi"
                                         class="flex-1 rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold"
                                     />
+                                    <label
+                                        class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold"
+                                    >
+                                        <input v-model="item.is_active" type="checkbox" class="rounded accent-emerald-600" />
+                                        <span>{{ item.is_active !== false ? 'Tampil' : 'Sembunyi' }}</span>
+                                    </label>
                                     <button
                                         type="button"
                                         @click="removeRundownItem(idx)"
@@ -3327,8 +3838,374 @@ function sendWaTest() {
                         <div class="shadow-xs space-y-3 rounded-2xl border bg-card p-5">
                             <h3 class="text-sm font-black">Panduan Venue (3 Kolom Bawah)</h3>
                             <div v-for="(g, idx) in cmsForm.venue_guides" :key="idx" class="space-y-2 rounded-xl border p-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="font-mono text-[10px] font-bold uppercase text-muted-foreground">{{
+                                        g.key || `Item ${idx + 1}`
+                                    }}</span>
+                                    <label class="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-bold">
+                                        <input v-model="g.is_active" type="checkbox" class="rounded accent-emerald-600" />
+                                        <span>{{ g.is_active !== false ? 'Tampil di Publik' : 'Disembunyikan' }}</span>
+                                    </label>
+                                </div>
                                 <input v-model="g.title" type="text" class="w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold" />
                                 <input v-model="g.desc" type="text" class="w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECTION 4B-1: HALAMAN & KARTU INFORMASI ACARA / VENUE (/informasi/{slug}) -->
+            <div v-else-if="activeSection === 'info-pages'" class="space-y-5">
+                <!-- Top Action Bar -->
+                <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card px-5 py-4 shadow-sm">
+                    <div>
+                        <h2 class="flex items-center gap-2 text-sm font-black text-foreground">
+                            <BookOpenText class="h-4 w-4 text-primary" />
+                            <span>Editor Halaman Informasi Acara, Venue &amp; Bazar</span>
+                        </h2>
+                        <p class="mt-0.5 text-[11px] text-muted-foreground">
+                            Pilih kartu gambar di kiri untuk mengedit isi halaman `/informasi/{slug}` secara leluasa. Perubahan langsung tampil di
+                            Beranda &amp; halaman detail.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            @click="addInfoPage"
+                            :disabled="infoPagesForm.items.length >= 8"
+                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border bg-background px-3.5 py-2 text-xs font-bold text-foreground transition hover:bg-muted disabled:opacity-50"
+                        >
+                            <Plus class="h-3.5 w-3.5" />
+                            <span>Tambah Halaman Info</span>
+                        </button>
+                        <button
+                            type="button"
+                            @click="saveInfoPages"
+                            :disabled="infoPagesForm.processing"
+                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white shadow-sm transition-all duration-150 hover:bg-emerald-500 active:scale-95 disabled:opacity-60"
+                        >
+                            <Loader2 v-if="infoPagesForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                            <Check v-else-if="savedKey === 'info-pages'" class="h-3.5 w-3.5" />
+                            <Save v-else class="h-3.5 w-3.5" />
+                            <span>{{
+                                infoPagesForm.processing ? 'Menyimpan...' : savedKey === 'info-pages' ? 'Tersimpan' : 'Simpan Semua Halaman Info'
+                            }}</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                    <!-- Left Selector List -->
+                    <div class="space-y-3 lg:col-span-4">
+                        <div class="rounded-2xl border bg-card p-3.5 shadow-sm">
+                            <div class="mb-2.5 flex items-center justify-between px-1">
+                                <span class="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
+                                    Daftar Halaman ({{ infoPagesForm.items.length }}/8)
+                                </span>
+                            </div>
+                            <div class="space-y-2">
+                                <div
+                                    v-for="(item, idx) in infoPagesForm.items"
+                                    :key="`selector-${idx}`"
+                                    @click="selectedInfoPageIdx = idx"
+                                    :class="[
+                                        'group flex cursor-pointer items-center gap-3 rounded-xl border p-2.5 transition',
+                                        selectedInfoPageIdx === idx
+                                            ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
+                                            : 'border-border bg-background hover:bg-muted/50',
+                                    ]"
+                                >
+                                    <img
+                                        :src="item.image"
+                                        :alt="item.title"
+                                        class="h-14 w-20 shrink-0 rounded-lg object-cover ring-1 ring-black/10"
+                                    />
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center gap-1.5">
+                                            <span class="truncate text-[10px] font-extrabold text-primary">{{ item.badge || 'Informasi' }}</span>
+                                            <span
+                                                v-if="!item.is_active"
+                                                class="rounded bg-rose-500/15 px-1.5 py-0.5 text-[9px] font-bold text-rose-600"
+                                                >Nonaktif</span
+                                            >
+                                            <span
+                                                v-else-if="!item.show_on_home"
+                                                class="rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold text-amber-700"
+                                                >Sembunyi Beranda</span
+                                            >
+                                        </div>
+                                        <div class="truncate text-xs font-extrabold text-foreground">{{ item.title || 'Tanpa Judul' }}</div>
+                                        <div class="truncate font-mono text-[10px] text-muted-foreground">/informasi/{{ item.slug }}</div>
+                                    </div>
+                                    <div class="flex flex-col gap-1" @click.stop>
+                                        <button
+                                            type="button"
+                                            @click="moveInfoPage(idx, -1)"
+                                            :disabled="idx === 0"
+                                            title="Pindah ke atas"
+                                            class="cursor-pointer rounded border p-1 text-muted-foreground hover:bg-muted disabled:opacity-30"
+                                        >
+                                            <ArrowUp class="h-3 w-3" />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            @click="moveInfoPage(idx, 1)"
+                                            :disabled="idx === infoPagesForm.items.length - 1"
+                                            title="Pindah ke bawah"
+                                            class="cursor-pointer rounded border p-1 text-muted-foreground hover:bg-muted disabled:opacity-30"
+                                        >
+                                            <ArrowDown class="h-3 w-3" />
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Detail Editor -->
+                    <div v-if="activeInfoPage" class="space-y-4 lg:col-span-8">
+                        <div class="space-y-5 rounded-2xl border bg-card p-5 shadow-sm">
+                            <!-- Live Cover Preview Header -->
+                            <div class="relative h-44 overflow-hidden rounded-2xl bg-[#0B251F] sm:h-52">
+                                <img :src="activeInfoPage.image" :alt="activeInfoPage.title" class="h-full w-full object-cover object-center" />
+                                <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
+                                <div class="absolute right-3 top-3 flex items-center gap-2">
+                                    <a
+                                        :href="`/informasi/${activeInfoPage.slug}`"
+                                        target="_blank"
+                                        class="inline-flex items-center gap-1 rounded-full bg-white/90 px-3 py-1 text-[11px] font-extrabold text-slate-900 shadow-sm hover:bg-white"
+                                    >
+                                        <span>Pratinjau Halaman</span>
+                                        <ExternalLink class="h-3 w-3" />
+                                    </a>
+                                    <button
+                                        v-if="infoPagesForm.items.length > 1"
+                                        type="button"
+                                        @click="removeInfoPage(selectedInfoPageIdx)"
+                                        class="inline-flex cursor-pointer items-center gap-1 rounded-full bg-rose-600/90 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-rose-600"
+                                    >
+                                        <Trash2 class="h-3 w-3" />
+                                        <span>Hapus</span>
+                                    </button>
+                                </div>
+                                <div class="absolute inset-x-0 bottom-0 p-4 text-white">
+                                    <span class="inline-block rounded-full bg-[#F2C24E] px-2.5 py-0.5 text-[10px] font-extrabold text-[#052920]">
+                                        {{ activeInfoPage.badge || 'Informasi' }}
+                                    </span>
+                                    <div class="mt-1 text-lg font-black leading-tight">{{ activeInfoPage.title || 'Judul Informasi' }}</div>
+                                    <div class="mt-0.5 truncate text-xs text-white/80">{{ activeInfoPage.subtitle }}</div>
+                                </div>
+                            </div>
+
+                            <!-- Visibility & Basic Fields -->
+                            <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/20 px-4 py-3 text-xs">
+                                <div class="flex flex-wrap items-center gap-4 font-bold">
+                                    <label class="flex cursor-pointer items-center gap-2">
+                                        <input v-model="activeInfoPage.is_active" type="checkbox" class="rounded" />
+                                        <span>Halaman Aktif (Bisa Dibuka)</span>
+                                    </label>
+                                    <label class="flex cursor-pointer items-center gap-2">
+                                        <input v-model="activeInfoPage.show_on_home" type="checkbox" class="rounded" />
+                                        <span>Tampilkan Kartu di Beranda</span>
+                                    </label>
+                                </div>
+                                <span class="font-mono text-[11px] text-muted-foreground">/informasi/{{ activeInfoPage.slug }}</span>
+                            </div>
+
+                            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <div>
+                                    <label class="mb-1 block text-xs font-bold">Judul Halaman / Kartu</label>
+                                    <input
+                                        v-model="activeInfoPage.title"
+                                        type="text"
+                                        class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                                    />
+                                </div>
+                                <div>
+                                    <label class="mb-1 block text-xs font-bold">Label Kategori / Badge</label>
+                                    <input
+                                        v-model="activeInfoPage.badge"
+                                        type="text"
+                                        placeholder="Contoh: Informasi Acara & Pentas"
+                                        class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                                    />
+                                </div>
+                                <div>
+                                    <label class="mb-1 block text-xs font-bold">
+                                        URL Slug Halaman
+                                        <button
+                                            type="button"
+                                            @click="activeInfoPage.slug = slugifyInfoTitle(activeInfoPage.title)"
+                                            class="ml-2 cursor-pointer text-[10px] font-bold text-primary hover:underline"
+                                        >
+                                            (Ambil dari judul)
+                                        </button>
+                                    </label>
+                                    <input
+                                        v-model="activeInfoPage.slug"
+                                        type="text"
+                                        class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                                    />
+                                </div>
+                                <div>
+                                    <label class="mb-1 block text-xs font-bold">Widget Pendukung Halaman</label>
+                                    <select
+                                        v-model="activeInfoPage.widget"
+                                        class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                                    >
+                                        <option value="rundown">Rangkaian Acara (Rundown)</option>
+                                        <option value="tiers">Daftar Zona Kursi &amp; Kuota Live</option>
+                                        <option value="bazar_zones">Zona Booth Bazar &amp; Hub</option>
+                                        <option value="venue_guides">Panduan Lokasi &amp; Check-in</option>
+                                        <option value="none">Tanpa Widget Tambahan</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="mb-1 block text-xs font-bold">Subjudul Singkat (Tampil di Kartu Beranda)</label>
+                                <input
+                                    v-model="activeInfoPage.subtitle"
+                                    type="text"
+                                    class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                                />
+                            </div>
+
+                            <div>
+                                <label class="mb-1 block text-xs font-bold">
+                                    Isi Artikel Informasi Lengkap
+                                    <span class="font-normal text-muted-foreground">(pisahkan paragraf dengan baris kosong)</span>
+                                </label>
+                                <textarea
+                                    v-model="activeInfoPage.detail"
+                                    rows="6"
+                                    class="w-full rounded-xl border bg-background px-3.5 py-2.5 text-xs leading-relaxed"
+                                />
+                            </div>
+
+                            <!-- Highlights List -->
+                            <div class="space-y-2.5 rounded-xl border bg-muted/15 p-4">
+                                <div class="text-xs font-black">Poin Penting / Ringkasan Halaman</div>
+                                <div class="space-y-1.5">
+                                    <div v-for="(hl, hIdx) in activeInfoPage.highlights" :key="`hl-${hIdx}`" class="flex items-center gap-2">
+                                        <input
+                                            v-model="activeInfoPage.highlights[hIdx]"
+                                            type="text"
+                                            class="flex-1 rounded-lg border bg-background px-3 py-1.5 text-xs"
+                                        />
+                                        <button
+                                            type="button"
+                                            @click="removeHighlightFromActive(hIdx)"
+                                            class="cursor-pointer rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10"
+                                        >
+                                            <Trash2 class="h-3.5 w-3.5" />
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-2 pt-1">
+                                    <input
+                                        v-model="newHighlightText"
+                                        @keydown.enter.prevent="addHighlightToActive"
+                                        type="text"
+                                        placeholder="Tambah poin informasi baru lalu Enter..."
+                                        class="flex-1 rounded-xl border bg-background px-3 py-2 text-xs"
+                                    />
+                                    <button
+                                        type="button"
+                                        @click="addHighlightToActive"
+                                        class="cursor-pointer rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground"
+                                    >
+                                        + Poin
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Cover Image & CTA Links -->
+                            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <div class="sm:col-span-2">
+                                    <label class="mb-1 block text-xs font-bold">Gambar Header / Kartu Beranda</label>
+                                    <div class="flex items-center gap-2">
+                                        <input
+                                            v-model="activeInfoPage.image"
+                                            type="text"
+                                            class="min-w-0 flex-1 rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                                        />
+                                        <label
+                                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border bg-background px-3.5 py-2 text-xs font-bold hover:bg-muted"
+                                        >
+                                            <Upload class="h-3.5 w-3.5" />
+                                            <span>{{ uploadingField === `info-${selectedInfoPageIdx}` ? 'Uploading...' : 'Upload Foto' }}</span>
+                                            <input
+                                                type="file"
+                                                accept="image/*"
+                                                class="hidden"
+                                                @change="
+                                                    uploadMediaFile($event, 'cms', `info-${selectedInfoPageIdx}`, (url) => {
+                                                        activeInfoPage.image = url;
+                                                    })
+                                                "
+                                            />
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="mb-1 block text-xs font-bold">Teks Tombol Utama (CTA)</label>
+                                    <input
+                                        v-model="activeInfoPage.cta_label"
+                                        type="text"
+                                        placeholder="Pesan / Klaim Tiket"
+                                        class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                                    />
+                                </div>
+                                <div>
+                                    <label class="mb-1 block text-xs font-bold">Link Tombol Utama</label>
+                                    <input
+                                        v-model="activeInfoPage.cta_href"
+                                        type="text"
+                                        placeholder="/e-ticket"
+                                        class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                                    />
+                                </div>
+                                <div>
+                                    <label class="mb-1 block text-xs font-bold">Teks Tombol Sekunder (Opsional)</label>
+                                    <input
+                                        v-model="activeInfoPage.secondary_cta_label"
+                                        type="text"
+                                        placeholder="Login Wali Murid (KK)"
+                                        class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                                    />
+                                </div>
+                                <div>
+                                    <label class="mb-1 block text-xs font-bold">Link Tombol Sekunder (Opsional)</label>
+                                    <input
+                                        v-model="activeInfoPage.secondary_cta_href"
+                                        type="text"
+                                        placeholder="/parent/login"
+                                        class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                                    />
+                                </div>
+                            </div>
+
+                            <div class="flex justify-end border-t pt-4">
+                                <button
+                                    type="button"
+                                    @click="saveInfoPages"
+                                    :disabled="infoPagesForm.processing"
+                                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-black text-white shadow-sm transition-all duration-150 hover:bg-emerald-500 active:scale-95 disabled:opacity-60"
+                                >
+                                    <Loader2 v-if="infoPagesForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                                    <Check v-else-if="savedKey === 'info-pages'" class="h-3.5 w-3.5" />
+                                    <Save v-else class="h-3.5 w-3.5" />
+                                    <span>{{
+                                        infoPagesForm.processing
+                                            ? 'Menyimpan...'
+                                            : savedKey === 'info-pages'
+                                              ? 'Tersimpan'
+                                              : 'Simpan Perubahan Halaman Info'
+                                    }}</span>
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -3543,9 +4420,21 @@ function sendWaTest() {
                                     <button
                                         type="button"
                                         @click="saveCoverageRow(cv)"
-                                        class="cursor-pointer rounded-lg bg-primary px-2.5 py-1.5 text-[11px] font-bold text-primary-foreground"
+                                        :disabled="savingKey === `coverage-${cv.id}`"
+                                        :class="[
+                                            'inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-all duration-150 active:scale-95 disabled:opacity-60',
+                                            savedKey === `coverage-${cv.id}` ? 'bg-emerald-600 text-white' : 'bg-primary text-primary-foreground',
+                                        ]"
                                     >
-                                        Simpan
+                                        <Loader2 v-if="savingKey === `coverage-${cv.id}`" class="h-3 w-3 animate-spin" />
+                                        <Check v-else-if="savedKey === `coverage-${cv.id}`" class="h-3 w-3" />
+                                        <span>{{
+                                            savingKey === `coverage-${cv.id}`
+                                                ? 'Menyimpan...'
+                                                : savedKey === `coverage-${cv.id}`
+                                                  ? 'Tersimpan'
+                                                  : 'Simpan'
+                                        }}</span>
                                     </button>
                                     <button
                                         type="button"
@@ -3590,9 +4479,12 @@ function sendWaTest() {
                             type="button"
                             @click="saveCms"
                             :disabled="cmsForm.processing"
-                            class="cursor-pointer rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-black text-white"
+                            class="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-black text-white transition-all duration-150 active:scale-95 disabled:opacity-60"
                         >
-                            Simpan Pengaturan Liputan
+                            <Loader2 v-if="cmsForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                            <Check v-else-if="savedKey === 'cms'" class="h-3.5 w-3.5" />
+                            <Save v-else class="h-3.5 w-3.5" />
+                            <span>{{ cmsForm.processing ? 'Menyimpan...' : savedKey === 'cms' ? 'Tersimpan' : 'Simpan Pengaturan Liputan' }}</span>
                         </button>
                     </div>
 
@@ -3825,9 +4717,17 @@ function sendWaTest() {
                                 <button
                                     type="button"
                                     @click="saveSponsorRow(sp)"
-                                    class="cursor-pointer rounded-lg bg-primary px-2.5 py-1.5 text-[11px] font-bold text-primary-foreground"
+                                    :disabled="savingKey === `sponsor-${sp.id}`"
+                                    :class="[
+                                        'inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-all duration-150 active:scale-95 disabled:opacity-60',
+                                        savedKey === `sponsor-${sp.id}` ? 'bg-emerald-600 text-white' : 'bg-primary text-primary-foreground',
+                                    ]"
                                 >
-                                    Simpan
+                                    <Loader2 v-if="savingKey === `sponsor-${sp.id}`" class="h-3 w-3 animate-spin" />
+                                    <Check v-else-if="savedKey === `sponsor-${sp.id}`" class="h-3 w-3" />
+                                    <span>{{
+                                        savingKey === `sponsor-${sp.id}` ? 'Menyimpan...' : savedKey === `sponsor-${sp.id}` ? 'Tersimpan' : 'Simpan'
+                                    }}</span>
                                 </button>
                                 <button
                                     type="button"
@@ -3849,9 +4749,12 @@ function sendWaTest() {
                             type="button"
                             @click="saveCms"
                             :disabled="cmsForm.processing"
-                            class="cursor-pointer rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-black text-white"
+                            class="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-black text-white transition-all duration-150 active:scale-95 disabled:opacity-60"
                         >
-                            Simpan Teks Sponsor
+                            <Loader2 v-if="cmsForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                            <Check v-else-if="savedKey === 'cms'" class="h-3.5 w-3.5" />
+                            <Save v-else class="h-3.5 w-3.5" />
+                            <span>{{ cmsForm.processing ? 'Menyimpan...' : savedKey === 'cms' ? 'Tersimpan' : 'Simpan Teks Sponsor' }}</span>
                         </button>
                     </div>
                     <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -3993,9 +4896,10 @@ function sendWaTest() {
                         <button
                             type="submit"
                             :disabled="appEnvForm.processing"
-                            class="shadow-xs inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground"
+                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground shadow-sm transition-all duration-150 active:scale-95 disabled:opacity-60"
                         >
-                            <Save class="h-3.5 w-3.5" />
+                            <Loader2 v-if="appEnvForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                            <Save v-else class="h-3.5 w-3.5" />
                             <span>{{ appEnvForm.processing ? 'Menyimpan...' : 'Simpan Aplikasi & Domain' }}</span>
                         </button>
                     </div>
@@ -4065,9 +4969,10 @@ function sendWaTest() {
                             <button
                                 type="submit"
                                 :disabled="winpayEnvForm.processing"
-                                class="shadow-xs inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground"
+                                class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground shadow-sm transition-all duration-150 active:scale-95 disabled:opacity-60"
                             >
-                                <Save class="h-3.5 w-3.5" />
+                                <Loader2 v-if="winpayEnvForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                                <Save v-else class="h-3.5 w-3.5" />
                                 <span>{{ winpayEnvForm.processing ? 'Menyimpan...' : 'Simpan Payment WINPAY' }}</span>
                             </button>
                         </div>
@@ -4410,9 +5315,10 @@ function sendWaTest() {
                         <button
                             type="submit"
                             :disabled="waEnvForm.processing"
-                            class="shadow-xs inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground"
+                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground shadow-sm transition-all duration-150 active:scale-95 disabled:opacity-60"
                         >
-                            <Save class="h-3.5 w-3.5" />
+                            <Loader2 v-if="waEnvForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                            <Save v-else class="h-3.5 w-3.5" />
                             <span>{{ waEnvForm.processing ? 'Menyimpan...' : 'Simpan WhatsApp' }}</span>
                         </button>
                     </div>
@@ -4458,9 +5364,10 @@ function sendWaTest() {
                         <button
                             type="submit"
                             :disabled="realtimeEnvForm.processing"
-                            class="shadow-xs inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground"
+                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground shadow-sm transition-all duration-150 active:scale-95 disabled:opacity-60"
                         >
-                            <Save class="h-3.5 w-3.5" />
+                            <Loader2 v-if="realtimeEnvForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                            <Save v-else class="h-3.5 w-3.5" />
                             <span>{{ realtimeEnvForm.processing ? 'Menyimpan...' : 'Simpan Realtime & Push' }}</span>
                         </button>
                     </div>
@@ -5015,9 +5922,11 @@ function sendWaTest() {
                     <button
                         type="submit"
                         :disabled="userEditForm.processing"
-                        class="w-full cursor-pointer rounded-xl bg-primary px-4 py-2.5 text-xs font-black text-primary-foreground disabled:opacity-50"
+                        class="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-xs font-black text-primary-foreground transition-all duration-150 active:scale-95 disabled:opacity-60"
                     >
-                        {{ userEditForm.processing ? 'Menyimpan...' : 'Simpan Perubahan Akun' }}
+                        <Loader2 v-if="userEditForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                        <Save v-else class="h-3.5 w-3.5" />
+                        <span>{{ userEditForm.processing ? 'Menyimpan...' : 'Simpan Perubahan Akun' }}</span>
                     </button>
                 </form>
             </div>

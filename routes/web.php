@@ -7,6 +7,7 @@ use App\Http\Controllers\BuyerPortalController;
 use App\Http\Controllers\CoverageController;
 use App\Http\Controllers\GateCheckInController;
 use App\Http\Controllers\HubPortalController;
+use App\Http\Controllers\InfoController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\ParentPortalController;
 use App\Http\Controllers\PushSubscriptionController;
@@ -23,17 +24,23 @@ use Illuminate\Support\Str;
 Route::get('/', [LandingController::class, 'index'])->name('home');
 
 // Public Ticketing, e-Ticket Center, WINPAY, Bazar F&B, & Buyer Magic Portal
-Route::get('/e-ticket', [TicketCheckoutController::class, 'showETicketCenter'])->name('tickets.center');
-Route::get('/tickets/public', [TicketCheckoutController::class, 'showPublic'])->name('tickets.public');
+Route::middleware('public.feature:eticket')->group(function () {
+    Route::get('/e-ticket', [TicketCheckoutController::class, 'showETicketCenter'])->name('tickets.center');
+    Route::get('/tickets/public', [TicketCheckoutController::class, 'showPublic'])->name('tickets.public');
+});
 
 Route::middleware('visitor.auth')->group(function () {
-    Route::post('/tickets/public/checkout', [TicketCheckoutController::class, 'storePublic'])->name('tickets.public.checkout');
-    Route::post('/tickets/public/cart', [TicketCheckoutController::class, 'storePublicCart'])->name('tickets.public.cart');
-    Route::post('/tickets/checkout', [TicketCheckoutController::class, 'store'])->name('tickets.checkout');
+    Route::middleware('public.feature:eticket')->group(function () {
+        Route::post('/tickets/public/checkout', [TicketCheckoutController::class, 'storePublic'])->name('tickets.public.checkout');
+        Route::post('/tickets/public/cart', [TicketCheckoutController::class, 'storePublicCart'])->name('tickets.public.cart');
+        Route::post('/tickets/checkout', [TicketCheckoutController::class, 'store'])->name('tickets.checkout');
+    });
     Route::get('/payments/{paymentCode}', [TicketCheckoutController::class, 'showPayment'])->name('payments.show');
     Route::post('/payments/{paymentCode}/check-status', [TicketCheckoutController::class, 'checkPaymentStatus'])->name('payments.check-status');
     Route::post('/payments/{paymentCode}/simulate-paid', [TicketCheckoutController::class, 'simulatePaid'])->name('payments.simulate-paid');
-    Route::post('/bazar/checkout', [BazarController::class, 'checkout'])->name('bazar.checkout');
+    Route::post('/bazar/checkout', [BazarController::class, 'checkout'])
+        ->middleware('public.feature:bazar')
+        ->name('bazar.checkout');
     Route::post('/my/{token}/cart/{ticketOrder}/checkout', [BuyerPortalController::class, 'checkoutCart'])->name('buyer.cart-checkout');
     Route::post('/my/{token}/cart/{ticketOrder}/cancel', [BuyerPortalController::class, 'cancelCart'])->name('buyer.cart-cancel');
     Route::post('/my/{token}/tickets/{ticket}/upgrade', [BuyerPortalController::class, 'upgrade'])->name('buyer.ticket-upgrade');
@@ -46,23 +53,38 @@ Route::post('/webhooks/winpay/{path?}', [TicketCheckoutController::class, 'winpa
 Route::post('/v1.0/qr/qr-mpm-notify', [TicketCheckoutController::class, 'winpayWebhook'])->name('webhooks.winpay.snap-notify');
 
 // Jalur Internal Wali Murid (KK) & War Ticket VVIP Seat Map
-Route::prefix('parent')->name('parent.')->group(function () {
-    Route::get('/login', [ParentPortalController::class, 'showLogin'])->name('login');
-    Route::post('/login', [ParentPortalController::class, 'login'])->name('login.submit');
-    Route::post('/logout', [ParentPortalController::class, 'logout'])->name('logout');
-    Route::get('/dashboard', [ParentPortalController::class, 'dashboard'])->name('dashboard');
-    Route::post('/redeem-festival', [ParentPortalController::class, 'redeemFestival'])->name('redeem-festival');
-    Route::get('/vvip', [ParentPortalController::class, 'vvipSeatMap'])->name('vvip');
-    Route::post('/vvip/hold', [ParentPortalController::class, 'holdVvip'])->name('vvip.hold');
-});
+Route::prefix('parent')
+    ->name('parent.')
+    ->middleware('public.feature:parent_portal')
+    ->group(function () {
+        Route::get('/login', [ParentPortalController::class, 'showLogin'])->name('login');
+        Route::post('/login', [ParentPortalController::class, 'login'])->name('login.submit');
+        Route::post('/logout', [ParentPortalController::class, 'logout'])->name('logout');
+        Route::get('/dashboard', [ParentPortalController::class, 'dashboard'])->name('dashboard');
+        Route::post('/redeem-festival', [ParentPortalController::class, 'redeemFestival'])->name('redeem-festival');
+        Route::get('/vvip', [ParentPortalController::class, 'vvipSeatMap'])->name('vvip');
+        Route::post('/vvip/hold', [ParentPortalController::class, 'holdVvip'])->name('vvip.hold');
+    });
 
-Route::get('/bazar', [BazarController::class, 'index'])->name('bazar.index');
-Route::get('/info-booth', [BazarController::class, 'infoBooth'])->name('bazar.info-booth');
-Route::get('/daftar-tenant', [BazarController::class, 'showTenantRegister'])->name('tenant.register');
-Route::post('/daftar-tenant', [BazarController::class, 'storeTenantRegister'])->name('tenant.register.store');
-Route::get('/liputan', [CoverageController::class, 'index'])->name('coverage.index');
-Route::get('/sponsor', [SponsorController::class, 'index'])->name('sponsor.index');
-Route::post('/sponsor/inquiries', [SponsorController::class, 'store'])->name('sponsor.inquiries.store');
+Route::get('/bazar', [BazarController::class, 'index'])
+    ->middleware('public.feature:bazar')
+    ->name('bazar.index');
+Route::middleware('public.feature:info_booth')->group(function () {
+    Route::get('/info-booth', [BazarController::class, 'infoBooth'])->name('bazar.info-booth');
+    Route::get('/daftar-tenant', [BazarController::class, 'showTenantRegister'])->name('tenant.register');
+    Route::post('/daftar-tenant', [BazarController::class, 'storeTenantRegister'])->name('tenant.register.store');
+});
+Route::middleware('public.feature:informasi')->group(function () {
+    Route::get('/informasi', [InfoController::class, 'index'])->name('info.index');
+    Route::get('/informasi/{slug}', [InfoController::class, 'show'])->name('info.show');
+});
+Route::get('/liputan', [CoverageController::class, 'index'])
+    ->middleware('public.feature:liputan')
+    ->name('coverage.index');
+Route::middleware('public.feature:sponsor')->group(function () {
+    Route::get('/sponsor', [SponsorController::class, 'index'])->name('sponsor.index');
+    Route::post('/sponsor/inquiries', [SponsorController::class, 'store'])->name('sponsor.inquiries.store');
+});
 
 Route::get('/buyer/login', [BuyerPortalController::class, 'showLogin'])->name('buyer.login');
 Route::post('/buyer/logout', [BuyerPortalController::class, 'logout'])->name('buyer.logout');
@@ -134,6 +156,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/users/{managedUser}/delete', [AdminController::class, 'destroyUser'])->name('users.destroy');
             Route::post('/cms', [AdminController::class, 'updateCms'])->name('cms.update');
             Route::post('/cms/upload', [AdminController::class, 'uploadMedia'])->name('cms.upload');
+            Route::post('/info-pages', [AdminController::class, 'updateInfoPages'])->name('info-pages.update');
+            Route::post('/visibility', [AdminController::class, 'updatePublicVisibility'])->name('visibility.update');
             Route::post('/sponsors', [AdminController::class, 'storeSponsor'])->name('sponsors.store');
             Route::post('/sponsors/{sponsor}/update', [AdminController::class, 'updateSponsor'])->name('sponsors.update');
             Route::post('/sponsors/{sponsor}/delete', [AdminController::class, 'destroySponsor'])->name('sponsors.destroy');

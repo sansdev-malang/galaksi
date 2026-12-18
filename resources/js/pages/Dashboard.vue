@@ -4,14 +4,18 @@ import { formatRupiah } from '@/lib/galaksiFormat';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/vue3';
 import {
+    Activity,
+    ArrowUpRight,
     Award,
+    CheckCircle2,
     Coins,
     Crown,
-    ExternalLink,
     FileText,
     FlaskConical,
     LayoutDashboard,
     MapPin,
+    MessageSquare,
+    Radio,
     ReceiptText,
     RefreshCw,
     ScanLine,
@@ -148,12 +152,40 @@ function tierBarClass(color: string | null): string {
         case 'amber':
             return 'bg-amber-500';
         case 'violet':
-            return 'bg-rose-700';
+            return 'bg-rose-600';
         case 'sky':
             return 'bg-sky-600';
         default:
             return 'bg-emerald-600';
     }
+}
+
+function tierDotClass(color: string | null): string {
+    switch (color) {
+        case 'amber':
+            return 'bg-amber-500';
+        case 'violet':
+            return 'bg-rose-600';
+        case 'sky':
+            return 'bg-sky-600';
+        default:
+            return 'bg-emerald-600';
+    }
+}
+
+const totalQuotaSummary = computed(() => {
+    const list = props.tiers || [];
+    const quota = list.reduce((acc, t) => acc + (t.quota || 0), 0);
+    const sold = list.reduce((acc, t) => acc + (t.sold_count || 0), 0);
+    const checkedIn = list.reduce((acc, t) => acc + (t.checked_in_count || 0), 0);
+    const available = list.reduce((acc, t) => acc + (t.available_quota || 0), 0);
+    const percent = quota > 0 ? Math.round((sold / quota) * 1000) / 10 : 0;
+    return { quota, sold, checkedIn, available, percent };
+});
+
+function tierOccupancyPercent(t: TierSummary): number {
+    if (!t.quota || t.quota <= 0) return 0;
+    return Math.min(100, Math.round(((t.sold_count + t.reserved_count) / t.quota) * 1000) / 10);
 }
 </script>
 
@@ -227,61 +259,38 @@ function tierBarClass(color: string | null): string {
             </div>
 
             <!-- Desktop Executive Welcome Header (>= md) -->
-            <div
-                class="shadow-2xs p-4.5 relative hidden overflow-hidden rounded-3xl border border-slate-200/80 bg-card dark:border-border sm:p-7 md:block"
-            >
-                <div class="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-amber-400/10 blur-3xl" />
-                <div class="relative flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+            <div class="hidden rounded-2xl border border-slate-200/90 bg-card p-6 shadow-sm dark:border-border md:block">
+                <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
                     <div>
-                        <div
-                            class="inline-flex items-center gap-1.5 rounded-full bg-[#FDF6E4] px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14] ring-1 ring-[#EFE2BD]"
-                        >
-                            <Sparkles class="h-3.5 w-3.5" />
-                            <span>Dashboard {{ role === 'super_admin' ? 'Super Admin' : 'Admin Panitia' }}</span>
-                        </div>
-                        <h1 class="text-galaksi-gold mt-2 inline-block text-xl font-black tracking-tight sm:text-2xl">
-                            {{ event?.name || 'GALAKSI 2027' }} — Ringkasan Operasional
+                        <p class="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#9A6E14] dark:text-[#F2C24E]">
+                            {{ role === 'super_admin' ? 'Super Admin' : 'Admin Panitia' }}
+                        </p>
+                        <h1 class="mt-1 text-2xl font-black tracking-tight text-foreground">
+                            {{ event?.name || 'GALAKSI 2027' }}
                         </h1>
-                        <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                            <span class="font-medium">{{ event?.venue_name || 'Graha Cakrawala UM' }}</span>
-                            <span>·</span>
-                            <span
-                                :class="[
-                                    'rounded-full px-2.5 py-0.5 text-[11px] font-bold',
-                                    event?.ticket_sales_open
-                                        ? 'bg-sky-50 text-sky-700 ring-1 ring-sky-200'
-                                        : 'bg-rose-50 text-rose-700 ring-1 ring-rose-200',
-                                ]"
-                            >
-                                Tiket: {{ event?.ticket_sales_open ? 'Buka' : 'Tutup' }}
-                            </span>
-                            <span
-                                :class="[
-                                    'rounded-full px-2.5 py-0.5 text-[11px] font-bold',
-                                    event?.fb_sales_open
-                                        ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200'
-                                        : 'bg-rose-50 text-rose-700 ring-1 ring-rose-200',
-                                ]"
-                            >
-                                Bazar F&amp;B: {{ event?.fb_sales_open ? 'Buka' : 'Tutup' }}
-                            </span>
-                        </div>
+                        <p class="mt-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                            <MapPin class="h-3.5 w-3.5 text-emerald-600" />
+                            <span>{{ event?.venue_name || 'Graha Cakrawala UM' }}</span>
+                        </p>
                     </div>
 
-                    <div class="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+                    <div class="flex shrink-0 flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            @click="refreshDashboard"
+                            :disabled="isRefreshing"
+                            title="Muat ulang ringkasan"
+                            class="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-background px-3.5 text-xs font-bold text-foreground transition hover:bg-muted disabled:opacity-50 dark:border-border"
+                        >
+                            <RefreshCw :class="['h-3.5 w-3.5 text-muted-foreground', isRefreshing ? 'animate-spin' : '']" />
+                            <span>Refresh</span>
+                        </button>
                         <Link
                             href="/admin"
-                            class="shadow-xs inline-flex items-center justify-center gap-1.5 rounded-2xl bg-primary px-3.5 py-2.5 text-xs font-extrabold text-primary-foreground transition hover:brightness-110 sm:rounded-full sm:px-4 sm:py-2"
+                            class="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#064E3B] px-4 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#053E2F]"
                         >
-                            <LayoutDashboard class="h-3.5 w-3.5 text-amber-300" />
+                            <LayoutDashboard class="h-3.5 w-3.5 text-[#F2C24E]" />
                             <span>Live Order</span>
-                        </Link>
-                        <Link
-                            href="/"
-                            class="inline-flex items-center justify-center gap-1.5 rounded-2xl border bg-background px-3.5 py-2.5 text-xs font-bold text-foreground transition hover:bg-muted sm:rounded-full sm:px-4 sm:py-2"
-                        >
-                            <ExternalLink class="h-3.5 w-3.5" />
-                            <span>Situs Publik</span>
                         </Link>
                     </div>
                 </div>
@@ -368,303 +377,458 @@ function tierBarClass(color: string | null): string {
             </div>
 
             <!-- Primary KPI Grid -->
-            <div class="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-6">
-                <div class="shadow-2xs rounded-2xl border border-slate-200/80 bg-card p-3.5 dark:border-border sm:p-4">
-                    <div class="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-                        <Ticket class="h-3.5 w-3.5 shrink-0 text-primary" /> <span class="truncate">Tiket Terisi</span>
+            <div class="grid grid-cols-2 gap-3 sm:gap-3.5 xl:grid-cols-6">
+                <div
+                    class="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-card p-4 shadow-sm transition hover:border-slate-300 dark:border-border"
+                >
+                    <div class="flex items-start justify-between gap-2">
+                        <span class="text-[11px] font-semibold text-muted-foreground">Tiket Terisi</span>
+                        <span
+                            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                        >
+                            <Ticket class="h-3.5 w-3.5" />
+                        </span>
                     </div>
-                    <div class="mt-1 text-xl font-black tabular-nums sm:text-2xl">{{ summary?.tickets_sold ?? 0 }}</div>
-                    <div class="text-[11px] text-muted-foreground">Check-in: {{ summary?.tickets_checked_in ?? 0 }}</div>
+                    <div class="mt-2 text-2xl font-black tabular-nums tracking-tight text-foreground">{{ summary?.tickets_sold ?? 0 }}</div>
+                    <div class="mt-1.5 text-[11px] font-medium text-muted-foreground">
+                        Check-in: <span class="font-bold text-emerald-600">{{ summary?.tickets_checked_in ?? 0 }}</span>
+                    </div>
                 </div>
 
-                <div class="shadow-2xs rounded-2xl border border-slate-200/80 bg-card p-3.5 dark:border-border sm:p-4">
-                    <div class="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-                        <Crown class="h-3.5 w-3.5 shrink-0 text-amber-500" /> <span class="truncate">Kursi VVIP Sisa</span>
+                <div
+                    class="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-card p-4 shadow-sm transition hover:border-slate-300 dark:border-border"
+                >
+                    <div class="flex items-start justify-between gap-2">
+                        <span class="text-[11px] font-semibold text-muted-foreground">Kursi VVIP Sisa</span>
+                        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-300">
+                            <Crown class="h-3.5 w-3.5" />
+                        </span>
                     </div>
-                    <div class="mt-1 text-xl font-black tabular-nums text-amber-600 sm:text-2xl">
+                    <div class="mt-2 text-2xl font-black tabular-nums tracking-tight text-amber-600">
                         {{ summary?.vvip_available ?? 0 }}
                         <span class="text-xs font-semibold text-muted-foreground">/ {{ summary?.vvip_total ?? 0 }}</span>
                     </div>
+                    <div class="mt-1.5 text-[11px] font-medium text-muted-foreground">
+                        Terjual:
+                        <span class="font-bold text-foreground">{{ Math.max(0, (summary?.vvip_total ?? 0) - (summary?.vvip_available ?? 0)) }}</span>
+                        kursi
+                    </div>
                 </div>
 
-                <div class="shadow-2xs rounded-2xl border border-slate-200/80 bg-card p-3.5 dark:border-border sm:p-4">
-                    <div class="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-                        <Coins class="h-3.5 w-3.5 shrink-0 text-emerald-600" /> <span class="truncate">Pemasukan Tiket</span>
+                <div
+                    class="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-card p-4 shadow-sm transition hover:border-slate-300 dark:border-border"
+                >
+                    <div class="flex items-start justify-between gap-2">
+                        <span class="text-[11px] font-semibold text-muted-foreground">Pemasukan Tiket</span>
+                        <span
+                            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                        >
+                            <Coins class="h-3.5 w-3.5" />
+                        </span>
                     </div>
-                    <div class="mt-1 truncate text-base font-black tabular-nums text-primary sm:text-lg">
+                    <div class="mt-2 truncate text-lg font-black tabular-nums tracking-tight text-foreground sm:text-xl">
                         {{ formatRupiah(summary?.ticket_revenue ?? 0) }}
                     </div>
+                    <div class="mt-1.5 text-[11px] font-medium text-muted-foreground">Total transaksi lunas</div>
                 </div>
 
-                <div class="shadow-2xs rounded-2xl border border-slate-200/80 bg-card p-3.5 dark:border-border sm:p-4">
-                    <div class="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-                        <UtensilsCrossed class="h-3.5 w-3.5 shrink-0 text-cyan-600" /> <span class="truncate">Order F&amp;B Aktif</span>
+                <div
+                    class="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-card p-4 shadow-sm transition hover:border-slate-300 dark:border-border"
+                >
+                    <div class="flex items-start justify-between gap-2">
+                        <span class="text-[11px] font-semibold text-muted-foreground">Order F&amp;B Aktif</span>
+                        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-cyan-500/10 text-cyan-600 dark:text-cyan-300">
+                            <UtensilsCrossed class="h-3.5 w-3.5" />
+                        </span>
                     </div>
-                    <div class="mt-1 text-xl font-black tabular-nums text-cyan-600 sm:text-2xl">{{ summary?.fb_orders_active ?? 0 }}</div>
-                    <div class="truncate text-[11px] text-muted-foreground">Omzet: {{ formatRupiah(summary?.fb_gross ?? 0) }}</div>
+                    <div class="mt-2 text-2xl font-black tabular-nums tracking-tight text-cyan-600">{{ summary?.fb_orders_active ?? 0 }}</div>
+                    <div class="mt-1.5 truncate text-[11px] font-medium text-muted-foreground">
+                        Omzet: <span class="font-bold text-foreground">{{ formatRupiah(summary?.fb_gross ?? 0) }}</span>
+                    </div>
                 </div>
 
-                <div class="shadow-2xs rounded-2xl border border-slate-200/80 bg-card p-3.5 dark:border-border sm:p-4">
-                    <div class="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-                        <Store class="h-3.5 w-3.5 shrink-0 text-primary" /> <span class="truncate">Tenant Bazar</span>
+                <div
+                    class="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-card p-4 shadow-sm transition hover:border-slate-300 dark:border-border"
+                >
+                    <div class="flex items-start justify-between gap-2">
+                        <span class="text-[11px] font-semibold text-muted-foreground">Tenant Bazar</span>
+                        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-500/10 text-slate-700 dark:text-slate-300">
+                            <Store class="h-3.5 w-3.5" />
+                        </span>
                     </div>
-                    <div class="mt-1 text-xl font-black tabular-nums sm:text-2xl">{{ summary?.active_tenants ?? 0 }}</div>
-                    <div class="text-[11px] font-semibold text-amber-600">Pending: {{ summary?.pending_tenants ?? 0 }}</div>
+                    <div class="mt-2 text-2xl font-black tabular-nums tracking-tight text-foreground">{{ summary?.active_tenants ?? 0 }}</div>
+                    <div class="mt-1.5 text-[11px] font-semibold text-amber-600">Pending verifikasi: {{ summary?.pending_tenants ?? 0 }}</div>
                 </div>
 
-                <div class="shadow-2xs rounded-2xl border border-slate-200/80 bg-card p-3.5 dark:border-border sm:p-4">
-                    <div class="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-                        <Award class="h-3.5 w-3.5 shrink-0 text-amber-500" /> <span class="truncate">Sponsor &amp; Mitra</span>
+                <div
+                    class="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-card p-4 shadow-sm transition hover:border-slate-300 dark:border-border"
+                >
+                    <div class="flex items-start justify-between gap-2">
+                        <span class="text-[11px] font-semibold text-muted-foreground">Sponsor &amp; Mitra</span>
+                        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-300">
+                            <Award class="h-3.5 w-3.5" />
+                        </span>
                     </div>
-                    <div class="mt-1 text-xl font-black tabular-nums sm:text-2xl">{{ summary?.active_sponsors ?? 0 }}</div>
-                    <div class="text-[11px] text-muted-foreground">Pengajuan Baru: {{ summary?.new_sponsor_inquiries ?? 0 }}</div>
+                    <div class="mt-2 text-2xl font-black tabular-nums tracking-tight text-foreground">{{ summary?.active_sponsors ?? 0 }}</div>
+                    <div class="mt-1.5 text-[11px] font-medium text-muted-foreground">
+                        Pengajuan Baru: <span class="font-bold text-foreground">{{ summary?.new_sponsor_inquiries ?? 0 }}</span>
+                    </div>
                 </div>
             </div>
 
             <!-- Middle Grid: Quota Progress + Integration Health -->
             <div class="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
                 <div
-                    class="shadow-2xs p-4.5 space-y-4 rounded-3xl border border-slate-200/80 bg-card dark:border-border sm:rounded-2xl sm:p-5 lg:col-span-7"
+                    class="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-card p-5 shadow-sm dark:border-border lg:col-span-7"
                 >
-                    <div class="flex items-center justify-between gap-2">
-                        <h2 class="text-sm font-black">Status Kuota &amp; Check-in per Kelas</h2>
-                        <Link href="/admin?tab=eticket" class="shrink-0 text-xs font-bold text-primary hover:underline">Kelola →</Link>
-                    </div>
-                    <div class="space-y-3">
-                        <div v-for="t in tiers || []" :key="t.id" class="space-y-1.5 rounded-xl bg-muted/30 p-2.5 sm:bg-transparent sm:p-0">
-                            <div class="flex flex-col gap-0.5 text-xs sm:flex-row sm:items-center sm:justify-between">
-                                <span class="font-bold">{{ t.name }}</span>
-                                <span class="text-[11px] text-muted-foreground sm:text-xs">
-                                    Terjual <strong class="text-foreground">{{ t.sold_count }}</strong
-                                    >/{{ t.quota }} · Check-in: <strong class="text-emerald-600">{{ t.checked_in_count }}</strong> · Sisa:
-                                    <strong class="text-primary">{{ t.available_quota }}</strong>
-                                </span>
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <div>
+                                <h2 class="text-sm font-black text-foreground">Status Kuota &amp; Check-in per Kelas</h2>
+                                <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                    Pantauan kapasitas tiket terjual dan kehadiran gate secara langsung.
+                                </p>
                             </div>
-                            <div class="h-2 w-full overflow-hidden rounded-full bg-muted">
-                                <div
-                                    :class="['h-full rounded-full transition-all', tierBarClass(t.wristband_color)]"
-                                    :style="{
-                                        width: `${Math.min(100, t.quota > 0 ? Math.round(((t.sold_count + t.reserved_count) / t.quota) * 100) : 0)}%`,
-                                    }"
-                                />
+                            <Link
+                                href="/admin?tab=eticket"
+                                class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-background px-2.5 py-1 text-[11px] font-bold text-foreground transition hover:border-primary hover:text-primary dark:border-border"
+                            >
+                                <span>Kelola</span>
+                                <ArrowUpRight class="h-3 w-3" />
+                            </Link>
+                        </div>
+
+                        <div class="mt-4 space-y-3">
+                            <div
+                                v-for="t in tiers || []"
+                                :key="t.id"
+                                class="rounded-xl border border-slate-200/70 bg-slate-50/60 p-3.5 transition hover:border-slate-300 dark:border-border dark:bg-muted/20"
+                            >
+                                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                    <div class="flex items-center gap-2">
+                                        <span :class="['h-2.5 w-2.5 rounded-full', tierDotClass(t.wristband_color)]" />
+                                        <span class="font-extrabold text-foreground">{{ t.name }}</span>
+                                        <span class="font-mono text-[11px] font-semibold text-muted-foreground"
+                                            >({{ tierOccupancyPercent(t) }}%)</span
+                                        >
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-2.5 text-[11px] text-muted-foreground">
+                                        <span
+                                            >Terjual <strong class="tabular-nums text-foreground">{{ t.sold_count }}</strong
+                                            >/{{ t.quota }}</span
+                                        >
+                                        <span class="text-slate-300 dark:text-slate-700">|</span>
+                                        <span
+                                            >Check-in <strong class="tabular-nums text-emerald-600">{{ t.checked_in_count }}</strong></span
+                                        >
+                                        <span class="text-slate-300 dark:text-slate-700">|</span>
+                                        <span
+                                            >Sisa <strong class="tabular-nums text-foreground">{{ t.available_quota }}</strong></span
+                                        >
+                                    </div>
+                                </div>
+                                <div class="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-800">
+                                    <div
+                                        :class="['h-full rounded-full transition-all duration-300', tierBarClass(t.wristband_color)]"
+                                        :style="{
+                                            width: `${t.sold_count + t.reserved_count > 0 ? Math.max(2, Math.round(tierOccupancyPercent(t))) : 0}%`,
+                                        }"
+                                    />
+                                </div>
+                            </div>
+
+                            <div
+                                v-if="!tiers || tiers.length === 0"
+                                class="rounded-xl border border-dashed py-8 text-center text-xs text-muted-foreground"
+                            >
+                                Belum ada data kategori tiket aktif.
                             </div>
                         </div>
-                        <div v-if="!tiers || tiers.length === 0" class="py-4 text-center text-xs text-muted-foreground">
-                            Belum ada data kategori tiket aktif.
+                    </div>
+
+                    <div
+                        v-if="tiers && tiers.length > 0"
+                        class="mt-4 grid grid-cols-3 gap-2.5 rounded-xl border border-slate-200/70 bg-slate-50/70 p-3 text-xs dark:border-border dark:bg-muted/20"
+                    >
+                        <div>
+                            <div class="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Total Kapasitas</div>
+                            <div class="mt-0.5 text-sm font-black tabular-nums text-foreground">{{ totalQuotaSummary.quota }} Kursi</div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Okupansi Penjualan</div>
+                            <div class="mt-0.5 text-sm font-black tabular-nums text-emerald-600">
+                                {{ totalQuotaSummary.sold }} ({{ totalQuotaSummary.percent }}%)
+                            </div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Total Sisa Kuota</div>
+                            <div class="mt-0.5 text-sm font-black tabular-nums text-foreground">{{ totalQuotaSummary.available }} Kursi</div>
                         </div>
                     </div>
                 </div>
 
-                <div class="shadow-xs space-y-4 rounded-2xl border bg-card p-5 lg:col-span-5">
-                    <div class="flex items-center justify-between">
-                        <h2 class="text-sm font-black">Status Integrasi &amp; Operasional</h2>
-                        <Link href="/admin?tab=integrations" class="text-xs font-bold text-primary hover:underline">Ubah di Panel .env →</Link>
-                    </div>
-                    <div class="space-y-2.5 text-xs">
-                        <div class="space-y-2 rounded-2xl border bg-muted/20 p-3">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="font-bold">Mode Transaksi Pembayaran</span>
-                                <span
-                                    :class="[
-                                        'rounded-full px-2.5 py-0.5 font-mono text-[10px] font-extrabold',
-                                        activePaymentMode === 'winpay_production'
-                                            ? 'bg-emerald-500/15 text-emerald-700'
-                                            : activePaymentMode === 'winpay_sandbox'
-                                              ? 'bg-amber-500/15 text-amber-800'
-                                              : 'bg-slate-200/80 text-slate-700 dark:bg-slate-800 dark:text-slate-200',
-                                    ]"
-                                >
-                                    {{
-                                        activePaymentMode === 'winpay_production'
-                                            ? 'LIVE WINPAY'
-                                            : activePaymentMode === 'winpay_sandbox'
-                                              ? 'SANDBOX'
-                                              : 'SIMULASI LOKAL'
-                                    }}
-                                </span>
+                <div
+                    class="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-card p-5 shadow-sm dark:border-border lg:col-span-5"
+                >
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <div>
+                                <h2 class="text-sm font-black text-foreground">Status Integrasi &amp; Operasional</h2>
+                                <p class="mt-0.5 text-[11px] text-muted-foreground">Pengaturan gateway pembayaran &amp; kesiapan layanan.</p>
                             </div>
-
-                            <div class="grid grid-cols-3 gap-1.5">
-                                <button
-                                    type="button"
-                                    :disabled="switchingPaymentMode"
-                                    @click="switchPaymentMode('manual_sim')"
-                                    :class="[
-                                        'flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border p-2 text-center transition active:scale-95 disabled:opacity-60',
-                                        activePaymentMode === 'manual_sim'
-                                            ? 'shadow-xs border-primary bg-primary text-primary-foreground'
-                                            : 'bg-background text-foreground hover:bg-muted',
-                                    ]"
-                                >
-                                    <Zap class="h-3.5 w-3.5" />
-                                    <span class="text-[11px] font-extrabold leading-tight">Simulasi</span>
-                                    <span
-                                        :class="[
-                                            'text-[9px] font-semibold',
-                                            activePaymentMode === 'manual_sim' ? 'text-primary-foreground/80' : 'text-muted-foreground',
-                                        ]"
-                                    >
-                                        Siap Uji
-                                    </span>
-                                </button>
-
-                                <button
-                                    type="button"
-                                    :disabled="switchingPaymentMode"
-                                    @click="switchPaymentMode('winpay_sandbox')"
-                                    :class="[
-                                        'flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border p-2 text-center transition active:scale-95 disabled:opacity-60',
-                                        activePaymentMode === 'winpay_sandbox'
-                                            ? 'shadow-xs border-amber-500 bg-amber-500 text-slate-950'
-                                            : 'bg-background text-foreground hover:bg-muted',
-                                    ]"
-                                >
-                                    <FlaskConical class="h-3.5 w-3.5" />
-                                    <span class="text-[11px] font-extrabold leading-tight">Sandbox</span>
-                                    <span
-                                        :class="[
-                                            'text-[9px] font-bold',
-                                            activePaymentMode === 'winpay_sandbox'
-                                                ? 'text-slate-900'
-                                                : integrations?.sandbox_ready
-                                                  ? 'text-emerald-600'
-                                                  : 'text-amber-600',
-                                        ]"
-                                    >
-                                        {{ integrations?.sandbox_ready ? 'Kunci Siap' : 'Perlu Setup' }}
-                                    </span>
-                                </button>
-
-                                <button
-                                    type="button"
-                                    :disabled="switchingPaymentMode"
-                                    @click="switchPaymentMode('winpay_production')"
-                                    :class="[
-                                        'flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border p-2 text-center transition active:scale-95 disabled:opacity-60',
-                                        activePaymentMode === 'winpay_production'
-                                            ? 'shadow-xs border-emerald-600 bg-emerald-600 text-white'
-                                            : 'bg-background text-foreground hover:bg-muted',
-                                    ]"
-                                >
-                                    <ShieldCheck class="h-3.5 w-3.5" />
-                                    <span class="text-[11px] font-extrabold leading-tight">Production</span>
-                                    <span
-                                        :class="[
-                                            'text-[9px] font-bold',
-                                            activePaymentMode === 'winpay_production'
-                                                ? 'text-emerald-100'
-                                                : integrations?.production_ready
-                                                  ? 'text-emerald-600'
-                                                  : 'text-rose-600',
-                                        ]"
-                                    >
-                                        {{ integrations?.production_ready ? 'Kunci Siap' : 'Perlu Setup' }}
-                                    </span>
-                                </button>
-                            </div>
-
-                            <div
-                                v-if="paymentModeError"
-                                class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-2.5 py-2 text-[11px] font-semibold text-rose-700 dark:text-rose-300"
+                            <Link
+                                href="/admin?tab=integrations"
+                                class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-background px-2.5 py-1 text-[11px] font-bold text-foreground transition hover:border-primary hover:text-primary dark:border-border"
                             >
-                                <span>{{ paymentModeError }}</span>
-                                <Link href="/admin?tab=integrations" class="underline">Lengkapi Key →</Link>
-                            </div>
-                        </div>
-                        <div class="flex items-center justify-between rounded-xl border bg-muted/20 px-3.5 py-2.5">
-                            <span class="font-semibold">Notifikasi WhatsApp</span>
-                            <span class="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-700">
-                                {{ integrations?.whatsapp_driver || 'log' }}
-                            </span>
-                        </div>
-                        <div class="flex items-center justify-between rounded-xl border bg-muted/20 px-3.5 py-2.5">
-                            <span class="font-semibold">Real-Time Broadcast</span>
-                            <span class="rounded-full bg-primary/10 px-2.5 py-0.5 font-mono text-[11px] font-bold text-primary">
-                                {{ integrations?.broadcast_connection || 'reverb' }}
-                            </span>
-                        </div>
-                        <div class="flex items-center justify-between rounded-xl border bg-muted/20 px-3.5 py-2.5">
-                            <span class="font-semibold">Runner Siaga / Aktif</span>
-                            <span class="font-bold text-foreground">{{ summary?.online_runners ?? 0 }} Runner</span>
-                        </div>
-                        <div class="flex items-center justify-between rounded-xl border bg-muted/20 px-3.5 py-2.5">
-                            <span class="font-semibold">Total Akun Terdaftar</span>
-                            <Link href="/admin?tab=users" class="font-bold text-primary hover:underline">
-                                {{ summary?.active_users ?? 0 }} User Aktif →
+                                <span>Panel .env</span>
+                                <ArrowUpRight class="h-3 w-3" />
                             </Link>
+                        </div>
+
+                        <div class="mt-4 space-y-3 text-xs">
+                            <div class="space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5 dark:border-border dark:bg-muted/20">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="font-bold text-foreground">Mode Transaksi Pembayaran</span>
+                                    <span class="font-mono text-[11px] font-bold text-muted-foreground">
+                                        {{
+                                            activePaymentMode === 'winpay_production'
+                                                ? 'LIVE WINPAY'
+                                                : activePaymentMode === 'winpay_sandbox'
+                                                  ? 'SANDBOX'
+                                                  : 'SIMULASI LOKAL'
+                                        }}
+                                    </span>
+                                </div>
+
+                                <div class="grid grid-cols-3 gap-2">
+                                    <button
+                                        type="button"
+                                        :disabled="switchingPaymentMode"
+                                        @click="switchPaymentMode('manual_sim')"
+                                        :class="[
+                                            'relative flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2.5 text-center transition active:scale-95 disabled:opacity-60',
+                                            activePaymentMode === 'manual_sim'
+                                                ? 'border-[#064E3B] bg-[#064E3B]/10 text-[#064E3B] ring-1 ring-[#064E3B]/30 dark:border-emerald-500 dark:bg-emerald-500/15 dark:text-emerald-300'
+                                                : 'border-slate-200/80 bg-background text-foreground hover:bg-muted dark:border-border',
+                                        ]"
+                                    >
+                                        <CheckCircle2 v-if="activePaymentMode === 'manual_sim'" class="absolute right-1.5 top-1.5 h-3 w-3" />
+                                        <Zap class="h-3.5 w-3.5" />
+                                        <span class="text-[11px] font-extrabold leading-tight">Simulasi</span>
+                                        <span class="text-[9px] font-semibold opacity-80">Siap Uji</span>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        :disabled="switchingPaymentMode"
+                                        @click="switchPaymentMode('winpay_sandbox')"
+                                        :class="[
+                                            'relative flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2.5 text-center transition active:scale-95 disabled:opacity-60',
+                                            activePaymentMode === 'winpay_sandbox'
+                                                ? 'border-amber-500 bg-amber-500/15 text-amber-800 ring-1 ring-amber-500/30 dark:text-amber-300'
+                                                : 'border-slate-200/80 bg-background text-foreground hover:bg-muted dark:border-border',
+                                        ]"
+                                    >
+                                        <CheckCircle2 v-if="activePaymentMode === 'winpay_sandbox'" class="absolute right-1.5 top-1.5 h-3 w-3" />
+                                        <FlaskConical class="h-3.5 w-3.5" />
+                                        <span class="text-[11px] font-extrabold leading-tight">Sandbox</span>
+                                        <span
+                                            :class="[
+                                                'text-[9px] font-bold',
+                                                activePaymentMode === 'winpay_sandbox'
+                                                    ? 'text-amber-800 dark:text-amber-300'
+                                                    : integrations?.sandbox_ready
+                                                      ? 'text-emerald-600'
+                                                      : 'text-amber-600',
+                                            ]"
+                                        >
+                                            {{ integrations?.sandbox_ready ? 'Kunci Siap' : 'Perlu Setup' }}
+                                        </span>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        :disabled="switchingPaymentMode"
+                                        @click="switchPaymentMode('winpay_production')"
+                                        :class="[
+                                            'relative flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2.5 text-center transition active:scale-95 disabled:opacity-60',
+                                            activePaymentMode === 'winpay_production'
+                                                ? 'border-emerald-600 bg-emerald-600/15 text-emerald-800 ring-1 ring-emerald-600/30 dark:text-emerald-300'
+                                                : 'border-slate-200/80 bg-background text-foreground hover:bg-muted dark:border-border',
+                                        ]"
+                                    >
+                                        <CheckCircle2 v-if="activePaymentMode === 'winpay_production'" class="absolute right-1.5 top-1.5 h-3 w-3" />
+                                        <ShieldCheck class="h-3.5 w-3.5" />
+                                        <span class="text-[11px] font-extrabold leading-tight">Production</span>
+                                        <span
+                                            :class="[
+                                                'text-[9px] font-bold',
+                                                activePaymentMode === 'winpay_production'
+                                                    ? 'text-emerald-800 dark:text-emerald-300'
+                                                    : integrations?.production_ready
+                                                      ? 'text-emerald-600'
+                                                      : 'text-rose-600',
+                                            ]"
+                                        >
+                                            {{ integrations?.production_ready ? 'Kunci Siap' : 'Perlu Setup' }}
+                                        </span>
+                                    </button>
+                                </div>
+
+                                <div
+                                    v-if="paymentModeError"
+                                    class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-2.5 py-2 text-[11px] font-semibold text-rose-700 dark:text-rose-300"
+                                >
+                                    <span>{{ paymentModeError }}</span>
+                                    <Link href="/admin?tab=integrations" class="underline">Lengkapi Key →</Link>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                <div
+                                    class="flex items-center justify-between rounded-xl border border-slate-200/70 bg-slate-50/50 px-3 py-2.5 dark:border-border dark:bg-muted/20"
+                                >
+                                    <div class="flex items-center gap-2 font-semibold text-muted-foreground">
+                                        <MessageSquare class="h-3.5 w-3.5 text-emerald-600" />
+                                        <span>WhatsApp</span>
+                                    </div>
+                                    <span class="font-mono text-[11px] font-bold text-foreground">
+                                        {{ integrations?.whatsapp_driver || 'log' }}
+                                    </span>
+                                </div>
+
+                                <div
+                                    class="flex items-center justify-between rounded-xl border border-slate-200/70 bg-slate-50/50 px-3 py-2.5 dark:border-border dark:bg-muted/20"
+                                >
+                                    <div class="flex items-center gap-2 font-semibold text-muted-foreground">
+                                        <Radio class="h-3.5 w-3.5 text-sky-600" />
+                                        <span>Broadcast</span>
+                                    </div>
+                                    <span class="font-mono text-[11px] font-bold text-foreground">
+                                        {{ integrations?.broadcast_connection || 'reverb' }}
+                                    </span>
+                                </div>
+
+                                <div
+                                    class="flex items-center justify-between rounded-xl border border-slate-200/70 bg-slate-50/50 px-3 py-2.5 dark:border-border dark:bg-muted/20"
+                                >
+                                    <div class="flex items-center gap-2 font-semibold text-muted-foreground">
+                                        <Activity class="h-3.5 w-3.5 text-amber-600" />
+                                        <span>Runner Aktif</span>
+                                    </div>
+                                    <span class="font-extrabold text-foreground">{{ summary?.online_runners ?? 0 }} Runner</span>
+                                </div>
+
+                                <Link
+                                    href="/admin?tab=users"
+                                    class="flex items-center justify-between rounded-xl border border-slate-200/70 bg-slate-50/50 px-3 py-2.5 transition hover:border-primary/40 hover:bg-muted/50 dark:border-border dark:bg-muted/20"
+                                >
+                                    <div class="flex items-center gap-2 font-semibold text-muted-foreground">
+                                        <Users class="h-3.5 w-3.5 text-violet-600" />
+                                        <span>Akun Terdaftar</span>
+                                    </div>
+                                    <span class="font-extrabold text-primary">{{ summary?.active_users ?? 0 }} User →</span>
+                                </Link>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
 
             <!-- Quick Shortcuts -->
-            <div class="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-5">
-                <Link
-                    href="/admin?tab=landing"
-                    class="shadow-2xs flex flex-col items-start gap-2.5 rounded-2xl border border-slate-200/80 bg-card p-3.5 transition hover:border-primary active:scale-[0.98] dark:border-border sm:flex-row sm:gap-3 sm:p-4"
-                >
-                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary sm:h-10 sm:w-10">
-                        <FileText class="h-4 w-4 sm:h-5 sm:w-5" />
-                    </div>
-                    <div>
-                        <div class="text-xs font-bold sm:text-sm">Beranda &amp; Konten</div>
-                        <p class="mt-0.5 text-[11px] leading-snug text-muted-foreground sm:text-xs">Edit jadwal, promo card, rundown, &amp; venue.</p>
-                    </div>
-                </Link>
+            <div class="space-y-2.5">
+                <div class="hidden items-center justify-between px-0.5 md:flex">
+                    <h2 class="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">Akses Cepat Modul</h2>
+                </div>
+                <div class="grid grid-cols-2 gap-3 sm:gap-3.5 lg:grid-cols-5">
+                    <Link
+                        href="/admin?tab=landing"
+                        class="group flex flex-col justify-between gap-2 rounded-2xl border border-slate-200/80 bg-card p-4 shadow-sm transition hover:border-emerald-300 hover:shadow-md active:scale-[0.98] dark:border-border"
+                    >
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                                <FileText class="h-4 w-4" />
+                            </div>
+                            <ArrowUpRight class="h-3.5 w-3.5 text-muted-foreground/50 transition group-hover:text-primary" />
+                        </div>
+                        <div>
+                            <div class="text-xs font-extrabold text-foreground sm:text-sm">Beranda &amp; Konten</div>
+                            <p class="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
+                                Edit jadwal, promo card, rundown &amp; venue.
+                            </p>
+                        </div>
+                    </Link>
 
-                <Link
-                    href="/gate"
-                    class="shadow-2xs flex flex-col items-start gap-2.5 rounded-2xl border border-slate-200/80 bg-card p-3.5 transition hover:border-primary active:scale-[0.98] dark:border-border sm:flex-row sm:gap-3 sm:p-4"
-                >
-                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 sm:h-10 sm:w-10">
-                        <ScanLine class="h-4 w-4 sm:h-5 sm:w-5" />
-                    </div>
-                    <div>
-                        <div class="text-xs font-bold sm:text-sm">Resepsionis / Gate</div>
-                        <p class="mt-0.5 text-[11px] leading-snug text-muted-foreground sm:text-xs">Scan QR check-in &amp; tukar gelang upgrade.</p>
-                    </div>
-                </Link>
+                    <Link
+                        href="/gate"
+                        class="group flex flex-col justify-between gap-2 rounded-2xl border border-slate-200/80 bg-card p-4 shadow-sm transition hover:border-emerald-300 hover:shadow-md active:scale-[0.98] dark:border-border"
+                    >
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600">
+                                <ScanLine class="h-4 w-4" />
+                            </div>
+                            <ArrowUpRight class="h-3.5 w-3.5 text-muted-foreground/50 transition group-hover:text-emerald-600" />
+                        </div>
+                        <div>
+                            <div class="text-xs font-extrabold text-foreground sm:text-sm">Resepsionis / Gate</div>
+                            <p class="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
+                                Scan QR check-in &amp; tukar gelang upgrade.
+                            </p>
+                        </div>
+                    </Link>
 
-                <Link
-                    href="/admin?tab=families"
-                    class="shadow-2xs flex flex-col items-start gap-2.5 rounded-2xl border border-slate-200/80 bg-card p-3.5 transition hover:border-primary active:scale-[0.98] dark:border-border sm:flex-row sm:gap-3 sm:p-4"
-                >
-                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 sm:h-10 sm:w-10">
-                        <Users class="h-4 w-4 sm:h-5 sm:w-5" />
-                    </div>
-                    <div>
-                        <div class="text-xs font-bold sm:text-sm">Wali Murid (KK)</div>
-                        <p class="mt-0.5 text-[11px] leading-snug text-muted-foreground sm:text-xs">Kelola &amp; import KK lintas PAUD, SD, SMP.</p>
-                    </div>
-                </Link>
+                    <Link
+                        href="/admin?tab=families"
+                        class="group flex flex-col justify-between gap-2 rounded-2xl border border-slate-200/80 bg-card p-4 shadow-sm transition hover:border-sky-300 hover:shadow-md active:scale-[0.98] dark:border-border"
+                    >
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600">
+                                <Users class="h-4 w-4" />
+                            </div>
+                            <ArrowUpRight class="h-3.5 w-3.5 text-muted-foreground/50 transition group-hover:text-sky-600" />
+                        </div>
+                        <div>
+                            <div class="text-xs font-extrabold text-foreground sm:text-sm">Wali Murid (KK)</div>
+                            <p class="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
+                                Kelola &amp; import KK lintas PAUD, SD, SMP.
+                            </p>
+                        </div>
+                    </Link>
 
-                <Link
-                    href="/admin?tab=users"
-                    class="shadow-2xs flex flex-col items-start gap-2.5 rounded-2xl border border-slate-200/80 bg-card p-3.5 transition hover:border-primary active:scale-[0.98] dark:border-border sm:flex-row sm:gap-3 sm:p-4"
-                >
-                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-500/15 text-violet-600 sm:h-10 sm:w-10">
-                        <UserCog class="h-4 w-4 sm:h-5 sm:w-5" />
-                    </div>
-                    <div>
-                        <div class="text-xs font-bold sm:text-sm">Manajemen User</div>
-                        <p class="mt-0.5 text-[11px] leading-snug text-muted-foreground sm:text-xs">
-                            Kelola akun admin, petugas, tenant &amp; runner.
-                        </p>
-                    </div>
-                </Link>
+                    <Link
+                        href="/admin?tab=users"
+                        class="group flex flex-col justify-between gap-2 rounded-2xl border border-slate-200/80 bg-card p-4 shadow-sm transition hover:border-violet-300 hover:shadow-md active:scale-[0.98] dark:border-border"
+                    >
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-500/15 text-violet-600">
+                                <UserCog class="h-4 w-4" />
+                            </div>
+                            <ArrowUpRight class="h-3.5 w-3.5 text-muted-foreground/50 transition group-hover:text-violet-600" />
+                        </div>
+                        <div>
+                            <div class="text-xs font-extrabold text-foreground sm:text-sm">Manajemen User</div>
+                            <p class="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
+                                Kelola akun admin, petugas, tenant &amp; runner.
+                            </p>
+                        </div>
+                    </Link>
 
-                <Link
-                    href="/admin?tab=integrations"
-                    class="shadow-2xs col-span-2 flex flex-col items-start gap-2.5 rounded-2xl border border-slate-200/80 bg-card p-3.5 transition hover:border-primary active:scale-[0.98] dark:border-border sm:flex-row sm:gap-3 sm:p-4 lg:col-span-1"
-                >
-                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 sm:h-10 sm:w-10">
-                        <Sliders class="h-4 w-4 sm:h-5 sm:w-5" />
-                    </div>
-                    <div>
-                        <div class="text-xs font-bold sm:text-sm">Integrasi &amp; .env</div>
-                        <p class="mt-0.5 text-[11px] leading-snug text-muted-foreground sm:text-xs">Atur WINPAY, Fonnte WA, &amp; Reverb.</p>
-                    </div>
-                </Link>
+                    <Link
+                        href="/admin?tab=integrations"
+                        class="group col-span-2 flex flex-col justify-between gap-2 rounded-2xl border border-slate-200/80 bg-card p-4 shadow-sm transition hover:border-amber-300 hover:shadow-md active:scale-[0.98] dark:border-border lg:col-span-1"
+                    >
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600">
+                                <Sliders class="h-4 w-4" />
+                            </div>
+                            <ArrowUpRight class="h-3.5 w-3.5 text-muted-foreground/50 transition group-hover:text-amber-600" />
+                        </div>
+                        <div>
+                            <div class="text-xs font-extrabold text-foreground sm:text-sm">Integrasi &amp; .env</div>
+                            <p class="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">Atur WINPAY, Fonnte WA &amp; Reverb.</p>
+                        </div>
+                    </Link>
+                </div>
             </div>
         </div>
     </AppLayout>

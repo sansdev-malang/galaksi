@@ -29,6 +29,10 @@ class ExampleTest extends TestCase
         $this->get('/bazar')->assertStatus(200);
         $this->get('/daftar-tenant')->assertStatus(200);
         $this->get('/liputan')->assertStatus(200);
+        $this->get('/informasi')->assertStatus(200);
+        $this->get('/informasi/pentas-seni-tiket-festival')->assertStatus(200);
+        $this->get('/informasi/zona-vip-kursi-vvip')->assertStatus(200);
+        $this->get('/informasi/bazar-kuliner-galaksi')->assertStatus(200);
         $this->get('/sponsor')->assertStatus(200);
     }
 }

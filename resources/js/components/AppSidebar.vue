@@ -8,9 +8,11 @@ import { Link, usePage } from '@inertiajs/vue3';
 import {
     Award,
     Bike,
+    BookOpenText,
     Camera,
     Coins,
     ExternalLink,
+    Eye,
     Home,
     LayoutDashboard,
     MapPin,
@@ -53,7 +55,9 @@ const bazarSponsorItems: NavItem[] = [
 
 const cmsSystemItems: NavItem[] = [
     { title: 'Manajemen User', href: '/admin?tab=users', icon: UserCog },
+    { title: 'Menu & Visibilitas', href: '/admin?tab=visibility', icon: Eye },
     { title: 'Beranda & Rundown', href: '/admin?tab=landing', icon: Sparkles },
+    { title: 'Info Acara & Venue', href: '/admin?tab=info-pages', icon: BookOpenText },
     { title: 'Liputan & Live', href: '/admin?tab=coverages', icon: Camera },
     { title: 'Integrasi & .env', href: '/admin?tab=integrations', icon: Sliders },
 ];
