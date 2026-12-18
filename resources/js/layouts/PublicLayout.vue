@@ -351,7 +351,7 @@ const publicVisibility = computed(() => {
     };
 });
 
-const homeHref = computed(() => (authSession.value.loggedIn ? authSession.value.portalHref : '/'));
+const homeHref = computed(() => '/');
 
 const navItems = computed(() => {
     const pages = publicVisibility.value.pages;
