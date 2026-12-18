@@ -172,6 +172,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/env-settings/test-wa', [AdminController::class, 'sendTestWhatsapp'])->name('env.test-wa');
             Route::post('/payment-tests', [AdminController::class, 'storePaymentTest'])->name('payment-tests.store');
             Route::post('/payment-tests/{paymentTest}/check-status', [AdminController::class, 'checkPaymentTestStatus'])->name('payment-tests.check-status');
+            Route::post('/payment-tests/{paymentTest}/cancel', [AdminController::class, 'cancelPaymentTest'])->name('payment-tests.cancel');
             Route::post('/payment-tests/{paymentTest}/simulate-paid', [AdminController::class, 'simulatePaymentTestPaid'])->name('payment-tests.simulate-paid');
             Route::post('/payment-tests/{paymentTest}/reimburse', [AdminController::class, 'togglePaymentTestReimburse'])->name('payment-tests.reimburse');
             Route::post('/payment-tests/{paymentTest}/delete', [AdminController::class, 'destroyPaymentTest'])->name('payment-tests.destroy');

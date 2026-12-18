@@ -238,15 +238,22 @@ class WinpayDriver implements PaymentGatewayInterface
         return $label;
     }
 
-    public function cancelQris(Payment $payment, string $reason = 'Cancelled by merchant'): ?array
+    public function cancelQris(Payment $payment, string $reason = 'Cancelled by merchant'): array
     {
         $baseUrl = $this->resolveBaseUrl();
         $partnerId = $this->resolvePartnerId();
         $channelId = trim((string) config('services.winpay.channel_id', 'WEB')) ?: 'WEB';
-        $contractId = (string) ($payment->raw_payload['additionalInfo']['contractId'] ?? $payment->external_id ?? '');
+        $contractId = trim((string) ($payment->raw_payload['additionalInfo']['contractId'] ?? $payment->external_id ?? ''));
 
         if ($partnerId === '' || $contractId === '') {
-            return null;
+            return [
+                'success' => false,
+                'response_code' => '',
+                'message' => $partnerId === ''
+                    ? 'Partner ID WINPAY belum dikonfigurasi.'
+                    : 'contractId transaksi WINPAY tidak ditemukan.',
+                'raw_payload' => [],
+            ];
         }
 
         $timestamp = now('Asia/Jakarta')->format('Y-m-d\TH:i:sP');
@@ -266,18 +273,49 @@ class WinpayDriver implements PaymentGatewayInterface
         $stringToSign = "POST:{$endpointPath}:{$hashedBody}:{$timestamp}";
         $signature = $this->signAsymmetric($stringToSign);
 
-        $response = Http::withHeaders([
-            'Content-Type' => 'application/json',
-            'X-TIMESTAMP' => $timestamp,
-            'X-PARTNER-ID' => $partnerId,
-            'X-EXTERNAL-ID' => $externalId,
-            'X-SIGNATURE' => $signature,
-            'CHANNEL-ID' => $channelId,
-        ])->withBody((string) $bodyJson, 'application/json')
-            ->timeout(20)
-            ->post($baseUrl.$endpointPath);
+        try {
+            $response = Http::withHeaders([
+                'Content-Type' => 'application/json',
+                'X-TIMESTAMP' => $timestamp,
+                'X-PARTNER-ID' => $partnerId,
+                'X-EXTERNAL-ID' => $externalId,
+                'X-SIGNATURE' => $signature,
+                'CHANNEL-ID' => $channelId,
+            ])->withBody((string) $bodyJson, 'application/json')
+                ->timeout(20)
+                ->post($baseUrl.$endpointPath);
 
-        return $response->json() ?? null;
+            $data = $response->json();
+            if (! is_array($data)) {
+                $data = [
+                    'http_status' => $response->status(),
+                    'body' => $response->body(),
+                ];
+            }
+
+            $responseCode = (string) ($data['responseCode'] ?? '');
+            $isSuccess = $response->successful() && ($responseCode === '' || str_starts_with($responseCode, '200'));
+            $message = trim((string) ($data['responseMessage'] ?? ($isSuccess ? 'QRIS dibatalkan di WINPAY.' : "HTTP {$response->status()}")));
+
+            return [
+                'success' => $isSuccess,
+                'response_code' => $responseCode,
+                'message' => $message,
+                'raw_payload' => $data,
+            ];
+        } catch (\Throwable $e) {
+            Log::warning('WINPAY cancelQris exception', [
+                'payment_code' => $payment->payment_code,
+                'error' => $e->getMessage(),
+            ]);
+
+            return [
+                'success' => false,
+                'response_code' => '',
+                'message' => $e->getMessage(),
+                'raw_payload' => ['exception' => $e->getMessage()],
+            ];
+        }
     }
 
     /**

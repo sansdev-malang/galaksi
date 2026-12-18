@@ -418,7 +418,15 @@ class TicketCheckoutController extends Controller
 
                     return back()->with('success', 'Pembayaran WINPAY berhasil diverifikasi!');
                 }
-                $statusLabel = $status['status_label'] ?? WinpayDriver::describeSnapStatus((string) ($status['latest_status'] ?? 'PENDING'), $status['status_desc'] ?? null);
+
+                $latestCode = (string) ($status['latest_status'] ?? '');
+                if ($latestCode === '02') {
+                    $payment->update(['status' => PaymentStatus::EXPIRED]);
+                } elseif ($latestCode === '05') {
+                    $payment->update(['status' => PaymentStatus::CANCELLED]);
+                }
+
+                $statusLabel = $status['status_label'] ?? WinpayDriver::describeSnapStatus($latestCode ?: 'PENDING', $status['status_desc'] ?? null);
 
                 return back()->with('success', "Status di WINPAY saat ini: {$statusLabel}.");
             }

@@ -10,10 +10,12 @@ import {
     ArrowDown,
     ArrowUp,
     Award,
+    Ban,
     Bike,
     BookOpenText,
     Camera,
     Check,
+    Clock,
     Copy,
     Crown,
     Download,
@@ -42,7 +44,7 @@ import {
     X,
     Zap,
 } from 'lucide-vue-next';
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 
 interface Props {
     initialSection: string;
@@ -1567,7 +1569,40 @@ const paymentTestForm = useForm({
     amount: 1000,
     tester_name: (page.props as { auth?: { user?: { name?: string } } }).auth?.user?.name || 'Admin',
     notes: 'Uji QRIS WINPAY Production & Callback',
+    expiry_minutes: 15,
 });
+const nowTick = ref(Date.now());
+let paymentTestTickTimer: number | null = null;
+onMounted(() => {
+    paymentTestTickTimer = window.setInterval(() => {
+        nowTick.value = Date.now();
+    }, 1000);
+});
+onBeforeUnmount(() => {
+    if (paymentTestTickTimer) {
+        window.clearInterval(paymentTestTickTimer);
+    }
+});
+
+function isPaymentTestExpired(pt: { status: string; expires_at?: string | null } | null | undefined): boolean {
+    if (!pt) return false;
+    if (pt.status === 'expired') return true;
+    if (pt.status !== 'pending' || !pt.expires_at) return false;
+    return new Date(pt.expires_at).getTime() <= nowTick.value;
+}
+
+function formatPaymentTestCountdown(expiresAt?: string | null): string {
+    if (!expiresAt) return '--:--';
+    const diff = Math.max(0, new Date(expiresAt).getTime() - nowTick.value);
+    const totalSecs = Math.floor(diff / 1000);
+    const hours = Math.floor(totalSecs / 3600);
+    const mins = Math.floor((totalSecs % 3600) / 60);
+    const secs = totalSecs % 60;
+    if (hours > 0) {
+        return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
 const selectedPaymentTestId = ref<number | null>(null);
 const activePaymentTest = computed(() => {
     const list = props.paymentTests || [];
@@ -1649,8 +1684,31 @@ function togglePaymentTestReimburse(id: number, currentlyReimbursed: boolean) {
     );
 }
 
-function deletePaymentTest(id: number, code: string) {
-    if (!window.confirm(`Hapus catatan uji bayar ${code}?`)) {
+function cancelPaymentTest(id: number, code: string, isWinpay: boolean) {
+    const confirmMsg = isWinpay
+        ? `Batalkan QRIS ${code} di WINPAY sekarang? Sistem akan mengirim request ke POST /v1.0/qr/qr-mpm-cancel sehingga QR tidak lagi bisa dibayar.`
+        : `Batalkan transaksi uji bayar ${code}?`;
+    if (!window.confirm(confirmMsg)) {
+        return;
+    }
+    paymentTestBusyId.value = id;
+    router.post(
+        `/admin/payment-tests/${id}/cancel`,
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                paymentTestBusyId.value = null;
+            },
+        },
+    );
+}
+
+function deletePaymentTest(id: number, code: string, isWinpayPending = false) {
+    const confirmMsg = isWinpayPending
+        ? `Hapus catatan uji bayar ${code}?\n\nKarena status masih Pending di WINPAY, sistem juga akan mengirim request pembatalan QRIS (/v1.0/qr/qr-mpm-cancel) ke WINPAY sebelum menghapus data lokal.`
+        : `Hapus catatan uji bayar ${code}?`;
+    if (!window.confirm(confirmMsg)) {
         return;
     }
     paymentTestBusyId.value = id;
@@ -5169,14 +5227,27 @@ function submitResetSimulationTransactions() {
                             </div>
                         </div>
 
-                        <div>
-                            <label class="mb-1 block text-xs font-bold">Catatan Uji / Reimburse (Opsional)</label>
-                            <input
-                                v-model="paymentTestForm.notes"
-                                type="text"
-                                placeholder="Mis. Tes QRIS Production + Callback dari HP"
-                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
-                            />
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                            <div class="sm:col-span-7">
+                                <label class="mb-1 block text-xs font-bold">Catatan Uji / Reimburse (Opsional)</label>
+                                <input
+                                    v-model="paymentTestForm.notes"
+                                    type="text"
+                                    placeholder="Mis. Tes QRIS Production + Callback dari HP"
+                                    class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                                />
+                            </div>
+                            <div class="sm:col-span-5">
+                                <label class="mb-1 block text-xs font-bold">Batas Waktu QR (WINPAY)</label>
+                                <select
+                                    v-model.number="paymentTestForm.expiry_minutes"
+                                    class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                                >
+                                    <option :value="5">5 Menit (Uji Cepat)</option>
+                                    <option :value="15">15 Menit (Standar SNAP)</option>
+                                    <option :value="30">30 Menit</option>
+                                </select>
+                            </div>
                         </div>
 
                         <div
@@ -5213,15 +5284,43 @@ function submitResetSimulationTransactions() {
                                                 'rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase',
                                                 activePaymentTest.status === 'paid'
                                                     ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-                                                    : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+                                                    : activePaymentTest.status === 'cancelled' || isPaymentTestExpired(activePaymentTest)
+                                                      ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300'
+                                                      : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
                                             ]"
                                         >
-                                            {{ activePaymentTest.status === 'paid' ? 'LUNAS' : 'MENUNGGU BAYAR' }}
+                                            {{
+                                                activePaymentTest.status === 'paid'
+                                                    ? 'LUNAS'
+                                                    : activePaymentTest.status === 'cancelled'
+                                                      ? 'DIBATALKAN'
+                                                      : isPaymentTestExpired(activePaymentTest)
+                                                        ? 'KEDALUWARSA'
+                                                        : 'MENUNGGU BAYAR'
+                                            }}
                                         </span>
                                     </div>
                                     <div class="mt-0.5 text-[11px] text-muted-foreground">
                                         {{ activePaymentTest.tester_name }} · {{ activePaymentTest.mode }}
                                         <span v-if="activePaymentTest.notes"> · {{ activePaymentTest.notes }}</span>
+                                    </div>
+                                    <div
+                                        v-if="activePaymentTest.status === 'pending' && activePaymentTest.expires_at"
+                                        :class="[
+                                            'mt-1.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold',
+                                            isPaymentTestExpired(activePaymentTest)
+                                                ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                                                : 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+                                        ]"
+                                    >
+                                        <Clock class="h-3 w-3" />
+                                        <span v-if="isPaymentTestExpired(activePaymentTest)">Batas waktu QR habis (00:00)</span>
+                                        <span v-else
+                                            >Sisa waktu QR:
+                                            <strong class="font-mono tabular-nums">{{
+                                                formatPaymentTestCountdown(activePaymentTest.expires_at)
+                                            }}</strong></span
+                                        >
                                     </div>
                                 </div>
                                 <div class="text-right">
@@ -5235,8 +5334,25 @@ function submitResetSimulationTransactions() {
                             </div>
 
                             <div class="my-4 flex flex-col items-center justify-center">
+                                <div
+                                    v-if="activePaymentTest.status === 'cancelled' || isPaymentTestExpired(activePaymentTest)"
+                                    class="flex w-full max-w-sm flex-col items-center rounded-2xl border border-rose-500/30 bg-rose-500/10 p-5 text-center"
+                                >
+                                    <Ban v-if="activePaymentTest.status === 'cancelled'" class="h-9 w-9 text-rose-500" />
+                                    <Clock v-else class="h-9 w-9 text-rose-500" />
+                                    <div class="mt-2 text-xs font-black text-rose-600 dark:text-rose-400">
+                                        {{ activePaymentTest.status === 'cancelled' ? 'QRIS Telah Dibatalkan' : 'QRIS Sudah Kedaluwarsa (Expired)' }}
+                                    </div>
+                                    <p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                                        {{
+                                            activePaymentTest.status === 'cancelled'
+                                                ? 'Transaksi ini dibatalkan sehingga QR tidak lagi ditampilkan untuk mencegah scan.'
+                                                : 'Batas waktu validityPeriod sudah habis (00:00). Jangan scan QR lama agar tidak ditolak e-Wallet; generate QR baru di sebelah kiri.'
+                                        }}
+                                    </p>
+                                </div>
                                 <QrCodeCanvas
-                                    v-if="activePaymentTest.qr_string"
+                                    v-else-if="activePaymentTest.qr_string"
                                     :value="activePaymentTest.qr_string"
                                     :size="190"
                                     :with-logo="false"
@@ -5283,7 +5399,10 @@ function submitResetSimulationTransactions() {
 
                             <div class="flex flex-wrap items-center justify-center gap-2 border-t pt-3">
                                 <button
-                                    v-if="activePaymentTest.status === 'pending' && activePaymentTest.gateway === 'winpay'"
+                                    v-if="
+                                        (activePaymentTest.status === 'pending' || activePaymentTest.status === 'expired') &&
+                                        activePaymentTest.gateway === 'winpay'
+                                    "
                                     type="button"
                                     :disabled="paymentTestBusyId === activePaymentTest.id"
                                     @click="checkPaymentTestStatus(activePaymentTest.id)"
@@ -5293,7 +5412,23 @@ function submitResetSimulationTransactions() {
                                     <span>Cek Status WINPAY</span>
                                 </button>
                                 <button
-                                    v-if="activePaymentTest.status === 'pending' && activePaymentTest.gateway === 'manual_sim'"
+                                    v-if="activePaymentTest.status === 'pending' && !isPaymentTestExpired(activePaymentTest)"
+                                    type="button"
+                                    :disabled="paymentTestBusyId === activePaymentTest.id"
+                                    @click="
+                                        cancelPaymentTest(activePaymentTest.id, activePaymentTest.test_code, activePaymentTest.gateway === 'winpay')
+                                    "
+                                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs font-black text-rose-600 hover:bg-rose-500/20 active:scale-95 disabled:opacity-60 dark:text-rose-400"
+                                >
+                                    <Ban class="h-3.5 w-3.5" />
+                                    <span>{{ activePaymentTest.gateway === 'winpay' ? 'Batalkan di WINPAY' : 'Batalkan' }}</span>
+                                </button>
+                                <button
+                                    v-if="
+                                        activePaymentTest.status === 'pending' &&
+                                        !isPaymentTestExpired(activePaymentTest) &&
+                                        activePaymentTest.gateway === 'manual_sim'
+                                    "
                                     type="button"
                                     :disabled="paymentTestBusyId === activePaymentTest.id"
                                     @click="simulatePaymentTestPaid(activePaymentTest.id)"
@@ -5318,7 +5453,11 @@ function submitResetSimulationTransactions() {
                                     <span>{{ activePaymentTest.reimbursed_at ? 'Batalkan Tanda Reimburse' : 'Tandai Sudah Direimburse' }}</span>
                                 </button>
                                 <a
-                                    v-if="activePaymentTest.payment_url"
+                                    v-if="
+                                        activePaymentTest.payment_url &&
+                                        activePaymentTest.status === 'pending' &&
+                                        !isPaymentTestExpired(activePaymentTest)
+                                    "
                                     :href="activePaymentTest.payment_url"
                                     target="_blank"
                                     rel="noopener noreferrer"
@@ -5390,11 +5529,27 @@ function submitResetSimulationTransactions() {
                                                 'inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase',
                                                 pt.status === 'paid'
                                                     ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-                                                    : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+                                                    : pt.status === 'cancelled' || isPaymentTestExpired(pt)
+                                                      ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300'
+                                                      : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
                                             ]"
                                         >
-                                            {{ pt.status === 'paid' ? 'Lunas' : 'Pending' }}
+                                            {{
+                                                pt.status === 'paid'
+                                                    ? 'Lunas'
+                                                    : pt.status === 'cancelled'
+                                                      ? 'Dibatalkan'
+                                                      : isPaymentTestExpired(pt)
+                                                        ? 'Kedaluwarsa'
+                                                        : 'Pending'
+                                            }}
                                         </span>
+                                        <div
+                                            v-if="pt.status === 'pending' && pt.expires_at && !isPaymentTestExpired(pt)"
+                                            class="mt-0.5 font-mono text-[10px] font-bold tabular-nums text-amber-700 dark:text-amber-300"
+                                        >
+                                            Sisa: {{ formatPaymentTestCountdown(pt.expires_at) }}
+                                        </div>
                                         <div v-if="pt.paid_at" class="mt-0.5 text-[10px] text-muted-foreground">{{ pt.paid_at }}</div>
                                     </td>
                                     <td class="px-4 py-3">
@@ -5429,7 +5584,7 @@ function submitResetSimulationTransactions() {
                                                 QR
                                             </button>
                                             <button
-                                                v-if="pt.status === 'pending' && pt.gateway === 'winpay'"
+                                                v-if="(pt.status === 'pending' || pt.status === 'expired') && pt.gateway === 'winpay'"
                                                 type="button"
                                                 :disabled="paymentTestBusyId === pt.id"
                                                 @click="checkPaymentTestStatus(pt.id)"
@@ -5438,7 +5593,16 @@ function submitResetSimulationTransactions() {
                                                 Cek Status
                                             </button>
                                             <button
-                                                v-if="pt.status === 'pending' && pt.gateway === 'manual_sim'"
+                                                v-if="pt.status === 'pending' && !isPaymentTestExpired(pt)"
+                                                type="button"
+                                                :disabled="paymentTestBusyId === pt.id"
+                                                @click="cancelPaymentTest(pt.id, pt.test_code, pt.gateway === 'winpay')"
+                                                class="cursor-pointer rounded-lg bg-rose-500/10 px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-500/20 dark:text-rose-400"
+                                            >
+                                                Batalkan
+                                            </button>
+                                            <button
+                                                v-if="pt.status === 'pending' && !isPaymentTestExpired(pt) && pt.gateway === 'manual_sim'"
                                                 type="button"
                                                 :disabled="paymentTestBusyId === pt.id"
                                                 @click="simulatePaymentTestPaid(pt.id)"
@@ -5458,7 +5622,7 @@ function submitResetSimulationTransactions() {
                                             <button
                                                 type="button"
                                                 :disabled="paymentTestBusyId === pt.id"
-                                                @click="deletePaymentTest(pt.id, pt.test_code)"
+                                                @click="deletePaymentTest(pt.id, pt.test_code, pt.status === 'pending' && pt.gateway === 'winpay')"
                                                 class="cursor-pointer rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10"
                                                 title="Hapus catatan uji coba"
                                             >

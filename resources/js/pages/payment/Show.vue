@@ -3,7 +3,7 @@ import QrCodeCanvas from '@/components/QrCodeCanvas.vue';
 import { formatRupiah } from '@/lib/galaksiFormat';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { useConnectionStatus, useEchoPublic } from '@laravel/echo-vue';
-import { ArrowLeft, CheckCircle2, Clock, Copy, QrCode, Zap } from 'lucide-vue-next';
+import { AlertCircle, ArrowLeft, CheckCircle2, Clock, Copy, QrCode, XCircle, Zap } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 interface Props {
@@ -60,11 +60,24 @@ onBeforeUnmount(() => {
     if (pollTimer) window.clearInterval(pollTimer);
 });
 
+const isCancelled = computed(() => props.payment.status === 'cancelled' || props.payment.status === 'failed');
+
+const isExpired = computed(() => {
+    if (props.payment.status === 'expired') return true;
+    if (props.payment.status !== 'pending' || !props.payment.expires_at) return false;
+    return new Date(props.payment.expires_at).getTime() <= nowTick.value;
+});
+
 const remainingTime = computed(() => {
     if (!props.payment.expires_at) return '--:--';
     const diff = Math.max(0, new Date(props.payment.expires_at).getTime() - nowTick.value);
-    const mins = Math.floor(diff / 60000);
-    const secs = Math.floor((diff % 60000) / 1000);
+    const totalSecs = Math.floor(diff / 1000);
+    const hours = Math.floor(totalSecs / 3600);
+    const mins = Math.floor((totalSecs % 3600) / 60);
+    const secs = totalSecs % 60;
+    if (hours > 0) {
+        return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 });
 
@@ -161,10 +174,14 @@ function checkWinpayStatus() {
                         <span
                             :class="[
                                 'shrink-0 rounded-full px-3 py-1 text-[11px] font-extrabold uppercase',
-                                payment.status === 'paid' ? 'bg-white text-[#006858]' : 'bg-[#F2C24E] text-[#14201E]',
+                                payment.status === 'paid'
+                                    ? 'bg-white text-[#006858]'
+                                    : isCancelled || isExpired
+                                      ? 'bg-rose-500 text-white'
+                                      : 'bg-[#F2C24E] text-[#14201E]',
                             ]"
                         >
-                            {{ payment.status === 'paid' ? 'Lunas' : 'Menunggu' }}
+                            {{ payment.status === 'paid' ? 'Lunas' : isCancelled ? 'Dibatalkan' : isExpired ? 'Kedaluwarsa' : 'Menunggu' }}
                         </span>
                     </div>
                 </div>
@@ -183,6 +200,38 @@ function checkWinpayStatus() {
                         >
                             Buka Portal Saya →
                         </Link>
+                    </div>
+
+                    <div v-else-if="isExpired || isCancelled" class="rounded-2xl bg-rose-50 p-6 text-center ring-1 ring-rose-200">
+                        <XCircle v-if="isCancelled" class="mx-auto h-11 w-11 text-rose-600" />
+                        <AlertCircle v-else class="mx-auto h-11 w-11 text-rose-600" />
+                        <div class="mt-2.5 text-base font-extrabold text-[#14201E]">
+                            {{ isCancelled ? 'Pembayaran Dibatalkan' : 'Batas Waktu QRIS Habis (Kedaluwarsa)' }}
+                        </div>
+                        <p class="mt-1 text-xs leading-relaxed text-[#546460]">
+                            {{
+                                isCancelled
+                                    ? 'Tagihan QRIS ini sudah dibatalkan sehingga tidak dapat dipindai lagi.'
+                                    : 'Kode QRIS telah melewati batas waktu pembayaran (00:00). Silakan buat pesanan/tagihan baru atau cek status WINPAY bila Anda sudah terlanjur membayar.'
+                            }}
+                        </p>
+                        <div class="mt-5 flex flex-col items-center gap-2.5">
+                            <button
+                                v-if="payment.gateway === 'winpay'"
+                                type="button"
+                                :disabled="checkingStatus"
+                                @click="checkWinpayStatus"
+                                class="inline-flex w-full cursor-pointer items-center justify-center rounded-full bg-white px-5 py-2.5 text-xs font-extrabold text-[#006858] ring-1 ring-[#007B69]/25 transition hover:bg-[#EBF6F3] disabled:opacity-50"
+                            >
+                                {{ checkingStatus ? 'Mengecek ke WINPAY...' : 'Cek Status Pembayaran WINPAY' }}
+                            </button>
+                            <Link
+                                :href="portalUrl"
+                                class="inline-flex w-full items-center justify-center rounded-full bg-[#007B69] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#006153]"
+                            >
+                                Kembali ke Portal Saya →
+                            </Link>
+                        </div>
                     </div>
 
                     <div v-else class="flex flex-col items-center text-center">

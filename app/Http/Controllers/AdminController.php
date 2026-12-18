@@ -1574,6 +1574,7 @@ class AdminController extends Controller
             'amount' => 'required|integer|min:1|max:50000000',
             'tester_name' => 'required|string|max:120',
             'notes' => 'nullable|string|max:255',
+            'expiry_minutes' => 'nullable|integer|min:1|max:1440',
         ], [
             'amount.required' => 'Nominal uji coba wajib diisi.',
             'amount.min' => 'Nominal uji coba minimal Rp 1.',
@@ -1583,7 +1584,9 @@ class AdminController extends Controller
         $modeStatus = $siteSettings->getPaymentModeStatus();
         $activeMode = $modeStatus['active_mode'];
         $gateway = PaymentFulfillmentService::resolveGateway();
-        $expiresAt = now()->addMinutes(15);
+        $defaultMinutes = (int) (Event::where('is_active', true)->value('payment_expiry_minutes') ?: 15);
+        $expiryMinutes = (int) ($validated['expiry_minutes'] ?? $defaultMinutes);
+        $expiresAt = now()->addMinutes(max(1, $expiryMinutes));
 
         try {
             $test = DB::transaction(function () use ($validated, $activeMode, $gateway, $expiresAt, $request) {
@@ -1663,9 +1666,25 @@ class AdminController extends Controller
                 }
 
                 if ($status && is_array($status['raw_payload'] ?? null)) {
-                    $paymentTest->update([
-                        'raw_payload' => array_merge($paymentTest->raw_payload ?? [], ['last_query' => $status['raw_payload']]),
-                    ]);
+                    $mergedPayload = array_merge($paymentTest->raw_payload ?? [], ['last_query' => $status['raw_payload']]);
+                    $latestCode = (string) ($status['latest_status'] ?? '');
+                    $updates = ['raw_payload' => $mergedPayload];
+
+                    if ($latestCode === '02') {
+                        $updates['status'] = 'expired';
+                        $payment->update([
+                            'status' => PaymentStatus::EXPIRED,
+                            'raw_payload' => array_merge($payment->raw_payload ?? [], ['last_query' => $status['raw_payload']]),
+                        ]);
+                    } elseif ($latestCode === '05') {
+                        $updates['status'] = 'cancelled';
+                        $payment->update([
+                            'status' => PaymentStatus::CANCELLED,
+                            'raw_payload' => array_merge($payment->raw_payload ?? [], ['last_query' => $status['raw_payload']]),
+                        ]);
+                    }
+
+                    $paymentTest->update($updates);
                 }
 
                 $statusLabel = $status['status_label'] ?? WinpayDriver::describeSnapStatus((string) ($status['latest_status'] ?? 'PENDING'), $status['status_desc'] ?? null);
@@ -1674,7 +1693,58 @@ class AdminController extends Controller
             }
         }
 
+        if ($paymentTest->expires_at && $paymentTest->expires_at->isPast() && $paymentTest->status === 'pending') {
+            $paymentTest->update(['status' => 'expired']);
+            $payment->update(['status' => PaymentStatus::EXPIRED]);
+
+            return back()->with('success', "Batas waktu QRIS {$paymentTest->test_code} telah kedaluwarsa.");
+        }
+
         return back()->with('success', "Status {$paymentTest->test_code} masih menunggu pembayaran.");
+    }
+
+    public function cancelPaymentTest(PaymentTest $paymentTest): RedirectResponse
+    {
+        if ($paymentTest->status === 'paid') {
+            return back()->withErrors(['payment_test' => "Transaksi {$paymentTest->test_code} sudah LUNAS dan tidak bisa dibatalkan melalui qr-mpm-cancel."]);
+        }
+
+        if ($paymentTest->status === 'cancelled') {
+            return back()->with('success', "Uji bayar {$paymentTest->test_code} sudah berstatus dibatalkan.");
+        }
+
+        $payment = $paymentTest->payment;
+        if ($payment && $payment->gateway === 'winpay') {
+            $driver = PaymentFulfillmentService::resolveGateway('winpay');
+            if (method_exists($driver, 'cancelQris')) {
+                $result = $driver->cancelQris($payment, "Cancelled by admin ({$paymentTest->test_code})");
+                $mergedPayload = array_merge($paymentTest->raw_payload ?? [], [
+                    'cancel' => $result['raw_payload'] ?? [],
+                ]);
+                $paymentTest->update(['raw_payload' => $mergedPayload]);
+                $payment->update([
+                    'raw_payload' => array_merge($payment->raw_payload ?? [], ['cancel' => $result['raw_payload'] ?? []]),
+                ]);
+
+                if (empty($result['success'])) {
+                    $codeInfo = ! empty($result['response_code']) ? " ({$result['response_code']})" : '';
+
+                    return back()->withErrors([
+                        'payment_test' => "Gagal membatalkan QRIS {$paymentTest->test_code} di WINPAY{$codeInfo}: ".($result['message'] ?? 'Unknown error'),
+                    ]);
+                }
+
+                $paymentTest->update(['status' => 'cancelled']);
+                $payment->update(['status' => PaymentStatus::CANCELLED]);
+
+                return back()->with('success', "QRIS {$paymentTest->test_code} berhasil dibatalkan di WINPAY (POST /v1.0/qr/qr-mpm-cancel).");
+            }
+        }
+
+        $paymentTest->update(['status' => 'cancelled']);
+        $payment?->update(['status' => PaymentStatus::CANCELLED]);
+
+        return back()->with('success', "Uji bayar {$paymentTest->test_code} dibatalkan secara lokal.");
     }
 
     public function simulatePaymentTestPaid(PaymentTest $paymentTest, PaymentFulfillmentService $fulfillment): RedirectResponse
@@ -1718,12 +1788,25 @@ class AdminController extends Controller
 
     public function destroyPaymentTest(PaymentTest $paymentTest): RedirectResponse
     {
+        $winpayCancelNote = null;
+        $payment = $paymentTest->payment;
+
+        if ($paymentTest->status === 'pending' && $payment && $payment->gateway === 'winpay') {
+            $driver = PaymentFulfillmentService::resolveGateway('winpay');
+            if (method_exists($driver, 'cancelQris')) {
+                $cancelResult = $driver->cancelQris($payment, "Deleted pending test ({$paymentTest->test_code})");
+                $winpayCancelNote = ! empty($cancelResult['success'])
+                    ? ' & request pembatalan QRIS terkirim ke WINPAY'
+                    : ' (WINPAY cancel: '.($cancelResult['message'] ?? 'tidak diproses').')';
+            }
+        }
+
         DB::transaction(function () use ($paymentTest) {
             $paymentTest->payment()?->delete();
             $paymentTest->delete();
         });
 
-        return back()->with('success', "Catatan uji bayar {$paymentTest->test_code} dihapus.");
+        return back()->with('success', "Catatan uji bayar {$paymentTest->test_code} dihapus".($winpayCancelNote ?? '').'.');
     }
 
     public function resetSimulationTransactions(Request $request): RedirectResponse

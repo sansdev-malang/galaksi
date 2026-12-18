@@ -548,4 +548,113 @@ PEM;
         $this->assertSame('pending', $test07->fresh()->status);
         $this->assertSame('07', data_get($test07->fresh()->raw_payload, 'last_query.latestTransactionStatus'));
     }
+
+    public function test_winpay_cancel_and_delete_pending_sends_qr_mpm_cancel_and_query_02_marks_expired(): void
+    {
+        $admin = User::where('role', UserRole::SUPER_ADMIN)->firstOrFail();
+
+        config([
+            'services.winpay.driver' => 'winpay',
+            'services.winpay.env' => 'production',
+            'services.winpay.production_base_url' => 'https://snap.winpay.id',
+            'services.winpay.production_partner_id' => 'partner-prod-test',
+            'services.winpay.production_private_key' => self::TEST_PRIVATE_KEY,
+            'services.winpay.production_public_key' => self::TEST_PUBLIC_KEY,
+        ]);
+
+        Http::fake([
+            'https://snap.winpay.id/v1.0/qr/qr-mpm-generate' => Http::sequence()
+                ->push([
+                    'responseCode' => '2004700',
+                    'responseMessage' => 'Successful',
+                    'qrContent' => '00020101021226620014ID.CO.WINPAY.WWW01189360099999999999990209GALAKSI01',
+                    'qrUrl' => 'https://snap.winpay.id/qr/wp-tst-cancel-1',
+                    'additionalInfo' => ['contractId' => 'contract-tst-cancel-1'],
+                ], 200)
+                ->push([
+                    'responseCode' => '2004700',
+                    'responseMessage' => 'Successful',
+                    'qrContent' => '00020101021226620014ID.CO.WINPAY.WWW01189360099999999999990209GALAKSI02',
+                    'qrUrl' => 'https://snap.winpay.id/qr/wp-tst-cancel-2',
+                    'additionalInfo' => ['contractId' => 'contract-tst-cancel-2'],
+                ], 200)
+                ->push([
+                    'responseCode' => '2004700',
+                    'responseMessage' => 'Successful',
+                    'qrContent' => '00020101021226620014ID.CO.WINPAY.WWW01189360099999999999990209GALAKSI03',
+                    'qrUrl' => 'https://snap.winpay.id/qr/wp-tst-cancel-3',
+                    'additionalInfo' => ['contractId' => 'contract-tst-cancel-3'],
+                ], 200),
+            'https://snap.winpay.id/v1.0/qr/qr-mpm-cancel' => Http::response([
+                'responseCode' => '2007700',
+                'responseMessage' => 'Successful',
+                'additionalInfo' => ['contractId' => 'contract-tst-cancel'],
+            ], 200),
+            'https://snap.winpay.id/v1.0/qr/qr-mpm-query' => Http::response([
+                'responseCode' => '2005100',
+                'responseMessage' => 'Successful',
+                'latestTransactionStatus' => '02',
+                'transactionStatusDesc' => 'Expired',
+            ], 200),
+        ]);
+
+        // 1. Cancel action hits qr-mpm-cancel and sets status=cancelled
+        $this->actingAs($admin)
+            ->post('/admin/payment-tests', [
+                'amount' => 1000,
+                'tester_name' => 'Cancel Tester',
+                'expiry_minutes' => 5,
+            ])
+            ->assertRedirect('/admin?tab=payment-tests');
+
+        $testCancel = PaymentTest::latest('id')->firstOrFail();
+        $this->actingAs($admin)
+            ->post("/admin/payment-tests/{$testCancel->id}/cancel")
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame('cancelled', $testCancel->fresh()->status);
+        $this->assertSame(PaymentStatus::CANCELLED, $testCancel->fresh()->payment->status);
+        $this->assertSame('2007700', data_get($testCancel->fresh()->raw_payload, 'cancel.responseCode'));
+
+        // 2. Delete pending WINPAY test sends qr-mpm-cancel before deleting local records
+        $this->actingAs($admin)
+            ->post('/admin/payment-tests', [
+                'amount' => 1500,
+                'tester_name' => 'Delete Pending Tester',
+            ])
+            ->assertRedirect('/admin?tab=payment-tests');
+
+        $testDelete = PaymentTest::latest('id')->firstOrFail();
+        $deleteCode = $testDelete->test_code;
+
+        $this->actingAs($admin)
+            ->post("/admin/payment-tests/{$testDelete->id}/delete")
+            ->assertRedirect()
+            ->assertSessionHas('success', fn ($msg) => str_contains($msg, 'request pembatalan QRIS terkirim ke WINPAY'));
+
+        $this->assertDatabaseMissing('payment_tests', ['id' => $testDelete->id]);
+        $this->assertDatabaseMissing('payments', ['payment_code' => $deleteCode]);
+
+        Http::assertSent(fn ($request) => $request->url() === 'https://snap.winpay.id/v1.0/qr/qr-mpm-cancel'
+            && $request['originalPartnerReferenceNo'] === $deleteCode
+            && ! empty($request->header('X-SIGNATURE')[0] ?? ''));
+
+        // 3. Query status 02 marks test & payment as expired
+        $this->actingAs($admin)
+            ->post('/admin/payment-tests', [
+                'amount' => 2000,
+                'tester_name' => 'Expired Tester',
+            ])
+            ->assertRedirect('/admin?tab=payment-tests');
+
+        $testExpired = PaymentTest::latest('id')->firstOrFail();
+        $this->actingAs($admin)
+            ->post("/admin/payment-tests/{$testExpired->id}/check-status")
+            ->assertRedirect()
+            ->assertSessionHas('success', fn ($msg) => str_contains($msg, '02 — Kedaluwarsa / Ditutup (Expired)'));
+
+        $this->assertSame('expired', $testExpired->fresh()->status);
+        $this->assertSame(PaymentStatus::EXPIRED, $testExpired->fresh()->payment->status);
+    }
 }
