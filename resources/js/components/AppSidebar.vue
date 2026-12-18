@@ -38,28 +38,50 @@ const overviewItems: NavItem[] = [
     { title: 'Monitor Live Order', href: '/admin', icon: LayoutDashboard },
 ];
 
-const ticketingItems: NavItem[] = [
-    { title: 'Transaksi & Kursi', href: '/admin?tab=ticket-sales', icon: ReceiptText },
-    { title: 'Kelas & Harga Tiket', href: '/admin?tab=eticket', icon: Ticket },
-    { title: 'Wali Murid (KK)', href: '/admin?tab=families', icon: Users },
-    { title: 'Scan Gate & Check-in', href: '/gate', icon: ScanLine },
-];
-
-const bazarSponsorItems: NavItem[] = [
-    { title: 'Tenant, Menu & Booth', href: '/admin?tab=bazar', icon: Store },
-    { title: 'Hub Bazar Utama', href: '/hub', icon: MapPin },
-    { title: 'Hub, Runner & Komisi', href: '/admin?tab=logistics', icon: Bike },
-    { title: 'Rekap Keuangan', href: '/admin?tab=finance', icon: Coins },
-    { title: 'Sponsor & Mitra', href: '/admin?tab=sponsors', icon: Award },
-];
-
-const cmsSystemItems: NavItem[] = [
-    { title: 'Manajemen User', href: '/admin?tab=users', icon: UserCog },
-    { title: 'Menu & Visibilitas', href: '/admin?tab=visibility', icon: Eye },
-    { title: 'Beranda & Rundown', href: '/admin?tab=landing', icon: Sparkles },
-    { title: 'Info Acara & Venue', href: '/admin?tab=info-pages', icon: BookOpenText },
-    { title: 'Liputan & Live', href: '/admin?tab=coverages', icon: Camera },
-    { title: 'Integrasi & .env', href: '/admin?tab=integrations', icon: Sliders },
+const managementDropdownItems: NavItem[] = [
+    {
+        title: 'Ticketing & Gate',
+        href: '/admin?tab=ticket-sales',
+        icon: Ticket,
+        items: [
+            { title: 'Transaksi & Kursi', href: '/admin?tab=ticket-sales', icon: ReceiptText },
+            { title: 'Kelas & Harga Tiket', href: '/admin?tab=eticket', icon: Ticket },
+            { title: 'Wali Murid (KK)', href: '/admin?tab=families', icon: Users },
+            { title: 'Scan Gate & Check-in', href: '/gate', icon: ScanLine },
+        ],
+    },
+    {
+        title: 'Bazar F&B',
+        href: '/admin?tab=bazar',
+        icon: Store,
+        items: [
+            { title: 'Tenant, Menu & Booth', href: '/admin?tab=bazar', icon: Store },
+            { title: 'Hub Bazar Utama', href: '/hub', icon: MapPin },
+            { title: 'Hub, Runner & Komisi', href: '/admin?tab=logistics', icon: Bike },
+            { title: 'Rekap Keuangan', href: '/admin?tab=finance', icon: Coins },
+        ],
+    },
+    {
+        title: 'Konten & Sponsor',
+        href: '/admin?tab=landing',
+        icon: Sparkles,
+        items: [
+            { title: 'Sponsor & Mitra', href: '/admin?tab=sponsors', icon: Award },
+            { title: 'Beranda & Rundown', href: '/admin?tab=landing', icon: Sparkles },
+            { title: 'Info Acara & Venue', href: '/admin?tab=info-pages', icon: BookOpenText },
+            { title: 'Liputan & Live', href: '/admin?tab=coverages', icon: Camera },
+        ],
+    },
+    {
+        title: 'Pengaturan Sistem',
+        href: '/admin?tab=visibility',
+        icon: Sliders,
+        items: [
+            { title: 'Menu & Visibilitas', href: '/admin?tab=visibility', icon: Eye },
+            { title: 'Manajemen User', href: '/admin?tab=users', icon: UserCog },
+            { title: 'Integrasi & .env', href: '/admin?tab=integrations', icon: Sliders },
+        ],
+    },
 ];
 
 const operatorOnlyItems = computed<NavItem[]>(() => {
@@ -110,9 +132,7 @@ const footerNavItems: NavItem[] = [
         <SidebarContent class="gap-1.5 py-2">
             <template v-if="isAdmin">
                 <NavMain label="Ringkasan" :items="overviewItems" />
-                <NavMain label="Ticketing & Gate" :items="ticketingItems" />
-                <NavMain label="Bazar & Sponsor" :items="bazarSponsorItems" />
-                <NavMain label="Konten & Sistem" :items="cmsSystemItems" />
+                <NavMain label="Manajemen" :items="managementDropdownItems" />
             </template>
             <NavMain v-else-if="operatorOnlyItems.length > 0" label="Portal Petugas" :items="operatorOnlyItems" />
         </SidebarContent>

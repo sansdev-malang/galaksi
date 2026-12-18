@@ -14,6 +14,7 @@ export interface NavItem {
     href: string;
     icon?: Component;
     isActive?: boolean;
+    items?: NavItem[];
 }
 
 export interface SharedData {
