@@ -16,6 +16,7 @@ use App\Models\TicketUpgrade;
 use App\Models\User;
 use App\Models\VvipSeat;
 use App\Services\Payment\PaymentFulfillmentService;
+use App\Services\Payment\WinpayDriver;
 use App\Services\Settings\SiteSettingService;
 use App\Services\Ticketing\TicketPurchaseService;
 use Illuminate\Http\JsonResponse;
@@ -417,6 +418,9 @@ class TicketCheckoutController extends Controller
 
                     return back()->with('success', 'Pembayaran WINPAY berhasil diverifikasi!');
                 }
+                $statusLabel = $status['status_label'] ?? WinpayDriver::describeSnapStatus((string) ($status['latest_status'] ?? 'PENDING'), $status['status_desc'] ?? null);
+
+                return back()->with('success', "Status di WINPAY saat ini: {$statusLabel}.");
             }
         }
 

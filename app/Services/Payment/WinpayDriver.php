@@ -5,6 +5,7 @@ namespace App\Services\Payment;
 use App\Models\Payment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 class WinpayDriver implements PaymentGatewayInterface
@@ -190,17 +191,51 @@ class WinpayDriver implements PaymentGatewayInterface
             ->post($baseUrl.$endpointPath);
 
         if (! $response->successful()) {
-            return null;
+            $errData = $response->json();
+
+            return [
+                'is_paid' => false,
+                'latest_status' => (string) ($errData['latestTransactionStatus'] ?? $response->status()),
+                'status_label' => 'Gagal Cek Status ('.($errData['responseMessage'] ?? ('HTTP '.$response->status())).')',
+                'status_desc' => (string) ($errData['responseMessage'] ?? ''),
+                'raw_payload' => is_array($errData) ? $errData : ['http_status' => $response->status(), 'body' => $response->body()],
+            ];
         }
 
         $data = $response->json() ?? [];
-        $statusCode = strtoupper((string) ($data['latestTransactionStatus'] ?? ''));
+        $statusCode = strtoupper((string) ($data['latestTransactionStatus'] ?? $data['transactionStatus'] ?? ''));
+        $statusDesc = trim((string) ($data['transactionStatusDesc'] ?? $data['responseMessage'] ?? ''));
 
         return [
-            'is_paid' => in_array($statusCode, ['00', 'SUCCESS', 'PAID', 'SETTLED'], true),
-            'latest_status' => $statusCode,
+            'is_paid' => in_array($statusCode, ['00', '0000', 'SUCCESS', 'SUCCESSFUL', 'PAID', 'SETTLED'], true),
+            'latest_status' => $statusCode !== '' ? $statusCode : 'UNKNOWN',
+            'status_label' => self::describeSnapStatus($statusCode, $statusDesc),
+            'status_desc' => $statusDesc,
             'raw_payload' => $data,
         ];
+    }
+
+    public static function describeSnapStatus(string $code, ?string $desc = null): string
+    {
+        $normalized = strtoupper(trim($code));
+        $label = match ($normalized) {
+            '00', '0000', 'SUCCESS', 'SUCCESSFUL', 'PAID', 'SETTLED' => '00 — Lunas (Pembayaran Berhasil)',
+            '01' => '01 — Baru Dibuat (Initiated)',
+            '02' => '02 — Kedaluwarsa / Ditutup (Expired)',
+            '03', 'PENDING' => '03 — Menunggu Pembayaran (Pending)',
+            '04', 'REFUNDED' => '04 — Dana Dikembalikan (Refunded)',
+            '05', 'CANCELLED', 'CANCELED' => '05 — Dibatalkan (Cancelled)',
+            '06', 'FAILED' => '06 — Pembayaran Gagal (Failed)',
+            '07' => '07 — Belum Dibayar / Tidak Ditemukan atau Kedaluwarsa',
+            default => $normalized !== '' ? $normalized : 'Status Tidak Diketahui',
+        };
+
+        $cleanDesc = trim((string) $desc);
+        if ($cleanDesc !== '' && ! str_contains(strtolower($label), strtolower($cleanDesc))) {
+            return "{$label} ({$cleanDesc})";
+        }
+
+        return $label;
     }
 
     public function cancelQris(Payment $payment, string $reason = 'Cancelled by merchant'): ?array
@@ -292,13 +327,28 @@ class WinpayDriver implements PaymentGatewayInterface
 
         $valid = $this->verifyCallbackSignature($request, $rawBody, $timestamp, $signature);
 
-        $statusCode = strtoupper((string) ($request->input('latestTransactionStatus') ?? $request->input('transactionStatusDesc') ?? ''));
+        $rawStatus = $request->input('latestTransactionStatus')
+            ?? $request->input('paymentStatus')
+            ?? $request->input('latestStatus')
+            ?? $request->input('status')
+            ?? $request->input('transactionStatusDesc')
+            ?? '';
+        $statusCode = strtoupper((string) $rawStatus);
+
+        Log::info('WINPAY webhook received', [
+            'path' => '/'.ltrim($request->path(), '/'),
+            'signature_valid' => $valid,
+            'payment_code' => $request->input('originalPartnerReferenceNo') ?? $request->input('partnerReferenceNo'),
+            'external_id' => $request->input('originalReferenceNo') ?? $request->input('additionalInfo.contractId') ?? $request->input('referenceNo'),
+            'latest_status' => $statusCode,
+            'payload' => $request->all(),
+        ]);
 
         return [
             'valid' => $valid,
             'payment_code' => $request->input('originalPartnerReferenceNo') ?? $request->input('partnerReferenceNo'),
             'external_id' => $request->input('originalReferenceNo') ?? $request->input('additionalInfo.contractId') ?? $request->input('referenceNo'),
-            'is_paid' => in_array($statusCode, ['00', 'SUCCESS', 'PAID', 'SETTLED'], true),
+            'is_paid' => in_array($statusCode, ['00', '0000', 'SUCCESS', 'SUCCESSFUL', 'PAID', 'SETTLED'], true),
             'raw_payload' => $request->all(),
         ];
     }
@@ -337,12 +387,17 @@ class WinpayDriver implements PaymentGatewayInterface
 
         $pathCandidates = array_values(array_unique(array_filter([
             $rawPath,
+            ltrim($rawPath, '/'),
             $uriPath,
+            ltrim($uriPath, '/'),
             $snapSubPath,
+            $snapSubPath ? ltrim($snapSubPath, '/') : null,
             '/v1.0/qr/qr-mpm-notify',
-            '/webhooks/winpay',
-            '/webhooks/winpay/v1.0/qr/qr-mpm-notify',
             'v1.0/qr/qr-mpm-notify',
+            '/webhooks/winpay',
+            'webhooks/winpay',
+            '/webhooks/winpay/v1.0/qr/qr-mpm-notify',
+            'webhooks/winpay/v1.0/qr/qr-mpm-notify',
         ])));
 
         foreach (array_unique($bodyCandidates) as $bodyCandidate) {

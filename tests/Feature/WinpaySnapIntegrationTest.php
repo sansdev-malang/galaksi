@@ -503,4 +503,49 @@ PEM;
         // PaymentTest & its Payment record remain intact for reimburse audit
         $this->assertDatabaseHas('payment_tests', ['id' => $test->id, 'test_code' => $test->test_code]);
     }
+
+    public function test_winpay_query_07_returns_descriptive_status_and_saves_last_query(): void
+    {
+        $admin = User::where('role', UserRole::SUPER_ADMIN)->firstOrFail();
+
+        config([
+            'services.winpay.driver' => 'winpay',
+            'services.winpay.env' => 'production',
+            'services.winpay.production_base_url' => 'https://snap.winpay.id',
+            'services.winpay.production_partner_id' => 'partner-prod-test',
+            'services.winpay.production_private_key' => self::TEST_PRIVATE_KEY,
+            'services.winpay.production_public_key' => self::TEST_PUBLIC_KEY,
+        ]);
+
+        Http::fake([
+            'https://snap.winpay.id/v1.0/qr/qr-mpm-generate' => Http::response([
+                'responseCode' => '2004700',
+                'responseMessage' => 'Successful',
+                'qrUrl' => 'https://snap.winpay.id/qr/wp-tst-002',
+                'additionalInfo' => ['contractId' => 'contract-tst-002'],
+            ], 200),
+            'https://snap.winpay.id/v1.0/qr/qr-mpm-query' => Http::response([
+                'responseCode' => '2005100',
+                'responseMessage' => 'Successful',
+                'latestTransactionStatus' => '07',
+                'transactionStatusDesc' => 'Not found',
+            ], 200),
+        ]);
+
+        $this->actingAs($admin)
+            ->post('/admin/payment-tests', [
+                'amount' => 1000,
+                'tester_name' => 'Tester 07',
+            ])
+            ->assertRedirect('/admin?tab=payment-tests');
+
+        $test07 = PaymentTest::latest('id')->firstOrFail();
+        $this->actingAs($admin)
+            ->post("/admin/payment-tests/{$test07->id}/check-status")
+            ->assertRedirect()
+            ->assertSessionHas('success', fn ($msg) => str_contains($msg, '07 — Belum Dibayar / Tidak Ditemukan atau Kedaluwarsa'));
+
+        $this->assertSame('pending', $test07->fresh()->status);
+        $this->assertSame('07', data_get($test07->fresh()->raw_payload, 'last_query.latestTransactionStatus'));
+    }
 }

@@ -1659,12 +1659,18 @@ class AdminController extends Controller
                 if ($status && ! empty($status['is_paid'])) {
                     $fulfillment->markPaid($payment, $status['raw_payload'] ?? []);
 
-                    return back()->with('success', "Pembayaran WINPAY {$paymentTest->test_code} terverifikasi LUNAS dan siap dicatat untuk reimburse.");
+                    return back()->with('success', "Pembayaran WINPAY {$paymentTest->test_code} terverifikasi LUNAS (00) dan siap dicatat untuk reimburse.");
                 }
 
-                $latest = $status['latest_status'] ?? 'PENDING';
+                if ($status && is_array($status['raw_payload'] ?? null)) {
+                    $paymentTest->update([
+                        'raw_payload' => array_merge($paymentTest->raw_payload ?? [], ['last_query' => $status['raw_payload']]),
+                    ]);
+                }
 
-                return back()->with('success', "Status {$paymentTest->test_code} saat ini di WINPAY: {$latest}.");
+                $statusLabel = $status['status_label'] ?? WinpayDriver::describeSnapStatus((string) ($status['latest_status'] ?? 'PENDING'), $status['status_desc'] ?? null);
+
+                return back()->with('success', "Status {$paymentTest->test_code} di WINPAY: {$statusLabel}.");
             }
         }
 
