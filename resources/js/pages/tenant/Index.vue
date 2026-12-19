@@ -94,7 +94,7 @@ const rejectPresets = ['Stok menu habis', 'Bahan sedang kosong', 'Booth tutup se
 const wsStatus = useConnectionStatus();
 
 async function enableNotif() {
-    playAlertChime('new_order');
+    playAlertChime('tenant_new_order');
     const result = await subscribeToWebPush(page.props.vapidPublicKey ?? null);
     notifEnabled.value = result.granted;
     pushSynced.value = result.subscribed;
@@ -110,7 +110,7 @@ onMounted(() => {
 
 useEchoPublic(`tenant.${props.tenant.id}`, '.food-order.updated', (payload: { status?: string; order_number?: string; hub_name?: string }) => {
     if (payload?.status === 'waiting_tenant') {
-        playAlertChime('new_order');
+        playAlertChime('tenant_new_order');
         showBrowserNotification(
             `Pesanan Baru ${payload.order_number}!`,
             `Kirim ke ${payload.hub_name || 'Hub'} — segera konfirmasi di layar Tenant.`,

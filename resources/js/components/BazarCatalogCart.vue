@@ -1,7 +1,23 @@
 <script setup lang="ts">
-import { calculateQrisFee, formatPercentLabel, formatRupiah } from '@/lib/galaksiFormat';
+import FloatingInput from '@/components/FloatingInput.vue';
+import { calculateQrisFee, formatRupiah } from '@/lib/galaksiFormat';
 import { useForm } from '@inertiajs/vue3';
-import { Clock, MapPin, Minus, Plus, Search, ShoppingBag, Sparkles, Store, TriangleAlert, UtensilsCrossed, X } from 'lucide-vue-next';
+import {
+    Clock,
+    MapPin,
+    MessageSquare,
+    Minus,
+    Plus,
+    Search,
+    ShoppingBag,
+    Sparkles,
+    Store,
+    Ticket,
+    TriangleAlert,
+    User,
+    UtensilsCrossed,
+    X,
+} from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 
 export interface HubOption {
@@ -305,11 +321,11 @@ function menuPhoto(name: string, tenantName: string): string {
 
                         <span
                             :class="[
-                                'inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold',
-                                t.is_open ? 'bg-[#E6F4F1] text-[#007B69]' : 'bg-rose-50 text-rose-600',
+                                'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide',
+                                t.is_open ? 'border-slate-200 bg-slate-50 text-slate-600' : 'border-rose-200 bg-rose-50/70 text-rose-600',
                             ]"
                         >
-                            <span :class="['h-1.5 w-1.5 rounded-full', t.is_open ? 'bg-[#007B69]' : 'bg-rose-500']" />
+                            <span :class="['h-1.5 w-1.5 rounded-full', t.is_open ? 'bg-emerald-500' : 'bg-rose-500']" />
                             {{ t.is_open ? 'Buka' : 'Tutup' }}
                         </span>
                     </div>
@@ -412,45 +428,37 @@ function menuPhoto(name: string, tenantName: string): string {
                         <div class="space-y-3 border-t border-[#F0EFEA] pt-4">
                             <template v-if="!portalToken">
                                 <div>
-                                    <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Nama Pemesan</label>
-                                    <input
+                                    <FloatingInput
+                                        id="cart_desktop_name"
                                         v-model="form.name"
+                                        label="Nama Pemesan"
                                         type="text"
                                         required
-                                        placeholder="Nama lengkap Anda"
-                                        class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2.5 text-sm text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white"
+                                        autocomplete="name"
+                                        :icon="User"
+                                        :has-error="Boolean(form.errors.name)"
                                     />
                                     <p v-if="form.errors.name" class="mt-1 text-xs font-semibold text-rose-600">{{ form.errors.name }}</p>
                                 </div>
-                                <div>
-                                    <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Nomor Telepon Aktif</label>
-                                    <input
-                                        v-model="form.phone"
-                                        type="tel"
-                                        required
-                                        placeholder="0812xxxxxxxx"
-                                        class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2.5 text-sm text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white"
-                                    />
-                                    <p v-if="form.errors.phone" class="mt-1 text-xs font-semibold text-rose-600">{{ form.errors.phone }}</p>
-                                </div>
                             </template>
 
-                            <div>
-                                <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Catatan Tambahan (Opsional)</label>
-                                <input
-                                    v-model="form.buyer_note"
-                                    type="text"
-                                    placeholder="Contoh: es terpisah, tidak pedas"
-                                    class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2.5 text-sm text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white"
-                                />
-                            </div>
+                            <FloatingInput
+                                id="cart_desktop_note"
+                                v-model="form.buyer_note"
+                                label="Catatan Tambahan (Opsional)"
+                                type="text"
+                                :icon="MessageSquare"
+                            />
 
                             <!-- Voucher Bazar VVIP -->
-                            <div class="rounded-2xl bg-[#FDF9EE] p-3.5 ring-1 ring-[#EFE2BD]">
-                                <label class="block text-[11px] font-extrabold uppercase tracking-wider text-[#9A6E14]">
-                                    Voucher Bazar VVIP (Rp 25.000)
-                                </label>
-                                <div v-if="activeVouchers.length > 0" class="mt-2 flex flex-wrap gap-1.5">
+                            <div class="space-y-2 rounded-2xl bg-[#FDF9EE] p-3.5 ring-1 ring-[#EFE2BD]">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#9A6E14]">
+                                        Voucher Bazar VVIP (Rp 25.000)
+                                    </span>
+                                    <span class="text-[10px] font-semibold text-[#9A6E14]/75">Opsional</span>
+                                </div>
+                                <div v-if="activeVouchers.length > 0" class="flex flex-wrap gap-1.5">
                                     <button
                                         v-for="v in activeVouchers"
                                         :key="v.id"
@@ -466,11 +474,14 @@ function menuPhoto(name: string, tenantName: string): string {
                                         {{ v.code }} · {{ formatRupiah(v.amount) }}
                                     </button>
                                 </div>
-                                <input
+                                <FloatingInput
+                                    id="cart_desktop_voucher"
                                     v-model="voucherInput"
+                                    label="Kode Voucher VVIP"
                                     type="text"
-                                    placeholder="Kode voucher VVIP (opsional, mis. VCR-...)"
-                                    class="mt-2 w-full rounded-xl border border-[#E6D9B5] bg-white px-3 py-2 font-mono text-xs uppercase text-[#14201E] outline-none focus:border-[#9A6E14]"
+                                    :icon="Ticket"
+                                    :has-error="Boolean(form.errors.voucher_code)"
+                                    input-class="font-mono font-bold uppercase"
                                 />
                                 <p v-if="form.errors.voucher_code" class="mt-1 text-xs font-bold text-rose-600">{{ form.errors.voucher_code }}</p>
                             </div>
@@ -497,25 +508,18 @@ function menuPhoto(name: string, tenantName: string): string {
                                 <span class="tabular-nums">-{{ formatRupiah(voucherDiscount) }}</span>
                             </div>
                             <div v-if="qrisFeeAmount > 0" class="flex justify-between text-xs text-[#60706D]">
-                                <span>Biaya Layanan QRIS ({{ formatPercentLabel(qrisFeePercent) }})</span>
+                                <span>Biaya Layanan</span>
                                 <span class="tabular-nums">{{ formatRupiah(qrisFeeAmount) }}</span>
                             </div>
-                            <div class="flex items-end justify-between pt-1">
-                                <div>
-                                    <div class="text-[11px] font-medium text-[#60706D]">
-                                        {{
-                                            voucherDiscount > 0 || runnerFeeAmount > 0 || qrisFeeAmount > 0
-                                                ? 'Total Bayar'
-                                                : `Total (${cartCount} item)`
-                                        }}
-                                    </div>
-                                    <div class="text-2xl font-extrabold tabular-nums text-[#005E50]">
-                                        {{ payableTotal === 0 && voucherDiscount > 0 ? 'Rp 0 (Gratis)' : formatRupiah(payableTotal) }}
-                                    </div>
-                                </div>
-                                <span class="text-[11px] font-bold text-[#7D8A87]">{{
-                                    payableTotal === 0 && voucherDiscount > 0 ? 'Pakai Voucher' : 'Bayar QRIS'
-                                }}</span>
+                            <div class="flex items-center justify-between border-t border-dashed border-[#E6ECE9] pt-2.5">
+                                <span class="text-xs font-extrabold text-[#14201E]">
+                                    {{
+                                        voucherDiscount > 0 || runnerFeeAmount > 0 || qrisFeeAmount > 0 ? 'Total Bayar' : `Total (${cartCount} item)`
+                                    }}
+                                </span>
+                                <span class="text-lg font-extrabold tabular-nums text-[#005E50]">
+                                    {{ payableTotal === 0 && voucherDiscount > 0 ? 'Rp 0 (Gratis)' : formatRupiah(payableTotal) }}
+                                </span>
                             </div>
                         </div>
 
@@ -545,18 +549,18 @@ function menuPhoto(name: string, tenantName: string): string {
             <button
                 type="button"
                 @click="showMobileCheckout = true"
-                class="mx-auto flex w-full max-w-xl cursor-pointer items-center justify-between rounded-2xl bg-[#007B69] px-4 py-2.5 text-white shadow-[0_12px_30px_rgba(0,94,80,0.32)] ring-1 ring-white/15 transition active:scale-[0.98]"
+                class="mx-auto flex w-full max-w-xl cursor-pointer items-center justify-between rounded-2xl border border-[#E6D6A6] bg-[#FDF9EE]/95 px-4 py-2.5 text-[#14201E] shadow-[0_12px_30px_rgba(16,42,35,0.14)] backdrop-blur-md transition active:scale-[0.98]"
             >
                 <div class="flex items-center gap-2.5">
-                    <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-white/15">
-                        <ShoppingBag class="h-4 w-4 text-[#F2C24E]" />
+                    <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-[#F2C24E]/25 text-[#9A6E14]">
+                        <ShoppingBag class="h-4 w-4" />
                     </span>
                     <div class="text-left">
-                        <div class="text-xs font-extrabold">{{ cartCount }} Item di Keranjang</div>
-                        <div v-if="activeHub" class="text-[10px] text-white/80">Kirim ke {{ activeHub.name }}</div>
+                        <div class="text-xs font-extrabold text-[#14201E]">{{ cartCount }} Item di Keranjang</div>
+                        <div v-if="activeHub" class="text-[10px] font-medium text-[#6E5438]">Tap untuk lanjut checkout</div>
                     </div>
                 </div>
-                <div class="rounded-xl bg-[#F2C24E] px-3 py-1 text-xs font-extrabold tabular-nums text-[#052920]">
+                <div class="shadow-xs rounded-xl bg-[#F2C24E] px-3 py-1 text-xs font-extrabold tabular-nums text-[#052920]">
                     {{ formatRupiah(cartTotal) }} →
                 </div>
             </button>
@@ -605,7 +609,7 @@ function menuPhoto(name: string, tenantName: string): string {
                         <span class="tabular-nums">-{{ formatRupiah(voucherDiscount) }}</span>
                     </div>
                     <div v-if="qrisFeeAmount > 0" class="flex justify-between text-xs text-[#60706D]">
-                        <span>Biaya Layanan QRIS ({{ formatPercentLabel(qrisFeePercent) }})</span>
+                        <span>Biaya Layanan</span>
                         <span class="tabular-nums">{{ formatRupiah(qrisFeeAmount) }}</span>
                     </div>
                     <div class="flex justify-between border-t border-[#E6ECE9] pt-2 text-sm font-extrabold">
@@ -616,32 +620,23 @@ function menuPhoto(name: string, tenantName: string): string {
 
                 <form @submit.prevent="submitOrder" class="mt-4 space-y-3">
                     <template v-if="!portalToken">
-                        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                            <div>
-                                <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Nama Pemesan</label>
-                                <input
-                                    v-model="form.name"
-                                    type="text"
-                                    required
-                                    class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3 py-2 text-xs text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white"
-                                />
-                            </div>
-                            <div>
-                                <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Nomor Telepon</label>
-                                <input
-                                    v-model="form.phone"
-                                    type="tel"
-                                    required
-                                    placeholder="0812xxxxxxxx"
-                                    class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3 py-2 text-xs text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white"
-                                />
-                            </div>
-                        </div>
+                        <FloatingInput
+                            id="cart_mobile_name"
+                            v-model="form.name"
+                            label="Nama Pemesan"
+                            type="text"
+                            required
+                            autocomplete="name"
+                            :icon="User"
+                            :has-error="Boolean(form.errors.name)"
+                        />
                     </template>
 
-                    <div>
-                        <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Voucher Bazar VVIP (Opsional)</label>
-                        <div v-if="activeVouchers.length > 0" class="mb-1.5 flex flex-wrap gap-1.5">
+                    <div class="space-y-2 rounded-2xl bg-[#FDF9EE] p-3.5 ring-1 ring-[#EFE2BD]">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#9A6E14]">Voucher Bazar VVIP (Opsional)</span>
+                        </div>
+                        <div v-if="activeVouchers.length > 0" class="flex flex-wrap gap-1.5">
                             <button
                                 v-for="v in activeVouchers"
                                 :key="v.id"
@@ -651,30 +646,31 @@ function menuPhoto(name: string, tenantName: string): string {
                                     'cursor-pointer rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold',
                                     voucherInput.toUpperCase() === v.code
                                         ? 'bg-[#064E3B] text-[#F2C24E]'
-                                        : 'bg-[#FDF9EE] text-[#9A6E14] ring-1 ring-[#E4D5AA]',
+                                        : 'bg-white text-[#9A6E14] ring-1 ring-[#E4D5AA]',
                                 ]"
                             >
                                 {{ v.code }}
                             </button>
                         </div>
-                        <input
+                        <FloatingInput
+                            id="cart_mobile_voucher"
                             v-model="voucherInput"
+                            label="Kode Voucher VVIP"
                             type="text"
-                            placeholder="Kode voucher VCR-..."
-                            class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3 py-2 font-mono text-xs uppercase text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white"
+                            :icon="Ticket"
+                            :has-error="Boolean(form.errors.voucher_code)"
+                            input-class="font-mono font-bold uppercase"
                         />
                         <p v-if="form.errors.voucher_code" class="mt-1 text-xs font-bold text-rose-600">{{ form.errors.voucher_code }}</p>
                     </div>
 
-                    <div>
-                        <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Catatan Tambahan (Opsional)</label>
-                        <input
-                            v-model="form.buyer_note"
-                            type="text"
-                            placeholder="Contoh: es terpisah, tidak pedas"
-                            class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3 py-2 text-xs text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white"
-                        />
-                    </div>
+                    <FloatingInput
+                        id="cart_mobile_note"
+                        v-model="form.buyer_note"
+                        label="Catatan Tambahan (Opsional)"
+                        type="text"
+                        :icon="MessageSquare"
+                    />
 
                     <p v-if="form.errors.items || form.errors.hub_id" class="text-xs font-bold text-rose-600">
                         {{ form.errors.items || form.errors.hub_id }}

@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -38,41 +39,53 @@ class RegisteredUserController extends Controller
     {
         $request->validate([
             'name' => 'required|string|max:255',
-            'phone' => 'nullable|string|max:30',
+            'phone' => 'required|string|min:9|max:30',
             'email' => 'required|string|lowercase|email|max:255|unique:'.User::class,
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
+        ], [
+            'phone.required' => 'Nomor WhatsApp wajib diisi.',
+            'phone.min' => 'Nomor WhatsApp minimal 9 digit angka.',
         ]);
 
-        $rawDigits = preg_replace('/\D+/', '', (string) ($request->phone ?? '')) ?? '';
+        $rawDigits = preg_replace('/\D+/', '', (string) $request->phone) ?? '';
         if (str_starts_with($rawDigits, '62')) {
-            $rawDigits = '0' . substr($rawDigits, 2);
+            $rawDigits = '0'.substr($rawDigits, 2);
+        }
+        if (strlen($rawDigits) < 9) {
+            throw ValidationException::withMessages([
+                'phone' => 'Masukkan nomor WhatsApp aktif minimal 9 digit angka.',
+            ]);
         }
 
+        if (User::where('phone', $rawDigits)->exists()) {
+            throw ValidationException::withMessages([
+                'phone' => 'Nomor WhatsApp ini sudah terdaftar. Silakan login menggunakan nomor WA tersebut.',
+            ]);
+        }
+
+        $email = strtolower(trim($request->email));
         $user = User::create([
-            'name' => $request->name,
-            'phone' => $rawDigits !== '' ? $rawDigits : null,
-            'email' => strtolower(trim($request->email)),
+            'name' => trim($request->name),
+            'phone' => $rawDigits,
+            'email' => $email,
             'password' => Hash::make($request->password),
             'role' => UserRole::BUYER,
             'is_active' => true,
         ]);
 
-        $email = strtolower(trim($request->email));
-        $buyer = Buyer::where('email', $email)->first();
-        if (! $buyer && $rawDigits !== '') {
-            $buyer = Buyer::where('phone', $rawDigits)->first();
-        }
+        $buyer = Buyer::where('email', $email)->first() ?? Buyer::where('phone', $rawDigits)->first();
         if (! $buyer) {
             $buyer = Buyer::create([
                 'name' => trim($request->name),
-                'phone' => $rawDigits !== '' ? $rawDigits : '0800' . random_int(10000000, 99999999),
+                'phone' => $rawDigits,
                 'email' => $email,
-                'portal_token' => 'BYR-' . strtoupper(Str::random(12)),
+                'portal_token' => 'BYR-'.strtoupper(Str::random(12)),
                 'default_hub_id' => Hub::where('is_active', true)->value('id'),
             ]);
         } else {
             $buyer->update([
                 'name' => trim($request->name),
+                'phone' => $rawDigits,
                 'email' => $buyer->email ?: $email,
             ]);
         }

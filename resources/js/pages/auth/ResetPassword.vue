@@ -1,11 +1,10 @@
 <script setup lang="ts">
+import FloatingInput from '@/components/FloatingInput.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import { Head, useForm } from '@inertiajs/vue3';
-import { LoaderCircle } from 'lucide-vue-next';
+import { LoaderCircle, Lock, Mail } from 'lucide-vue-next';
 
 interface Props {
     token: string;
@@ -35,38 +34,46 @@ const submit = () => {
         <Head title="Reset password" />
 
         <form @submit.prevent="submit">
-            <div class="grid gap-6">
-                <div class="grid gap-2">
-                    <Label for="email">Email</Label>
-                    <Input id="email" type="email" name="email" autocomplete="email" v-model="form.email" class="mt-1 block w-full" readonly />
-                    <InputError :message="form.errors.email" class="mt-2" />
+            <div class="grid gap-5">
+                <div class="grid gap-1.5">
+                    <FloatingInput
+                        id="email"
+                        v-model="form.email"
+                        label="Email"
+                        type="email"
+                        autocomplete="email"
+                        readonly
+                        :icon="Mail"
+                        :has-error="Boolean(form.errors.email)"
+                    />
+                    <InputError :message="form.errors.email" />
                 </div>
 
-                <div class="grid gap-2">
-                    <Label for="password">Password</Label>
-                    <Input
+                <div class="grid gap-1.5">
+                    <FloatingInput
                         id="password"
-                        type="password"
-                        name="password"
-                        autocomplete="new-password"
                         v-model="form.password"
-                        class="mt-1 block w-full"
+                        label="Kata Sandi Baru"
+                        type="password"
+                        required
                         autofocus
-                        placeholder="Password"
+                        autocomplete="new-password"
+                        :icon="Lock"
+                        :has-error="Boolean(form.errors.password)"
                     />
                     <InputError :message="form.errors.password" />
                 </div>
 
-                <div class="grid gap-2">
-                    <Label for="password_confirmation"> Confirm Password </Label>
-                    <Input
+                <div class="grid gap-1.5">
+                    <FloatingInput
                         id="password_confirmation"
-                        type="password"
-                        name="password_confirmation"
-                        autocomplete="new-password"
                         v-model="form.password_confirmation"
-                        class="mt-1 block w-full"
-                        placeholder="Confirm password"
+                        label="Konfirmasi Kata Sandi"
+                        type="password"
+                        required
+                        autocomplete="new-password"
+                        :icon="Lock"
+                        :has-error="Boolean(form.errors.password_confirmation)"
                     />
                     <InputError :message="form.errors.password_confirmation" />
                 </div>

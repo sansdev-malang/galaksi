@@ -573,4 +573,93 @@ class GalaksiAdminCmsAndEnvTest extends TestCase
                 ->where('cms.venue_guides.0.is_active', false)
             );
     }
+
+    public function test_admin_can_upload_and_configure_notification_sounds_per_channel(): void
+    {
+        $admin = User::where('role', UserRole::ADMIN)->firstOrFail();
+
+        $audioFile = UploadedFile::fake()->create('galaksi-voice.mp3', 120, 'audio/mpeg');
+        $uploadResponse = $this->actingAs($admin)
+            ->post('/admin/notification-sounds/upload', ['file' => $audioFile])
+            ->assertOk()
+            ->assertJsonStructure(['id', 'name', 'url']);
+
+        $uploadedUrl = (string) $uploadResponse->json('url');
+        $uploadedPath = public_path(ltrim($uploadedUrl, '/'));
+        $this->assertFileExists($uploadedPath);
+
+        try {
+            $payload = [
+                'vibrate_pattern' => 'double',
+                'library' => [
+                    [
+                        'id' => (string) $uploadResponse->json('id'),
+                        'name' => 'galaksi-voice.mp3',
+                        'url' => $uploadedUrl,
+                    ],
+                ],
+                'channels' => [
+                    'tenant_new_order' => [
+                        'enabled' => true,
+                        'source' => 'custom',
+                        'preset' => 'tenant_cashier',
+                        'custom_url' => $uploadedUrl,
+                        'custom_name' => 'galaksi-voice.mp3',
+                        'volume' => 0.95,
+                    ],
+                    'runner_job' => [
+                        'enabled' => true,
+                        'source' => 'preset',
+                        'preset' => 'urgent_double',
+                        'custom_url' => null,
+                        'custom_name' => null,
+                        'volume' => 0.85,
+                    ],
+                    'hub_arrived' => [
+                        'enabled' => false,
+                        'source' => 'preset',
+                        'preset' => 'hub_bell',
+                        'custom_url' => null,
+                        'custom_name' => null,
+                        'volume' => 0.75,
+                    ],
+                    'visitor_ready' => [
+                        'enabled' => true,
+                        'source' => 'preset',
+                        'preset' => 'crystal_sparkle',
+                        'custom_url' => null,
+                        'custom_name' => null,
+                        'volume' => 0.9,
+                    ],
+                    'navbar_test' => [
+                        'enabled' => true,
+                        'source' => 'preset',
+                        'preset' => 'voice_galaksi',
+                        'custom_url' => null,
+                        'custom_name' => null,
+                        'volume' => 0.8,
+                    ],
+                ],
+            ];
+
+            $this->actingAs($admin)
+                ->post('/admin/notification-sounds', $payload)
+                ->assertRedirect();
+
+            $this->get('/')
+                ->assertOk()
+                ->assertInertia(fn ($page) => $page
+                    ->where('publicShell.notification_sounds.vibrate_pattern', 'double')
+                    ->where('publicShell.notification_sounds.channels.tenant_new_order.source', 'custom')
+                    ->where('publicShell.notification_sounds.channels.tenant_new_order.custom_url', $uploadedUrl)
+                    ->where('publicShell.notification_sounds.channels.runner_job.preset', 'urgent_double')
+                    ->where('publicShell.notification_sounds.channels.hub_arrived.enabled', false)
+                    ->where('publicShell.notification_sounds.channels.visitor_ready.preset', 'crystal_sparkle')
+                );
+        } finally {
+            if (is_file($uploadedPath)) {
+                @unlink($uploadedPath);
+            }
+        }
+    }
 }

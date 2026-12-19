@@ -1269,6 +1269,54 @@ class AdminController extends Controller
         return back()->with('success', 'Pengaturan visibilitas menu & halaman publik berhasil disimpan.');
     }
 
+    public function updateNotificationSounds(Request $request, SiteSettingService $siteSettings): RedirectResponse
+    {
+        $validated = $request->validate([
+            'vibrate_pattern' => 'required|string|in:standard,double,gentle,off',
+            'library' => 'nullable|array|max:20',
+            'library.*.id' => 'nullable|string|max:80',
+            'library.*.name' => 'required|string|max:120',
+            'library.*.url' => 'required|string|max:255',
+            'channels' => 'required|array',
+            'channels.*.enabled' => 'required|boolean',
+            'channels.*.source' => 'required|string|in:preset,custom',
+            'channels.*.preset' => 'required|string|in:galaksi_chime,tenant_cashier,runner_dispatch,hub_bell,crystal_sparkle,urgent_double,soft_chime,voice_galaksi,voice_galaksi_detail',
+            'channels.*.custom_url' => 'nullable|string|max:255',
+            'channels.*.custom_name' => 'nullable|string|max:120',
+            'channels.*.volume' => 'required|numeric|min:0.1|max:1',
+        ]);
+
+        $normalized = SiteSettingService::normalizeNotificationSounds($validated);
+        $siteSettings->saveCmsContent(['notification_sounds' => $normalized]);
+
+        return back()->with('success', 'Pengaturan suara & peruntukan notifikasi berhasil disimpan.');
+    }
+
+    public function uploadNotificationAudio(Request $request): JsonResponse
+    {
+        $request->validate([
+            'file' => 'required|file|extensions:mp3,wav,ogg,m4a,aac,webm|max:5120',
+        ]);
+
+        $targetDir = public_path('audio/galaksi/uploads');
+        if (! is_dir($targetDir)) {
+            mkdir($targetDir, 0755, true);
+        }
+
+        $file = $request->file('file');
+        $ext = strtolower($file->getClientOriginalExtension() ?: 'mp3');
+        $originalName = trim((string) pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME));
+        $displayName = Str::limit($originalName !== '' ? $originalName : 'Nada Kustom', 80, '');
+        $filename = now()->format('YmdHis').'-'.Str::random(6).'.'.$ext;
+        $file->move($targetDir, $filename);
+
+        return response()->json([
+            'id' => 'custom-'.now()->format('YmdHis').'-'.Str::lower(Str::random(4)),
+            'name' => $displayName.'.'.$ext,
+            'url' => "/audio/galaksi/uploads/{$filename}",
+        ]);
+    }
+
     public function uploadMedia(Request $request): JsonResponse
     {
         $request->validate([

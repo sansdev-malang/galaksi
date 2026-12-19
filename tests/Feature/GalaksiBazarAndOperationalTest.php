@@ -150,7 +150,6 @@ class GalaksiBazarAndOperationalTest extends TestCase
         $checkoutRes = $this->actingAs($buyerUser)->post('/bazar/checkout', [
             'hub_id' => $hub->id,
             'name' => 'Pembeli Bazar',
-            'phone' => '081277776666',
             'buyer_note' => 'Kurangi es batu',
             'items' => [
                 ['menu_item_id' => $menu->id, 'qty' => 2],

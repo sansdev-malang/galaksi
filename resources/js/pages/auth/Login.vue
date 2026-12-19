@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import FloatingInput from '@/components/FloatingInput.vue';
 import InputError from '@/components/InputError.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ArrowLeft, Bike, KeyRound, LoaderCircle, MapPin, ScanLine, ShieldCheck, Store } from 'lucide-vue-next';
+import { ArrowLeft, Bike, KeyRound, LoaderCircle, Lock, Mail, MapPin, ScanLine, ShieldCheck, Store } from 'lucide-vue-next';
 import { computed } from 'vue';
 
 defineOptions({ layout: PublicLayout });
@@ -101,81 +102,92 @@ const submit = () => {
 <template>
     <Head :title="`${currentRoleMeta.title} — GALAKSI 2027`" />
 
-    <main class="relative z-10 mx-auto max-w-lg px-4 pb-24 pt-6 sm:pt-10 lg:pb-16">
-        <div class="rounded-3xl bg-white p-6 shadow-[0_24px_64px_rgba(16,42,35,0.09)] ring-1 ring-black/[0.06] sm:p-9">
-            <div class="mb-4">
+    <main class="relative z-10 mx-auto max-w-xl px-4 pb-28 pt-3 sm:pt-6 lg:max-w-lg lg:pb-16 lg:pt-8">
+        <div class="lg:rounded-3xl lg:bg-white lg:p-8 lg:shadow-[0_24px_64px_rgba(16,42,35,0.09)] lg:ring-1 lg:ring-black/[0.06]">
+            <div class="mb-4 hidden lg:block">
                 <Link href="/masuk" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#60706D] transition hover:text-[#007B69]">
                     <ArrowLeft class="h-3.5 w-3.5" />
-                    <span>Pilih Peran Lain</span>
+                    <span>Kembali ke Pilihan Login</span>
                 </Link>
             </div>
-            <div class="text-center">
-                <div :class="['mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl', currentRoleMeta.badgeClass]">
-                    <component :is="currentRoleMeta.icon" class="h-6 w-6" />
+            <div class="mb-4 flex items-center gap-3 px-0.5 lg:mb-0 lg:block lg:px-0 lg:text-center">
+                <div
+                    :class="[
+                        'flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl lg:mx-auto lg:mb-3 lg:h-14 lg:w-14',
+                        currentRoleMeta.badgeClass,
+                    ]"
+                >
+                    <component :is="currentRoleMeta.icon" class="h-5 w-5 lg:h-6 lg:w-6" />
                 </div>
-                <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">
-                    {{ currentRoleMeta.eyebrow }}
-                </span>
-                <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl">
-                    {{ currentRoleMeta.title }}
-                </h1>
-                <p class="mt-1.5 text-xs leading-relaxed text-[#546460]">
-                    {{ currentRoleMeta.description }}
-                </p>
+                <div class="min-w-0">
+                    <span class="hidden text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14] lg:block">
+                        {{ currentRoleMeta.eyebrow }}
+                    </span>
+                    <h1 class="text-galaksi-gold text-lg font-extrabold tracking-tight lg:mt-1 lg:inline-block lg:text-3xl">
+                        {{ currentRoleMeta.title }}
+                    </h1>
+                    <p class="mt-0.5 text-xs leading-relaxed text-[#546460] lg:mt-1.5">
+                        {{ currentRoleMeta.description }}
+                    </p>
+                </div>
             </div>
 
             <div v-if="status" class="mt-4 rounded-xl bg-[#EBF6F3] px-3.5 py-2.5 text-center text-xs font-bold text-[#005E50]">
                 {{ status }}
             </div>
 
-            <form @submit.prevent="submit" class="mt-6 space-y-4">
+            <form
+                @submit.prevent="submit"
+                class="shadow-2xs space-y-4 rounded-2xl border border-slate-200/80 bg-white p-4 lg:mt-6 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
+            >
                 <div>
-                    <label for="email" class="mb-1.5 block text-xs font-bold text-[#2E3C39]">Alamat Email Akun</label>
-                    <input
+                    <FloatingInput
                         id="email"
                         v-model="form.email"
-                        type="email"
+                        label="Email atau Nomor WhatsApp"
+                        type="text"
                         required
                         autofocus
-                        autocomplete="email"
-                        placeholder="nama@galaksi.test"
-                        class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-4 py-3 text-sm font-medium text-[#14201E] outline-none transition focus:border-[#007B69] focus:bg-white"
+                        autocomplete="username"
+                        inputmode="email"
+                        :icon="Mail"
+                        :has-error="Boolean(form.errors.email)"
                     />
-                    <InputError class="mt-1" :message="form.errors.email" />
+                    <InputError class="mt-1 px-1" :message="form.errors.email" />
                 </div>
 
                 <div>
-                    <div class="mb-1.5 flex items-center justify-between">
-                        <label for="password" class="block text-xs font-bold text-[#2E3C39]">Kata Sandi</label>
-                        <Link
-                            v-if="canResetPassword"
-                            :href="route('password.request')"
-                            class="text-[11px] font-semibold text-[#007B69] hover:underline"
-                        >
-                            Lupa kata sandi?
-                        </Link>
-                    </div>
-                    <input
+                    <FloatingInput
                         id="password"
                         v-model="form.password"
+                        label="Kata Sandi"
                         type="password"
                         required
                         autocomplete="current-password"
-                        placeholder="••••••••"
-                        class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-4 py-3 text-sm text-[#14201E] outline-none transition focus:border-[#007B69] focus:bg-white"
+                        :icon="Lock"
+                        :has-error="Boolean(form.errors.password)"
                     />
-                    <InputError class="mt-1" :message="form.errors.password" />
+                    <InputError class="mt-1 px-1" :message="form.errors.password" />
                 </div>
 
-                <label class="flex cursor-pointer items-center gap-2 text-xs font-medium text-[#4D5E5A]">
-                    <input v-model="form.remember" type="checkbox" class="rounded border-[#DCE3E0] text-[#007B69]" />
-                    <span>Ingat saya di perangkat ini</span>
-                </label>
+                <div class="flex items-center justify-between gap-2">
+                    <label class="flex cursor-pointer items-center gap-2 text-xs font-medium text-[#4D5E5A]">
+                        <input v-model="form.remember" type="checkbox" class="rounded border-[#DCE3E0] text-[#007B69]" />
+                        <span>Ingat saya di perangkat ini</span>
+                    </label>
+                    <Link
+                        v-if="canResetPassword"
+                        :href="route('password.request')"
+                        class="shrink-0 text-[11px] font-semibold text-[#007B69] hover:underline"
+                    >
+                        Lupa kata sandi?
+                    </Link>
+                </div>
 
                 <button
                     type="submit"
                     :disabled="form.processing"
-                    class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#007B69] px-5 py-3.5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] disabled:opacity-50"
+                    class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#007B69] px-5 py-3.5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] active:scale-[0.99] disabled:opacity-50 lg:rounded-full"
                 >
                     <LoaderCircle v-if="form.processing" class="h-4 w-4 animate-spin" />
                     <span>{{ form.processing ? 'Memverifikasi...' : `Masuk Sebagai ${currentRoleMeta.title.replace('Login ', '')}` }}</span>

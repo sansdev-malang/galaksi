@@ -20,12 +20,29 @@ class RegistrationTest extends TestCase
     {
         $response = $this->post('/register', [
             'name' => 'Test User',
+            'phone' => '081234567890',
             'email' => 'test@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
         ]);
 
         $this->assertAuthenticated();
+        $this->assertDatabaseHas('users', [
+            'email' => 'test@example.com',
+            'phone' => '081234567890',
+        ]);
         $response->assertRedirect(route('dashboard', absolute: false));
+    }
+
+    public function test_registration_requires_whatsapp_phone()
+    {
+        $this->post('/register', [
+            'name' => 'Test User',
+            'email' => 'nophone@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ])->assertSessionHasErrors('phone');
+
+        $this->assertGuest();
     }
 }

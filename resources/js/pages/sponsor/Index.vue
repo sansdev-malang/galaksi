@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import PublicLayout from '@/layouts/PublicLayout.vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { Award, CheckCircle2, Handshake, Megaphone, Sparkles, TriangleAlert, Users } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
 
@@ -36,6 +36,16 @@ const props = defineProps<{
     };
     submittedInquiry?: SubmittedInquiry | null;
 }>();
+
+const page = usePage<{
+    publicShell?: {
+        visibility?: {
+            pages?: Record<string, boolean>;
+        };
+    };
+}>();
+
+const showInfoBooth = computed(() => page.props.publicShell?.visibility?.pages?.info_booth ?? true);
 
 const eventMeta = {
     name: props.event?.name || 'GALAKSI 2027',
@@ -232,8 +242,7 @@ function submitInquiry() {
                 <div
                     class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-5 lg:col-span-6 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
                 >
-                    <span class="block text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#006858]"> Ajukan Dukungan </span>
-                    <h2 class="text-galaksi-gold mt-1 inline-block text-xl font-extrabold tracking-tight sm:text-2xl">
+                    <h2 class="text-galaksi-gold inline-block text-xl font-extrabold tracking-tight sm:text-2xl">
                         Bergabung Sebagai Mitra {{ eventMeta.name }}
                     </h2>
                     <p class="mt-2 text-xs leading-relaxed text-[#546460] sm:text-sm">
@@ -377,7 +386,7 @@ function submitInquiry() {
                                 <span>{{ form.processing ? 'Mengirim...' : 'Ajukan Kemitraan' }}</span>
                             </button>
 
-                            <p class="pt-1 text-center text-[11px] text-[#60706D]">
+                            <p v-if="showInfoBooth" class="pt-1 text-center text-[11px] text-[#60706D]">
                                 Ingin mendaftar sebagai Tenant Booth Bazar F&amp;B?
                                 <Link href="/info-booth" class="font-bold text-[#007B69] hover:underline">
                                     Cek ketersediaan booth &amp; daftar di Info Booth →

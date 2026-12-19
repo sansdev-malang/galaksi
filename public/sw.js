@@ -14,10 +14,12 @@ self.addEventListener('push', (event) => {
         data = { body: event.data ? event.data.text() : '' };
     }
     const title = data.title || 'GALAKSI 2027 Update';
+    const vibrate = Array.isArray(data.vibrate) ? data.vibrate : [140, 70, 140];
     const options = {
         body: data.body || 'Ada pembaruan status pesanan Anda.',
         icon: '/images/logo-galaksi-192.png',
         badge: '/images/logo-galaksi-192.png',
+        ...(vibrate.length > 0 ? { vibrate } : {}),
         tag: data.tag || 'galaksi-update',
         data: { url: data.url || '/' },
     };

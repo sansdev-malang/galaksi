@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import PublicLayout from '@/layouts/PublicLayout.vue';
-import { calculateQrisFee, formatPercentLabel, formatRupiah } from '@/lib/galaksiFormat';
+import { calculateQrisFee, formatRupiah } from '@/lib/galaksiFormat';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { Armchair, ArrowLeft, Crown, Lock, Sparkles, X } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
@@ -410,9 +410,7 @@ function submitHold() {
                     />
                     <p v-if="form.errors.donation_amount" class="mt-1 text-xs font-bold text-rose-600">{{ form.errors.donation_amount }}</p>
                     <p class="mt-1.5 text-[11px] font-semibold text-[#60706D]">
-                        <span v-if="qrisFeeAmount > 0">
-                            Termasuk biaya QRIS {{ formatPercentLabel(qrisFeePercent) }} ({{ formatRupiah(qrisFeeAmount) }}) ·
-                        </span>
+                        <span v-if="qrisFeeAmount > 0"> Termasuk biaya layanan ({{ formatRupiah(qrisFeeAmount) }}) · </span>
                         Total Bayar: <strong class="text-[#005E50]">{{ formatRupiah(totalPayable) }}</strong> · Bonus 2× Voucher Rp 25.000
                     </p>
                 </div>
@@ -552,7 +550,7 @@ function submitHold() {
                         <span class="font-bold text-[#9A6E14]">2× Voucher Bazar Rp 25.000</span>
                     </div>
                     <div v-if="qrisFeeAmount > 0" class="flex justify-between text-slate-500">
-                        <span>Biaya Layanan QRIS ({{ formatPercentLabel(qrisFeePercent) }})</span>
+                        <span>Biaya Layanan</span>
                         <span class="tabular-nums">{{ formatRupiah(qrisFeeAmount) }}</span>
                     </div>
                     <div class="flex justify-between border-t border-slate-200 pt-2 text-sm font-extrabold text-[#005E50]">

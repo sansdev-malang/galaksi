@@ -13,6 +13,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Fnb\FoodCheckoutService;
 use App\Services\Settings\SiteSettingService;
+use App\Services\Ticketing\TicketPurchaseService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -359,14 +360,14 @@ class BazarController extends Controller
         ]));
     }
 
-    public function checkout(Request $request, FoodCheckoutService $checkoutService): RedirectResponse
+    public function checkout(Request $request, FoodCheckoutService $checkoutService, TicketPurchaseService $ticketPurchaseService): RedirectResponse
     {
         $validated = $request->validate([
             'portal_token' => 'nullable|string|max:80',
             'hub_id' => 'required|integer|exists:hubs,id',
             'voucher_code' => 'nullable|string|max:40',
-            'name' => 'required_without:portal_token|nullable|string|max:120',
-            'phone' => 'required_without:portal_token|nullable|string|min:9|max:30',
+            'name' => 'nullable|string|max:120',
+            'phone' => 'nullable|string|min:9|max:30',
             'email' => 'nullable|email|max:150',
             'buyer_note' => 'nullable|string|max:500',
             'items' => 'required|array|min:1',
@@ -377,6 +378,45 @@ class BazarController extends Controller
 
         if (! empty($validated['portal_token'])) {
             Buyer::where('portal_token', $validated['portal_token'])->firstOrFail();
+        } elseif (empty($validated['phone'])) {
+            $sessionBuyer = $ticketPurchaseService->resolveVisitorBuyer(
+                $request,
+                null,
+                $validated['name'] ?? null,
+                $request->user()?->email
+            );
+
+            if (! $sessionBuyer && ($user = $request->user())) {
+                $phoneDigits = preg_replace('/\D+/', '', (string) ($user->phone ?? '')) ?? '';
+                if (str_starts_with($phoneDigits, '62')) {
+                    $phoneDigits = '0'.substr($phoneDigits, 2);
+                }
+                $email = strtolower(trim((string) $user->email));
+                $sessionBuyer = ($email !== '' ? Buyer::where('email', $email)->first() : null)
+                    ?? ($phoneDigits !== '' ? Buyer::where('phone', $phoneDigits)->first() : null);
+
+                if (! $sessionBuyer) {
+                    $sessionBuyer = Buyer::create([
+                        'name' => trim((string) ($validated['name'] ?: $user->name)),
+                        'phone' => $phoneDigits !== '' ? $phoneDigits : '0800'.random_int(10000000, 99999999),
+                        'email' => $email !== '' ? $email : null,
+                        'portal_token' => 'BYR-'.strtoupper(Str::random(12)),
+                        'default_hub_id' => Hub::where('is_active', true)->value('id'),
+                    ]);
+                }
+            }
+
+            if (! $sessionBuyer) {
+                return back()->withErrors(['phone' => 'Nomor WhatsApp akun belum tersedia. Silakan lengkapi profil atau daftar akun terlebih dahulu.']);
+            }
+
+            $validated['portal_token'] = $sessionBuyer->portal_token;
+            $validated['phone'] = $sessionBuyer->phone;
+            $validated['name'] = trim((string) ($validated['name'] ?: $sessionBuyer->name));
+        }
+
+        if (empty($validated['name'])) {
+            $validated['name'] = $request->user()?->name ?? 'Pengunjung GALAKSI';
         }
 
         $event = Event::where('is_active', true)->firstOrFail();

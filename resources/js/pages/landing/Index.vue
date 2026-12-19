@@ -595,36 +595,44 @@ function tenantPhoto(name: string): string {
     <main class="relative z-10 mx-auto w-full max-w-xl space-y-3.5 p-4 pb-24 lg:hidden">
         <!-- HERO EVENT SUMMARY CARD -->
         <section
-            class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#064E3B] via-[#006858] to-teal-700 p-4 text-white shadow-lg shadow-[#007B69]/20 sm:p-5"
+            class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#053F30] via-[#006454] to-[#0B7C6B] p-4 text-white shadow-[0_14px_34px_rgba(0,94,80,0.22)] sm:p-5"
         >
-            <div class="pointer-events-none absolute -right-8 -top-8 h-36 w-36 rounded-full bg-white/10" />
-            <div class="pointer-events-none absolute -bottom-10 -left-8 h-28 w-28 rounded-full bg-black/15" />
+            <div class="bg-[#F2C24E]/12 pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full blur-xl" />
+            <div class="pointer-events-none absolute -bottom-12 -left-10 h-32 w-32 rounded-full bg-black/20 blur-lg" />
 
-            <div class="relative flex items-start justify-between gap-3">
-                <div class="min-w-0">
-                    <span
-                        class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#F2C24E]"
-                    >
-                        <Calendar class="h-3 w-3" />
-                        <span>{{ cms?.event_date_label || 'Sabtu, 16 Januari 2027' }}</span>
-                    </span>
-                    <h1 class="mt-2 text-[15px] font-extrabold leading-snug tracking-tight text-white">
-                        {{ staticEvent.tagline }}
-                    </h1>
-                    <p class="mt-1 flex items-center gap-1 text-[11px] font-medium text-emerald-100/90">
-                        <MapPin class="h-3 w-3 shrink-0 text-[#F2C24E]" />
-                        <span class="truncate">{{ staticEvent.venue_name }}</span>
-                    </p>
+            <!-- Top Row: Date Badge + Framed Logo -->
+            <div class="relative flex items-center justify-between gap-3">
+                <span
+                    class="bg-white/12 backdrop-blur-xs inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#F7CF63] ring-1 ring-white/15"
+                >
+                    <Calendar class="h-3 w-3 shrink-0" />
+                    <span>{{ cms?.event_date_label || 'Sabtu, 16 Januari 2027' }}</span>
+                </span>
+                <div class="bg-white/12 backdrop-blur-xs flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl p-1.5 ring-1 ring-white/20">
+                    <img
+                        src="/images/logo-galaksi.webp"
+                        alt="Logo GALAKSI"
+                        width="36"
+                        height="36"
+                        decoding="async"
+                        fetchpriority="high"
+                        class="h-full w-full object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.3)]"
+                    />
                 </div>
-                <img
-                    src="/images/logo-galaksi.webp"
-                    alt="Logo GALAKSI"
-                    width="56"
-                    height="56"
-                    decoding="async"
-                    fetchpriority="high"
-                    class="h-14 w-14 shrink-0 object-contain drop-shadow-[0_6px_16px_rgba(0,0,0,0.28)]"
-                />
+            </div>
+
+            <!-- Full-Width Typography Block (No awkward right squeeze) -->
+            <div class="relative mt-3">
+                <div class="text-lg font-black tracking-tight text-white">
+                    {{ staticEvent.name || 'GALAKSI 2027' }}
+                </div>
+                <h1 class="mt-0.5 text-[13px] font-semibold leading-snug text-[#F7E3AC]">
+                    {{ staticEvent.tagline }}
+                </h1>
+                <p class="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-emerald-100/90">
+                    <MapPin class="h-3.5 w-3.5 shrink-0 text-[#F2C24E]" />
+                    <span class="truncate">{{ staticEvent.venue_name }}</span>
+                </p>
             </div>
 
             <!-- Live Countdown Grid -->
@@ -632,12 +640,12 @@ function tenantPhoto(name: string): string {
                 <div
                     v-for="(val, label) in { Hari: countdown.days, Jam: countdown.hours, Menit: countdown.mins, Detik: countdown.secs }"
                     :key="label"
-                    class="bg-white/12 backdrop-blur-xs rounded-2xl px-2 py-2 ring-1 ring-white/10"
+                    class="backdrop-blur-xs rounded-2xl bg-black/15 px-2 py-2 ring-1 ring-white/15"
                 >
                     <div class="font-mono text-base font-extrabold tabular-nums leading-none text-white">
                         {{ String(val).padStart(2, '0') }}
                     </div>
-                    <div class="mt-1 text-[10px] font-semibold text-emerald-100/90">{{ label }}</div>
+                    <div class="mt-1 text-[10px] font-semibold text-emerald-100/85">{{ label }}</div>
                 </div>
             </div>
 
@@ -663,7 +671,7 @@ function tenantPhoto(name: string): string {
                     class="flex h-10 items-center justify-center gap-1.5 rounded-2xl bg-white/15 text-xs font-extrabold text-white ring-1 ring-white/20 transition-transform active:scale-95"
                 >
                     <Crown class="h-3.5 w-3.5 text-[#F2C24E]" />
-                    <span>Wali Murid KK</span>
+                    <span>Wali Murid</span>
                 </Link>
             </div>
         </section>
@@ -673,32 +681,32 @@ function tenantPhoto(name: string): string {
 
         <!-- SEARCH E-TICKET APP INPUT -->
         <form v-if="visibility.home_sections.ticket_lookup" @submit.prevent="submitLookup" class="space-y-2">
-            <div class="flex items-center gap-2">
-                <div
-                    class="relative flex min-w-0 flex-1 items-center rounded-2xl border border-slate-200 bg-white pr-1.5 focus-within:border-[#007B69] focus-within:ring-2 focus-within:ring-[#007B69]/15"
+            <div
+                class="flex h-12 items-center gap-1.5 rounded-full border border-[#DCE5E2] bg-white pl-2 pr-1.5 shadow-[0_8px_24px_rgba(16,42,35,0.06)] transition-all focus-within:border-[#007B69] focus-within:shadow-[0_10px_28px_rgba(0,123,105,0.12)] focus-within:ring-2 focus-within:ring-[#007B69]/15"
+            >
+                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EBF6F3] text-[#007B69]">
+                    <Search class="h-4 w-4" />
+                </span>
+                <input
+                    v-model="lookupForm.query"
+                    type="text"
+                    @input="lookupForm.clearErrors('query')"
+                    placeholder="Cari tiket"
+                    class="h-full min-w-0 flex-1 border-0 bg-transparent px-1.5 text-xs font-semibold text-slate-800 placeholder-slate-400 outline-none focus:ring-0"
+                />
+                <button
+                    v-if="lookupForm.query.length > 0 || lookupForm.errors.query"
+                    type="button"
+                    @click="resetLookup"
+                    aria-label="Reset pencarian"
+                    class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 active:scale-90"
                 >
-                    <Search class="pointer-events-none ml-3.5 h-4 w-4 shrink-0 text-slate-400" />
-                    <input
-                        v-model="lookupForm.query"
-                        type="text"
-                        @input="lookupForm.clearErrors('query')"
-                        placeholder="Cari kode GLK-..., No. HP, email, atau no. order"
-                        class="h-11 w-full border-0 bg-transparent px-2.5 text-xs font-medium text-slate-800 placeholder-slate-400 outline-none focus:ring-0"
-                    />
-                    <button
-                        v-if="lookupForm.query.length > 0 || lookupForm.errors.query"
-                        type="button"
-                        @click="resetLookup"
-                        aria-label="Reset pencarian"
-                        class="shrink-0 cursor-pointer rounded-full px-2 py-1 text-[11px] font-bold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 active:scale-95"
-                    >
-                        Reset
-                    </button>
-                </div>
+                    <X class="h-3.5 w-3.5" />
+                </button>
                 <button
                     type="submit"
                     :disabled="lookupForm.processing || lookupForm.query.trim().length === 0"
-                    class="h-11 shrink-0 cursor-pointer rounded-2xl bg-[#007B69] px-4 text-xs font-extrabold text-white transition active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
+                    class="shadow-xs flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#007B69] px-4 text-xs font-extrabold text-white transition hover:bg-[#006153] active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 disabled:shadow-none"
                 >
                     Cari
                 </button>
@@ -1160,7 +1168,7 @@ function tenantPhoto(name: string): string {
                             v-model="lookupForm.query"
                             type="text"
                             @input="lookupForm.clearErrors('query')"
-                            placeholder="Cari e-Ticket (kode GLK-..., No. HP, email, atau no. order)"
+                            placeholder="Cari tiket"
                             class="h-full w-full border-0 bg-transparent p-0 text-xs font-medium text-[#14201E] placeholder-[#8E9A97] shadow-none outline-none focus:ring-0 sm:text-[13px]"
                         />
                         <button

@@ -57,7 +57,7 @@ const submittingHandover = ref(false);
 
 useEchoPublic(`runners.event.${props.event.id}`, '.food-order.updated', (payload: { status?: string }) => {
     if (payload?.status === 'arrived_at_hub') {
-        playAlertChime('arrived');
+        playAlertChime('hub_arrived');
     }
     router.reload({ only: ['readyForPickup', 'incomingFromRunners', 'completedOrders'] });
 });

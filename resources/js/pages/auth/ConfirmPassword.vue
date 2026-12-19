@@ -1,11 +1,10 @@
 <script setup lang="ts">
+import FloatingInput from '@/components/FloatingInput.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import { Head, useForm } from '@inertiajs/vue3';
-import { LoaderCircle } from 'lucide-vue-next';
+import { LoaderCircle, Lock } from 'lucide-vue-next';
 
 const form = useForm({
     password: '',
@@ -26,16 +25,17 @@ const submit = () => {
 
         <form @submit.prevent="submit">
             <div class="space-y-6">
-                <div class="grid gap-2">
-                    <Label htmlFor="password">Password</Label>
-                    <Input
+                <div class="grid gap-1.5">
+                    <FloatingInput
                         id="password"
-                        type="password"
-                        class="mt-1 block w-full"
                         v-model="form.password"
+                        label="Kata Sandi"
+                        type="password"
                         required
-                        autocomplete="current-password"
                         autofocus
+                        autocomplete="current-password"
+                        :icon="Lock"
+                        :has-error="Boolean(form.errors.password)"
                     />
 
                     <InputError :message="form.errors.password" />

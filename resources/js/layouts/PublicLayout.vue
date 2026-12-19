@@ -7,7 +7,7 @@ import { Link, router, usePage } from '@inertiajs/vue3';
 import {
     ArrowLeft,
     Award,
-    Bell,
+    BellOff,
     BellRing,
     Camera,
     CheckCircle2,
@@ -36,7 +36,10 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 const { shouldShowPwaTriggers } = usePwaInstallState();
 
-const notifEnabled = ref(typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted');
+const notifMuted = ref(typeof window !== 'undefined' && window.localStorage.getItem('galaksi_notif_muted') === '1');
+const browserNotifGranted = ref(typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted');
+const notifBlocked = ref(typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'denied');
+const notifEnabled = computed(() => browserNotifGranted.value && !notifMuted.value);
 const notifBusy = ref(false);
 const notifToast = ref<{ tone: 'success' | 'warn'; text: string } | null>(null);
 let notifToastTimer: number | null = null;
@@ -56,16 +59,26 @@ function pushNotifToast(tone: 'success' | 'warn', text: string) {
 async function activateNavbarNotif() {
     if (notifBusy.value) return;
     notifBusy.value = true;
-    playAlertChime('arrived');
+    notifMuted.value = false;
+    if (typeof window !== 'undefined') {
+        window.localStorage.removeItem('galaksi_notif_muted');
+    }
+    playAlertChime('navbar_test');
 
     try {
         const portalToken = page.props.auth?.buyer?.portal_token ?? null;
         const vapidKey = (page.props as { vapidPublicKey?: string | null }).vapidPublicKey ?? null;
         const res = await subscribeToWebPush(vapidKey, portalToken);
-        notifEnabled.value = res.granted;
+        browserNotifGranted.value = res.granted;
+        notifBlocked.value =
+            !res.granted &&
+            res.reason !== 'unsupported' &&
+            typeof window !== 'undefined' &&
+            'Notification' in window &&
+            Notification.permission === 'denied';
 
         if (res.reason === 'unsupported') {
-            pushNotifToast('warn', 'Browser tidak mendukung pop-up notifikasi, tapi bunyi alarm pesanan tetap aktif.');
+            pushNotifToast('warn', 'Browser tidak mendukung pop-up notifikasi.');
             return;
         }
         if (!res.granted) {
@@ -73,17 +86,29 @@ async function activateNavbarNotif() {
             return;
         }
 
-        showBrowserNotification('Notifikasi GALAKSI Aktif', 'Anda akan langsung mendapat kabar & bunyi alarm saat pesanan atau tiket diperbarui.');
+        showBrowserNotification('Notifikasi GALAKSI Aktif', 'Anda akan langsung mendapat pemberitahuan saat pesanan atau tiket diperbarui.');
 
         pushNotifToast(
             'success',
-            res.subscribed
-                ? 'Notifikasi push & alarm suara aktif! Pemberitahuan uji telah dikirim.'
-                : 'Notifikasi browser & alarm suara aktif! Pemberitahuan uji telah dikirim.',
+            res.subscribed ? 'Notifikasi aktif! Pemberitahuan uji telah dikirim.' : 'Notifikasi browser aktif! Pemberitahuan uji telah dikirim.',
         );
     } finally {
         notifBusy.value = false;
     }
+}
+
+function toggleNavbarNotif() {
+    if (notifBusy.value) return;
+    if (notifEnabled.value) {
+        notifMuted.value = true;
+        if (typeof window !== 'undefined') {
+            window.localStorage.setItem('galaksi_notif_muted', '1');
+        }
+        pushNotifToast('warn', 'Notifikasi dinonaktifkan. Ketuk kembali kapan saja untuk mengaktifkan.');
+        return;
+    }
+
+    void activateNavbarNotif();
 }
 
 const page = usePage<{
@@ -389,18 +414,6 @@ function isNavActive(href: string): boolean {
     return activePath.value === href;
 }
 
-const isMoreSheetActive = computed(
-    () =>
-        activePath.value === '/liputan' ||
-        activePath.value === '/sponsor' ||
-        activePath.value === '/masuk' ||
-        activePath.value === '/login' ||
-        activePath.value === '/register' ||
-        activePath.value === '/parent/login' ||
-        activePath.value === '/buyer/login' ||
-        activePath.value === '/profil',
-);
-
 const routeVariant = computed<'home' | 'eticket' | 'bazar' | 'infobooth' | 'liputan' | 'sponsor' | 'form'>(() => {
     switch (targetPath.value) {
         case '/':
@@ -493,11 +506,18 @@ const mobileHeaderMeta = computed<{ showBack: boolean; title: string; subtitle: 
             subtitle: authSession.value.roleLabel || 'Pengaturan Akun',
         };
     }
-    if (p === '/masuk' || p === '/login') {
+    if (p === '/masuk') {
         return {
             showBack: true,
-            title: 'Masuk Akun',
-            subtitle: 'Pilih Peran Pengguna',
+            title: 'Login',
+            subtitle: 'Pengunjung & Wali Murid SAANS',
+        };
+    }
+    if (p === '/login') {
+        return {
+            showBack: true,
+            title: 'Login Petugas & Panitia',
+            subtitle: 'Akses Portal Operasional',
         };
     }
     if (p === '/buyer/login') {
@@ -548,7 +568,7 @@ function goMobileBack() {
 <template>
     <PwaInstallManager :app-name="eventMeta.name" />
     <div
-        class="relative min-h-screen w-full overflow-x-clip bg-[#f3f6f4] text-[#14201E] selection:bg-[#007B69]/15 selection:text-[#005E50] lg:bg-white"
+        class="galaksi-public-shell relative min-h-screen w-full overflow-x-clip bg-[#f3f6f4] text-[#14201E] selection:bg-[#007B69]/15 selection:text-[#005E50] lg:bg-white"
     >
         <!-- Continuous Soft Atmospheric Top Glow (Desktop Editorial Canvas Only) -->
         <div
@@ -615,14 +635,17 @@ function goMobileBack() {
                     v-else
                     type="button"
                     :disabled="notifBusy"
-                    @click="activateNavbarNotif"
-                    :title="notifEnabled ? 'Notifikasi Aktif' : 'Aktifkan Notifikasi'"
+                    @click="toggleNavbarNotif"
+                    :title="notifEnabled ? 'Notifikasi Aktif (Ketuk untuk nonaktifkan)' : 'Aktifkan Notifikasi'"
                     aria-label="Notifikasi"
-                    class="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-slate-100/90 text-slate-700 transition-transform active:scale-90 disabled:opacity-60"
+                    :class="[
+                        'relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-all active:scale-90 disabled:opacity-60',
+                        notifEnabled ? 'bg-[#E6F4F0] text-[#007B69] ring-1 ring-[#007B69]/30' : 'bg-slate-100/90 text-slate-500',
+                    ]"
                 >
                     <BellRing v-if="notifEnabled" class="h-[18px] w-[18px] text-[#007B69]" />
-                    <Bell v-else class="h-[18px] w-[18px] text-[#B7841E]" />
-                    <span v-if="!notifEnabled" class="absolute right-2 top-2 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-white" />
+                    <BellOff v-else class="h-[18px] w-[18px] text-slate-500" />
+                    <span v-if="notifEnabled" class="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white" />
                 </button>
 
                 <button
@@ -715,18 +738,18 @@ function goMobileBack() {
                         v-else
                         type="button"
                         :disabled="notifBusy"
-                        @click="activateNavbarNotif"
-                        :title="notifEnabled ? 'Klik untuk uji notifikasi & alarm suara' : 'Aktifkan notifikasi pesanan & tiket'"
+                        @click="toggleNavbarNotif"
+                        :title="notifEnabled ? 'Klik untuk nonaktifkan notifikasi' : 'Aktifkan notifikasi pesanan & tiket'"
                         class="shadow-2xs inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-bold backdrop-blur-sm transition disabled:opacity-70"
                         :class="
                             notifEnabled
-                                ? 'bg-[#E6F4F0] text-[#006153] ring-1 ring-[#007B69]/25 hover:bg-[#D7EFE8]'
-                                : 'bg-[#FAF3DF] text-[#9A6E14] ring-1 ring-[#DFBA62]/45 hover:bg-[#F5E9C4]'
+                                ? 'bg-[#007B69] text-white ring-1 ring-[#006153] hover:bg-[#006153]'
+                                : 'bg-slate-100 text-slate-600 ring-1 ring-slate-200 hover:bg-slate-200/80'
                         "
                     >
-                        <BellRing v-if="notifEnabled" class="h-3.5 w-3.5 shrink-0 text-[#007B69]" />
-                        <Bell v-else class="h-3.5 w-3.5 shrink-0 text-[#B7841E]" />
-                        <span>{{ notifBusy ? 'Mengaktifkan...' : notifEnabled ? 'Notif Aktif' : 'Aktifkan Notif' }}</span>
+                        <BellRing v-if="notifEnabled" class="h-3.5 w-3.5 shrink-0 text-[#F2C24E]" />
+                        <BellOff v-else class="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                        <span>{{ notifBusy ? 'Mengaktifkan...' : notifEnabled ? 'Notifikasi Aktif' : 'Notifikasi Mati' }}</span>
                     </button>
 
                     <!-- Logged-in Account Pill + Dropdown -->
@@ -802,28 +825,30 @@ function goMobileBack() {
         </header>
 
         <!-- Floating Toast (Notification Activation & Flash Messages) -->
-        <div
-            v-if="notifToast"
-            role="status"
-            class="fixed inset-x-4 top-[64px] z-50 flex items-start gap-2.5 rounded-2xl px-4 py-3 text-xs font-bold shadow-lg ring-1 backdrop-blur-md transition sm:inset-x-auto sm:right-4 sm:top-[72px] sm:w-full sm:max-w-sm"
-            :class="
-                notifToast.tone === 'success'
-                    ? 'bg-[#EBF6F3]/95 text-[#005E50] ring-[#007B69]/25'
-                    : 'bg-[#FFF8EB]/95 text-[#9A4D10] ring-amber-300/80'
-            "
-        >
-            <CheckCircle2 v-if="notifToast.tone === 'success'" class="mt-0.5 h-4 w-4 shrink-0 text-[#007B69]" />
-            <TriangleAlert v-else class="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
-            <div class="flex-1 leading-relaxed">{{ notifToast.text }}</div>
-            <button
-                type="button"
-                @click="notifToast = null"
-                class="cursor-pointer rounded-full px-1.5 py-0.5 text-[10px] font-extrabold opacity-70 hover:opacity-100"
-                aria-label="Tutup notifikasi"
+        <Teleport to="body">
+            <div
+                v-if="notifToast"
+                role="status"
+                class="fixed inset-x-4 top-[64px] z-[90] flex items-start gap-2.5 rounded-2xl px-4 py-3 text-xs font-bold shadow-lg ring-1 backdrop-blur-md transition sm:inset-x-auto sm:right-4 sm:top-[72px] sm:w-full sm:max-w-sm"
+                :class="
+                    notifToast.tone === 'success'
+                        ? 'bg-[#EBF6F3]/95 text-[#005E50] ring-[#007B69]/25'
+                        : 'bg-[#FFF8EB]/95 text-[#9A4D10] ring-amber-300/80'
+                "
             >
-                ✕
-            </button>
-        </div>
+                <CheckCircle2 v-if="notifToast.tone === 'success'" class="mt-0.5 h-4 w-4 shrink-0 text-[#007B69]" />
+                <TriangleAlert v-else class="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
+                <div class="flex-1 leading-relaxed">{{ notifToast.text }}</div>
+                <button
+                    type="button"
+                    @click="notifToast = null"
+                    class="cursor-pointer rounded-full px-1.5 py-0.5 text-[10px] font-extrabold opacity-70 hover:opacity-100"
+                    aria-label="Tutup notifikasi"
+                >
+                    ✕
+                </button>
+            </div>
+        </Teleport>
 
         <!-- Content Area Only: Shows Tailored Skeleton During Navigation -->
         <div class="relative z-10 min-h-[calc(100vh-140px)] w-full">
@@ -1101,15 +1126,15 @@ function goMobileBack() {
                             </Link>
                             <button
                                 type="button"
-                                @click="
-                                    showMobileSheet = false;
-                                    activateNavbarNotif();
-                                "
-                                class="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-white py-2 text-[11px] font-bold text-[#14201E] ring-1 ring-black/[0.06] active:scale-95"
+                                @click="toggleNavbarNotif"
+                                :class="[
+                                    'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 text-[11px] font-bold ring-1 transition active:scale-95',
+                                    notifEnabled ? 'bg-[#007B69] text-white ring-[#006153]' : 'bg-white text-slate-600 ring-black/[0.06]',
+                                ]"
                             >
-                                <BellRing v-if="notifEnabled" class="h-3.5 w-3.5 text-[#007B69]" />
-                                <Bell v-else class="h-3.5 w-3.5 text-[#B7841E]" />
-                                <span>Notif</span>
+                                <BellRing v-if="notifEnabled" class="h-3.5 w-3.5 text-[#F2C24E]" />
+                                <BellOff v-else class="h-3.5 w-3.5 text-slate-400" />
+                                <span>{{ notifEnabled ? 'Notif ON' : 'Notif OFF' }}</span>
                             </button>
                             <button
                                 type="button"
@@ -1131,7 +1156,7 @@ function goMobileBack() {
                                 class="flex items-center justify-center gap-1.5 rounded-xl bg-[#007B69] py-2.5 text-xs font-extrabold text-white active:scale-95"
                             >
                                 <UserRound class="h-3.5 w-3.5" />
-                                <span>Login / Pilih Peran</span>
+                                <span>Login</span>
                             </Link>
                             <Link
                                 href="/register"
@@ -1150,7 +1175,7 @@ function goMobileBack() {
                         >
                             <span class="inline-flex items-center gap-2">
                                 <KeyRound class="h-3.5 w-3.5" />
-                                <span>Portal Wali Murid SAANS (KK)</span>
+                                <span>Portal Wali Murid SAANS</span>
                             </span>
                             <ChevronRight class="h-4 w-4" />
                         </Link>
@@ -1248,18 +1273,23 @@ function goMobileBack() {
 
                     <div v-if="eventMeta.socialLinks.length > 0" class="mt-4 border-t border-[#F0EFEA] pt-3">
                         <div class="mb-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#7D8A87]">Kanal Resmi</div>
-                        <div class="flex flex-wrap gap-2">
+                        <div class="grid grid-cols-2 gap-2">
                             <a
-                                v-for="soc in eventMeta.socialLinks"
+                                v-for="(soc, idx) in eventMeta.socialLinks"
                                 :key="`sheet-${soc.platform}`"
                                 :href="soc.url"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                class="inline-flex items-center gap-1.5 rounded-full bg-[#FAFBF9] px-3 py-1.5 text-[11px] font-bold text-[#3F514E] ring-1 ring-black/[0.06] active:scale-95"
+                                :class="[
+                                    'flex items-center justify-between gap-2 rounded-xl bg-[#FAFBF9] px-3 py-2.5 text-[11px] font-bold text-[#3F514E] ring-1 ring-black/[0.06] transition active:scale-[0.98]',
+                                    eventMeta.socialLinks.length % 2 === 1 && idx === eventMeta.socialLinks.length - 1 ? 'col-span-2' : '',
+                                ]"
                             >
-                                <SocialBrandIcon :platform="soc.platform" :label="soc.label" :url="soc.url" size-class="h-3.5 w-3.5 shrink-0" />
-                                <span>{{ soc.label }}</span>
-                                <ExternalLink class="h-2.5 w-2.5 opacity-60" />
+                                <span class="flex min-w-0 items-center gap-2">
+                                    <SocialBrandIcon :platform="soc.platform" :label="soc.label" :url="soc.url" size-class="h-4 w-4 shrink-0" />
+                                    <span class="truncate">{{ soc.label }}</span>
+                                </span>
+                                <ExternalLink class="h-3 w-3 shrink-0 opacity-50" />
                             </a>
                         </div>
                     </div>
@@ -1286,18 +1316,65 @@ function goMobileBack() {
                         </button>
                         <button
                             type="button"
-                            @click="
-                                showMobileSheet = false;
-                                activateNavbarNotif();
-                            "
-                            class="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-xs font-bold text-slate-700 active:bg-slate-100"
+                            role="switch"
+                            :aria-checked="notifEnabled"
+                            :disabled="notifBusy"
+                            @click="toggleNavbarNotif"
+                            :class="[
+                                'flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition active:scale-[0.99] disabled:opacity-60',
+                                notifEnabled ? 'bg-[#EBF6F3]' : 'bg-[#FAFBF9]',
+                            ]"
                         >
-                            <span class="flex items-center gap-2.5">
-                                <BellRing v-if="notifEnabled" class="h-4 w-4 text-[#007B69]" />
-                                <Bell v-else class="h-4 w-4 text-[#B7841E]" />
-                                <span>{{ notifEnabled ? 'Notifikasi & Alarm Aktif (Uji)' : 'Aktifkan Notifikasi & Alarm' }}</span>
+                            <span class="flex min-w-0 items-center gap-3">
+                                <span
+                                    :class="[
+                                        'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors',
+                                        notifEnabled ? 'shadow-xs bg-[#007B69] text-white' : 'bg-slate-200/80 text-slate-500',
+                                    ]"
+                                >
+                                    <BellRing v-if="notifEnabled" class="h-4 w-4 text-[#F2C24E]" />
+                                    <BellOff v-else class="h-4 w-4" />
+                                </span>
+                                <span class="min-w-0">
+                                    <span class="flex items-center gap-2">
+                                        <span :class="['text-xs font-extrabold', notifEnabled ? 'text-[#005E50]' : 'text-slate-700']">
+                                            {{ notifBusy ? 'Mengaktifkan...' : notifEnabled ? 'Notifikasi Aktif' : 'Notifikasi Nonaktif' }}
+                                        </span>
+                                        <span
+                                            :class="[
+                                                'rounded-full px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider',
+                                                notifEnabled ? 'bg-[#007B69] text-white' : 'bg-slate-200 text-slate-600',
+                                            ]"
+                                        >
+                                            {{ notifEnabled ? 'ON' : 'OFF' }}
+                                        </span>
+                                    </span>
+                                    <span class="mt-0.5 block truncate text-[10px] text-slate-500">
+                                        {{
+                                            notifEnabled
+                                                ? 'Info e-Ticket & pesanan menyala · ketuk untuk matikan'
+                                                : notifBlocked
+                                                  ? 'Izin diblokir browser — cek pengaturan situs'
+                                                  : 'Ketuk switch untuk menerima info e-Ticket & bazar'
+                                        }}
+                                    </span>
+                                </span>
                             </span>
-                            <ChevronRight class="h-4 w-4 text-slate-400" />
+
+                            <!-- Tactile ON/OFF Toggle Switch -->
+                            <span
+                                :class="[
+                                    'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200',
+                                    notifEnabled ? 'bg-[#007B69]' : 'bg-slate-300',
+                                ]"
+                            >
+                                <span
+                                    :class="[
+                                        'inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform duration-200',
+                                        notifEnabled ? 'translate-x-5' : 'translate-x-0',
+                                    ]"
+                                />
+                            </span>
                         </button>
                     </div>
                 </div>
@@ -1408,16 +1485,15 @@ function goMobileBack() {
                     <span
                         :class="[
                             'relative flex h-7 w-12 items-center justify-center rounded-full transition-colors',
-                            showMobileSheet || isMoreSheetActive ? 'bg-[#007B69]/15 text-[#007B69]' : 'text-slate-500',
+                            showMobileSheet ? 'bg-[#007B69]/15 text-[#007B69]' : 'text-slate-500',
                         ]"
                     >
-                        <Menu :class="['h-[19px] w-[19px]', showMobileSheet || isMoreSheetActive ? 'stroke-[2.4]' : 'stroke-[1.9]']" />
-                        <span v-if="isMoreSheetActive" class="absolute right-2.5 top-1 h-2 w-2 rounded-full bg-[#D4A024] ring-2 ring-white" />
+                        <Menu :class="['h-[19px] w-[19px]', showMobileSheet ? 'stroke-[2.4]' : 'stroke-[1.9]']" />
                     </span>
                     <span
                         :class="[
                             'mt-0.5 text-[10px] leading-none',
-                            showMobileSheet || isMoreSheetActive ? 'font-extrabold text-[#007B69]' : 'font-semibold text-slate-500',
+                            showMobileSheet ? 'font-extrabold text-[#007B69]' : 'font-semibold text-slate-500',
                         ]"
                     >
                         Menu

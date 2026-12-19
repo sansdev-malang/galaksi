@@ -2,7 +2,7 @@
 import DigitalTicketPass from '@/components/DigitalTicketPass.vue';
 import PwaInstallCard from '@/components/PwaInstallCard.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
-import { calculateQrisFee, formatPercentLabel, formatRupiah } from '@/lib/galaksiFormat';
+import { calculateQrisFee, formatRupiah } from '@/lib/galaksiFormat';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ArrowUpCircle, Check, CheckCircle2, CreditCard, Crown, KeyRound, Sparkles, Ticket, Wallet, X } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
@@ -413,9 +413,7 @@ function gateLabelForTier(code: string): string {
                         <div>
                             <div class="text-[11px] font-medium text-[#60706D]">
                                 Total Biaya
-                                <span v-if="slotQrisFee > 0"
-                                    >(termasuk QRIS {{ formatPercentLabel(qrisFeePercent) }} {{ formatRupiah(slotQrisFee) }})</span
-                                >
+                                <span v-if="slotQrisFee > 0">(termasuk biaya layanan {{ formatRupiah(slotQrisFee) }})</span>
                             </div>
                             <div class="text-xl font-extrabold tabular-nums text-[#005E50]">
                                 {{ slotPayableTotal === 0 ? 'GRATIS (Rp 0)' : formatRupiah(slotPayableTotal) }}
@@ -728,7 +726,7 @@ function gateLabelForTier(code: string): string {
                             v-if="upgradeQrisFee > 0"
                             class="flex items-center justify-between rounded-xl bg-[#FAFBF9] px-3 py-2 text-xs text-[#60706D]"
                         >
-                            <span>Biaya Layanan QRIS ({{ formatPercentLabel(qrisFeePercent) }})</span>
+                            <span>Biaya Layanan</span>
                             <span class="font-bold tabular-nums text-[#14201E]">{{ formatRupiah(upgradeQrisFee) }}</span>
                         </div>
                         <button

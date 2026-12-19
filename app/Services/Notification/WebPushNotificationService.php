@@ -30,11 +30,24 @@ class WebPushNotificationService
         $privateKey = (string) config('services.webpush.private_key');
         $subject = (string) config('services.webpush.subject', 'mailto:panitia@galaksi.saans.sch.id');
 
+        $vibrateMode = (string) data_get(
+            app(\App\Services\Settings\SiteSettingService::class)->getCmsContent(),
+            'notification_sounds.vibrate_pattern',
+            'standard'
+        );
+        $vibrateSequence = match ($vibrateMode) {
+            'double' => [180, 70, 180, 70, 220],
+            'gentle' => [100],
+            'off' => [],
+            default => [140, 70, 140],
+        };
+
         $payload = json_encode([
             'title' => $title,
             'body' => $body,
             'url' => $url,
             'tag' => $eventKey,
+            'vibrate' => $vibrateSequence,
             'meta' => $extra,
         ], JSON_UNESCAPED_UNICODE);
 

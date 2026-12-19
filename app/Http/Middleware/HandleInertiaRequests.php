@@ -64,12 +64,13 @@ class HandleInertiaRequests extends Middleware
                         }
                         $family = Family::whereKey($familyId)
                             ->where('is_active', true)
-                            ->first(['id', 'parent_name', 'kk_number']);
+                            ->first(['id', 'parent_name', 'kk_number', 'phone']);
 
                         return $family ? [
                             'id' => $family->id,
                             'parent_name' => $family->parent_name,
                             'kk_number' => $family->kk_number,
+                            'phone' => $family->phone,
                         ] : null;
                     } catch (\Throwable) {
                         return null;
@@ -110,6 +111,7 @@ class HandleInertiaRequests extends Middleware
                         'organizer_name' => $cms['organizer_name'] ?? 'Sekolah Alam Anak Saleh',
                         'social_links' => $cms['social_links'] ?? [],
                         'visibility' => $cms['public_visibility'] ?? SiteSettingService::defaultPublicVisibility(),
+                        'notification_sounds' => $cms['notification_sounds'] ?? SiteSettingService::defaultNotificationSounds(),
                     ];
                 } catch (\Throwable) {
                     return [

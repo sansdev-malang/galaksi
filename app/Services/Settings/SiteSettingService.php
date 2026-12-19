@@ -262,6 +262,7 @@ class SiteSettingService
                     'badgeClass' => 'bg-[#E8F3FC] text-[#155E95]',
                 ],
             ],
+            'notification_sounds' => self::defaultNotificationSounds(),
         ];
     }
 
@@ -341,6 +342,7 @@ class SiteSettingService
 
         $defaults['promo_cards'] = self::normalizePromoCards($defaults['promo_cards'] ?? []);
         $defaults['public_visibility'] = self::normalizePublicVisibility($defaults['public_visibility'] ?? []);
+        $defaults['notification_sounds'] = self::normalizeNotificationSounds($defaults['notification_sounds'] ?? []);
         $defaults['rundown_items'] = self::normalizeActiveItems($defaults['rundown_items'] ?? []);
         $defaults['venue_guides'] = self::normalizeActiveItems($defaults['venue_guides'] ?? []);
 
@@ -477,6 +479,140 @@ class SiteSettingService
             'disabled_behavior' => $behavior,
             'pages' => $pages,
             'home_sections' => $homeSections,
+        ];
+    }
+
+    public static function defaultNotificationSounds(): array
+    {
+        return [
+            'vibrate_pattern' => 'standard',
+            'library' => [],
+            'channels' => [
+                'tenant_new_order' => [
+                    'enabled' => true,
+                    'source' => 'preset',
+                    'preset' => 'tenant_cashier',
+                    'custom_url' => null,
+                    'custom_name' => null,
+                    'volume' => 0.9,
+                ],
+                'runner_job' => [
+                    'enabled' => true,
+                    'source' => 'preset',
+                    'preset' => 'runner_dispatch',
+                    'custom_url' => null,
+                    'custom_name' => null,
+                    'volume' => 0.9,
+                ],
+                'hub_arrived' => [
+                    'enabled' => true,
+                    'source' => 'preset',
+                    'preset' => 'hub_bell',
+                    'custom_url' => null,
+                    'custom_name' => null,
+                    'volume' => 0.85,
+                ],
+                'visitor_ready' => [
+                    'enabled' => true,
+                    'source' => 'preset',
+                    'preset' => 'galaksi_chime',
+                    'custom_url' => null,
+                    'custom_name' => null,
+                    'volume' => 0.85,
+                ],
+                'navbar_test' => [
+                    'enabled' => true,
+                    'source' => 'preset',
+                    'preset' => 'galaksi_chime',
+                    'custom_url' => null,
+                    'custom_name' => null,
+                    'volume' => 0.8,
+                ],
+            ],
+        ];
+    }
+
+    public static function normalizeNotificationSounds(mixed $raw): array
+    {
+        $defaults = self::defaultNotificationSounds();
+        $rawArray = is_array($raw) ? $raw : [];
+
+        $validVibrate = ['standard', 'double', 'gentle', 'off'];
+        $vibrate = (string) ($rawArray['vibrate_pattern'] ?? $defaults['vibrate_pattern']);
+        if (! in_array($vibrate, $validVibrate, true)) {
+            $vibrate = $defaults['vibrate_pattern'];
+        }
+
+        $library = [];
+        $seenUrls = [];
+        if (is_array($rawArray['library'] ?? null)) {
+            foreach ($rawArray['library'] as $idx => $item) {
+                if (! is_array($item)) {
+                    continue;
+                }
+                $url = trim((string) ($item['url'] ?? ''));
+                if ($url === '' || isset($seenUrls[$url])) {
+                    continue;
+                }
+                $seenUrls[$url] = true;
+                $name = trim((string) ($item['name'] ?? ''));
+                $library[] = [
+                    'id' => trim((string) ($item['id'] ?? '')) ?: ('audio-'.($idx + 1)),
+                    'name' => $name !== '' ? $name : basename($url),
+                    'url' => $url,
+                ];
+            }
+        }
+
+        $validPresets = [
+            'galaksi_chime',
+            'tenant_cashier',
+            'runner_dispatch',
+            'hub_bell',
+            'crystal_sparkle',
+            'urgent_double',
+            'soft_chime',
+            'voice_galaksi',
+            'voice_galaksi_detail',
+        ];
+
+        $channels = [];
+        $rawChannels = is_array($rawArray['channels'] ?? null) ? $rawArray['channels'] : [];
+        foreach ($defaults['channels'] as $key => $fallback) {
+            $entry = is_array($rawChannels[$key] ?? null) ? $rawChannels[$key] : [];
+            $enabled = array_key_exists('enabled', $entry)
+                ? filter_var($entry['enabled'], FILTER_VALIDATE_BOOLEAN)
+                : $fallback['enabled'];
+            $preset = (string) ($entry['preset'] ?? $fallback['preset']);
+            if (! in_array($preset, $validPresets, true)) {
+                $preset = $fallback['preset'];
+            }
+            $customUrl = trim((string) ($entry['custom_url'] ?? ''));
+            $customName = trim((string) ($entry['custom_name'] ?? ''));
+            $source = (string) ($entry['source'] ?? $fallback['source']);
+            if (! in_array($source, ['preset', 'custom'], true)) {
+                $source = $fallback['source'];
+            }
+            if ($source === 'custom' && $customUrl === '') {
+                $source = 'preset';
+            }
+            $volume = (float) ($entry['volume'] ?? $fallback['volume']);
+            $volume = max(0.1, min(1.0, round($volume, 2)));
+
+            $channels[$key] = [
+                'enabled' => $enabled,
+                'source' => $source,
+                'preset' => $preset,
+                'custom_url' => $customUrl !== '' ? $customUrl : null,
+                'custom_name' => $customName !== '' ? $customName : ($customUrl !== '' ? basename($customUrl) : null),
+                'volume' => $volume,
+            ];
+        }
+
+        return [
+            'vibrate_pattern' => $vibrate,
+            'library' => array_slice($library, 0, 20),
+            'channels' => $channels,
         ];
     }
 

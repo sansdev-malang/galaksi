@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\User;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -27,13 +29,13 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email'],
+            'email' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
         ];
     }
 
     /**
-     * Attempt to authenticate the request's credentials.
+     * Attempt to authenticate the request's credentials via Email or WhatsApp phone number.
      *
      * @throws \Illuminate\Validation\ValidationException
      */
@@ -41,7 +43,29 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
+        $identifier = trim((string) $this->input('email'));
+        $password = (string) $this->input('password');
+        $remember = $this->boolean('remember');
+
+        $authenticated = false;
+        if (str_contains($identifier, '@')) {
+            $authenticated = Auth::attempt(['email' => strtolower($identifier), 'password' => $password], $remember);
+        } else {
+            $digits = preg_replace('/\D+/', '', $identifier) ?? '';
+            if (str_starts_with($digits, '62')) {
+                $digits = '0'.substr($digits, 2);
+            }
+            if ($digits !== '') {
+                $candidates = array_values(array_unique([$digits, '62'.ltrim($digits, '0'), '+62'.ltrim($digits, '0')]));
+                $user = User::whereIn('phone', $candidates)->first();
+                if ($user && Hash::check($password, (string) $user->password)) {
+                    Auth::login($user, $remember);
+                    $authenticated = true;
+                }
+            }
+        }
+
+        if (! $authenticated) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([

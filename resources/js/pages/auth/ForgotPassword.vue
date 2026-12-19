@@ -1,12 +1,11 @@
 <script setup lang="ts">
+import FloatingInput from '@/components/FloatingInput.vue';
 import InputError from '@/components/InputError.vue';
 import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import { Head, useForm } from '@inertiajs/vue3';
-import { LoaderCircle } from 'lucide-vue-next';
+import { LoaderCircle, Mail } from 'lucide-vue-next';
 
 defineProps<{
     status?: string;
@@ -31,9 +30,19 @@ const submit = () => {
 
         <div class="space-y-6">
             <form @submit.prevent="submit">
-                <div class="grid gap-2">
-                    <Label for="email">Email address</Label>
-                    <Input id="email" type="email" name="email" autocomplete="off" v-model="form.email" autofocus placeholder="email@example.com" />
+                <div class="grid gap-1.5">
+                    <FloatingInput
+                        id="email"
+                        v-model="form.email"
+                        label="Alamat Email"
+                        type="email"
+                        required
+                        autofocus
+                        autocomplete="off"
+                        inputmode="email"
+                        :icon="Mail"
+                        :has-error="Boolean(form.errors.email)"
+                    />
                     <InputError :message="form.errors.email" />
                 </div>
 

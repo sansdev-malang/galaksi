@@ -4,7 +4,7 @@ import DigitalTicketPass from '@/components/DigitalTicketPass.vue';
 import PwaInstallCard from '@/components/PwaInstallCard.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { playAlertChime, showBrowserNotification } from '@/lib/galaksiAudio';
-import { calculateQrisFee, formatPercentLabel, formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
+import { calculateQrisFee, formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { useConnectionStatus, useEchoPublic } from '@laravel/echo-vue';
 import {
@@ -225,7 +225,7 @@ useEchoPublic(
     '.food-order.updated',
     (payload: { status?: string; order_number?: string; hub_name?: string; pickup_pin?: string }) => {
         if (payload?.status === 'arrived_at_hub') {
-            playAlertChime('arrived');
+            playAlertChime('visitor_ready');
             showBrowserNotification(
                 `Pesanan ${payload.order_number} Tiba di ${payload.hub_name || 'Hub'}!`,
                 `PIN Ambil: ${payload.pickup_pin}. Silakan ambil & klik Konfirmasi Selesai.`,
@@ -717,7 +717,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                             <span class="font-extrabold tabular-nums text-[#14201E]">{{ formatRupiah(item.subtotal) }}</span>
                         </div>
                         <div v-if="cart.qris_fee_amount > 0" class="flex items-center justify-between px-1 text-[11px] text-[#60706D]">
-                            <span>Biaya Layanan QRIS</span>
+                            <span>Biaya Layanan</span>
                             <span class="font-bold tabular-nums text-[#14201E]">{{ formatRupiah(cart.qris_fee_amount) }}</span>
                         </div>
                     </div>
@@ -1498,7 +1498,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                             v-if="upgradeQrisFee > 0"
                             class="flex items-center justify-between rounded-xl bg-[#FAFBF9] px-3 py-2 text-xs text-[#60706D]"
                         >
-                            <span>Biaya Layanan QRIS ({{ formatPercentLabel(upgradeQrisFeePercent) }})</span>
+                            <span>Biaya Layanan</span>
                             <span class="font-bold tabular-nums text-[#14201E]">{{ formatRupiah(upgradeQrisFee) }}</span>
                         </div>
 

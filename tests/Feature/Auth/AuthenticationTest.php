@@ -52,7 +52,7 @@ class AuthenticationTest extends TestCase
 
     public function test_users_can_authenticate_using_the_login_screen()
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['phone' => '081211223344']);
 
         $response = $this->post('/login', [
             'email' => $user->email,
@@ -61,6 +61,16 @@ class AuthenticationTest extends TestCase
 
         $this->assertAuthenticated();
         $response->assertRedirect(route('dashboard', absolute: false));
+
+        \Illuminate\Support\Facades\Auth::guard('web')->logout();
+
+        $phoneResponse = $this->post('/login', [
+            'email' => '6281211223344',
+            'password' => 'password',
+        ]);
+
+        $this->assertAuthenticatedAs($user);
+        $phoneResponse->assertRedirect(route('dashboard', absolute: false));
     }
 
     public function test_users_can_not_authenticate_with_invalid_password()
@@ -122,6 +132,7 @@ class AuthenticationTest extends TestCase
 
         $this->post('/register', [
             'name' => 'Pembeli Baru',
+            'phone' => '081288887777',
             'email' => 'pembeli@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',

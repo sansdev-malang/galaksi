@@ -1,6 +1,18 @@
 <script setup lang="ts">
 import QrCodeCanvas from '@/components/QrCodeCanvas.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
+import {
+    defaultNotificationSounds,
+    NOTIFICATION_CHANNELS,
+    previewChannelConfig,
+    previewCustomAudio,
+    previewSoundPreset,
+    SOUND_PRESETS,
+    VIBRATE_PATTERNS,
+    type NotificationAudioLibraryItem,
+    type NotificationChannelKey,
+    type NotificationSoundsSettings,
+} from '@/lib/galaksiAudio';
 import { formatRupiah } from '@/lib/galaksiFormat';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { useEchoPublic } from '@laravel/echo-vue';
@@ -27,10 +39,12 @@ import {
     Loader2,
     MapPin,
     Pencil,
+    Play,
     Plus,
     Power,
     QrCode,
     RefreshCw,
+    RotateCcw,
     Save,
     Search,
     Send,
@@ -41,6 +55,8 @@ import {
     Upload,
     UserCog,
     UtensilsCrossed,
+    Volume2,
+    VolumeX,
     X,
     Zap,
 } from 'lucide-vue-next';
@@ -309,6 +325,7 @@ interface Props {
             pages?: Record<string, boolean>;
             home_sections?: Record<string, boolean>;
         };
+        notification_sounds?: NotificationSoundsSettings;
         tier_notes: Record<string, string>;
         bazar_eyebrow: string;
         bazar_heading: string;
@@ -386,6 +403,7 @@ const sectionTitles: Record<string, string> = {
     bazar: 'Tenant, Menu & Info Booth',
     logistics: 'Hub, Runner & Komisi F&B',
     visibility: 'Menu & Visibilitas Publik',
+    notifications: 'Suara & Nada Notifikasi',
     landing: 'Beranda, Jadwal & Rundown',
     'info-pages': 'Informasi Acara & Venue',
     coverages: 'Liputan, Foto & Video',
@@ -404,6 +422,7 @@ const sectionDescriptions: Record<string, string> = {
     bazar: 'Setujui pendaftaran tenant baru, kelola daftar menu, gambar produk, dan Info Booth.',
     logistics: 'Atur titik pengambilan Hub Bazar, daftar kurir runner, dan persentase komisi.',
     visibility: 'Aktifkan atau nonaktifkan menu navbar, halaman publik, dan bagian konten di Beranda secara real-time.',
+    notifications: 'Pilih nada notifikasi bawaan, upload audio MP3/WAV kustom, dan sesuaikan suara untuk setiap peran & peruntukan.',
     landing: 'Edit informasi acara, rundown, dan dialog beranda.',
     'info-pages': 'Kelola kartu gambar beranda dan halaman detail informasi acara, venue, zona kursi, serta bazar (bukan liputan).',
     coverages: 'Publikasikan foto, video highlight, artikel berita, serta tautan Live Streaming.',
@@ -432,6 +451,7 @@ const mobileAdminSections = [
     { id: 'finance', label: 'Keuangan', href: '/admin?tab=finance' },
     { id: 'sponsors', label: 'Sponsor', href: '/admin?tab=sponsors' },
     { id: 'visibility', label: 'Visibilitas', href: '/admin?tab=visibility' },
+    { id: 'notifications', label: 'Suara Notif', href: '/admin?tab=notifications' },
     { id: 'landing', label: 'Beranda & Rundown', href: '/admin?tab=landing' },
     { id: 'info-pages', label: 'Info Acara', href: '/admin?tab=info-pages' },
     { id: 'coverages', label: 'Liputan', href: '/admin?tab=coverages' },
@@ -1061,6 +1081,110 @@ function saveVisibility() {
     visibilityForm.post('/admin/visibility', {
         preserveScroll: true,
         onSuccess: () => markSaved('visibility'),
+    });
+}
+
+// Notification Sounds & Custom Audio Manager
+function cloneNotificationSounds(raw?: NotificationSoundsSettings): NotificationSoundsSettings {
+    const base = defaultNotificationSounds();
+    if (!raw) return base;
+    const channels = { ...base.channels };
+    (Object.keys(base.channels) as NotificationChannelKey[]).forEach((k) => {
+        if (raw.channels?.[k]) {
+            channels[k] = { ...base.channels[k], ...raw.channels[k] };
+        }
+    });
+    return {
+        vibrate_pattern: raw.vibrate_pattern || base.vibrate_pattern,
+        library: Array.isArray(raw.library) ? raw.library.map((item) => ({ ...item })) : [],
+        channels,
+    };
+}
+
+const initialSounds = cloneNotificationSounds(props.cms.notification_sounds);
+const notificationSoundsForm = useForm<NotificationSoundsSettings>({
+    vibrate_pattern: initialSounds.vibrate_pattern,
+    library: initialSounds.library,
+    channels: initialSounds.channels,
+});
+
+const uploadingAudioKey = ref<string | null>(null);
+const audioUploadError = ref<string | null>(null);
+
+async function uploadNotificationAudio(event: Event, assignChannel?: NotificationChannelKey) {
+    const target = event.target as HTMLInputElement;
+    const file = target.files?.[0];
+    if (!file) return;
+
+    audioUploadError.value = null;
+    uploadingAudioKey.value = assignChannel ?? 'library';
+    try {
+        const fd = new FormData();
+        fd.append('file', file);
+        const res = await axios.post<NotificationAudioLibraryItem>('/admin/notification-sounds/upload', fd, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        const uploaded = res.data;
+        if (!notificationSoundsForm.library.some((item) => item.url === uploaded.url)) {
+            notificationSoundsForm.library.unshift(uploaded);
+        }
+        if (assignChannel) {
+            notificationSoundsForm.channels[assignChannel].source = 'custom';
+            notificationSoundsForm.channels[assignChannel].custom_url = uploaded.url;
+            notificationSoundsForm.channels[assignChannel].custom_name = uploaded.name;
+            notificationSoundsForm.channels[assignChannel].enabled = true;
+            previewCustomAudio(uploaded.url, notificationSoundsForm.channels[assignChannel].volume);
+        } else {
+            previewCustomAudio(uploaded.url, 0.85);
+        }
+    } catch (err: unknown) {
+        const axiosErr = err as { response?: { data?: { message?: string } } };
+        audioUploadError.value = axiosErr.response?.data?.message || 'Gagal mengunggah audio. Pastikan format MP3/WAV/OGG/M4A maksimal 5 MB.';
+    } finally {
+        uploadingAudioKey.value = null;
+        target.value = '';
+    }
+}
+
+function selectChannelCustomAudio(channelKey: NotificationChannelKey, url: string) {
+    const found = notificationSoundsForm.library.find((item) => item.url === url);
+    notificationSoundsForm.channels[channelKey].custom_url = url || null;
+    notificationSoundsForm.channels[channelKey].custom_name = found?.name ?? null;
+    if (url) {
+        notificationSoundsForm.channels[channelKey].source = 'custom';
+    }
+}
+
+function removeLibraryAudio(url: string) {
+    notificationSoundsForm.library = notificationSoundsForm.library.filter((item) => item.url !== url);
+    (Object.keys(notificationSoundsForm.channels) as NotificationChannelKey[]).forEach((key) => {
+        const ch = notificationSoundsForm.channels[key];
+        if (ch.custom_url === url) {
+            ch.custom_url = null;
+            ch.custom_name = null;
+            ch.source = 'preset';
+        }
+    });
+}
+
+function countAudioUsage(url: string): number {
+    return (Object.keys(notificationSoundsForm.channels) as NotificationChannelKey[]).filter(
+        (k) => notificationSoundsForm.channels[k].source === 'custom' && notificationSoundsForm.channels[k].custom_url === url,
+    ).length;
+}
+
+function resetNotificationSoundsToDefault() {
+    const defaults = defaultNotificationSounds();
+    notificationSoundsForm.vibrate_pattern = defaults.vibrate_pattern;
+    (Object.keys(defaults.channels) as NotificationChannelKey[]).forEach((key) => {
+        notificationSoundsForm.channels[key] = { ...defaults.channels[key] };
+    });
+}
+
+function saveNotificationSounds() {
+    notificationSoundsForm.post('/admin/notification-sounds', {
+        preserveScroll: true,
+        onSuccess: () => markSaved('notification-sounds'),
     });
 }
 
@@ -3868,6 +3992,356 @@ function submitResetSimulationTransactions() {
                                 </p>
                             </div>
                         </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECTION 4B: SUARA & NADA NOTIFIKASI -->
+            <div v-else-if="activeSection === 'notifications'" class="space-y-6">
+                <div class="shadow-xs flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card px-5 py-4">
+                    <div>
+                        <h2 class="flex items-center gap-2 text-sm font-black text-foreground">
+                            <Volume2 class="h-4 w-4 text-primary" />
+                            <span>Studio Nada &amp; Audio Notifikasi</span>
+                        </h2>
+                        <p class="mt-0.5 text-[11px] text-muted-foreground">
+                            Pilih nada jingle bawaan atau upload file suara MP3/WAV kustom (misal voice &ldquo;GALAKSI!&rdquo;) lalu tentukan untuk
+                            masing-masing peruntukan.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            @click="resetNotificationSoundsToDefault"
+                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border bg-background px-3.5 py-2 text-xs font-bold hover:bg-muted"
+                        >
+                            <RotateCcw class="h-3.5 w-3.5" />
+                            <span>Reset Bawaan</span>
+                        </button>
+                        <button
+                            type="button"
+                            @click="saveNotificationSounds"
+                            :disabled="notificationSoundsForm.processing"
+                            class="shadow-xs inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white transition-all duration-150 hover:bg-emerald-500 active:scale-95 disabled:opacity-60"
+                        >
+                            <Loader2 v-if="notificationSoundsForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                            <Check v-else-if="savedKey === 'notification-sounds'" class="h-3.5 w-3.5" />
+                            <Save v-else class="h-3.5 w-3.5" />
+                            <span>{{
+                                notificationSoundsForm.processing
+                                    ? 'Menyimpan...'
+                                    : savedKey === 'notification-sounds'
+                                      ? 'Tersimpan'
+                                      : 'Simpan Pengaturan Suara'
+                            }}</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 1. Pustaka Audio Upload & Pola Getar HP -->
+                <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                    <!-- Library Audio Kustom -->
+                    <div class="shadow-xs space-y-4 rounded-2xl border bg-card p-5 lg:col-span-7">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h3 class="text-sm font-black">1. Koleksi Audio Upload (MP3 / WAV / OGG / M4A)</h3>
+                                <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                    Upload file suara pendek (1–3 detik, maks. 5 MB), lalu langsung pilih untuk peruntukan di bawah.
+                                </p>
+                            </div>
+                            <label
+                                class="shadow-xs inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-black text-primary-foreground transition hover:opacity-90 active:scale-95"
+                            >
+                                <Loader2 v-if="uploadingAudioKey === 'library'" class="h-3.5 w-3.5 animate-spin" />
+                                <Upload v-else class="h-3.5 w-3.5" />
+                                <span>{{ uploadingAudioKey === 'library' ? 'Mengunggah...' : 'Upload Audio Baru' }}</span>
+                                <input
+                                    type="file"
+                                    accept=".mp3,.wav,.ogg,.m4a,.aac,.webm,audio/*"
+                                    class="hidden"
+                                    @change="uploadNotificationAudio($event)"
+                                />
+                            </label>
+                        </div>
+
+                        <div
+                            v-if="audioUploadError"
+                            class="rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 dark:border-rose-500/40 dark:bg-rose-950/40 dark:text-rose-300"
+                        >
+                            {{ audioUploadError }}
+                        </div>
+
+                        <div
+                            v-if="notificationSoundsForm.library.length === 0"
+                            class="rounded-xl border border-dashed bg-muted/20 px-4 py-6 text-center text-xs text-muted-foreground"
+                        >
+                            Belum ada audio kustom diunggah. Anda tetap dapat langsung memakai 7 jingle melodi bawaan di bawah, atau upload rekaman
+                            suara &ldquo;GALAKSI!&rdquo; Anda di sini.
+                        </div>
+
+                        <div v-else class="divide-y rounded-xl border bg-background">
+                            <div
+                                v-for="audio in notificationSoundsForm.library"
+                                :key="audio.url"
+                                class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5"
+                            >
+                                <div class="min-w-0 flex-1">
+                                    <div class="truncate text-xs font-bold text-foreground">{{ audio.name }}</div>
+                                    <div class="truncate text-[10px] text-muted-foreground">
+                                        {{
+                                            countAudioUsage(audio.url) > 0
+                                                ? `Dipakai oleh ${countAudioUsage(audio.url)} notifikasi`
+                                                : 'Tersedia di pustaka (belum dipilih)'
+                                        }}
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        @click="previewCustomAudio(audio.url, 0.9)"
+                                        class="inline-flex cursor-pointer items-center gap-1 rounded-lg border bg-card px-2.5 py-1.5 text-[11px] font-bold hover:bg-muted"
+                                    >
+                                        <Play class="h-3 w-3 text-emerald-600" />
+                                        <span>Putar</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        @click="removeLibraryAudio(audio.url)"
+                                        class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-[11px] font-bold text-rose-600 hover:bg-rose-50 dark:border-rose-500/30 dark:hover:bg-rose-950/30"
+                                    >
+                                        <Trash2 class="h-3 w-3" />
+                                        <span>Hapus</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Pola Getar HP -->
+                    <div class="shadow-xs space-y-3 rounded-2xl border bg-card p-5 lg:col-span-5">
+                        <div>
+                            <h3 class="text-sm font-black">2. Pola Getar Perangkat (Mobile &amp; Push)</h3>
+                            <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                Berlaku saat notifikasi masuk di HP Android atau ketika Web Push latar belakang tampil.
+                            </p>
+                        </div>
+                        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
+                            <label
+                                v-for="vib in VIBRATE_PATTERNS"
+                                :key="vib.id"
+                                :class="[
+                                    'flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 transition',
+                                    notificationSoundsForm.vibrate_pattern === vib.id
+                                        ? 'border-emerald-500/50 bg-emerald-50/70 dark:bg-emerald-950/30'
+                                        : 'bg-background hover:bg-muted/30',
+                                ]"
+                            >
+                                <div class="flex items-center gap-2.5">
+                                    <input v-model="notificationSoundsForm.vibrate_pattern" type="radio" :value="vib.id" name="vibrate_pattern" />
+                                    <div>
+                                        <div class="text-xs font-extrabold text-foreground">{{ vib.label }}</div>
+                                        <div class="text-[10px] text-muted-foreground">{{ vib.desc }}</div>
+                                    </div>
+                                </div>
+                                <span
+                                    v-if="vib.sequence.length > 0"
+                                    class="rounded-md bg-muted px-2 py-0.5 font-mono text-[10px] text-muted-foreground"
+                                >
+                                    {{ vib.sequence.join('-') }}ms
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Katalog Nada Bawaan (Quick Preview) -->
+                <div class="shadow-xs space-y-3 rounded-2xl border bg-card p-5">
+                    <div>
+                        <h3 class="text-sm font-black">3. Katalog Nada Bawaan Siap Pakai (Klik untuk Mencoba)</h3>
+                        <p class="mt-0.5 text-[11px] text-muted-foreground">
+                            Semua nada di bawah sudah langsung tersedia di sistem tanpa perlu download atau build ulang.
+                        </p>
+                    </div>
+                    <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+                        <button
+                            v-for="preset in SOUND_PRESETS"
+                            :key="preset.id"
+                            type="button"
+                            @click="previewSoundPreset(preset.id, 0.9)"
+                            class="group flex cursor-pointer items-center justify-between gap-3 rounded-xl border bg-background p-3 text-left transition hover:border-emerald-500/45 hover:bg-emerald-50/40 active:scale-[0.98] dark:hover:bg-emerald-950/25"
+                        >
+                            <div class="min-w-0">
+                                <div class="truncate text-xs font-extrabold text-foreground">{{ preset.name }}</div>
+                                <div class="mt-0.5 line-clamp-1 text-[10px] text-muted-foreground">{{ preset.tagline }}</div>
+                                <div class="mt-1 font-mono text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                                    {{ preset.notesLabel }}
+                                </div>
+                            </div>
+                            <span
+                                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 transition group-hover:bg-emerald-600 group-hover:text-white dark:bg-emerald-950 dark:text-emerald-300"
+                            >
+                                <Play class="h-3.5 w-3.5" />
+                            </span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 3. Penyesuaian Per Peruntukan Notifikasi -->
+                <div class="shadow-xs space-y-4 rounded-2xl border bg-card p-5">
+                    <div>
+                        <h3 class="text-sm font-black">4. Atur Nada Berdasarkan Peruntukan Notifikasi</h3>
+                        <p class="mt-0.5 text-[11px] text-muted-foreground">
+                            Setiap peran dan jenis notifikasi bisa memakai nada, file upload, dan volume berbeda—atau disenyapkan per kanal.
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                        <div
+                            v-for="meta in NOTIFICATION_CHANNELS"
+                            :key="meta.key"
+                            :class="[
+                                'space-y-3.5 rounded-2xl border p-4 transition',
+                                notificationSoundsForm.channels[meta.key].enabled ? 'bg-background' : 'border-dashed bg-muted/20 opacity-80',
+                            ]"
+                        >
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="text-xs font-black text-foreground">{{ meta.title }}</span>
+                                        <span class="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
+                                            {{ meta.audience }}
+                                        </span>
+                                    </div>
+                                    <p class="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">{{ meta.description }}</p>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    @click="notificationSoundsForm.channels[meta.key].enabled = !notificationSoundsForm.channels[meta.key].enabled"
+                                    :class="[
+                                        'inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-extrabold transition',
+                                        notificationSoundsForm.channels[meta.key].enabled
+                                            ? 'bg-emerald-600 text-white'
+                                            : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+                                    ]"
+                                >
+                                    <Volume2 v-if="notificationSoundsForm.channels[meta.key].enabled" class="h-3 w-3" />
+                                    <VolumeX v-else class="h-3 w-3" />
+                                    <span>{{ notificationSoundsForm.channels[meta.key].enabled ? 'Aktif' : 'Senyap' }}</span>
+                                </button>
+                            </div>
+
+                            <!-- Source Toggle: Nada Bawaan vs Audio Upload -->
+                            <div class="grid grid-cols-2 gap-2 rounded-xl bg-muted/50 p-1">
+                                <button
+                                    type="button"
+                                    @click="notificationSoundsForm.channels[meta.key].source = 'preset'"
+                                    :class="[
+                                        'cursor-pointer rounded-lg py-1.5 text-[11px] font-extrabold transition',
+                                        notificationSoundsForm.channels[meta.key].source === 'preset'
+                                            ? 'shadow-xs bg-card text-foreground'
+                                            : 'text-muted-foreground hover:text-foreground',
+                                    ]"
+                                >
+                                    Nada Bawaan
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="notificationSoundsForm.channels[meta.key].source = 'custom'"
+                                    :class="[
+                                        'cursor-pointer rounded-lg py-1.5 text-[11px] font-extrabold transition',
+                                        notificationSoundsForm.channels[meta.key].source === 'custom'
+                                            ? 'shadow-xs bg-card text-foreground'
+                                            : 'text-muted-foreground hover:text-foreground',
+                                    ]"
+                                >
+                                    Audio Upload Kustom
+                                </button>
+                            </div>
+
+                            <!-- Preset Selector -->
+                            <div v-if="notificationSoundsForm.channels[meta.key].source === 'preset'" class="space-y-1.5">
+                                <label class="block text-[11px] font-bold text-muted-foreground">Pilih Jingle Bawaan</label>
+                                <select
+                                    v-model="notificationSoundsForm.channels[meta.key].preset"
+                                    class="w-full rounded-xl border bg-card px-3 py-2 text-xs font-bold text-foreground"
+                                >
+                                    <option v-for="p in SOUND_PRESETS" :key="`${meta.key}-${p.id}`" :value="p.id">
+                                        {{ p.name }} ({{ p.notesLabel }})
+                                    </option>
+                                </select>
+                            </div>
+
+                            <!-- Custom Audio Selector & Quick Upload -->
+                            <div v-else class="space-y-2">
+                                <label class="block text-[11px] font-bold text-muted-foreground">Pilih File Audio atau Upload Langsung</label>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <select
+                                        :value="notificationSoundsForm.channels[meta.key].custom_url || ''"
+                                        @change="selectChannelCustomAudio(meta.key, ($event.target as HTMLSelectElement).value)"
+                                        class="min-w-0 flex-1 rounded-xl border bg-card px-3 py-2 text-xs font-bold text-foreground"
+                                    >
+                                        <option value="">-- Pilih dari Koleksi Audio --</option>
+                                        <option v-for="item in notificationSoundsForm.library" :key="`${meta.key}-lib-${item.url}`" :value="item.url">
+                                            {{ item.name }}
+                                        </option>
+                                    </select>
+                                    <label
+                                        class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border bg-card px-3 py-2 text-xs font-bold hover:bg-muted"
+                                    >
+                                        <Loader2 v-if="uploadingAudioKey === meta.key" class="h-3.5 w-3.5 animate-spin" />
+                                        <Upload v-else class="h-3.5 w-3.5 text-primary" />
+                                        <span>{{ uploadingAudioKey === meta.key ? 'Upload...' : 'Upload Audio' }}</span>
+                                        <input
+                                            type="file"
+                                            accept=".mp3,.wav,.ogg,.m4a,.aac,.webm,audio/*"
+                                            class="hidden"
+                                            @change="uploadNotificationAudio($event, meta.key)"
+                                        />
+                                    </label>
+                                </div>
+                                <div
+                                    v-if="!notificationSoundsForm.channels[meta.key].custom_url"
+                                    class="text-[10px] font-semibold text-amber-600 dark:text-amber-400"
+                                >
+                                    Pilih audio dari koleksi atau klik Upload Audio (jika belum diisi, otomatis memakai nada cadangan).
+                                </div>
+                            </div>
+
+                            <!-- Volume Slider + Test Button -->
+                            <div class="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+                                <div class="flex min-w-[160px] flex-1 items-center gap-2.5">
+                                    <span class="text-[11px] font-bold text-muted-foreground">Volume</span>
+                                    <input
+                                        v-model.number="notificationSoundsForm.channels[meta.key].volume"
+                                        type="range"
+                                        min="0.1"
+                                        max="1"
+                                        step="0.05"
+                                        class="h-1.5 flex-1 cursor-pointer accent-emerald-600"
+                                    />
+                                    <span class="w-9 text-right font-mono text-[11px] font-bold">
+                                        {{ Math.round(notificationSoundsForm.channels[meta.key].volume * 100) }}%
+                                    </span>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    :disabled="!notificationSoundsForm.channels[meta.key].enabled"
+                                    @click="
+                                        previewChannelConfig(
+                                            notificationSoundsForm.channels[meta.key],
+                                            notificationSoundsForm.vibrate_pattern,
+                                            meta.key,
+                                        )
+                                    "
+                                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-extrabold text-emerald-700 ring-1 ring-emerald-500/25 transition hover:bg-emerald-600 hover:text-white active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-emerald-950/50 dark:text-emerald-300"
+                                >
+                                    <Play class="h-3.5 w-3.5" />
+                                    <span>Uji Suara</span>
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>

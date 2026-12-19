@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import FloatingInput from '@/components/FloatingInput.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ArrowLeft, KeyRound, ShieldCheck, TriangleAlert } from 'lucide-vue-next';
+import { ArrowLeft, IdCard, KeyRound, ShieldCheck, TriangleAlert } from 'lucide-vue-next';
 
 defineOptions({ layout: PublicLayout });
 
@@ -41,7 +42,7 @@ function submit() {
             <div class="mb-3 hidden lg:block">
                 <Link href="/masuk" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#60706D] transition hover:text-[#007B69]">
                     <ArrowLeft class="h-3.5 w-3.5" />
-                    <span>Pilih Peran Lain</span>
+                    <span>Kembali ke Pilihan Login</span>
                 </Link>
             </div>
             <div class="text-center">
@@ -61,28 +62,29 @@ function submit() {
                 </p>
             </div>
 
-            <form @submit.prevent="submit" class="mt-7 space-y-4">
-                <div>
-                    <label class="mb-1.5 block text-xs font-bold text-[#2E3C39]">Nomor Kartu Keluarga Terdaftar</label>
-                    <input
-                        v-model="form.kk_number"
-                        type="text"
-                        required
-                        placeholder="Contoh: 3573011205120001"
-                        class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-4 py-3 text-sm font-semibold text-[#14201E] outline-none transition focus:border-[#007B69] focus:bg-white"
-                    />
-                </div>
+            <form @submit.prevent="submit" class="mt-6 space-y-4">
+                <FloatingInput
+                    id="kk_number"
+                    v-model="form.kk_number"
+                    label="Nomor Kartu Keluarga Terdaftar"
+                    type="text"
+                    required
+                    inputmode="numeric"
+                    :icon="IdCard"
+                    :has-error="Boolean(form.errors.kk_number)"
+                    input-class="font-semibold"
+                />
 
-                <div>
-                    <label class="mb-1.5 block text-xs font-bold text-[#2E3C39]">Kode Akses Keluarga</label>
-                    <input
-                        v-model="form.access_code"
-                        type="text"
-                        required
-                        placeholder="Contoh: KK-SALEH01"
-                        class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-4 py-3 font-mono text-sm font-extrabold uppercase text-[#005E50] outline-none transition focus:border-[#007B69] focus:bg-white"
-                    />
-                </div>
+                <FloatingInput
+                    id="access_code"
+                    v-model="form.access_code"
+                    label="Kode Akses Keluarga"
+                    type="text"
+                    required
+                    :icon="KeyRound"
+                    :has-error="Boolean(form.errors.kk_number)"
+                    input-class="font-mono font-extrabold uppercase text-[#005E50]"
+                />
 
                 <div
                     v-if="form.errors.kk_number"

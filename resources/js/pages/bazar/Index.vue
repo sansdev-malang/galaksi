@@ -1,9 +1,27 @@
 <script setup lang="ts">
+import FloatingInput from '@/components/FloatingInput.vue';
+import InputError from '@/components/InputError.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
-import { calculateQrisFee, formatPercentLabel, formatRupiah } from '@/lib/galaksiFormat';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { CheckCircle2, Clock, MapPin, Minus, Plus, Search, ShoppingBag, Sparkles, Store, TriangleAlert, UtensilsCrossed, X } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { calculateQrisFee, formatRupiah } from '@/lib/galaksiFormat';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
+import {
+    CheckCircle2,
+    Clock,
+    MapPin,
+    MessageSquare,
+    Minus,
+    Plus,
+    Search,
+    ShoppingBag,
+    Sparkles,
+    Store,
+    Ticket,
+    TriangleAlert,
+    User,
+    UtensilsCrossed,
+    X,
+} from 'lucide-vue-next';
+import { computed, onMounted, ref, watch } from 'vue';
 
 defineOptions({ layout: PublicLayout });
 
@@ -284,7 +302,7 @@ const cartSubtotal = computed(() => cartLines.value.reduce((acc, l) => acc + l.l
 const page = usePage<{
     auth?: {
         user?: { name: string; email?: string; phone?: string } | null;
-        parentFamily?: { parent_name: string } | null;
+        parentFamily?: { parent_name: string; phone?: string } | null;
         buyer?: { name: string; phone: string; portal_token: string } | null;
     };
 }>();
@@ -295,12 +313,109 @@ const isVisitorLoggedIn = computed(() =>
 const buyerName = ref(
     props.activeBuyer?.name || page.props.auth?.buyer?.name || page.props.auth?.parentFamily?.parent_name || page.props.auth?.user?.name || '',
 );
-const buyerPhone = ref(props.activeBuyer?.phone || page.props.auth?.buyer?.phone || page.props.auth?.user?.phone || '');
+const buyerNameError = ref('');
+const accountPhone = computed(
+    () => props.activeBuyer?.phone || page.props.auth?.buyer?.phone || page.props.auth?.parentFamily?.phone || page.props.auth?.user?.phone || '',
+);
 const buyerNote = ref('');
 const initialVoucher = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('voucher')?.trim().toUpperCase() || '' : '';
 const voucherCode = ref(initialVoucher);
 const checkoutError = ref('');
 const previewOrder = ref<{ orderNo: string; pin: string; total: number; itemsCount: number } | null>(null);
+
+const BAZAR_DRAFT_KEY = 'galaksi_bazar_draft_v1';
+const draftReady = ref(false);
+
+function saveBazarDraft() {
+    if (typeof window === 'undefined') return;
+    try {
+        if (Object.keys(cartQty.value).length === 0 && !buyerNote.value.trim() && !voucherCode.value.trim()) {
+            window.sessionStorage.removeItem(BAZAR_DRAFT_KEY);
+            return;
+        }
+        window.sessionStorage.setItem(
+            BAZAR_DRAFT_KEY,
+            JSON.stringify({
+                cartQty: cartQty.value,
+                buyerNote: buyerNote.value,
+                voucherCode: voucherCode.value,
+            }),
+        );
+    } catch {
+        // Ignore storage quota errors
+    }
+}
+
+function clearBazarDraft() {
+    if (typeof window === 'undefined') return;
+    try {
+        window.sessionStorage.removeItem(BAZAR_DRAFT_KEY);
+    } catch {
+        // Ignore storage errors
+    }
+}
+
+onMounted(() => {
+    try {
+        const raw = window.sessionStorage.getItem(BAZAR_DRAFT_KEY);
+        if (raw) {
+            const parsed = JSON.parse(raw) as {
+                cartQty?: Record<string, number>;
+                buyerNote?: string;
+                voucherCode?: string;
+            };
+            if (parsed.cartQty && typeof parsed.cartQty === 'object') {
+                const validIds = new Set(allMenuFlat.value.map((m) => m.id));
+                const restored: Record<number, number> = {};
+                Object.entries(parsed.cartQty).forEach(([idStr, qty]) => {
+                    const id = Number(idStr);
+                    const n = Number(qty);
+                    if (validIds.has(id) && Number.isFinite(n) && n > 0) {
+                        restored[id] = Math.min(50, Math.floor(n));
+                    }
+                });
+                if (Object.keys(restored).length > 0) {
+                    cartQty.value = restored;
+                }
+            }
+            if (typeof parsed.buyerNote === 'string' && parsed.buyerNote && !buyerNote.value) {
+                buyerNote.value = parsed.buyerNote;
+            }
+            if (typeof parsed.voucherCode === 'string' && parsed.voucherCode && !voucherCode.value) {
+                voucherCode.value = parsed.voucherCode;
+            }
+        }
+    } catch {
+        // Ignore invalid draft JSON
+    } finally {
+        draftReady.value = true;
+    }
+});
+
+watch(
+    [cartQty, buyerNote, voucherCode],
+    () => {
+        if (!draftReady.value) return;
+        saveBazarDraft();
+    },
+    { deep: true },
+);
+
+watch(buyerName, () => {
+    if (buyerNameError.value) buyerNameError.value = '';
+    if (checkoutError.value) checkoutError.value = '';
+});
+
+watch(isVisitorLoggedIn, (loggedIn) => {
+    if (loggedIn && !buyerName.value.trim()) {
+        buyerName.value =
+            props.activeBuyer?.name ||
+            page.props.auth?.buyer?.name ||
+            page.props.auth?.parentFamily?.parent_name ||
+            page.props.auth?.user?.name ||
+            '';
+    }
+});
 
 const availableVouchers = computed(() => props.vouchers || []);
 const runnerFeeAmount = computed(() => (cartSubtotal.value > 0 ? Math.max(0, Number(props.feeSettings?.fb_runner_fee ?? 0)) : 0));
@@ -327,7 +442,9 @@ const checkoutForm = useForm({
 
 function submitOrder() {
     checkoutError.value = '';
+    buyerNameError.value = '';
     if (!isVisitorLoggedIn.value) {
+        saveBazarDraft();
         router.visit('/masuk');
         return;
     }
@@ -340,21 +457,19 @@ function submitOrder() {
         return;
     }
     if (buyerName.value.trim().length < 2) {
-        checkoutError.value = 'Mohon isi nama pemesan untuk pengambilan di Hub.';
-        return;
-    }
-    if (buyerPhone.value.trim().length < 9) {
-        checkoutError.value = 'Mohon masukkan nomor telepon aktif minimal 9 digit.';
+        buyerNameError.value = 'Nama pemesan wajib diisi minimal 2 huruf.';
+        checkoutError.value = 'Mohon isi nama pemesan terlebih dahulu.';
         return;
     }
 
     checkoutForm.hub_id = mainHub.value.id;
     checkoutForm.voucher_code = voucherCode.value.trim().toUpperCase();
     checkoutForm.name = buyerName.value.trim();
-    checkoutForm.phone = buyerPhone.value.trim();
+    checkoutForm.phone = accountPhone.value.trim();
     checkoutForm.buyer_note = buyerNote.value.trim();
     checkoutForm.items = cartLines.value.map((l) => ({ menu_item_id: l.id, qty: l.qty }));
     checkoutForm.post('/bazar/checkout', {
+        onSuccess: () => clearBazarDraft(),
         onError: (errs) => {
             checkoutError.value = Object.values(errs)[0] || 'Gagal membuat pesanan.';
         },
@@ -501,11 +616,11 @@ function submitOrder() {
 
                         <span
                             :class="[
-                                'inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold',
-                                booth.isOpen ? 'bg-[#E6F4F1] text-[#007B69]' : 'bg-rose-50 text-rose-600',
+                                'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide',
+                                booth.isOpen ? 'border-slate-200 bg-slate-50 text-slate-600' : 'border-rose-200 bg-rose-50/70 text-rose-600',
                             ]"
                         >
-                            <span :class="['h-1.5 w-1.5 rounded-full', booth.isOpen ? 'bg-[#007B69]' : 'bg-rose-500']" />
+                            <span :class="['h-1.5 w-1.5 rounded-full', booth.isOpen ? 'bg-emerald-500' : 'bg-rose-500']" />
                             {{ booth.isOpen ? 'Buka' : 'Tutup' }}
                         </span>
                     </div>
@@ -636,40 +751,35 @@ function submitOrder() {
                             </div>
                         </div>
 
-                        <form @submit.prevent="submitOrder" class="space-y-3 border-t border-[#F0EFEA] pt-4">
-                            <div>
-                                <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Nama Pemesan</label>
-                                <input
+                        <form @submit.prevent="submitOrder" novalidate class="space-y-3.5 border-t border-[#F0EFEA] pt-4">
+                            <div v-if="isVisitorLoggedIn">
+                                <FloatingInput
+                                    id="bazar_buyer_name"
                                     v-model="buyerName"
+                                    label="Nama Pemesan"
                                     type="text"
-                                    placeholder="Nama Anda"
-                                    class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2 text-xs text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white sm:text-sm"
+                                    autocomplete="name"
+                                    :icon="User"
+                                    :has-error="Boolean(buyerNameError)"
                                 />
+                                <InputError class="mt-1 px-1" :message="buyerNameError" />
                             </div>
-                            <div>
-                                <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Nomor Telepon</label>
-                                <input
-                                    v-model="buyerPhone"
-                                    type="tel"
-                                    placeholder="0812xxxxxxxx"
-                                    class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2 text-xs text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white sm:text-sm"
-                                />
-                            </div>
-                            <div>
-                                <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Catatan Pesanan (Opsional)</label>
-                                <input
-                                    v-model="buyerNote"
-                                    type="text"
-                                    placeholder="Mis. es dipisah / tidak pedas"
-                                    class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2 text-xs text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white sm:text-sm"
-                                />
-                            </div>
+                            <FloatingInput
+                                id="bazar_buyer_note"
+                                v-model="buyerNote"
+                                label="Catatan Pesanan (Opsional)"
+                                type="text"
+                                :icon="MessageSquare"
+                            />
 
-                            <div class="rounded-2xl bg-[#FDF9EE] p-3 ring-1 ring-[#EFE2BD]">
-                                <label class="block text-[10px] font-extrabold uppercase tracking-wider text-[#9A6E14]">
-                                    Voucher Bazar VVIP (Rp 25.000)
-                                </label>
-                                <div v-if="availableVouchers.length > 0" class="mt-1.5 flex flex-wrap gap-1.5">
+                            <div class="space-y-2 rounded-2xl bg-[#FDF9EE] p-3.5 ring-1 ring-[#EFE2BD]">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#9A6E14]">
+                                        Voucher Bazar VVIP (Rp 25.000)
+                                    </span>
+                                    <span class="text-[10px] font-semibold text-[#9A6E14]/75">Opsional</span>
+                                </div>
+                                <div v-if="availableVouchers.length > 0" class="flex flex-wrap gap-1.5">
                                     <button
                                         v-for="v in availableVouchers"
                                         :key="v.id"
@@ -685,11 +795,13 @@ function submitOrder() {
                                         {{ v.code }} · {{ formatRupiah(v.amount) }}
                                     </button>
                                 </div>
-                                <input
+                                <FloatingInput
+                                    id="bazar_voucher_code"
                                     v-model="voucherCode"
+                                    label="Kode Voucher VVIP"
                                     type="text"
-                                    placeholder="Masukkan kode VCR-... (opsional)"
-                                    class="mt-1.5 w-full rounded-xl border border-[#E6D9B5] bg-white px-3 py-1.5 font-mono text-xs uppercase text-[#14201E] outline-none focus:border-[#9A6E14]"
+                                    :icon="Ticket"
+                                    input-class="font-mono font-bold uppercase"
                                 />
                             </div>
 
@@ -718,46 +830,24 @@ function submitOrder() {
                                     <span class="tabular-nums">-{{ formatRupiah(activeVoucherDiscount) }}</span>
                                 </div>
                                 <div v-if="qrisFeeAmount > 0" class="flex justify-between text-xs text-[#60706D]">
-                                    <span>Biaya Layanan QRIS ({{ formatPercentLabel(qrisFeePercent) }})</span>
+                                    <span>Biaya Layanan</span>
                                     <span class="tabular-nums">{{ formatRupiah(qrisFeeAmount) }}</span>
                                 </div>
-                                <div class="flex items-end justify-between pt-1">
-                                    <div>
-                                        <div class="text-[11px] text-[#60706D]">
-                                            {{
-                                                activeVoucherDiscount > 0 || runnerFeeAmount > 0 || qrisFeeAmount > 0
-                                                    ? 'Total Bayar'
-                                                    : `Subtotal (${cartTotalQty} item)`
-                                            }}
-                                        </div>
-                                        <div class="text-xl font-extrabold tabular-nums text-[#005E50]">
-                                            {{
-                                                cartPayableTotal === 0 && activeVoucherDiscount > 0 ? 'Rp 0 (Gratis)' : formatRupiah(cartPayableTotal)
-                                            }}
-                                        </div>
-                                    </div>
-                                    <span class="text-[11px] font-bold text-[#7D8A87]">
-                                        {{ runnerFeeAmount > 0 ? `Termasuk Runner ${formatRupiah(runnerFeeAmount)}` : 'Gratis Runner' }}
+                                <div class="flex items-center justify-between border-t border-dashed border-[#E6ECE9] pt-2.5">
+                                    <span class="text-xs font-extrabold text-[#14201E]">
+                                        {{
+                                            activeVoucherDiscount > 0 || runnerFeeAmount > 0 || qrisFeeAmount > 0
+                                                ? 'Total Bayar'
+                                                : `Subtotal (${cartTotalQty} item)`
+                                        }}
+                                    </span>
+                                    <span class="text-lg font-extrabold tabular-nums text-[#005E50]">
+                                        {{ cartPayableTotal === 0 && activeVoucherDiscount > 0 ? 'Rp 0 (Gratis)' : formatRupiah(cartPayableTotal) }}
                                     </span>
                                 </div>
                             </div>
 
-                            <div v-if="!isVisitorLoggedIn" class="rounded-2xl bg-[#FFF8EB] p-3 text-xs ring-1 ring-[#F4D9BA]">
-                                <div class="font-extrabold text-[#9A4D10]">Wajib Login Sebelum Memesan</div>
-                                <p class="mt-0.5 text-[#6E5438]">
-                                    Login akun terlebih dahulu agar pesanan bazar &amp; pembayaran QRIS Anda tercatat.
-                                </p>
-                            </div>
-
-                            <Link
-                                v-if="!isVisitorLoggedIn"
-                                href="/masuk"
-                                class="flex w-full items-center justify-center gap-2 rounded-full bg-[#064E3B] px-5 py-3 text-xs font-extrabold text-[#F2C24E] shadow-[0_10px_24px_rgba(6,78,59,0.20)] transition hover:brightness-110 sm:text-sm"
-                            >
-                                <span>Login untuk Lanjut Pesan &amp; Bayar →</span>
-                            </Link>
                             <button
-                                v-else
                                 type="submit"
                                 :disabled="checkoutForm.processing"
                                 class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#007B69] px-5 py-3 text-xs font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] disabled:opacity-50 sm:text-sm"
@@ -769,7 +859,7 @@ function submitOrder() {
                                             ? 'Memproses Pesanan...'
                                             : cartPayableTotal === 0 && activeVoucherDiscount > 0
                                               ? 'Pesan Gratis Pakai Voucher'
-                                              : 'Pesan & Ambil di Hub'
+                                              : 'Pesan Sekarang'
                                     }}
                                 </span>
                             </button>
@@ -785,18 +875,18 @@ function submitOrder() {
         >
             <a
                 href="#checkout-bazar"
-                class="pointer-events-auto mx-auto flex w-full max-w-xl items-center justify-between rounded-2xl bg-[#007B69] px-4 py-2.5 text-white shadow-[0_12px_30px_rgba(0,94,80,0.32)] ring-1 ring-white/15 transition active:scale-[0.98]"
+                class="pointer-events-auto mx-auto flex w-full max-w-xl items-center justify-between rounded-2xl border border-[#E6D6A6] bg-[#FDF9EE]/95 px-4 py-2.5 text-[#14201E] shadow-[0_12px_30px_rgba(16,42,35,0.14)] backdrop-blur-md transition active:scale-[0.98]"
             >
                 <div class="flex items-center gap-2.5">
-                    <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-white/15">
-                        <ShoppingBag class="h-4 w-4 text-[#F2C24E]" />
+                    <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-[#F2C24E]/25 text-[#9A6E14]">
+                        <ShoppingBag class="h-4 w-4" />
                     </span>
                     <div>
-                        <div class="text-xs font-extrabold">{{ cartTotalQty }} Item di Keranjang</div>
-                        <div class="text-[10px] text-white/80">Tap untuk lanjut checkout</div>
+                        <div class="text-xs font-extrabold text-[#14201E]">{{ cartTotalQty }} Item di Keranjang</div>
+                        <div class="text-[10px] font-medium text-[#6E5438]">Tap untuk lanjut checkout</div>
                     </div>
                 </div>
-                <span class="rounded-xl bg-[#F2C24E] px-3 py-1 text-xs font-extrabold tabular-nums text-[#052920]">
+                <span class="shadow-xs rounded-xl bg-[#F2C24E] px-3 py-1 text-xs font-extrabold tabular-nums text-[#052920]">
                     {{ formatRupiah(cartPayableTotal) }} ↓
                 </span>
             </a>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import PublicLayout from '@/layouts/PublicLayout.vue';
-import { calculateQrisFee, formatPercentLabel, formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
+import { calculateQrisFee, formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Calendar, CheckCircle2, Clock, KeyRound, Minus, Plus, ShieldCheck, Ticket, TriangleAlert } from 'lucide-vue-next';
 import { computed, reactive } from 'vue';
@@ -330,7 +330,7 @@ function tierZoneText(code: string): string {
                             <span class="font-semibold tabular-nums text-[#14201E]">{{ formatRupiah(totalAmount) }}</span>
                         </div>
                         <div v-if="qrisFeeAmount > 0" class="flex items-center justify-between text-xs text-[#60706D]">
-                            <span>Biaya Layanan QRIS ({{ formatPercentLabel(qrisFeePercent) }})</span>
+                            <span>Biaya Layanan</span>
                             <span class="font-semibold tabular-nums text-[#14201E]">{{ formatRupiah(qrisFeeAmount) }}</span>
                         </div>
                         <div class="flex items-end justify-between pt-1">

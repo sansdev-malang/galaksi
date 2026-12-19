@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { ArrowRight, Bike, ChevronRight, KeyRound, MapPin, ScanLine, ShieldCheck, Store, Ticket } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { ArrowRight, Bike, ChevronDown, ChevronRight, KeyRound, MapPin, ScanLine, ShieldCheck, Store, Ticket, Users } from 'lucide-vue-next';
+import { computed, onMounted, ref } from 'vue';
 
 defineOptions({ layout: PublicLayout });
 
@@ -12,7 +12,22 @@ const page = usePage<{
         parentFamily?: { parent_name: string } | null;
         buyer?: { name: string; portal_token: string } | null;
     };
+    publicShell?: {
+        visibility?: {
+            pages?: Record<string, boolean>;
+        };
+    };
 }>();
+
+const showInfoBooth = computed(() => page.props.publicShell?.visibility?.pages?.info_booth ?? true);
+const showStaffSection = ref(false);
+
+onMounted(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('staff') || params.has('tim')) {
+        showStaffSection.value = true;
+    }
+});
 
 const activePortal = computed(() => {
     const u = page.props.auth?.user;
@@ -27,17 +42,19 @@ const activePortal = computed(() => {
 const visitorRoles = [
     {
         key: 'buyer',
-        title: 'Pembeli Tiket & Akun Umum',
-        desc: 'Cek QR e-Ticket, riwayat pesanan Bazar F&B, atau login akun umum.',
+        title: 'Pengunjung & Pembeli Tiket',
+        badge: 'Umum',
+        desc: 'Cek QR e-Ticket, pantau pesanan Bazar F&B, atau login dengan akun email Anda.',
         href: '/buyer/login',
         icon: Ticket,
     },
     {
         key: 'parent',
-        title: 'Wali Murid SAANS (Per KK)',
-        desc: 'Masuk pakai Nomor KK & Kode Akses untuk klaim 2 tiket Festival gratis & kursi VVIP.',
+        title: 'Wali Murid SAANS',
+        badge: 'PAUD · SD · SMP',
+        desc: 'Khusus orang tua siswa SAANS untuk klaim 2 tiket Festival gratis & pilih kursi VVIP.',
         href: '/parent/login',
-        icon: KeyRound,
+        icon: Users,
     },
 ];
 
@@ -81,22 +98,27 @@ const operatorRoles = [
 </script>
 
 <template>
-    <Head title="Pilih Portal Masuk — GALAKSI 2027" />
+    <Head title="Login — GALAKSI 2027" />
 
-    <main class="relative z-10 mx-auto w-full max-w-xl px-4 pb-24 pt-4 lg:max-w-[1520px] lg:px-14 lg:pb-16 lg:pt-12">
+    <main class="relative z-10 mx-auto w-full max-w-xl px-4 pb-28 pt-3 sm:pt-6 lg:max-w-2xl lg:pb-16 lg:pt-12">
         <!-- Seamless Centered Header (Desktop Focus; App Bar handles title on Mobile) -->
-        <div class="mx-auto hidden max-w-2xl text-center lg:block">
-            <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]"> Portal Akses GALAKSI 2027 </span>
-            <h1 class="text-galaksi-gold mt-1 inline-block text-4xl font-extrabold tracking-tight">Pilih Akun untuk Masuk</h1>
+        <div class="mx-auto hidden max-w-xl text-center lg:block">
+            <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]"> Portal Pengunjung GALAKSI 2027 </span>
+            <h1 class="text-galaksi-gold mt-1 inline-block text-4xl font-extrabold tracking-tight">Masuk ke Akun Anda</h1>
             <p class="mt-2 text-sm leading-relaxed text-[#546460]">
-                Pilih kategori pengguna di bawah ini agar langsung diarahkan ke halaman login dan portal masing-masing.
+                Pilih akses pengunjung umum atau akun keluarga Wali Murid SAANS untuk mulai mengelola tiket &amp; pesanan Anda.
             </p>
         </div>
+
+        <!-- Mobile Intro Caption -->
+        <p class="px-1 text-xs leading-relaxed text-[#546460] lg:hidden">
+            Pilih akses masuk Anda di bawah ini untuk melihat e-Ticket, pesanan Bazar, atau klaim tiket Wali Murid SAANS.
+        </p>
 
         <!-- Active Session Shortcut -->
         <div
             v-if="activePortal"
-            class="mx-auto flex max-w-3xl flex-col items-center justify-between gap-3 rounded-2xl bg-[#EBF6F3] px-5 py-3.5 text-xs ring-1 ring-[#007B69]/20 sm:flex-row lg:mt-7"
+            class="mt-3 flex flex-col items-center justify-between gap-3 rounded-2xl bg-[#EBF6F3] px-4 py-3 text-xs ring-1 ring-[#007B69]/20 sm:flex-row sm:px-5 lg:mt-6"
         >
             <div class="text-center sm:text-left">
                 <span class="text-[#546460]">Anda sedang masuk sebagai </span>
@@ -111,90 +133,108 @@ const operatorRoles = [
             </Link>
         </div>
 
-        <!-- Balanced 2-Column App Card / Borderless Editorial Layout -->
-        <div class="mx-auto mt-4 grid max-w-5xl grid-cols-1 gap-4 lg:mt-10 lg:grid-cols-2 lg:gap-16">
-            <!-- Left Column: Visitors & Parents -->
-            <div
-                class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-4 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
+        <!-- Primary Visitor Entry Card (Focused & Simple: Only 2 clear choices) -->
+        <div class="mt-3.5 space-y-3 lg:mt-8">
+            <Link
+                v-for="role in visitorRoles"
+                :key="role.key"
+                :href="role.href"
+                class="shadow-2xs group flex items-center justify-between gap-3.5 rounded-2xl border border-slate-200/80 bg-white p-4 transition hover:border-[#007B69]/40 hover:shadow-[0_14px_34px_rgba(16,42,35,0.08)] sm:p-5"
             >
-                <div class="border-b border-[#E5EAE8] pb-3">
-                    <span class="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#007B69]"> Pengunjung &amp; Keluarga </span>
-                    <p class="mt-0.5 text-xs text-[#6E7C79]">Untuk pembeli e-Ticket umum, peserta bazar, dan wali murid SAANS.</p>
-                </div>
-
-                <div class="divide-y divide-[#EFECE4]">
-                    <Link
-                        v-for="role in visitorRoles"
-                        :key="role.key"
-                        :href="role.href"
-                        class="group flex items-center justify-between gap-4 py-5 transition"
+                <div class="flex min-w-0 items-start gap-3.5">
+                    <div
+                        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#E3F4F0] text-[#007B69] transition group-hover:bg-[#007B69] group-hover:text-white"
                     >
-                        <div class="flex min-w-0 items-start gap-4">
-                            <component :is="role.icon" class="mt-0.5 h-5 w-5 shrink-0 text-[#007B69] transition group-hover:scale-110" />
-                            <div class="min-w-0">
-                                <div class="text-sm font-extrabold text-[#14201E] transition group-hover:text-[#007B69] sm:text-base">
-                                    {{ role.title }}
-                                </div>
-                                <p class="mt-0.5 text-xs leading-relaxed text-[#5C6B68]">
-                                    {{ role.desc }}
-                                </p>
-                            </div>
+                        <component :is="role.icon" class="h-5 w-5" />
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-sm font-extrabold text-[#14201E] transition group-hover:text-[#007B69] sm:text-base">
+                                {{ role.title }}
+                            </span>
+                            <span class="rounded-full bg-[#FAF6EC] px-2 py-0.5 text-[10px] font-bold text-[#9A6E14] ring-1 ring-[#EAE0C8]">
+                                {{ role.badge }}
+                            </span>
                         </div>
-
-                        <span
-                            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F3F6F5] text-[#5C6B68] transition group-hover:translate-x-0.5 group-hover:bg-[#007B69] group-hover:text-white"
-                        >
-                            <ChevronRight class="h-4 w-4" />
-                        </span>
-                    </Link>
+                        <p class="mt-1 text-xs leading-relaxed text-[#5C6B68]">
+                            {{ role.desc }}
+                        </p>
+                    </div>
                 </div>
 
-                <div class="mt-4 border-t border-[#EFECE4] pt-4 text-xs text-[#6E7C79]">
-                    Belum punya akun umum?
-                    <Link href="/register" class="font-bold text-[#007B69] hover:underline">Daftar Akun Baru →</Link>
-                </div>
-            </div>
+                <span
+                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F3F6F5] text-[#5C6B68] transition group-hover:translate-x-0.5 group-hover:bg-[#007B69] group-hover:text-white"
+                >
+                    <ChevronRight class="h-4 w-4" />
+                </span>
+            </Link>
+        </div>
 
-            <!-- Right Column: Operators, Tenants & Panitia -->
-            <div
-                class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-4 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
+        <!-- Register CTA -->
+        <div
+            class="mt-4 flex flex-col items-center justify-between gap-2 rounded-2xl border border-[#DCEAE4] bg-[#F7FAF8] px-4 py-3 text-xs sm:flex-row"
+        >
+            <span class="text-[#5C6B68]">Belum punya akun pengunjung?</span>
+            <Link href="/register" class="inline-flex items-center gap-1 font-extrabold text-[#007B69] hover:underline">
+                <span>Daftar Akun Baru</span>
+                <ArrowRight class="h-3.5 w-3.5" />
+            </Link>
+        </div>
+
+        <!-- Collapsible Staff, Tenant & Panitia Portal (Hidden by default so visitors stay focused) -->
+        <div class="mt-6 border-t border-[#E5EAE8] pt-5">
+            <button
+                type="button"
+                @click="showStaffSection = !showStaffSection"
+                class="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white/80 px-4 py-3 text-left transition hover:bg-white"
             >
-                <div class="border-b border-[#E5EAE8] pb-3">
-                    <span class="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]"> Tim Pelaksana &amp; Tenant </span>
-                    <p class="mt-0.5 text-xs text-[#6E7C79]">Khusus pengelola booth bazar, kurir runner, petugas gate, dan panitia.</p>
+                <div class="flex min-w-0 items-center gap-2.5">
+                    <KeyRound class="h-4 w-4 shrink-0 text-[#9A6E14]" />
+                    <div class="min-w-0">
+                        <div class="text-xs font-extrabold text-[#2E3C39]">Portal Tim Pelaksana, Tenant &amp; Panitia</div>
+                        <div class="text-[11px] text-[#6E7C79]">Khusus petugas operasional, tenant booth bazar, runner, dan admin</div>
+                    </div>
                 </div>
+                <ChevronDown
+                    :class="[
+                        'h-4 w-4 shrink-0 text-[#6E7C79] transition-transform duration-200',
+                        showStaffSection ? 'rotate-180 text-[#9A6E14]' : '',
+                    ]"
+                />
+            </button>
 
+            <div v-if="showStaffSection" class="shadow-2xs mt-3 rounded-2xl border border-slate-200/80 bg-white p-4">
                 <div class="divide-y divide-[#EFECE4]">
                     <Link
                         v-for="role in operatorRoles"
                         :key="role.key"
                         :href="role.href"
-                        class="group flex items-center justify-between gap-4 py-4 transition"
+                        class="group flex items-center justify-between gap-3.5 py-3.5 transition first:pt-1 last:pb-1"
                     >
-                        <div class="flex min-w-0 items-start gap-4">
+                        <div class="flex min-w-0 items-start gap-3">
                             <component
                                 :is="role.icon"
-                                class="mt-0.5 h-5 w-5 shrink-0 text-[#9A6E14] transition group-hover:scale-110 group-hover:text-[#007B69]"
+                                class="mt-0.5 h-4 w-4 shrink-0 text-[#9A6E14] transition group-hover:scale-110 group-hover:text-[#007B69]"
                             />
                             <div class="min-w-0">
-                                <div class="text-sm font-extrabold text-[#14201E] transition group-hover:text-[#007B69] sm:text-base">
+                                <div class="text-xs font-extrabold text-[#14201E] transition group-hover:text-[#007B69] sm:text-sm">
                                     {{ role.title }}
                                 </div>
-                                <p class="mt-0.5 text-xs leading-relaxed text-[#5C6B68]">
+                                <p class="mt-0.5 text-[11px] leading-relaxed text-[#5C6B68]">
                                     {{ role.desc }}
                                 </p>
                             </div>
                         </div>
 
                         <span
-                            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F3F6F5] text-[#5C6B68] transition group-hover:translate-x-0.5 group-hover:bg-[#007B69] group-hover:text-white"
+                            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F3F6F5] text-[#5C6B68] transition group-hover:translate-x-0.5 group-hover:bg-[#007B69] group-hover:text-white"
                         >
-                            <ChevronRight class="h-4 w-4" />
+                            <ChevronRight class="h-3.5 w-3.5" />
                         </span>
                     </Link>
                 </div>
 
-                <div class="mt-4 border-t border-[#EFECE4] pt-4 text-xs text-[#6E7C79]">
+                <div v-if="showInfoBooth" class="mt-3 border-t border-[#EFECE4] pt-3 text-xs text-[#6E7C79]">
                     Ingin mendaftar jadi Tenant Bazar?
                     <Link href="/info-booth#form-daftar-tenant" class="font-bold text-[#007B69] hover:underline">Daftar Booth di Info Booth →</Link>
                 </div>

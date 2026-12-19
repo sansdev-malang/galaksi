@@ -26,6 +26,7 @@ import {
     UserCog,
     Users,
     UtensilsCrossed,
+    Volume2,
 } from 'lucide-vue-next';
 import { computed } from 'vue';
 import AppLogo from './AppLogo.vue';
@@ -79,6 +80,7 @@ const managementDropdownItems: NavItem[] = [
         icon: Sliders,
         items: [
             { title: 'Menu & Visibilitas', href: '/admin?tab=visibility', icon: Eye },
+            { title: 'Suara Notifikasi', href: '/admin?tab=notifications', icon: Volume2 },
             { title: 'Manajemen User', href: '/admin?tab=users', icon: UserCog },
             { title: 'Uji Bayar & Reimburse', href: '/admin?tab=payment-tests', icon: QrCode },
             { title: 'Integrasi & .env', href: '/admin?tab=integrations', icon: Sliders },

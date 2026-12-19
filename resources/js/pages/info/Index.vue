@@ -46,14 +46,7 @@ const rundownItems = computed(() => (props.cms?.rundown_items || []).filter((ite
     <!-- Mobile App Layout (< 1024px) -->
     <main class="galaksi-app-enter mx-auto w-full max-w-xl space-y-4 px-4 pb-24 pt-3 lg:hidden">
         <div class="rounded-3xl bg-gradient-to-br from-[#064E3B] via-[#006858] to-teal-700 p-4 text-white shadow-md">
-            <Link
-                href="/"
-                class="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold text-white/95 active:scale-95"
-            >
-                <ArrowLeft class="h-3.5 w-3.5" />
-                <span>Beranda</span>
-            </Link>
-            <div class="mt-3 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#F2C24E]">Pusat Informasi</div>
+            <div class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#F2C24E]">Pusat Informasi</div>
             <h1 class="mt-0.5 text-lg font-black leading-tight">Informasi Acara, Venue &amp; Bazar</h1>
             <p class="mt-1 text-[11px] leading-relaxed text-emerald-50/90">
                 {{ cms?.event_date_label || 'Sabtu, 16 Januari 2027' }} · {{ event?.venue_name || 'Graha Cakrawala UM' }}

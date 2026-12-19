@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import DigitalTicketPass from '@/components/DigitalTicketPass.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
-import { calculateQrisFee, formatPercentLabel, formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
+import { calculateQrisFee, formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import {
     Calendar,
@@ -730,7 +730,7 @@ function handleMobileCheckoutClick() {
                                 :href="isParentLoggedIn ? '/parent/vvip' : '/parent/login'"
                                 class="inline-flex h-9 items-center gap-1 rounded-2xl bg-[#064E3B] px-3 text-[11px] font-extrabold text-[#F2C24E] active:scale-95"
                             >
-                                <span>{{ isParentLoggedIn ? 'Pilih Kursi' : 'Login KK' }}</span>
+                                <span>{{ isParentLoggedIn ? 'Pilih Kursi' : 'Login' }}</span>
                             </Link>
 
                             <div
@@ -796,15 +796,25 @@ function handleMobileCheckoutClick() {
                 </div>
             </div>
 
-            <!-- Compact Wali Murid Banner (Only shown for guests or Wali Murid) -->
-            <div v-if="!isGeneralBuyerSession" class="flex items-center justify-between gap-3 rounded-3xl bg-[#064E3B] p-4 text-white shadow-sm">
-                <div class="min-w-0">
-                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#F2C24E]">Wali Murid SAANS?</div>
-                    <p class="mt-0.5 text-[11px] leading-snug text-white/90">Gratis 2 tiket Festival, tarif VIP khusus &amp; akses Kursi VVIP.</p>
+            <!-- Compact Wali Murid Banner (Distinct warm-ivory info card so it doesn't visually clash with sticky checkout bar) -->
+            <div
+                v-if="!isGeneralBuyerSession"
+                class="shadow-2xs flex items-center justify-between gap-3 rounded-2xl border border-[#EAE0C8] bg-[#FDF9EE] p-3.5"
+            >
+                <div class="flex min-w-0 items-start gap-2.5">
+                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#F5E8C4] text-[#9A6E14]">
+                        <KeyRound class="h-4 w-4" />
+                    </span>
+                    <div class="min-w-0">
+                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#9A6E14]">Wali Murid SAANS?</div>
+                        <p class="mt-0.5 text-[11px] leading-snug text-[#465552]">
+                            Gratis 2 tiket Festival, tarif VIP khusus &amp; akses Kursi VVIP.
+                        </p>
+                    </div>
                 </div>
                 <Link
                     :href="isParentLoggedIn ? '/parent/dashboard' : '/parent/login'"
-                    class="shrink-0 rounded-2xl bg-[#F2C24E] px-3.5 py-2 text-[11px] font-extrabold text-[#052920] active:scale-95"
+                    class="shrink-0 rounded-xl bg-white px-3 py-2 text-[11px] font-extrabold text-[#006858] ring-1 ring-[#007B69]/25 transition active:scale-95"
                 >
                     {{ isParentLoggedIn ? 'Buka Portal' : 'Klaim Sekarang' }}
                 </Link>
@@ -1153,7 +1163,7 @@ function handleMobileCheckoutClick() {
                             <span class="font-semibold tabular-nums text-[#14201E]">{{ formatRupiah(totalAmount) }}</span>
                         </div>
                         <div v-if="qrisFeeAmount > 0" class="flex items-center justify-between text-xs text-[#60706D]">
-                            <span>Biaya Layanan QRIS ({{ formatPercentLabel(qrisFeePercent) }})</span>
+                            <span>Biaya Layanan</span>
                             <span class="font-semibold tabular-nums text-[#14201E]">{{ formatRupiah(qrisFeeAmount) }}</span>
                         </div>
                         <div class="flex items-end justify-between pt-1">
@@ -1396,9 +1406,7 @@ function handleMobileCheckoutClick() {
             class="mx-auto flex w-full max-w-xl items-center justify-between gap-3 rounded-2xl border border-emerald-900/10 bg-[#064E3B] px-4 py-2.5 text-white shadow-[0_12px_30px_rgba(6,78,59,0.28)]"
         >
             <div class="min-w-0">
-                <div class="truncate text-[10px] font-bold text-emerald-100/85">
-                    {{ totalTicketQty }} Tiket · Termasuk QRIS {{ formatPercentLabel(qrisFeePercent) }}
-                </div>
+                <div class="truncate text-[10px] font-bold text-emerald-100/85">{{ totalTicketQty }} Tiket · Termasuk biaya layanan</div>
                 <div class="text-sm font-extrabold tabular-nums text-[#F2C24E]">
                     {{ formatRupiah(payableAmount) }}
                 </div>
@@ -1446,7 +1454,7 @@ function handleMobileCheckoutClick() {
                         <span class="tabular-nums">{{ formatRupiah(item.subtotal) }}</span>
                     </div>
                     <div v-if="qrisFeeAmount > 0" class="flex items-center justify-between text-[11px] text-slate-500">
-                        <span>Biaya Layanan QRIS ({{ formatPercentLabel(qrisFeePercent) }})</span>
+                        <span>Biaya Layanan</span>
                         <span class="tabular-nums">{{ formatRupiah(qrisFeeAmount) }}</span>
                     </div>
                     <div class="flex items-center justify-between border-t border-slate-200 pt-2 text-sm font-extrabold text-[#005E50]">

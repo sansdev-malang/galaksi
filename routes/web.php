@@ -159,6 +159,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/cms/upload', [AdminController::class, 'uploadMedia'])->name('cms.upload');
             Route::post('/info-pages', [AdminController::class, 'updateInfoPages'])->name('info-pages.update');
             Route::post('/visibility', [AdminController::class, 'updatePublicVisibility'])->name('visibility.update');
+            Route::post('/notification-sounds', [AdminController::class, 'updateNotificationSounds'])->name('notification-sounds.update');
+            Route::post('/notification-sounds/upload', [AdminController::class, 'uploadNotificationAudio'])->name('notification-sounds.upload');
             Route::post('/sponsors', [AdminController::class, 'storeSponsor'])->name('sponsors.store');
             Route::post('/sponsors/{sponsor}/update', [AdminController::class, 'updateSponsor'])->name('sponsors.update');
             Route::post('/sponsors/{sponsor}/delete', [AdminController::class, 'destroySponsor'])->name('sponsors.destroy');
