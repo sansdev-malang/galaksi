@@ -31,6 +31,8 @@ class FoodOrderWorkflowService
                 return;
             }
 
+            $wasPendingReservation = $lockedBatch->status === 'pending_payment';
+
             $lockedBatch->update([
                 'status' => 'paid',
                 'paid_at' => now(),
@@ -45,18 +47,36 @@ class FoodOrderWorkflowService
                     ]);
             }
 
-            $orders = FoodOrder::where('batch_id', $lockedBatch->id)->with('items')->lockForUpdate()->get();
+            $orders = FoodOrder::where('batch_id', $lockedBatch->id)->with('items')->orderBy('id')->lockForUpdate()->get();
+            $targetMenuIds = $orders
+                ->flatMap(fn (FoodOrder $o) => $o->items->pluck('menu_item_id'))
+                ->unique()
+                ->sort()
+                ->values();
+
+            $lockedMenus = $targetMenuIds->isNotEmpty()
+                ? MenuItem::whereIn('id', $targetMenuIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id')
+                : collect();
+
             foreach ($orders as $order) {
-                if ($order->status !== FoodOrderStatus::PENDING_PAYMENT) {
+                if (! in_array($order->status, [FoodOrderStatus::PENDING_PAYMENT, FoodOrderStatus::CANCELLED], true)) {
                     continue;
                 }
 
+                $previousStatus = $order->status;
+
                 foreach ($order->items as $item) {
-                    $menu = MenuItem::whereKey($item->menu_item_id)->lockForUpdate()->first();
+                    /** @var MenuItem|null $menu */
+                    $menu = $lockedMenus->get($item->menu_item_id);
                     if ($menu && $menu->stock_qty !== null) {
                         $newStock = max(0, (int) $menu->stock_qty - (int) $item->qty);
+                        $newReserved = $wasPendingReservation
+                            ? max(0, (int) $menu->reserved_qty - (int) $item->qty)
+                            : (int) $menu->reserved_qty;
+
                         $menu->update([
                             'stock_qty' => $newStock,
+                            'reserved_qty' => $newReserved,
                             'is_available' => $newStock > 0 ? $menu->is_available : false,
                         ]);
                     }
@@ -67,7 +87,7 @@ class FoodOrderWorkflowService
                     'paid_at' => now(),
                 ]);
 
-                $this->logTransition($order, FoodOrderStatus::PENDING_PAYMENT->value, FoodOrderStatus::WAITING_TENANT->value, 'system', null, 'Pembayaran lunas, diteruskan ke tenant');
+                $this->logTransition($order, $previousStatus->value, FoodOrderStatus::WAITING_TENANT->value, 'system', null, 'Pembayaran lunas, diteruskan ke tenant');
                 $ordersToNotify[] = $order->fresh();
             }
         });

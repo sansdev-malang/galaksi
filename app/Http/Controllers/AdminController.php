@@ -27,10 +27,12 @@ use App\Models\TicketUpgradeRule;
 use App\Models\User;
 use App\Models\VvipSeat;
 use App\Services\Families\FamilyImportService;
+use App\Services\Fnb\FoodCheckoutService;
 use App\Services\Notification\FonnteWhatsappService;
 use App\Services\Payment\PaymentFulfillmentService;
 use App\Services\Payment\WinpayDriver;
 use App\Services\Settings\SiteSettingService;
+use App\Services\Ticketing\TicketPurchaseService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -172,6 +174,9 @@ class AdminController extends Controller
     {
         $event = Event::where('is_active', true)->firstOrFail();
 
+        app(TicketPurchaseService::class)->releaseExpiredTicketHolds($event->id);
+        app(FoodCheckoutService::class)->releaseExpiredFoodHolds($event->id);
+
         $tiers = TicketTier::where('event_id', $event->id)
             ->with('defaultHub:id,name')
             ->orderBy('level')
@@ -225,7 +230,8 @@ class AdminController extends Controller
         $hubs = Hub::where('event_id', $event->id)->orderBy('sort_order')->get();
 
         $tenants = Tenant::where('event_id', $event->id)
-            ->with(['user:id,name,email', 'menuItems' => fn ($q) => $q->orderBy('sort_order')])
+            ->with(['user:id,name,email,phone', 'menuItems' => fn ($q) => $q->orderBy('sort_order')])
+            ->orderBy('is_active')
             ->orderBy('name')
             ->get()
             ->map(fn (Tenant $t) => [
@@ -234,10 +240,14 @@ class AdminController extends Controller
                 'name' => $t->name,
                 'category' => $t->category,
                 'booth_number' => $t->booth_number,
+                'logo_path' => $t->logo_path,
                 'description' => $t->description,
                 'is_open' => $t->is_open,
                 'is_active' => $t->is_active,
+                'operator_name' => $t->user?->name,
+                'operator_phone' => $t->user?->phone,
                 'operator_email' => $t->user?->email,
+                'created_at' => $t->created_at?->timezone('Asia/Jakarta')->format('d M Y, H:i'),
                 'menu_items' => $t->menuItems->map(fn (MenuItem $m) => [
                     'id' => $m->id,
                     'name' => $m->name,
@@ -245,6 +255,8 @@ class AdminController extends Controller
                     'image_path' => $m->image_path,
                     'price' => $m->price,
                     'stock_qty' => $m->stock_qty,
+                    'reserved_qty' => (int) ($m->reserved_qty ?? 0),
+                    'available_stock' => $m->availableStock(),
                     'is_available' => $m->is_available,
                 ]),
             ]);
@@ -352,21 +364,249 @@ class AdminController extends Controller
             'unreimbursed_count' => $unreimbursedTests->count(),
         ];
 
-        $tenantSettlement = FoodOrder::where('event_id', $event->id)
+        $allPaidFoodOrders = FoodOrder::where('event_id', $event->id)
             ->whereIn('status', $fbPaidStatuses)
-            ->selectRaw('tenant_id, COUNT(*) as total_orders, SUM(subtotal_amount) as gross, SUM(commission_amount) as commission, SUM(tenant_net_amount) as net_payout')
-            ->groupBy('tenant_id')
-            ->with('tenant:id,name,booth_number')
+            ->with(['tenant:id,name,booth_number,category,logo_path', 'hub:id,name', 'buyer:id,name', 'runner.user:id,name', 'items'])
+            ->latest('paid_at')
+            ->get();
+
+        $ordersByTenant = $allPaidFoodOrders->groupBy('tenant_id');
+        $tenantSettlement = $ordersByTenant
+            ->map(function ($orders, $tenantId) {
+                $first = $orders->first();
+                $tenant = $first?->tenant;
+
+                return [
+                    'tenant_id' => (int) $tenantId,
+                    'tenant_name' => $tenant?->name,
+                    'booth_number' => $tenant?->booth_number,
+                    'category' => $tenant?->category,
+                    'logo_path' => $tenant?->logo_path,
+                    'total_orders' => $orders->count(),
+                    'gross' => (int) $orders->sum('subtotal_amount'),
+                    'commission' => (int) $orders->sum('commission_amount'),
+                    'net_payout' => (int) $orders->sum('tenant_net_amount'),
+                    'orders' => $orders->map(fn (FoodOrder $o) => [
+                        'id' => $o->id,
+                        'order_number' => $o->order_number,
+                        'status_label' => $o->status->label(),
+                        'buyer_name' => $o->buyer?->name ?? '-',
+                        'hub_name' => $o->hub?->name ?? '-',
+                        'runner_name' => $o->runner?->user?->name,
+                        'paid_at' => $o->paid_at?->timezone('Asia/Jakarta')->format('d M, H:i'),
+                        'subtotal_amount' => (int) $o->subtotal_amount,
+                        'commission_amount' => (int) $o->commission_amount,
+                        'tenant_net_amount' => (int) $o->tenant_net_amount,
+                        'items' => $o->items->map(fn ($it) => [
+                            'name' => $it->item_name_snapshot,
+                            'qty' => (int) $it->qty,
+                            'line_total' => (int) $it->line_total,
+                        ])->values()->all(),
+                    ])->values()->all(),
+                ];
+            })
+            ->sortByDesc('gross')
+            ->values();
+
+        // Runner Finance: match RunnerPortalController calculation (distinct batches delivered) + per-runner & per-delivery details
+        $runnerDeliveredOrders = FoodOrder::where('event_id', $event->id)
+            ->whereNotNull('runner_id')
+            ->whereIn('status', [FoodOrderStatus::ARRIVED_AT_HUB, FoodOrderStatus::COMPLETED])
+            ->with(['tenant:id,name,booth_number', 'hub:id,name', 'buyer:id,name', 'batch:id,batch_number,runner_fee_amount', 'items'])
+            ->latest('arrived_at_hub_at')
             ->get()
-            ->map(fn ($row) => [
-                'tenant_id' => $row->tenant_id,
-                'tenant_name' => $row->tenant?->name,
-                'booth_number' => $row->tenant?->booth_number,
-                'total_orders' => (int) $row->total_orders,
-                'gross' => (int) $row->gross,
-                'commission' => (int) $row->commission,
-                'net_payout' => (int) $row->net_payout,
+            ->groupBy('runner_id');
+
+        $runnerActiveCounts = FoodOrder::where('event_id', $event->id)
+            ->whereNotNull('runner_id')
+            ->whereIn('status', [FoodOrderStatus::CLAIMED_BY_RUNNER, FoodOrderStatus::ON_DELIVERY])
+            ->selectRaw('runner_id, COUNT(*) as active_cnt')
+            ->groupBy('runner_id')
+            ->pluck('active_cnt', 'runner_id');
+
+        $runnerRows = Runner::where('event_id', $event->id)
+            ->with('user:id,name,phone')
+            ->orderBy('code')
+            ->get()
+            ->map(function (Runner $r) use ($runnerDeliveredOrders, $runnerActiveCounts) {
+                $orders = $runnerDeliveredOrders->get($r->id, collect());
+                $batchIds = $orders->pluck('batch_id')->filter()->unique();
+                $totalEarnings = $batchIds->isNotEmpty()
+                    ? (int) FoodPaymentBatch::whereIn('id', $batchIds)->sum('runner_fee_amount')
+                    : 0;
+
+                $seenBatches = [];
+                $deliveries = $orders->map(function (FoodOrder $o) use (&$seenBatches) {
+                    $batchId = (int) $o->batch_id;
+                    $batchFee = (int) ($o->batch?->runner_fee_amount ?? 0);
+                    $isFirstInBatch = ! isset($seenBatches[$batchId]);
+                    $seenBatches[$batchId] = true;
+
+                    return [
+                        'id' => $o->id,
+                        'order_number' => $o->order_number,
+                        'batch_number' => $o->batch?->batch_number ?? '-',
+                        'tenant_name' => $o->tenant?->name ?? '-',
+                        'booth_number' => $o->tenant?->booth_number ?? '-',
+                        'hub_name' => $o->hub?->name ?? '-',
+                        'buyer_name' => $o->buyer?->name ?? '-',
+                        'status_label' => $o->status->label(),
+                        'arrived_at' => ($o->arrived_at_hub_at ?? $o->updated_at)?->timezone('Asia/Jakarta')->format('d M, H:i'),
+                        'fee_counted' => $isFirstInBatch ? $batchFee : 0,
+                        'batch_fee_total' => $batchFee,
+                        'items_summary' => $o->items->map(fn ($it) => "{$it->qty}x {$it->item_name_snapshot}")->implode(', '),
+                    ];
+                })->values()->all();
+
+                return [
+                    'runner_id' => $r->id,
+                    'code' => $r->code,
+                    'name' => $r->user?->name ?? $r->code,
+                    'phone' => $r->phone,
+                    'zone_note' => $r->zone_note,
+                    'availability_status' => $r->availability_status,
+                    'deliveries_count' => $orders->count(),
+                    'active_count' => (int) ($runnerActiveCounts[$r->id] ?? 0),
+                    'batches_count' => $batchIds->count(),
+                    'total_earnings' => $totalEarnings,
+                    'deliveries' => $deliveries,
+                ];
+            })
+            ->sortByDesc('total_earnings')
+            ->values();
+
+        $allDeliveredBatchIds = $runnerDeliveredOrders->flatten(1)->pluck('batch_id')->filter()->unique();
+        $runnerFinance = [
+            'summary' => [
+                'total_deliveries' => $runnerDeliveredOrders->flatten(1)->count(),
+                'active_deliveries' => (int) $runnerActiveCounts->sum(),
+                'completed_batches' => $allDeliveredBatchIds->count(),
+                'total_runner_earnings' => $allDeliveredBatchIds->isNotEmpty()
+                    ? (int) FoodPaymentBatch::whereIn('id', $allDeliveredBatchIds)->sum('runner_fee_amount')
+                    : 0,
+                'paid_batch_runner_fee' => $runnerFeeTotal,
+                'fee_per_tx' => (int) ($event->fb_runner_fee ?? 0),
+            ],
+            'by_runner' => $runnerRows,
+        ];
+
+        // Ticketing Finance: overall, per-tier accordion detail, and upgrades by path
+        $paidTicketOrders = TicketOrder::where('event_id', $event->id)
+            ->where('status', 'paid')
+            ->with(['buyer:id,name,phone', 'family:id,parent_name', 'tickets.initialTier:id,code,name'])
+            ->latest('paid_at')
+            ->get();
+
+        $paidUpgrades = TicketUpgrade::whereHas('ticket', fn ($q) => $q->where('event_id', $event->id))
+            ->where('status', 'paid')
+            ->with(['ticket:id,ticket_code,holder_name,seat_code,buyer_id,family_id', 'ticket.buyer:id,name', 'ticket.family:id,parent_name', 'fromTier:id,code,name', 'toTier:id,code,name'])
+            ->latest('paid_at')
+            ->get();
+
+        $validTicketStatuses = [TicketStatus::ACTIVE->value, TicketStatus::CHECKED_IN->value];
+        $allValidTickets = Ticket::where('event_id', $event->id)
+            ->whereIn('status', $validTicketStatuses)
+            ->get(['id', 'initial_tier_id', 'current_tier_id', 'channel', 'initial_paid_amount', 'total_paid_amount', 'status']);
+
+        $tierFinanceRows = $tiers->map(function ($tierRow) use ($allValidTickets, $paidTicketOrders, $paidUpgrades) {
+            $tierId = (int) $tierRow['id'];
+            $currentInTier = $allValidTickets->where('current_tier_id', $tierId);
+            $initialInTier = $allValidTickets->where('initial_tier_id', $tierId);
+
+            $freeKkCount = $currentInTier->where('channel', 'kk_claim')->where('total_paid_amount', 0)->count();
+            $initialRevenue = (int) $initialInTier->sum('initial_paid_amount');
+
+            $upgradesIntoTier = $paidUpgrades->where('to_tier_id', $tierId);
+            $upgradeInRevenue = (int) $upgradesIntoTier->sum('total_amount');
+
+            $orderTx = $paidTicketOrders
+                ->filter(fn (TicketOrder $o) => $o->tickets->contains('initial_tier_id', $tierId))
+                ->map(function (TicketOrder $o) use ($tierId) {
+                    $tierTickets = $o->tickets->where('initial_tier_id', $tierId);
+                    $tierAmount = (int) $tierTickets->sum('initial_paid_amount');
+
+                    return [
+                        'id' => 'ord-'.$o->id.'-'.$tierId,
+                        'ref_number' => $o->order_number,
+                        'type' => match ($o->channel) {
+                            'kk_vvip' => 'War Kursi VVIP',
+                            'kk_claim' => 'Klaim & Upgrade KK',
+                            default => 'Pembelian Tiket',
+                        },
+                        'buyer_name' => $o->family?->parent_name ?? $o->buyer?->name ?? '-',
+                        'qty' => $tierTickets->count(),
+                        'seat_codes' => $tierTickets->pluck('seat_code')->filter()->implode(', '),
+                        'amount' => $tierAmount,
+                        'qris_fee_amount' => (int) $o->qris_fee_amount,
+                        'paid_at' => $o->paid_at?->timezone('Asia/Jakarta')->format('d M, H:i'),
+                    ];
+                });
+
+            $upgradeTx = $upgradesIntoTier->map(fn (TicketUpgrade $u) => [
+                'id' => 'upg-'.$u->id,
+                'ref_number' => $u->upgrade_number,
+                'type' => 'Upgrade Kelas ('.($u->fromTier?->name ?? '-').' → '.($u->toTier?->name ?? '-').')',
+                'buyer_name' => $u->ticket?->family?->parent_name ?? $u->ticket?->buyer?->name ?? $u->ticket?->holder_name ?? '-',
+                'qty' => 1,
+                'seat_codes' => $u->ticket?->seat_code ?: '',
+                'amount' => (int) $u->total_amount,
+                'qris_fee_amount' => (int) $u->qris_fee_amount,
+                'paid_at' => $u->paid_at?->timezone('Asia/Jakarta')->format('d M, H:i'),
             ]);
+
+            $transactions = $orderTx->concat($upgradeTx)->values()->all();
+
+            return [
+                'tier_id' => $tierId,
+                'code' => $tierRow['code'],
+                'name' => $tierRow['name'],
+                'wristband_color' => $tierRow['wristband_color'],
+                'quota' => (int) $tierRow['quota'],
+                'sold_count' => (int) $tierRow['sold_count'],
+                'reserved_count' => (int) $tierRow['reserved_count'],
+                'available_quota' => (int) $tierRow['available_quota'],
+                'checked_in_count' => (int) $tierRow['checked_in_count'],
+                'free_kk_count' => $freeKkCount,
+                'paid_initial_count' => $initialInTier->where('initial_paid_amount', '>', 0)->count(),
+                'initial_revenue' => $initialRevenue,
+                'upgrade_in_count' => $upgradesIntoTier->count(),
+                'upgrade_in_revenue' => $upgradeInRevenue,
+                'total_revenue' => $initialRevenue + $upgradeInRevenue,
+                'transactions' => $transactions,
+            ];
+        })->values();
+
+        $upgradesByPath = $paidUpgrades
+            ->groupBy(fn (TicketUpgrade $u) => ($u->fromTier?->name ?? '-').' → '.($u->toTier?->name ?? '-'))
+            ->map(fn ($group, $path) => [
+                'path' => $path,
+                'count' => $group->count(),
+                'base_diff_total' => (int) $group->sum('base_diff_amount'),
+                'upgrade_fee_total' => (int) $group->sum('upgrade_fee_amount'),
+                'extra_donation_total' => (int) $group->sum('extra_donation_amount'),
+                'qris_fee_total' => (int) $group->sum('qris_fee_amount'),
+                'total_amount' => (int) $group->sum('total_amount'),
+            ])
+            ->values();
+
+        $ticketQrisFeeTotal = (int) $paidTicketOrders->sum('qris_fee_amount') + (int) $paidUpgrades->sum('qris_fee_amount');
+        $ticketFinance = [
+            'summary' => [
+                'ticket_gross' => $ticketGross,
+                'upgrade_gross' => $upgradeGross,
+                'total_revenue' => $ticketGross + $upgradeGross,
+                'vvip_donation_total' => $vvipTotal,
+                'qris_fee_total' => $ticketQrisFeeTotal,
+                'paid_orders_count' => $paidTicketOrders->count(),
+                'active_tickets_count' => $allValidTickets->count(),
+                'free_kk_tickets_count' => $allValidTickets->where('channel', 'kk_claim')->where('total_paid_amount', 0)->count(),
+                'paid_tickets_count' => $allValidTickets->where('total_paid_amount', '>', 0)->count(),
+                'checked_in_count' => $allValidTickets->where('status', TicketStatus::CHECKED_IN->value)->count(),
+                'upgrades_count' => $paidUpgrades->count(),
+            ],
+            'by_tier' => $tierFinanceRows,
+            'upgrades_by_path' => $upgradesByPath,
+        ];
 
         $families = Family::where('event_id', $event->id)
             ->orderBy('id', 'desc')
@@ -390,11 +630,16 @@ class AdminController extends Controller
             ->get()
             ->map(function (User $u) {
                 $linkedFamily = $u->families->first();
+                $isParent = $linkedFamily !== null;
                 $familyLabel = null;
                 if ($linkedFamily) {
                     $units = collect($linkedFamily->children ?? [])->pluck('unit')->filter()->unique()->implode('·');
                     $familyLabel = "Wali Murid ({$linkedFamily->parent_name}".($units !== '' ? " · {$units}" : '').')';
                 }
+
+                $roleLabel = $u->role === UserRole::BUYER
+                    ? ($isParent ? 'Wali Murid SAANS' : 'Pengunjung Umum')
+                    : ($u->role?->label() ?? 'Pengguna');
 
                 return [
                     'id' => $u->id,
@@ -402,7 +647,8 @@ class AdminController extends Controller
                     'email' => $u->email,
                     'phone' => $u->phone,
                     'role' => $u->role?->value ?? 'buyer',
-                    'role_label' => $u->role?->label() ?? 'Pengguna',
+                    'role_label' => $roleLabel,
+                    'is_parent' => $isParent,
                     'linked_family_label' => $familyLabel,
                     'is_active' => (bool) $u->is_active,
                     'created_at' => $u->created_at?->format('d M Y'),
@@ -575,8 +821,46 @@ class AdminController extends Controller
                 'is_active' => $c->is_active,
             ]);
 
+        $cms = $siteSettings->getCmsContent();
+        $occupiedBoothCodes = $tenants
+            ->map(function ($t) {
+                if (preg_match('/\b([A-Z]+-\d{2,3})\b/i', (string) ($t['booth_number'] ?? ''), $m)) {
+                    return strtoupper($m[1]);
+                }
+
+                return null;
+            })
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $availableBooths = [];
+        foreach (array_values($cms['bazar_zones'] ?? []) as $zIdx => $zone) {
+            $range = (string) ($zone['booths'] ?? '');
+            if (preg_match('/([A-Z]+)-?(\d+)\s*(?:s\/d|sd|-|to)\s*([A-Z]+)-?(\d+)/i', $range, $m)) {
+                $prefix = strtoupper($m[1]);
+                $start = (int) $m[2];
+                $end = (int) $m[4];
+                $pad = max(2, strlen($m[2]));
+                if ($end >= $start && ($end - $start) <= 50) {
+                    for ($i = $start; $i <= $end; $i++) {
+                        $code = $prefix.'-'.str_pad((string) $i, $pad, '0', STR_PAD_LEFT);
+                        if (! in_array($code, $occupiedBoothCodes, true)) {
+                            $availableBooths[] = [
+                                'code' => $code,
+                                'zone' => $zone['code'] ?? ('Zona '.chr(65 + $zIdx)),
+                                'zone_title' => $zone['title'] ?? 'Area Bazar',
+                            ];
+                        }
+                    }
+                }
+            }
+        }
+
         return Inertia::render('admin/Index', [
             'initialSection' => $request->query('tab', 'overview'),
+            'initialFinanceSub' => $request->query('sub', 'bazar'),
             'event' => [
                 'id' => $event->id,
                 'code' => $event->code,
@@ -622,13 +906,16 @@ class AdminController extends Controller
             'ticketUpgrades' => $ticketUpgrades,
             'hubs' => $hubs,
             'tenants' => $tenants,
+            'availableBooths' => $availableBooths,
             'runners' => $runners,
             'liveFoodOrders' => $liveFoodOrders,
             'tenantSettlement' => $tenantSettlement,
+            'runnerFinance' => $runnerFinance,
+            'ticketFinance' => $ticketFinance,
             'sponsors' => $sponsors,
             'sponsorInquiries' => $sponsorInquiries,
             'coverages' => $coverages,
-            'cms' => $siteSettings->getCmsContent(),
+            'cms' => $cms,
             'envSettings' => $siteSettings->getEnvValuesForAdmin(),
             'loginDemoSettings' => $request->user()?->hasRole(UserRole::SUPER_ADMIN)
                 ? $siteSettings->getLoginDemoSettings()
@@ -787,7 +1074,7 @@ class AdminController extends Controller
                         'category' => $oldTenant->category,
                         'booth_number' => $oldTenant->booth_number,
                         'description' => $oldTenant->description,
-                        'image_path' => $oldTenant->image_path,
+                        'logo_path' => $oldTenant->logo_path,
                         'is_open' => false,
                         'is_active' => $oldTenant->is_active,
                     ]);
@@ -970,6 +1257,8 @@ class AdminController extends Controller
             'name' => 'required|string|max:120',
             'category' => 'nullable|string|max:80',
             'booth_number' => 'required|string|max:40',
+            'logo_path' => 'nullable|string|max:255',
+            'description' => 'nullable|string|max:500',
             'operator_name' => 'required|string|max:120',
             'operator_email' => 'required|email|max:150|unique:users,email',
             'operator_password' => 'required|string|min:6',
@@ -979,7 +1268,7 @@ class AdminController extends Controller
             $user = User::create([
                 'name' => $validated['operator_name'],
                 'email' => strtolower($validated['operator_email']),
-                'password' => $validated['operator_password'],
+                'password' => $validated['password'] ?? $validated['operator_password'],
                 'role' => UserRole::TENANT,
                 'is_active' => true,
             ]);
@@ -991,12 +1280,46 @@ class AdminController extends Controller
                 'name' => $validated['name'],
                 'category' => $validated['category'] ?: 'Kuliner',
                 'booth_number' => $validated['booth_number'],
+                'logo_path' => ! empty($validated['logo_path']) ? trim((string) $validated['logo_path']) : null,
+                'description' => ! empty($validated['description']) ? trim((string) $validated['description']) : null,
                 'is_open' => true,
                 'is_active' => true,
             ]);
         });
 
         return back()->with('success', "Tenant {$validated['name']} beserta akun kasir berhasil didaftarkan.");
+    }
+
+    public function updateTenant(Request $request, Tenant $tenant): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:120',
+            'category' => 'nullable|string|max:80',
+            'booth_number' => 'nullable|string|max:40',
+            'logo_path' => 'nullable|string|max:255',
+            'description' => 'nullable|string|max:500',
+        ]);
+
+        $tenant->update([
+            'name' => trim($validated['name']),
+            'category' => ! empty($validated['category']) ? trim((string) $validated['category']) : 'Kuliner',
+            'booth_number' => ! empty($validated['booth_number']) ? trim((string) $validated['booth_number']) : $tenant->booth_number,
+            'logo_path' => ! empty($validated['logo_path']) ? trim((string) $validated['logo_path']) : null,
+            'description' => ! empty($validated['description']) ? trim((string) $validated['description']) : null,
+        ]);
+
+        return back()->with('success', "Profil tenant {$tenant->name} diperbarui.");
+    }
+
+    public function toggleTenantOpen(Tenant $tenant): RedirectResponse
+    {
+        if (! $tenant->is_active) {
+            return back()->withErrors(['tenant' => "Setujui pendaftaran {$tenant->name} terlebih dahulu sebelum membuka booth."]);
+        }
+
+        $tenant->update(['is_open' => ! $tenant->is_open]);
+
+        return back()->with('success', $tenant->is_open ? "Booth {$tenant->name} sekarang BUKA." : "Booth {$tenant->name} ditutup sementara.");
     }
 
     public function approveTenant(Request $request, Tenant $tenant): RedirectResponse
@@ -1028,6 +1351,25 @@ class AdminController extends Controller
         return back()->with('success', "Tenant {$tenant->name} disetujui dan diaktifkan.");
     }
 
+    public function rejectTenant(Tenant $tenant): RedirectResponse
+    {
+        if ($tenant->is_active || $tenant->foodOrders()->exists()) {
+            return back()->withErrors(['tenant' => "Tenant {$tenant->name} sudah aktif atau memiliki riwayat pesanan sehingga tidak dapat dihapus."]);
+        }
+
+        $name = $tenant->name;
+        DB::transaction(function () use ($tenant) {
+            $user = $tenant->user;
+            $tenant->menuItems()->delete();
+            $tenant->delete();
+            if ($user && $user->role === UserRole::TENANT && ! $user->is_active && ! $user->tenant()->exists()) {
+                $user->delete();
+            }
+        });
+
+        return back()->with('success', "Pendaftaran tenant {$name} ditolak & dihapus.");
+    }
+
     public function storeMenuItem(Request $request, Tenant $tenant): RedirectResponse
     {
         $validated = $request->validate([
@@ -1038,14 +1380,15 @@ class AdminController extends Controller
             'image_path' => 'nullable|string|max:255',
         ]);
 
+        $stockQty = $validated['stock_qty'] ?? null;
         MenuItem::create([
             'tenant_id' => $tenant->id,
             'name' => $validated['name'],
             'price' => $validated['price'],
-            'stock_qty' => $validated['stock_qty'],
+            'stock_qty' => $stockQty,
             'description' => $validated['description'] ?? null,
             'image_path' => ! empty($validated['image_path']) ? trim($validated['image_path']) : null,
-            'is_available' => true,
+            'is_available' => $stockQty === null || (int) $stockQty > 0,
             'sort_order' => $tenant->menuItems()->count() + 1,
         ]);
 
@@ -1062,12 +1405,14 @@ class AdminController extends Controller
             'image_path' => 'nullable|string|max:255',
         ]);
 
+        $stockQty = $validated['stock_qty'];
         $menuItem->update([
             'name' => trim($validated['name']),
             'price' => (int) $validated['price'],
-            'stock_qty' => $validated['stock_qty'],
+            'stock_qty' => $stockQty,
             'description' => ! empty($validated['description']) ? trim($validated['description']) : null,
             'image_path' => ! empty($validated['image_path']) ? trim($validated['image_path']) : null,
+            'is_available' => $stockQty !== null && (int) $stockQty <= 0 ? false : $menuItem->is_available,
         ]);
 
         return back()->with('success', "Menu {$menuItem->name} berhasil diperbarui.");
@@ -1075,6 +1420,10 @@ class AdminController extends Controller
 
     public function toggleMenuItem(MenuItem $menuItem): RedirectResponse
     {
+        if (! $menuItem->is_available && $menuItem->stock_qty !== null && $menuItem->availableStock() <= 0) {
+            return back()->withErrors(['menu' => "Stok {$menuItem->name} saat ini 0. Tambah jumlah stok terlebih dahulu sebelum menandai Tersedia."]);
+        }
+
         $menuItem->update(['is_available' => ! $menuItem->is_available]);
 
         return back()->with('success', "Menu {$menuItem->name} diperbarui.");
@@ -1595,7 +1944,7 @@ class AdminController extends Controller
     {
         $request->validate([
             'file' => 'required|file|mimes:jpg,jpeg,png,webp,svg,mp4,webm,mov|max:25600',
-            'folder' => 'nullable|string|in:cms,sponsors,menus,coverages',
+            'folder' => 'nullable|string|in:cms,sponsors,menus,coverages,tenants',
         ]);
 
         $folder = $request->input('folder', 'cms');

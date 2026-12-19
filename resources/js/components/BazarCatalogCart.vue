@@ -33,12 +33,14 @@ export interface TenantCatalogItem {
     name: string;
     category: string | null;
     booth_number: string | null;
+    logo_path?: string | null;
     description: string | null;
     is_open: boolean;
     menu_items: Array<{
         id: number;
         name: string;
         description: string | null;
+        image?: string | null;
         price: number;
         stock_qty: number | null;
         is_available: boolean;
@@ -313,7 +315,7 @@ function menuPhoto(name: string, tenantName: string): string {
                     <div class="flex items-center justify-between gap-3 border-b border-[#EEF1EF] pb-3.5">
                         <div class="flex min-w-0 items-center gap-3.5">
                             <img
-                                :src="tenantAvatar(t.name)"
+                                :src="t.logo_path || tenantAvatar(t.name)"
                                 :alt="t.name"
                                 class="h-12 w-12 shrink-0 rounded-xl bg-[#F5F4F0] object-cover ring-1 ring-black/[0.06]"
                             />
@@ -340,7 +342,7 @@ function menuPhoto(name: string, tenantName: string): string {
                         <div v-for="m in t.menu_items" :key="m.id" class="flex items-center justify-between gap-3 py-3.5 sm:gap-3.5">
                             <div class="flex min-w-0 items-center gap-3.5">
                                 <div class="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#F5F4F0] ring-1 ring-black/[0.05] sm:h-16 sm:w-16">
-                                    <img :src="menuPhoto(m.name, t.name)" :alt="m.name" class="h-full w-full object-cover" />
+                                    <img :src="m.image || menuPhoto(m.name, t.name)" :alt="m.name" class="h-full w-full object-cover" />
                                 </div>
                                 <div class="min-w-0">
                                     <div class="truncate text-xs font-bold text-[#14201E] sm:text-sm">{{ m.name }}</div>
@@ -349,7 +351,10 @@ function menuPhoto(name: string, tenantName: string): string {
                                         <span class="text-xs font-extrabold tabular-nums text-[#006858]">
                                             {{ formatRupiah(m.price) }}
                                         </span>
-                                        <span v-if="!m.is_available" class="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-600">
+                                        <span
+                                            v-if="!m.is_available || (m.stock_qty !== null && m.stock_qty <= 0)"
+                                            class="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-600"
+                                        >
                                             Habis
                                         </span>
                                         <span v-else-if="m.stock_qty !== null" class="text-[10px] font-medium text-[#7D8A87]">
@@ -359,7 +364,7 @@ function menuPhoto(name: string, tenantName: string): string {
                                 </div>
                             </div>
 
-                            <div v-if="t.is_open && m.is_available && fbSalesOpen" class="shrink-0">
+                            <div v-if="t.is_open && m.is_available && (m.stock_qty === null || m.stock_qty > 0) && fbSalesOpen" class="shrink-0">
                                 <div v-if="(cart[m.id] || 0) > 0" class="inline-flex items-center gap-2 rounded-full bg-[#F3F5F4] p-1">
                                     <button
                                         type="button"
@@ -373,8 +378,9 @@ function menuPhoto(name: string, tenantName: string): string {
                                     </span>
                                     <button
                                         type="button"
+                                        :disabled="m.stock_qty !== null && (cart[m.id] || 0) >= m.stock_qty"
                                         @click="addQty(m.id, 1, m.stock_qty)"
-                                        class="shadow-2xs flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white text-[#14201E] transition hover:bg-[#007B69] hover:text-white"
+                                        class="shadow-2xs flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white text-[#14201E] transition hover:bg-[#007B69] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
                                     >
                                         <Plus class="h-3.5 w-3.5" />
                                     </button>

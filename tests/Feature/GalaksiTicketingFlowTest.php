@@ -8,6 +8,7 @@ use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Models\BazarVoucher;
 use App\Models\Buyer;
+use App\Models\Event;
 use App\Models\Family;
 use App\Models\FoodOrder;
 use App\Models\Hub;
@@ -16,8 +17,11 @@ use App\Models\Payment;
 use App\Models\Ticket;
 use App\Models\TicketOrder;
 use App\Models\TicketTier;
+use App\Models\TicketUpgrade;
 use App\Models\User;
 use App\Models\VvipSeat;
+use App\Services\Payment\PaymentFulfillmentService;
+use App\Services\Ticketing\TicketPurchaseService;
 use App\Services\Ticketing\TicketUpgradeService;
 use Database\Seeders\GalaksiSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -601,5 +605,139 @@ class GalaksiTicketingFlowTest extends TestCase
             ->post('/portal/lookup', ['query' => 'Rina Kartika'])
             ->assertRedirect('/buyer/login')
             ->assertSessionHasErrors('query');
+    }
+
+    public function test_ticketing_upgrade_kk_pending_holds_and_late_settlement_never_mismatch_quotas(): void
+    {
+        $event = Event::where('is_active', true)->firstOrFail();
+        $festival = TicketTier::where('code', 'FESTIVAL')->firstOrFail();
+        $vip2 = TicketTier::where('code', 'VIP2')->firstOrFail();
+        $vip1 = TicketTier::where('code', 'VIP1')->firstOrFail();
+
+        // 1. Public purchase 1 FESTIVAL ticket -> active
+        $buyerUser = User::where('email', 'pengunjung@galaksi.test')->firstOrFail();
+        $this->actingAs($buyerUser)->post('/tickets/public/checkout', [
+            'quantities' => [$festival->id => 1],
+            'name' => 'Uji Upgrade Aman',
+            'phone' => '081399887766',
+        ])->assertRedirect();
+
+        $pay1 = Payment::latest('id')->firstOrFail();
+        $this->post("/payments/{$pay1->payment_code}/simulate-paid")->assertRedirect();
+        $ticket = Ticket::latest('id')->firstOrFail();
+        $buyer = Buyer::findOrFail($ticket->buyer_id);
+
+        // Start upgrade to VIP2 (reserves 1 VIP2 slot)
+        $this->post("/my/{$buyer->portal_token}/tickets/{$ticket->id}/upgrade", [
+            'to_tier_id' => $vip2->id,
+        ])->assertRedirect();
+        $this->assertSame(1, $vip2->fresh()->reserved_count);
+
+        // Switch target tier from VIP2 -> VIP1 before paying: VIP2 reserve MUST drop to 0, VIP1 becomes 1!
+        $this->post("/my/{$buyer->portal_token}/tickets/{$ticket->id}/upgrade", [
+            'to_tier_id' => $vip1->id,
+        ])->assertRedirect();
+        $this->assertSame(0, $vip2->fresh()->reserved_count);
+        $this->assertSame(1, $vip1->fresh()->reserved_count);
+
+        // Travel past expiry -> releaseExpiredTicketHolds frees VIP1 reserved_count cleanly
+        $upgrade = TicketUpgrade::where('ticket_id', $ticket->id)->where('status', 'pending_payment')->firstOrFail();
+        $upgrade->update(['expires_at' => now()->subMinute()]);
+        app(TicketPurchaseService::class)->releaseExpiredTicketHolds($event->id);
+        $this->assertSame(0, $vip1->fresh()->reserved_count);
+        $this->assertSame('expired', $upgrade->fresh()->status);
+
+        // Late settlement on that already-expired upgrade MUST NOT corrupt someone else's VIP1 reservation!
+        $vip1->update(['reserved_count' => 1]);
+        $latePayment = Payment::where('payable_type', TicketUpgrade::class)->where('payable_id', $upgrade->id)->firstOrFail();
+        app(PaymentFulfillmentService::class)->markPaid($latePayment, ['late' => true]);
+        $this->assertSame(1, $vip1->fresh()->reserved_count);
+        $this->assertSame(1, $vip1->fresh()->sold_count);
+        $this->assertSame($vip1->id, $ticket->fresh()->current_tier_id);
+
+        // 2. Shared KK quota prevents double-claiming while 2 upgraded KK slots are pending_payment
+        $family = Family::where('event_id', $event->id)->where('is_active', true)->firstOrFail();
+        $family->update(['claimed_count' => 0, 'max_free_tickets' => 2]);
+
+        $this->post('/parent/login', [
+            'kk_number' => $family->kk_number,
+            'access_code' => $family->access_code,
+        ])->assertRedirect(route('parent.dashboard'));
+
+        // Pending 2x VIP2 upgrade for KK holds quota -> remainingQuota() drops to 0
+        $this->post('/parent/redeem-festival', ['slots' => ['VIP2', 'VIP2']])->assertRedirect();
+        $this->assertSame(0, $family->fresh()->remainingQuota());
+
+        // Attempting concurrent free claim while pending payment exists MUST be blocked
+        $this->post('/parent/redeem-festival', ['slots' => ['FESTIVAL']])
+            ->assertSessionHasErrors('slots');
+
+        // Expiring the pending KK upgrade order frees both VIP2 reserved_count and KK remainingQuota back to 2
+        $kkOrder = TicketOrder::where('family_id', $family->id)->where('status', 'pending_payment')->latest('id')->firstOrFail();
+        app(TicketPurchaseService::class)->cancelPendingOrder($kkOrder, 'expired');
+        $this->assertSame(2, $family->fresh()->remainingQuota());
+        $this->assertSame(0, $vip2->fresh()->reserved_count);
+    }
+
+    public function test_admin_finance_reports_bazar_tenant_runner_and_ticketing_with_details(): void
+    {
+        $admin = User::where('role', UserRole::ADMIN)->firstOrFail();
+        $festival = TicketTier::where('code', 'FESTIVAL')->firstOrFail();
+        $vip1 = TicketTier::where('code', 'VIP1')->firstOrFail();
+
+        // Create 1 paid ticket order & 1 paid upgrade
+        $buyerUser = User::where('email', 'pengunjung@galaksi.test')->firstOrFail();
+        $this->actingAs($buyerUser)->post('/tickets/public/checkout', [
+            'quantities' => [$festival->id => 1],
+            'name' => 'Pembeli Finance Tiket',
+            'phone' => '081355443322',
+        ])->assertRedirect();
+        $tPay = Payment::latest('id')->firstOrFail();
+        $this->post("/payments/{$tPay->payment_code}/simulate-paid")->assertRedirect();
+        $ticket = Ticket::latest('id')->firstOrFail();
+        $buyer = Buyer::findOrFail($ticket->buyer_id);
+
+        $this->post("/my/{$buyer->portal_token}/tickets/{$ticket->id}/upgrade", [
+            'to_tier_id' => $vip1->id,
+        ])->assertRedirect();
+        $uPay = Payment::latest('id')->firstOrFail();
+        $this->post("/payments/{$uPay->payment_code}/simulate-paid")->assertRedirect();
+
+        // Create 1 completed bazar order delivered by runner1
+        $hub = Hub::where('is_active', true)->firstOrFail();
+        $tenant = \App\Models\Tenant::where('code', 'TNT-01')->firstOrFail();
+        $menu = MenuItem::where('tenant_id', $tenant->id)->firstOrFail();
+        $menu->update(['stock_qty' => 10, 'is_available' => true]);
+
+        $this->actingAs($buyerUser)->post('/bazar/checkout', [
+            'hub_id' => $hub->id,
+            'name' => 'Pembeli Finance Bazar',
+            'items' => [['menu_item_id' => $menu->id, 'qty' => 1]],
+        ])->assertRedirect();
+
+        $bPay = Payment::latest('id')->firstOrFail();
+        $this->post("/payments/{$bPay->payment_code}/simulate-paid");
+        $fOrder = FoodOrder::latest('id')->firstOrFail();
+
+        $tenantUser = User::where('email', 'tenant1@galaksi.test')->firstOrFail();
+        $runnerUser = User::where('email', 'runner1@galaksi.test')->firstOrFail();
+        $this->actingAs($tenantUser)->post("/tenant/orders/{$fOrder->id}/confirm");
+        $this->actingAs($tenantUser)->post("/tenant/orders/{$fOrder->id}/ready");
+        $this->actingAs($runnerUser)->post("/runner/orders/{$fOrder->id}/claim");
+        $this->actingAs($runnerUser)->post("/runner/orders/{$fOrder->id}/pickup");
+        $this->actingAs($runnerUser)->post("/runner/orders/{$fOrder->id}/arrive");
+
+        $this->actingAs($admin)
+            ->get('/admin?tab=finance&sub=tickets')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('initialFinanceSub', 'tickets')
+                ->where('ticketFinance.summary.paid_orders_count', 1)
+                ->where('ticketFinance.summary.upgrades_count', 1)
+                ->where('runnerFinance.summary.total_deliveries', 1)
+                ->has('tenantSettlement.0.orders', 1)
+                ->has('runnerFinance.by_runner.0.deliveries', 1)
+                ->has('ticketFinance.upgrades_by_path', 1)
+            );
     }
 }

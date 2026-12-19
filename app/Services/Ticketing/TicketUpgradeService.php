@@ -34,6 +34,7 @@ class TicketUpgradeService
     public function availableTargets(Ticket $ticket): Collection
     {
         $ticket->loadMissing(['currentTier', 'event']);
+        app(TicketPurchaseService::class)->releaseExpiredTicketHolds($ticket->event_id);
         $current = $ticket->currentTier;
 
         if (! in_array($ticket->status, [TicketStatus::ACTIVE, TicketStatus::CHECKED_IN], true)) {
@@ -74,6 +75,8 @@ class TicketUpgradeService
 
     public function createUpgradePayment(Ticket $ticket, int $toTierId, ?int $customAmount = null): array
     {
+        app(TicketPurchaseService::class)->releaseExpiredTicketHolds($ticket->event_id);
+
         return DB::transaction(function () use ($ticket, $toTierId, $customAmount) {
             /** @var Ticket $lockedTicket */
             $lockedTicket = Ticket::whereKey($ticket->id)->lockForUpdate()->firstOrFail();
@@ -87,25 +90,6 @@ class TicketUpgradeService
                 throw ValidationException::withMessages(['to_tier_id' => 'Tier saat ini tidak mengizinkan upgrade setelah check-in.']);
             }
 
-            // Expire any stale pending upgrade payment on this ticket cleanly.
-            $existingPending = TicketUpgrade::where('ticket_id', $lockedTicket->id)
-                ->where('status', 'pending_payment')
-                ->lockForUpdate()
-                ->first();
-            if ($existingPending) {
-                if ($existingPending->expires_at && $existingPending->expires_at->isFuture()) {
-                    $existingPayment = $existingPending->payment;
-                    if ($existingPayment && $existingPayment->status === PaymentStatus::PENDING) {
-                        return [
-                            'upgrade' => $existingPending,
-                            'payment' => $existingPayment,
-                            'reused' => true,
-                        ];
-                    }
-                }
-                $this->releasePendingUpgrade($existingPending);
-            }
-
             /** @var TicketTier $toTier */
             $toTier = TicketTier::whereKey($toTierId)->where('is_active', true)->lockForUpdate()->firstOrFail();
 
@@ -115,10 +99,6 @@ class TicketUpgradeService
 
             if (! self::isAllowedUpgradePath($lockedTicket->currentTier->code, $toTier->code)) {
                 throw ValidationException::withMessages(['to_tier_id' => 'Upgrade hanya tersedia dari Festival ke VIP 2 / VIP 1, atau dari VIP 2 ke VIP 1.']);
-            }
-
-            if ($toTier->availableQuota() < 1) {
-                throw ValidationException::withMessages(['to_tier_id' => "Kuota kelas {$toTier->name} saat ini penuh."]);
             }
 
             /** @var TicketUpgradeRule|null $rule */
@@ -146,6 +126,32 @@ class TicketUpgradeService
                 $extraDonation = max(0, $finalAmount - $minTotal);
             } else {
                 $finalAmount = $minTotal;
+            }
+
+            // Reuse pending upgrade ONLY if target tier & amount match; otherwise release old hold cleanly.
+            $existingPending = TicketUpgrade::where('ticket_id', $lockedTicket->id)
+                ->where('status', 'pending_payment')
+                ->lockForUpdate()
+                ->first();
+            if ($existingPending) {
+                $sameTarget = (int) $existingPending->to_tier_id === (int) $toTier->id
+                    && (int) $existingPending->total_amount === (int) $finalAmount;
+                if ($sameTarget && $existingPending->expires_at && $existingPending->expires_at->isFuture()) {
+                    $existingPayment = $existingPending->payment;
+                    if ($existingPayment && $existingPayment->status === PaymentStatus::PENDING) {
+                        return [
+                            'upgrade' => $existingPending,
+                            'payment' => $existingPayment,
+                            'reused' => true,
+                        ];
+                    }
+                }
+                $this->releasePendingUpgrade($existingPending, $toTier);
+            }
+
+            $toTier->refresh();
+            if ($toTier->availableQuota() < 1) {
+                throw ValidationException::withMessages(['to_tier_id' => "Kuota kelas {$toTier->name} saat ini penuh."]);
             }
 
             $toTier->increment('reserved_count');
@@ -199,12 +205,39 @@ class TicketUpgradeService
         });
     }
 
-    private function releasePendingUpgrade(TicketUpgrade $upgrade): void
+    public function cancelUpgrade(TicketUpgrade $upgrade, string $upgradeStatus = 'cancelled'): bool
     {
-        $upgrade->update(['status' => 'expired']);
+        return DB::transaction(function () use ($upgrade, $upgradeStatus) {
+            /** @var TicketUpgrade|null $locked */
+            $locked = TicketUpgrade::whereKey($upgrade->id)
+                ->where('status', 'pending_payment')
+                ->lockForUpdate()
+                ->first();
+
+            if (! $locked) {
+                return false;
+            }
+
+            $this->releasePendingUpgrade($locked, null, $upgradeStatus);
+
+            return true;
+        });
+    }
+
+    private function releasePendingUpgrade(TicketUpgrade $upgrade, ?TicketTier $alreadyLockedToTier = null, string $upgradeStatus = 'expired'): void
+    {
+        $upgrade->update(['status' => $upgradeStatus]);
         if ($upgrade->payment && $upgrade->payment->status === PaymentStatus::PENDING) {
-            $upgrade->payment->update(['status' => PaymentStatus::EXPIRED]);
+            $upgrade->payment->update([
+                'status' => $upgradeStatus === 'cancelled' ? PaymentStatus::CANCELLED : PaymentStatus::EXPIRED,
+            ]);
         }
+
+        if ($alreadyLockedToTier && (int) $alreadyLockedToTier->id === (int) $upgrade->to_tier_id) {
+            $alreadyLockedToTier->update(['reserved_count' => max(0, (int) $alreadyLockedToTier->reserved_count - 1)]);
+            return;
+        }
+
         $toTier = TicketTier::whereKey($upgrade->to_tier_id)->lockForUpdate()->first();
         if ($toTier) {
             $toTier->update(['reserved_count' => max(0, (int) $toTier->reserved_count - 1)]);

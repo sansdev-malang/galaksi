@@ -57,6 +57,8 @@ interface MenuItemRow {
     description: string | null;
     price: number;
     stock_qty: number | null;
+    reserved_qty?: number;
+    available_stock?: number | null;
     image_path: string | null;
     is_available: boolean;
 }
@@ -66,7 +68,10 @@ interface Props {
         id: number;
         event_id: number;
         name: string;
+        category: string | null;
         booth_number: string | null;
+        logo_path: string | null;
+        description: string | null;
         is_open: boolean;
         is_active: boolean;
     };
@@ -263,9 +268,67 @@ function submitEditMenu() {
     });
 }
 
+const showProfileModal = ref(false);
+const profileForm = useForm({
+    tenant_id: props.tenant.id,
+    name: props.tenant.name,
+    category: props.tenant.category || 'Kuliner',
+    description: props.tenant.description || '',
+    logo: null as File | null,
+    remove_logo: false,
+});
+const profileLogoPreviewUrl = ref<string | null>(null);
+const profileLogoInputRef = ref<HTMLInputElement | null>(null);
+
+const profileDisplayLogo = computed(() => {
+    if (profileLogoPreviewUrl.value) return profileLogoPreviewUrl.value;
+    if (profileForm.remove_logo) return null;
+    return props.tenant.logo_path ?? null;
+});
+
+function openProfileModal() {
+    if (profileLogoPreviewUrl.value) URL.revokeObjectURL(profileLogoPreviewUrl.value);
+    profileLogoPreviewUrl.value = null;
+    profileForm.tenant_id = props.tenant.id;
+    profileForm.name = props.tenant.name;
+    profileForm.category = props.tenant.category || 'Kuliner';
+    profileForm.description = props.tenant.description || '';
+    profileForm.logo = null;
+    profileForm.remove_logo = false;
+    showProfileModal.value = true;
+}
+
+function handleProfileLogoChange(event: Event) {
+    const file = (event.target as HTMLInputElement).files?.[0] ?? null;
+    if (profileLogoPreviewUrl.value) URL.revokeObjectURL(profileLogoPreviewUrl.value);
+    profileForm.logo = file;
+    profileForm.remove_logo = false;
+    profileLogoPreviewUrl.value = file ? URL.createObjectURL(file) : null;
+}
+
+function removeProfileLogo() {
+    if (profileLogoPreviewUrl.value) URL.revokeObjectURL(profileLogoPreviewUrl.value);
+    profileLogoPreviewUrl.value = null;
+    profileForm.logo = null;
+    profileForm.remove_logo = true;
+    if (profileLogoInputRef.value) profileLogoInputRef.value.value = '';
+}
+
+function submitTenantProfile() {
+    profileForm.post('/tenant/profile', {
+        preserveScroll: true,
+        onSuccess: () => {
+            if (profileLogoPreviewUrl.value) URL.revokeObjectURL(profileLogoPreviewUrl.value);
+            profileLogoPreviewUrl.value = null;
+            showProfileModal.value = false;
+        },
+    });
+}
+
 onBeforeUnmount(() => {
     if (newMenuPreviewUrl.value) URL.revokeObjectURL(newMenuPreviewUrl.value);
     if (editMenuFilePreviewUrl.value) URL.revokeObjectURL(editMenuFilePreviewUrl.value);
+    if (profileLogoPreviewUrl.value) URL.revokeObjectURL(profileLogoPreviewUrl.value);
 });
 </script>
 
@@ -277,23 +340,41 @@ onBeforeUnmount(() => {
             <!-- Mobile Android Tenant Kasir Status Hero (< lg) -->
             <div class="rounded-3xl bg-gradient-to-br from-[#064E3B] via-[#045E48] to-[#007B69] p-4 text-white shadow-md lg:hidden">
                 <div class="flex items-start justify-between gap-2.5">
-                    <div class="min-w-0">
-                        <div class="flex flex-wrap items-center gap-1.5">
-                            <span
-                                class="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-[#F2C24E]"
-                            >
-                                <Store class="h-3 w-3 shrink-0" />
-                                <span class="truncate">{{ tenant.booth_number || 'Booth F&B' }}</span>
-                            </span>
-                            <span class="inline-flex items-center gap-1 rounded-full bg-black/20 px-2 py-0.5 text-[10px] font-bold text-emerald-100">
-                                <span :class="['h-1.5 w-1.5 rounded-full', wsStatus === 'connected' ? 'bg-emerald-400' : 'bg-amber-300']" />
-                                <span>{{ wsStatus === 'connected' ? 'Live' : 'Auto' }}</span>
-                            </span>
+                    <div class="flex min-w-0 items-center gap-2.5">
+                        <img
+                            v-if="tenant.logo_path"
+                            :src="tenant.logo_path"
+                            :alt="tenant.name"
+                            class="h-11 w-11 shrink-0 rounded-2xl object-cover ring-2 ring-white/25"
+                        />
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span
+                                    class="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-[#F2C24E]"
+                                >
+                                    <Store class="h-3 w-3 shrink-0" />
+                                    <span class="truncate">{{ tenant.booth_number || 'Booth F&B' }}</span>
+                                </span>
+                                <span
+                                    class="inline-flex items-center gap-1 rounded-full bg-black/20 px-2 py-0.5 text-[10px] font-bold text-emerald-100"
+                                >
+                                    <span :class="['h-1.5 w-1.5 rounded-full', wsStatus === 'connected' ? 'bg-emerald-400' : 'bg-amber-300']" />
+                                    <span>{{ wsStatus === 'connected' ? 'Live' : 'Auto' }}</span>
+                                </span>
+                            </div>
+                            <h1 class="mt-1 truncate text-lg font-black tracking-tight">{{ tenant.name }}</h1>
                         </div>
-                        <h1 class="mt-1.5 truncate text-lg font-black tracking-tight">{{ tenant.name }}</h1>
                     </div>
 
                     <div class="flex shrink-0 items-center gap-1.5">
+                        <button
+                            type="button"
+                            @click="openProfileModal"
+                            aria-label="Profil & Logo Usaha"
+                            class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-2xl bg-white/15 text-white transition active:scale-90"
+                        >
+                            <Camera class="h-4 w-4" />
+                        </button>
                         <button
                             type="button"
                             @click="enableNotif"
@@ -349,12 +430,20 @@ onBeforeUnmount(() => {
             <!-- Desktop Header Card (>= lg) -->
             <div class="shadow-xs hidden flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 lg:flex">
                 <div class="flex items-center gap-3">
-                    <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <img
+                        v-if="tenant.logo_path"
+                        :src="tenant.logo_path"
+                        :alt="tenant.name"
+                        class="h-11 w-11 shrink-0 rounded-xl border object-cover"
+                    />
+                    <div v-else class="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
                         <Store class="h-5 w-5" />
                     </div>
                     <div>
                         <h1 class="text-base font-black text-foreground">{{ tenant.name }}</h1>
-                        <div class="text-xs text-muted-foreground">{{ tenant.booth_number || 'Booth F&B' }}</div>
+                        <div class="text-xs text-muted-foreground">
+                            {{ tenant.booth_number || 'Booth F&B' }} <span v-if="tenant.category">· {{ tenant.category }}</span>
+                        </div>
                     </div>
                 </div>
 
@@ -381,6 +470,15 @@ onBeforeUnmount(() => {
                             @change="(val) => router.get('/tenant', { tenant_id: val }, { preserveState: false })"
                         />
                     </div>
+
+                    <button
+                        type="button"
+                        @click="openProfileModal"
+                        class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border bg-background px-3 text-xs font-bold hover:bg-muted"
+                    >
+                        <Camera class="h-3.5 w-3.5 text-primary" />
+                        <span>Profil &amp; Logo</span>
+                    </button>
 
                     <button
                         type="button"
@@ -777,7 +875,14 @@ onBeforeUnmount(() => {
                             <div class="min-w-0">
                                 <div class="truncate text-sm font-bold">{{ m.name }}</div>
                                 <div class="text-xs font-semibold text-muted-foreground">
-                                    {{ formatRupiah(m.price) }} <span v-if="m.stock_qty !== null">· Stok {{ m.stock_qty }}</span>
+                                    {{ formatRupiah(m.price) }}
+                                    <span v-if="m.stock_qty !== null">
+                                        · Stok {{ m.available_stock ?? m.stock_qty }}
+                                        <span v-if="(m.reserved_qty || 0) > 0" class="text-[10px] text-amber-600">
+                                            ({{ m.reserved_qty }} dipesan)
+                                        </span>
+                                    </span>
+                                    <span v-else class="text-[10px]">· Stok Bebas</span>
                                 </div>
                             </div>
                         </div>
@@ -787,7 +892,7 @@ onBeforeUnmount(() => {
                                 type="button"
                                 @click="openEditMenu(m)"
                                 class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-2xl border text-xs font-bold hover:bg-muted active:scale-95 lg:h-auto lg:w-auto lg:rounded-xl lg:px-2.5 lg:py-1.5"
-                                title="Edit Menu"
+                                title="Edit Menu & Stok"
                             >
                                 <Pencil class="h-3.5 w-3.5" />
                             </button>
@@ -796,16 +901,123 @@ onBeforeUnmount(() => {
                                 @click="toggleMenu(m.id)"
                                 :class="[
                                     'h-9 cursor-pointer rounded-2xl px-3.5 text-xs font-black active:scale-95 lg:h-auto lg:rounded-xl lg:py-1.5',
-                                    m.is_available ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300' : 'bg-rose-500/15 text-rose-500',
+                                    m.is_available && (m.stock_qty === null || (m.available_stock ?? m.stock_qty) > 0)
+                                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                                        : 'bg-rose-500/15 text-rose-500',
                                 ]"
                             >
-                                {{ m.is_available ? 'Tersedia' : 'Habis' }}
+                                {{ m.is_available && (m.stock_qty === null || (m.available_stock ?? m.stock_qty) > 0) ? 'Tersedia' : 'Habis' }}
                             </button>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
+
+        <!-- Profil & Logo Booth Modal (Bottom Sheet on Mobile) -->
+        <Teleport to="body">
+            <div
+                v-if="showProfileModal"
+                class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 sm:items-center sm:p-4"
+                @click.self="showProfileModal = false"
+            >
+                <div
+                    class="galaksi-sheet-enter w-full max-w-md rounded-t-3xl border-t border-slate-200 bg-card p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl dark:border-border sm:rounded-3xl sm:border sm:p-6"
+                >
+                    <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/25 sm:hidden" />
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-black">Profil &amp; Logo Usaha Booth</h3>
+                        <button
+                            type="button"
+                            @click="showProfileModal = false"
+                            class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-muted text-muted-foreground"
+                        >
+                            <X class="h-4 w-4" />
+                        </button>
+                    </div>
+                    <form @submit.prevent="submitTenantProfile" class="mt-3.5 space-y-3">
+                        <div class="flex items-center justify-between gap-2.5 rounded-2xl border border-dashed bg-muted/25 p-3">
+                            <div class="flex min-w-0 items-center gap-2.5">
+                                <img
+                                    v-if="profileDisplayLogo"
+                                    :src="profileDisplayLogo"
+                                    :alt="profileForm.name"
+                                    class="h-12 w-12 shrink-0 rounded-xl object-cover ring-1 ring-black/10"
+                                />
+                                <span
+                                    v-else
+                                    class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-background text-muted-foreground ring-1 ring-border"
+                                >
+                                    <Store class="h-4 w-4" />
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="truncate text-xs font-bold">Logo / Foto Booth</div>
+                                    <div class="text-[10px] text-muted-foreground">Tampil di Katalog Bazar Publik</div>
+                                </div>
+                            </div>
+                            <div class="flex shrink-0 items-center gap-1.5">
+                                <label
+                                    class="inline-flex cursor-pointer items-center gap-1 rounded-xl border bg-background px-2.5 py-1.5 text-[11px] font-bold hover:bg-muted"
+                                >
+                                    <Camera class="h-3.5 w-3.5 text-primary" />
+                                    <span>{{ profileDisplayLogo ? 'Ubah' : 'Upload' }}</span>
+                                    <input
+                                        ref="profileLogoInputRef"
+                                        type="file"
+                                        accept="image/jpeg,image/png,image/webp"
+                                        class="hidden"
+                                        @change="handleProfileLogoChange"
+                                    />
+                                </label>
+                                <button
+                                    v-if="profileDisplayLogo"
+                                    type="button"
+                                    @click="removeProfileLogo"
+                                    class="cursor-pointer rounded-xl bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-600 hover:bg-rose-100"
+                                >
+                                    Hapus
+                                </button>
+                            </div>
+                        </div>
+                        <p v-if="profileForm.errors.logo" class="text-xs font-semibold text-rose-600">{{ profileForm.errors.logo }}</p>
+                        <div>
+                            <label class="mb-1 block text-[11px] font-bold">Nama Usaha / Booth</label>
+                            <input
+                                v-model="profileForm.name"
+                                type="text"
+                                required
+                                class="w-full rounded-2xl border bg-background px-3.5 py-2.5 text-xs font-bold lg:rounded-xl lg:py-2"
+                            />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-[11px] font-bold">Kategori Usaha</label>
+                            <input
+                                v-model="profileForm.category"
+                                type="text"
+                                placeholder="Mis: Makanan Berat / Minuman & Pastry"
+                                class="w-full rounded-2xl border bg-background px-3.5 py-2.5 text-xs lg:rounded-xl lg:py-2"
+                            />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-[11px] font-bold">Deskripsi Singkat Booth</label>
+                            <textarea
+                                v-model="profileForm.description"
+                                rows="2"
+                                placeholder="Cerita singkat usaha atau promo spesial di booth..."
+                                class="w-full rounded-2xl border bg-background px-3.5 py-2 text-xs lg:rounded-xl"
+                            />
+                        </div>
+                        <button
+                            type="submit"
+                            :disabled="profileForm.processing"
+                            class="w-full cursor-pointer rounded-2xl bg-primary px-4 py-3 text-xs font-black text-primary-foreground active:scale-[0.99] lg:rounded-xl lg:py-2.5"
+                        >
+                            {{ profileForm.processing ? 'Menyimpan...' : 'Simpan Profil Booth' }}
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </Teleport>
 
         <!-- Edit Menu Modal (Bottom Sheet on Mobile) -->
         <Teleport to="body">

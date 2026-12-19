@@ -13,6 +13,8 @@ use App\Models\Payment;
 use App\Models\Ticket;
 use App\Models\TicketOrder;
 use App\Models\TicketTier;
+use App\Models\TicketUpgrade;
+use App\Models\VvipSeat;
 use App\Services\Payment\PaymentFulfillmentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -73,45 +75,86 @@ class TicketPurchaseService
 
     public function releaseExpiredTicketHolds(int $eventId): int
     {
-        $expiredOrders = TicketOrder::where('event_id', $eventId)
+        $releasedOrders = 0;
+
+        $expiredOrderIds = TicketOrder::where('event_id', $eventId)
             ->whereIn('status', ['in_cart', 'pending_payment'])
             ->where('channel', '!=', 'kk_vvip')
             ->whereNotNull('expires_at')
             ->where('expires_at', '<=', now())
-            ->get();
+            ->pluck('id');
 
-        if ($expiredOrders->isEmpty()) {
-            return 0;
+        if ($expiredOrderIds->isNotEmpty()) {
+            foreach ($expiredOrderIds as $orderId) {
+                $order = TicketOrder::find($orderId);
+                if ($order && $this->cancelPendingOrder($order, 'expired')) {
+                    $releasedOrders++;
+                }
+            }
         }
 
-        $releasedOrders = 0;
+        // Also release expired VVIP seat holds & expired TicketUpgrade holds atomically.
+        $releasedOrders += app(ParentTicketingService::class)->releaseExpiredVvipHolds($eventId);
 
-        DB::transaction(function () use ($expiredOrders, &$releasedOrders) {
-            foreach ($expiredOrders as $order) {
-                /** @var TicketOrder|null $lockedOrder */
-                $lockedOrder = TicketOrder::whereKey($order->id)
-                    ->whereIn('status', ['in_cart', 'pending_payment'])
-                    ->lockForUpdate()
-                    ->first();
+        $expiredUpgrades = TicketUpgrade::whereHas('ticket', fn ($q) => $q->where('event_id', $eventId))
+            ->where('status', 'pending_payment')
+            ->whereNotNull('expires_at')
+            ->where('expires_at', '<=', now())
+            ->get();
 
-                if (! $lockedOrder) {
-                    continue;
+        if ($expiredUpgrades->isNotEmpty()) {
+            $upgradeService = app(TicketUpgradeService::class);
+            foreach ($expiredUpgrades as $upgrade) {
+                if ($upgradeService->cancelUpgrade($upgrade, 'expired')) {
+                    $releasedOrders++;
                 }
-
-                $this->releaseOrderReservedCounts($lockedOrder);
-                $lockedOrder->update(['status' => 'expired']);
-                $lockedOrder->tickets()
-                    ->where('status', '!=', TicketStatus::CANCELLED->value)
-                    ->update(['status' => TicketStatus::CANCELLED]);
-                $lockedOrder->payment()
-                    ->where('status', PaymentStatus::PENDING)
-                    ->update(['status' => PaymentStatus::EXPIRED]);
-
-                $releasedOrders++;
             }
-        });
+        }
 
         return $releasedOrders;
+    }
+
+    public function cancelPendingOrder(TicketOrder $order, string $targetStatus = 'cancelled'): bool
+    {
+        return DB::transaction(function () use ($order, $targetStatus) {
+            /** @var TicketOrder|null $lockedOrder */
+            $lockedOrder = TicketOrder::whereKey($order->id)
+                ->whereIn('status', ['in_cart', 'pending_payment'])
+                ->lockForUpdate()
+                ->first();
+
+            if (! $lockedOrder) {
+                return false;
+            }
+
+            $this->releaseOrderReservedCounts($lockedOrder);
+
+            $heldSeats = VvipSeat::where('held_by_order_id', $lockedOrder->id)
+                ->where('status', 'HELD')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($heldSeats as $seat) {
+                $seat->update([
+                    'status' => 'AVAILABLE',
+                    'held_until' => null,
+                    'held_by_order_id' => null,
+                ]);
+            }
+
+            $lockedOrder->update(['status' => $targetStatus]);
+            $lockedOrder->tickets()
+                ->where('status', '!=', TicketStatus::CANCELLED->value)
+                ->update(['status' => TicketStatus::CANCELLED]);
+
+            $paymentStatus = $targetStatus === 'expired' ? PaymentStatus::EXPIRED : PaymentStatus::CANCELLED;
+            $lockedOrder->payment()
+                ->where('status', PaymentStatus::PENDING)
+                ->update(['status' => $paymentStatus]);
+
+            return true;
+        });
     }
 
     /**
@@ -141,6 +184,7 @@ class TicketPurchaseService
                 ->whereIn('id', $cleanQuantities->keys())
                 ->where('is_active', true)
                 ->where('is_public_purchasable', true)
+                ->orderBy('id')
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
@@ -310,8 +354,10 @@ class TicketPurchaseService
             ->get();
 
         $countsByTier = $tickets->groupBy('current_tier_id')->map->count();
+        $tierIds = $countsByTier->keys()->sort()->values();
 
-        foreach ($countsByTier as $tierId => $qty) {
+        foreach ($tierIds as $tierId) {
+            $qty = $countsByTier->get($tierId);
             /** @var TicketTier|null $tier */
             $tier = TicketTier::whereKey($tierId)->lockForUpdate()->first();
             if ($tier) {
@@ -349,6 +395,7 @@ class TicketPurchaseService
                 ->whereIn('id', $cleanQuantities->keys())
                 ->where('is_active', true)
                 ->where('is_public_purchasable', true)
+                ->orderBy('id')
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('id');

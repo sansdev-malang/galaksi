@@ -7,6 +7,7 @@ use App\Enums\UserRole;
 use App\Models\Buyer;
 use App\Models\Event;
 use App\Models\FoodOrder;
+use App\Models\FoodPaymentBatch;
 use App\Models\Hub;
 use App\Models\MenuItem;
 use App\Models\Payment;
@@ -401,5 +402,148 @@ class GalaksiBazarAndOperationalTest extends TestCase
             ->assertRedirect();
 
         $this->assertSame(FoodOrderStatus::COMPLETED, $order->fresh()->status);
+    }
+
+    public function test_admin_and_tenant_can_manage_profiles_logos_booth_status_and_pending_rejections(): void
+    {
+        $admin = User::where('role', UserRole::ADMIN)->firstOrFail();
+
+        // Pending public registration can be seen in Admin & rejected cleanly
+        $this->post('/daftar-tenant', [
+            'name' => 'Booth Ditolak Sementara',
+            'category' => 'Minuman',
+            'preferred_booth' => 'D-05',
+            'operator_name' => 'Pak Dedi',
+            'operator_phone' => '081244445555',
+            'operator_email' => 'ditolak@galaksi.test',
+            'operator_password' => 'password',
+        ])->assertRedirect(route('tenant.register'));
+
+        $pendingTenant = Tenant::where('name', 'Booth Ditolak Sementara')->firstOrFail();
+        $this->actingAs($admin)
+            ->get('/admin?tab=bazar')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->has('availableBooths')
+                ->where('tenants', fn ($list) => collect($list)->contains('id', $pendingTenant->id))
+            );
+
+        $this->actingAs($admin)
+            ->post("/admin/tenants/{$pendingTenant->id}/reject")
+            ->assertRedirect();
+
+        $this->assertDatabaseMissing('tenants', ['id' => $pendingTenant->id]);
+        $this->assertDatabaseMissing('users', ['email' => 'ditolak@galaksi.test']);
+
+        // Admin toggles booth open/closed and updates profile/logo
+        $tenant = Tenant::where('code', 'TNT-01')->firstOrFail();
+        $this->actingAs($admin)->post("/admin/tenants/{$tenant->id}/toggle-open")->assertRedirect();
+        $this->assertFalse($tenant->fresh()->is_open);
+
+        $this->actingAs($admin)->post("/admin/tenants/{$tenant->id}/toggle-open")->assertRedirect();
+        $this->assertTrue($tenant->fresh()->is_open);
+
+        $tinyPng = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+        $fakeLogo = UploadedFile::fake()->createWithContent('booth-logo.png', $tinyPng);
+
+        $tenantUser = User::where('email', 'tenant1@galaksi.test')->firstOrFail();
+        $this->actingAs($tenantUser)
+            ->post('/tenant/profile', [
+                'tenant_id' => $tenant->id,
+                'name' => 'Kopi & Matcha Bintang Premium',
+                'category' => 'Minuman & Pastry',
+                'description' => 'Racikan kopi aren signature SAANS',
+                'logo' => $fakeLogo,
+            ])
+            ->assertRedirect();
+
+        $tenant->refresh();
+        $this->assertSame('Kopi & Matcha Bintang Premium', $tenant->name);
+        $this->assertNotNull($tenant->logo_path);
+        $this->assertFileExists(public_path(ltrim($tenant->logo_path, '/')));
+        @unlink(public_path(ltrim($tenant->logo_path, '/')));
+    }
+
+    public function test_food_checkout_reserves_stock_atomically_prevents_oversell_and_releases_on_expiry(): void
+    {
+        $hub = Hub::where('is_active', true)->firstOrFail();
+        $tenant = Tenant::where('code', 'TNT-01')->firstOrFail();
+        $tenantUser = User::where('email', 'tenant1@galaksi.test')->firstOrFail();
+        $menu = MenuItem::where('tenant_id', $tenant->id)->firstOrFail();
+        $menu->update(['stock_qty' => 1, 'reserved_qty' => 0, 'is_available' => true]);
+
+        $buyerOne = User::where('email', 'pengunjung@galaksi.test')->firstOrFail();
+        $buyerTwo = User::factory()->create([
+            'name' => 'Pembeli Kedua Test',
+            'email' => 'pembeli2@galaksi.test',
+            'phone' => '081288887777',
+            'role' => UserRole::BUYER,
+            'is_active' => true,
+        ]);
+
+        // Ordering qty > available stock (2 > 1) is blocked cleanly
+        $this->actingAs($buyerOne)
+            ->post('/bazar/checkout', [
+                'hub_id' => $hub->id,
+                'name' => 'Pembeli Pertama',
+                'items' => [['menu_item_id' => $menu->id, 'qty' => 2]],
+            ])
+            ->assertSessionHasErrors('items');
+
+        // Buyer 1 grabs the last 1 stock -> reserved_qty becomes 1, availableStock = 0
+        $this->actingAs($buyerOne)
+            ->post('/bazar/checkout', [
+                'hub_id' => $hub->id,
+                'name' => 'Pembeli Pertama',
+                'items' => [['menu_item_id' => $menu->id, 'qty' => 1]],
+            ])
+            ->assertRedirect();
+
+        $menu->refresh();
+        $this->assertSame(1, $menu->stock_qty);
+        $this->assertSame(1, $menu->reserved_qty);
+        $this->assertSame(0, $menu->availableStock());
+
+        // Buyer 2 races to buy the exact same last item while Buyer 1 hasn't paid yet -> blocked!
+        $this->actingAs($buyerTwo)
+            ->post('/bazar/checkout', [
+                'hub_id' => $hub->id,
+                'name' => 'Pembeli Kedua',
+                'items' => [['menu_item_id' => $menu->id, 'qty' => 1]],
+            ])
+            ->assertSessionHasErrors('items');
+
+        // Buyer 1 batch expires -> next checkout auto-releases hold and lets Buyer 2 proceed cleanly
+        $batchOne = FoodPaymentBatch::latest('id')->firstOrFail();
+        $batchOne->update(['expires_at' => now()->subMinutes(1)]);
+
+        $this->actingAs($buyerTwo)
+            ->post('/bazar/checkout', [
+                'hub_id' => $hub->id,
+                'name' => 'Pembeli Kedua',
+                'items' => [['menu_item_id' => $menu->id, 'qty' => 1]],
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('expired', $batchOne->fresh()->status);
+
+        // Buyer 2 completes payment -> stock_qty drops to 0, reserved_qty resets to 0, is_available becomes false
+        $paymentTwo = Payment::latest('id')->firstOrFail();
+        $this->post("/payments/{$paymentTwo->payment_code}/simulate-paid")->assertRedirect();
+
+        $menu->refresh();
+        $this->assertSame(0, $menu->stock_qty);
+        $this->assertSame(0, $menu->reserved_qty);
+        $this->assertFalse($menu->is_available);
+
+        // If tenant rejects that paid order, stock & availability return automatically
+        $paidOrder = FoodOrder::where('batch_id', $paymentTwo->payable_id)->firstOrFail();
+        $this->actingAs($tenantUser)
+            ->post("/tenant/orders/{$paidOrder->id}/reject", ['reason' => 'Stok dicek ulang'])
+            ->assertRedirect();
+
+        $menu->refresh();
+        $this->assertSame(1, $menu->stock_qty);
+        $this->assertTrue($menu->is_available);
     }
 }

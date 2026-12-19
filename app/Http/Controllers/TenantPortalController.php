@@ -70,7 +70,18 @@ class TenantPortalController extends Controller
 
         $menuItems = MenuItem::where('tenant_id', $tenant->id)
             ->orderBy('sort_order')
-            ->get(['id', 'name', 'description', 'price', 'stock_qty', 'image_path', 'is_available']);
+            ->get(['id', 'name', 'description', 'price', 'stock_qty', 'reserved_qty', 'image_path', 'is_available'])
+            ->map(fn (MenuItem $m) => [
+                'id' => $m->id,
+                'name' => $m->name,
+                'description' => $m->description,
+                'price' => $m->price,
+                'stock_qty' => $m->stock_qty,
+                'reserved_qty' => (int) ($m->reserved_qty ?? 0),
+                'available_stock' => $m->availableStock(),
+                'image_path' => $m->image_path,
+                'is_available' => $m->is_available,
+            ]);
 
         $allTenants = $request->user()->isAdmin()
             ? Tenant::where('is_active', true)->orderBy('name')->get(['id', 'name', 'booth_number'])
@@ -81,7 +92,10 @@ class TenantPortalController extends Controller
                 'id' => $tenant->id,
                 'event_id' => $tenant->event_id,
                 'name' => $tenant->name,
+                'category' => $tenant->category,
                 'booth_number' => $tenant->booth_number,
+                'logo_path' => $tenant->logo_path,
+                'description' => $tenant->description,
                 'is_open' => $tenant->is_open,
                 'is_active' => $tenant->is_active,
             ],
@@ -128,10 +142,45 @@ class TenantPortalController extends Controller
         return back()->with('success', $tenant->is_open ? 'Booth sekarang BUKA.' : 'Booth ditutup sementara.');
     }
 
+    public function updateProfile(Request $request): RedirectResponse
+    {
+        $tenant = $this->resolveTenant($request, $request->integer('tenant_id') ?: null, false);
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:120',
+            'category' => 'nullable|string|max:80',
+            'description' => 'nullable|string|max:500',
+            'logo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
+            'remove_logo' => 'nullable|boolean',
+        ]);
+
+        $logoPath = $tenant->logo_path;
+        if ($uploadedLogo = $this->storeTenantLogo($request)) {
+            $logoPath = $uploadedLogo;
+        } elseif (! empty($validated['remove_logo'])) {
+            $logoPath = null;
+        }
+
+        $tenant->update([
+            'name' => trim($validated['name']),
+            'category' => ! empty($validated['category']) ? trim((string) $validated['category']) : ($tenant->category ?: 'Kuliner'),
+            'description' => isset($validated['description']) && trim((string) $validated['description']) !== ''
+                ? trim((string) $validated['description'])
+                : null,
+            'logo_path' => $logoPath,
+        ]);
+
+        return back()->with('success', "Profil usaha {$tenant->name} berhasil diperbarui.");
+    }
+
     public function toggleMenuAvailability(Request $request, MenuItem $menuItem): RedirectResponse
     {
         $tenant = $this->resolveTenant($request, $menuItem->tenant_id, true);
         abort_unless($menuItem->tenant_id === $tenant->id, 403);
+
+        if (! $menuItem->is_available && $menuItem->stock_qty !== null && $menuItem->availableStock() <= 0) {
+            return back()->withErrors(['menu' => "Stok {$menuItem->name} masih 0. Tambah stok dulu sebelum menandai Tersedia."]);
+        }
 
         $menuItem->update(['is_available' => ! $menuItem->is_available]);
 
@@ -152,16 +201,17 @@ class TenantPortalController extends Controller
 
         $imagePath = $this->storeMenuImage($request)
             ?: (! empty($validated['image_path']) ? trim((string) $validated['image_path']) : null);
+        $stockQty = $validated['stock_qty'] ?? null;
 
         MenuItem::create([
             'tenant_id' => $tenant->id,
             'name' => trim($validated['name']),
             'description' => isset($validated['description']) ? trim((string) $validated['description']) : null,
             'price' => (int) $validated['price'],
-            'stock_qty' => $validated['stock_qty'] ?? null,
+            'stock_qty' => $stockQty,
             'image_path' => $imagePath,
             'sort_order' => (int) MenuItem::where('tenant_id', $tenant->id)->max('sort_order') + 1,
-            'is_available' => true,
+            'is_available' => $stockQty === null || (int) $stockQty > 0,
         ]);
 
         return back()->with('success', "Menu \"{$validated['name']}\" berhasil ditambahkan.");
@@ -189,16 +239,41 @@ class TenantPortalController extends Controller
             $imagePath = null;
         }
 
+        $stockQty = $validated['stock_qty'] ?? null;
+        $nextAvailable = (bool) ($validated['is_available'] ?? $menuItem->is_available);
+        if ($stockQty !== null && (int) $stockQty <= 0) {
+            $nextAvailable = false;
+        }
+
         $menuItem->update([
             'name' => trim($validated['name']),
             'description' => isset($validated['description']) ? trim((string) $validated['description']) : null,
             'price' => (int) $validated['price'],
-            'stock_qty' => $validated['stock_qty'] ?? null,
+            'stock_qty' => $stockQty,
             'image_path' => $imagePath,
-            'is_available' => (bool) ($validated['is_available'] ?? $menuItem->is_available),
+            'is_available' => $nextAvailable,
         ]);
 
         return back()->with('success', "Menu \"{$menuItem->name}\" diperbarui.");
+    }
+
+    private function storeTenantLogo(Request $request): ?string
+    {
+        if (! $request->hasFile('logo')) {
+            return null;
+        }
+
+        $targetDir = public_path('images/galaksi/uploads/tenants');
+        if (! is_dir($targetDir)) {
+            mkdir($targetDir, 0755, true);
+        }
+
+        $file = $request->file('logo');
+        $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+        $filename = 'tenant-'.now()->format('YmdHis').'-'.Str::random(6).'.'.$ext;
+        $file->move($targetDir, $filename);
+
+        return "/images/galaksi/uploads/tenants/{$filename}";
     }
 
     private function storeMenuImage(Request $request): ?string

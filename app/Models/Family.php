@@ -46,8 +46,17 @@ class Family extends Model
         return $this->hasMany(TicketOrder::class);
     }
 
+    public function pendingClaimCount(): int
+    {
+        return Ticket::where('family_id', $this->id)
+            ->where('channel', 'kk_claim')
+            ->whereHas('order', fn ($q) => $q->where('status', 'pending_payment')
+                ->where(fn ($eq) => $eq->whereNull('expires_at')->orWhere('expires_at', '>', now())))
+            ->count();
+    }
+
     public function remainingQuota(): int
     {
-        return max(0, (int) $this->max_free_tickets - (int) $this->claimed_count);
+        return max(0, (int) $this->max_free_tickets - (int) $this->claimed_count - $this->pendingClaimCount());
     }
 }

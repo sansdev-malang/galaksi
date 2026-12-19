@@ -13,6 +13,7 @@ use App\Models\Family;
 use App\Models\FoodOrder;
 use App\Models\FoodPaymentBatch;
 use App\Models\Hub;
+use App\Models\MenuItem;
 use App\Models\Payment;
 use App\Models\Tenant;
 use App\Models\Ticket;
@@ -20,6 +21,7 @@ use App\Models\TicketOrder;
 use App\Models\TicketUpgrade;
 use App\Models\User;
 use App\Services\Fnb\FoodOrderWorkflowService;
+use App\Services\Fnb\FoodCheckoutService;
 use App\Services\Settings\SiteSettingService;
 use App\Services\Ticketing\ParentTicketingService;
 use App\Services\Ticketing\TicketPurchaseService;
@@ -213,6 +215,10 @@ class BuyerPortalController extends Controller
                 ];
             });
 
+        if ($event) {
+            app(FoodCheckoutService::class)->releaseExpiredFoodHolds($event->id);
+        }
+
         $hubs = $event ? Hub::where('event_id', $event->id)->where('is_active', true)->orderBy('sort_order')->get(['id', 'code', 'name', 'zone_note']) : collect();
 
         $tenants = $event
@@ -226,14 +232,16 @@ class BuyerPortalController extends Controller
                     'name' => $t->name,
                     'category' => $t->category,
                     'booth_number' => $t->booth_number,
+                    'logo_path' => $t->logo_path,
                     'description' => $t->description,
                     'is_open' => $t->is_open,
-                    'menu_items' => $t->menuItems->map(fn ($m) => [
+                    'menu_items' => $t->menuItems->map(fn (MenuItem $m) => [
                         'id' => $m->id,
                         'name' => $m->name,
                         'description' => $m->description,
+                        'image' => $m->image_path,
                         'price' => $m->price,
-                        'stock_qty' => $m->stock_qty,
+                        'stock_qty' => $m->availableStock(),
                         'is_available' => $m->is_available,
                     ]),
                 ])

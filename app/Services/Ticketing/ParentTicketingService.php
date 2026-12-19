@@ -58,6 +58,8 @@ class ParentTicketingService
             throw ValidationException::withMessages(['slots' => 'Pilih minimal 1 tiket untuk diklaim.']);
         }
 
+        app(TicketPurchaseService::class)->releaseExpiredTicketHolds($family->event_id);
+
         return DB::transaction(function () use ($family, $slotCodes) {
             /** @var Family $lockedFamily */
             $lockedFamily = Family::whereKey($family->id)->with('event')->lockForUpdate()->firstOrFail();
@@ -67,7 +69,7 @@ class ParentTicketingService
                 throw ValidationException::withMessages(['slots' => 'Klaim & penjualan tiket saat ini sedang ditutup.']);
             }
 
-            if ($lockedFamily->remainingQuota() < count($slotCodes)) {
+        if ($lockedFamily->remainingQuota() < count($slotCodes)) {
                 throw ValidationException::withMessages([
                     'slots' => "Sisa hak tiket KK Anda tinggal {$lockedFamily->remainingQuota()} tiket.",
                 ]);
@@ -76,6 +78,7 @@ class ParentTicketingService
             $tiersByCode = TicketTier::where('event_id', $event->id)
                 ->whereIn('code', ['FESTIVAL', 'VIP2', 'VIP1'])
                 ->where('is_active', true)
+                ->orderBy('id')
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('code');

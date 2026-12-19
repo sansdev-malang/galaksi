@@ -100,6 +100,8 @@ class PaymentFulfillmentService
             return;
         }
 
+        $wasReserved = in_array($lockedOrder->status, ['in_cart', 'pending_payment'], true);
+
         $lockedOrder->update([
             'status' => 'paid',
             'paid_at' => now(),
@@ -107,12 +109,16 @@ class PaymentFulfillmentService
 
         $tickets = Ticket::where('ticket_order_id', $lockedOrder->id)->lockForUpdate()->get();
         $tierCounts = $tickets->groupBy('current_tier_id')->map->count();
+        $tierIds = $tierCounts->keys()->sort()->values();
 
-        foreach ($tierCounts as $tierId => $qty) {
+        foreach ($tierIds as $tierId) {
+            $qty = (int) $tierCounts->get($tierId);
             /** @var TicketTier $tier */
             $tier = TicketTier::whereKey($tierId)->lockForUpdate()->firstOrFail();
             $tier->update([
-                'reserved_count' => max(0, (int) $tier->reserved_count - $qty),
+                'reserved_count' => $wasReserved
+                    ? max(0, (int) $tier->reserved_count - $qty)
+                    : (int) $tier->reserved_count,
                 'sold_count' => (int) $tier->sold_count + $qty,
             ]);
         }
@@ -128,15 +134,36 @@ class PaymentFulfillmentService
             }
         }
 
-        // Finalize held VVIP seats & issue Rp 25.000 Bazar Vouchers for VVIP tickets.
-        $heldSeats = VvipSeat::where('held_by_order_id', $lockedOrder->id)->lockForUpdate()->get();
-        foreach ($heldSeats as $seat) {
-            $matchedTicket = $tickets->firstWhere('seat_code', $seat->seat_code);
-            $seat->update([
-                'status' => 'SOLD',
-                'held_until' => null,
-                'ticket_id' => $matchedTicket?->id,
-            ]);
+        // Finalize held VVIP seats (or recover if late webhook arrived after expiry) & issue Bazar Vouchers.
+        $heldSeats = VvipSeat::where('held_by_order_id', $lockedOrder->id)->orderBy('id')->lockForUpdate()->get();
+        if ($heldSeats->isNotEmpty()) {
+            foreach ($heldSeats as $seat) {
+                $matchedTicket = $tickets->firstWhere('seat_code', $seat->seat_code);
+                $seat->update([
+                    'status' => 'SOLD',
+                    'held_until' => null,
+                    'ticket_id' => $matchedTicket?->id,
+                ]);
+            }
+        } else {
+            foreach ($tickets as $ticket) {
+                if (! $ticket->seat_code) {
+                    continue;
+                }
+                $seat = VvipSeat::where('event_id', $ticket->event_id)
+                    ->where('seat_code', $ticket->seat_code)
+                    ->where('status', 'AVAILABLE')
+                    ->lockForUpdate()
+                    ->first();
+                if ($seat) {
+                    $seat->update([
+                        'status' => 'SOLD',
+                        'held_until' => null,
+                        'held_by_order_id' => $lockedOrder->id,
+                        'ticket_id' => $ticket->id,
+                    ]);
+                }
+            }
         }
 
         $tickets->loadMissing('currentTier');
@@ -167,6 +194,8 @@ class PaymentFulfillmentService
             return $ticket;
         }
 
+        $wasPending = $lockedUpgrade->status === 'pending_payment';
+
         $lockedUpgrade->update([
             'status' => 'paid',
             'paid_at' => now(),
@@ -174,11 +203,11 @@ class PaymentFulfillmentService
 
         // Release old seat (both before and after check-in) and finalize new tier seat.
         $tierIds = collect([$lockedUpgrade->from_tier_id, $lockedUpgrade->to_tier_id])->sort()->values();
-        $tiers = TicketTier::whereIn('id', $tierIds)->lockForUpdate()->get()->keyBy('id');
+        $tiers = TicketTier::whereIn('id', $tierIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
-        /** @var TicketTier $fromTier */
+        /** @var TicketTier|null $fromTier */
         $fromTier = $tiers->get($lockedUpgrade->from_tier_id);
-        /** @var TicketTier $toTier */
+        /** @var TicketTier|null $toTier */
         $toTier = $tiers->get($lockedUpgrade->to_tier_id);
 
         if ($fromTier) {
@@ -189,7 +218,9 @@ class PaymentFulfillmentService
 
         if ($toTier) {
             $toTier->update([
-                'reserved_count' => max(0, (int) $toTier->reserved_count - 1),
+                'reserved_count' => $wasPending
+                    ? max(0, (int) $toTier->reserved_count - 1)
+                    : (int) $toTier->reserved_count,
                 'sold_count' => (int) $toTier->sold_count + 1,
             ]);
         }

@@ -788,9 +788,9 @@ function tierOccupancyPercent(t: TierSummary): number {
                             <ArrowUpRight class="h-3.5 w-3.5 text-muted-foreground/50 transition group-hover:text-sky-600" />
                         </div>
                         <div>
-                            <div class="text-xs font-extrabold text-foreground sm:text-sm">Wali Murid (KK)</div>
+                            <div class="text-xs font-extrabold text-foreground sm:text-sm">Wali Murid</div>
                             <p class="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
-                                Kelola &amp; import KK lintas PAUD, SD, SMP.
+                                Kelola &amp; import data siswa lintas PAUD, SD, SMP.
                             </p>
                         </div>
                     </Link>

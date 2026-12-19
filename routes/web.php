@@ -155,7 +155,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/hubs', [AdminController::class, 'storeHub'])->name('hubs.store');
             Route::post('/hubs/{hub}/toggle', [AdminController::class, 'toggleHub'])->name('hubs.toggle');
             Route::post('/tenants', [AdminController::class, 'storeTenant'])->name('tenants.store');
+            Route::post('/tenants/{tenant}/update', [AdminController::class, 'updateTenant'])->name('tenants.update');
+            Route::post('/tenants/{tenant}/toggle-open', [AdminController::class, 'toggleTenantOpen'])->name('tenants.toggle-open');
             Route::post('/tenants/{tenant}/approve', [AdminController::class, 'approveTenant'])->name('tenants.approve');
+            Route::post('/tenants/{tenant}/reject', [AdminController::class, 'rejectTenant'])->name('tenants.reject');
             Route::post('/tenants/{tenant}/menu-items', [AdminController::class, 'storeMenuItem'])->name('tenants.menu.store');
             Route::post('/menu-items/{menuItem}/update', [AdminController::class, 'updateMenuItem'])->name('menu.update');
             Route::post('/menu-items/{menuItem}/toggle', [AdminController::class, 'toggleMenuItem'])->name('menu.toggle');
@@ -219,6 +222,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->group(function () {
             Route::get('/', [TenantPortalController::class, 'index'])->name('index');
             Route::post('/toggle-open', [TenantPortalController::class, 'toggleOpen'])->name('toggle-open');
+            Route::post('/profile', [TenantPortalController::class, 'updateProfile'])->name('profile.update');
             Route::post('/orders/{foodOrder}/confirm', [TenantPortalController::class, 'confirm'])->name('orders.confirm');
             Route::post('/orders/{foodOrder}/reject', [TenantPortalController::class, 'reject'])->name('orders.reject');
             Route::post('/orders/{foodOrder}/ready', [TenantPortalController::class, 'ready'])->name('orders.ready');

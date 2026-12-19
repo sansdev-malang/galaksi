@@ -37,6 +37,7 @@ interface DbTenant {
     name: string;
     category: string | null;
     booth_number: string | null;
+    logo_path?: string | null;
     description: string | null;
     is_open: boolean;
     menu_items: Array<{
@@ -81,6 +82,8 @@ interface MenuItemPreview {
     price: number;
     image: string;
     note: string;
+    stock_qty?: number | null;
+    is_available?: boolean;
 }
 
 interface BoothTenant {
@@ -223,18 +226,18 @@ const boothList = computed<BoothTenant[]>(() => {
         category: t.category || 'Kuliner',
         boothNumber: t.booth_number || 'Booth Bazar',
         zone: t.category || 'Area Bazar Utama',
-        avatar: tenantAvatar(t.name),
+        avatar: t.logo_path || tenantAvatar(t.name),
         isOpen: t.is_open,
         highlight: t.description || undefined,
-        menuItems: (t.menu_items || [])
-            .filter((m) => m.is_available)
-            .map((m) => ({
-                id: m.id,
-                name: m.name,
-                price: m.price,
-                image: m.image || menuPhoto(m.name, t.name),
-                note: m.description || (m.stock_qty !== null ? `Stok: ${m.stock_qty}` : 'Tersedia di booth'),
-            })),
+        menuItems: (t.menu_items || []).map((m) => ({
+            id: m.id,
+            name: m.name,
+            price: m.price,
+            image: m.image || menuPhoto(m.name, t.name),
+            note: m.description || (m.stock_qty !== null ? `Stok: ${m.stock_qty}` : 'Tersedia di booth'),
+            stock_qty: m.stock_qty,
+            is_available: m.is_available,
+        })),
     }));
 });
 
@@ -263,8 +266,10 @@ const filteredBooths = computed(() => {
 // Cart State
 const cartQty = ref<Record<number, number>>({});
 
-function addMenu(id: number) {
-    cartQty.value[id] = (cartQty.value[id] || 0) + 1;
+function addMenu(id: number, maxStock: number | null = null) {
+    const next = (cartQty.value[id] || 0) + 1;
+    if (maxStock !== null && next > maxStock) return;
+    cartQty.value[id] = next;
 }
 
 function decMenu(id: number) {
@@ -635,14 +640,38 @@ function submitOrder() {
                                 <div class="min-w-0">
                                     <div class="truncate text-xs font-bold text-[#14201E] sm:text-sm">{{ menu.name }}</div>
                                     <div class="mt-0.5 truncate text-[11px] text-[#7D8A87]">{{ menu.note }}</div>
-                                    <div class="mt-1 text-xs font-extrabold tabular-nums text-[#006858]">
-                                        {{ formatRupiah(menu.price) }}
+                                    <div class="mt-1 flex items-center gap-2">
+                                        <span class="text-xs font-extrabold tabular-nums text-[#006858]">
+                                            {{ formatRupiah(menu.price) }}
+                                        </span>
+                                        <span
+                                            v-if="
+                                                menu.is_available === false ||
+                                                (menu.stock_qty !== null && menu.stock_qty !== undefined && menu.stock_qty <= 0)
+                                            "
+                                            class="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-600"
+                                        >
+                                            Habis
+                                        </span>
+                                        <span
+                                            v-else-if="menu.stock_qty !== null && menu.stock_qty !== undefined"
+                                            class="text-[10px] font-medium text-[#7D8A87]"
+                                        >
+                                            · Stok {{ menu.stock_qty }}
+                                        </span>
                                     </div>
                                 </div>
                             </div>
 
                             <!-- Stepper -->
-                            <div class="shrink-0">
+                            <div
+                                v-if="
+                                    booth.isOpen &&
+                                    menu.is_available !== false &&
+                                    (menu.stock_qty === null || menu.stock_qty === undefined || menu.stock_qty > 0)
+                                "
+                                class="shrink-0"
+                            >
                                 <div
                                     v-if="(cartQty[menu.id] || 0) > 0"
                                     class="inline-flex items-center gap-1.5 rounded-full bg-[#F3F5F4] p-1 sm:gap-2"
@@ -659,8 +688,11 @@ function submitOrder() {
                                     </span>
                                     <button
                                         type="button"
-                                        @click="addMenu(menu.id)"
-                                        class="shadow-2xs flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white text-[#14201E] transition hover:bg-[#007B69] hover:text-white active:scale-95 sm:h-7 sm:w-7"
+                                        :disabled="
+                                            menu.stock_qty !== null && menu.stock_qty !== undefined && (cartQty[menu.id] || 0) >= menu.stock_qty
+                                        "
+                                        @click="addMenu(menu.id, menu.stock_qty ?? null)"
+                                        class="shadow-2xs flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white text-[#14201E] transition hover:bg-[#007B69] hover:text-white active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 sm:h-7 sm:w-7"
                                     >
                                         <Plus class="h-3.5 w-3.5" />
                                     </button>
@@ -669,7 +701,7 @@ function submitOrder() {
                                 <button
                                     v-else
                                     type="button"
-                                    @click="addMenu(menu.id)"
+                                    @click="addMenu(menu.id, menu.stock_qty ?? null)"
                                     class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#EBF6F3] px-3.5 py-2 text-xs font-bold text-[#006858] transition hover:bg-[#007B69] hover:text-white active:scale-95 sm:px-4 sm:py-1.5"
                                 >
                                     <Plus class="h-3.5 w-3.5" />

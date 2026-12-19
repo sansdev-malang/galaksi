@@ -22,11 +22,121 @@ use Illuminate\Validation\ValidationException;
 
 class FoodCheckoutService
 {
+    public function releaseExpiredFoodHolds(int $eventId): int
+    {
+        $expiredIds = FoodPaymentBatch::where('event_id', $eventId)
+            ->where('status', 'pending_payment')
+            ->whereNotNull('expires_at')
+            ->where('expires_at', '<=', now())
+            ->pluck('id');
+
+        $released = 0;
+        foreach ($expiredIds as $batchId) {
+            if ($this->cancelBatchById((int) $batchId, 'expired', 'Pembayaran melewati batas waktu — stok menu dikembalikan otomatis.')) {
+                $released++;
+            }
+        }
+
+        return $released;
+    }
+
+    public function cancelBatch(FoodPaymentBatch $batch, string $batchStatus = 'cancelled', string $reason = 'Pembayaran dibatalkan — stok menu dikembalikan.'): void
+    {
+        $this->cancelBatchById($batch->id, $batchStatus, $reason);
+    }
+
+    private function cancelBatchById(int $batchId, string $batchStatus, string $reason): bool
+    {
+        return DB::transaction(function () use ($batchId, $batchStatus, $reason) {
+            /** @var FoodPaymentBatch|null $lockedBatch */
+            $lockedBatch = FoodPaymentBatch::whereKey($batchId)->lockForUpdate()->first();
+            if (! $lockedBatch || $lockedBatch->status !== 'pending_payment') {
+                return false;
+            }
+
+            if ($lockedBatch->voucher_id) {
+                BazarVoucher::whereKey($lockedBatch->voucher_id)
+                    ->where('status', 'reserved')
+                    ->update([
+                        'status' => 'active',
+                        'used_batch_id' => null,
+                    ]);
+            }
+
+            Payment::where('payable_type', FoodPaymentBatch::class)
+                ->where('payable_id', $lockedBatch->id)
+                ->where('status', PaymentStatus::PENDING->value)
+                ->update([
+                    'status' => $batchStatus === 'expired'
+                        ? PaymentStatus::EXPIRED->value
+                        : PaymentStatus::CANCELLED->value,
+                ]);
+
+            $orders = FoodOrder::where('batch_id', $lockedBatch->id)
+                ->with('items')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            $qtyToRelease = [];
+            foreach ($orders as $order) {
+                if ($order->status !== FoodOrderStatus::PENDING_PAYMENT) {
+                    continue;
+                }
+                foreach ($order->items as $item) {
+                    $qtyToRelease[$item->menu_item_id] = ($qtyToRelease[$item->menu_item_id] ?? 0) + (int) $item->qty;
+                }
+            }
+
+            if ($qtyToRelease !== []) {
+                $menuIds = collect(array_keys($qtyToRelease))->sort()->values();
+                $lockedMenus = MenuItem::whereIn('id', $menuIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
+
+                foreach ($qtyToRelease as $menuId => $qty) {
+                    /** @var MenuItem|null $menu */
+                    $menu = $lockedMenus->get($menuId);
+                    if ($menu && $menu->stock_qty !== null) {
+                        $menu->update([
+                            'reserved_qty' => max(0, (int) $menu->reserved_qty - (int) $qty),
+                        ]);
+                    }
+                }
+            }
+
+            foreach ($orders as $order) {
+                if ($order->status !== FoodOrderStatus::PENDING_PAYMENT) {
+                    continue;
+                }
+                $order->update(['status' => FoodOrderStatus::CANCELLED]);
+                FoodOrderLog::create([
+                    'food_order_id' => $order->id,
+                    'from_status' => FoodOrderStatus::PENDING_PAYMENT->value,
+                    'to_status' => FoodOrderStatus::CANCELLED->value,
+                    'actor_type' => 'system',
+                    'actor_id' => null,
+                    'note' => $reason,
+                    'created_at' => now(),
+                ]);
+            }
+
+            $lockedBatch->update(['status' => $batchStatus]);
+
+            return true;
+        });
+    }
+
     public function createBatchOrder(Event $event, array $data): array
     {
         if (! $event->fb_sales_open) {
             throw ValidationException::withMessages(['items' => 'Pemesanan Bazar F&B saat ini sedang ditutup.']);
         }
+
+        // Release any stale pending checkouts first so their stock returns cleanly.
+        $this->releaseExpiredFoodHolds($event->id);
 
         $result = DB::transaction(function () use ($event, $data) {
             $hub = Hub::where('event_id', $event->id)
@@ -39,34 +149,68 @@ class FoodCheckoutService
                 throw ValidationException::withMessages(['items' => 'Keranjang belanja F&B masih kosong.']);
             }
 
-            $menuIds = $rawItems->pluck('menu_item_id')->unique()->values();
-            $menus = MenuItem::with('tenant')
-                ->whereIn('id', $menuIds)
+            $menuIds = $rawItems->pluck('menu_item_id')->map(fn ($id) => (int) $id)->unique()->sort()->values();
+            $menus = MenuItem::whereIn('id', $menuIds)
+                ->orderBy('id')
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
+
+            $tenantIds = $menus->pluck('tenant_id')->filter()->unique()->sort()->values();
+            $lockedTenants = Tenant::whereIn('id', $tenantIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            // Aggregate quantities per menu_item_id so split duplicate lines cannot bypass stock checks.
+            $requestedQtyByMenu = [];
+            foreach ($rawItems as $row) {
+                $mid = (int) $row['menu_item_id'];
+                $requestedQtyByMenu[$mid] = ($requestedQtyByMenu[$mid] ?? 0) + (int) $row['qty'];
+            }
+
+            foreach ($requestedQtyByMenu as $mid => $totalQty) {
+                /** @var MenuItem|null $menu */
+                $menu = $menus->get($mid);
+                /** @var Tenant|null $tenant */
+                $tenant = $menu ? $lockedTenants->get($menu->tenant_id) : null;
+
+                if (! $menu || ! $tenant || ! $tenant->is_active || $tenant->event_id !== $event->id) {
+                    throw ValidationException::withMessages(['items' => 'Menu yang dipilih tidak valid.']);
+                }
+                if (! $tenant->is_open) {
+                    throw ValidationException::withMessages(['items' => "Booth {$tenant->name} sedang tutup sementara."]);
+                }
+                if (! $menu->is_available) {
+                    throw ValidationException::withMessages(['items' => "Menu {$menu->name} saat ini sedang habis."]);
+                }
+
+                $available = $menu->availableStock();
+                if ($available !== null && $available <= 0) {
+                    throw ValidationException::withMessages(['items' => "Stok {$menu->name} sudah habis atau sedang diproses pada checkout pembeli lain."]);
+                }
+                if ($available !== null && $available < $totalQty) {
+                    throw ValidationException::withMessages(['items' => "Stok {$menu->name} tersisa {$available} porsi."]);
+                }
+            }
+
+            // Atomically reserve stock before payment creation to prevent overselling under concurrent requests.
+            foreach ($requestedQtyByMenu as $mid => $totalQty) {
+                /** @var MenuItem $menu */
+                $menu = $menus->get($mid);
+                if ($menu->stock_qty !== null) {
+                    $menu->increment('reserved_qty', $totalQty);
+                }
+            }
 
             $groupedByTenant = [];
             $grandTotal = 0;
 
             foreach ($rawItems as $row) {
                 $qty = (int) $row['qty'];
-                /** @var MenuItem|null $menu */
+                /** @var MenuItem $menu */
                 $menu = $menus->get((int) $row['menu_item_id']);
-
-                if (! $menu || ! $menu->tenant || ! $menu->tenant->is_active || $menu->tenant->event_id !== $event->id) {
-                    throw ValidationException::withMessages(['items' => 'Menu yang dipilih tidak valid.']);
-                }
-                if (! $menu->tenant->is_open) {
-                    throw ValidationException::withMessages(['items' => "Booth {$menu->tenant->name} sedang tutup sementara."]);
-                }
-                if (! $menu->is_available) {
-                    throw ValidationException::withMessages(['items' => "Menu {$menu->name} saat ini sedang habis."]);
-                }
-                if ($menu->stock_qty !== null && $menu->stock_qty < $qty) {
-                    throw ValidationException::withMessages(['items' => "Stok {$menu->name} tersisa {$menu->stock_qty} porsi."]);
-                }
-
                 $lineTotal = (int) $menu->price * $qty;
                 $grandTotal += $lineTotal;
 

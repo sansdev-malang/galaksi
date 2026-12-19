@@ -15,10 +15,12 @@ use App\Models\TicketTier;
 use App\Models\TicketUpgrade;
 use App\Models\User;
 use App\Models\VvipSeat;
+use App\Services\Fnb\FoodCheckoutService;
 use App\Services\Payment\PaymentFulfillmentService;
 use App\Services\Payment\WinpayDriver;
 use App\Services\Settings\SiteSettingService;
 use App\Services\Ticketing\TicketPurchaseService;
+use App\Services\Ticketing\TicketUpgradeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -420,10 +422,26 @@ class TicketCheckoutController extends Controller
                 }
 
                 $latestCode = (string) ($status['latest_status'] ?? '');
-                if ($latestCode === '02') {
-                    $payment->update(['status' => PaymentStatus::EXPIRED]);
-                } elseif ($latestCode === '05') {
-                    $payment->update(['status' => PaymentStatus::CANCELLED]);
+                if (in_array($latestCode, ['02', '05'], true)) {
+                    $targetStatus = $latestCode === '02' ? 'expired' : 'cancelled';
+                    $payable = $payment->payable;
+                    if ($payable instanceof FoodPaymentBatch) {
+                        app(FoodCheckoutService::class)->cancelBatch(
+                            $payable,
+                            $targetStatus,
+                            $latestCode === '02'
+                                ? 'Pembayaran QRIS melewati batas waktu — stok menu dikembalikan.'
+                                : 'Pembayaran QRIS dibatalkan — stok menu dikembalikan.'
+                        );
+                    } elseif ($payable instanceof TicketOrder) {
+                        app(TicketPurchaseService::class)->cancelPendingOrder($payable, $targetStatus);
+                    } elseif ($payable instanceof TicketUpgrade) {
+                        app(TicketUpgradeService::class)->cancelUpgrade($payable, $targetStatus);
+                    } else {
+                        $payment->update([
+                            'status' => $latestCode === '02' ? PaymentStatus::EXPIRED : PaymentStatus::CANCELLED,
+                        ]);
+                    }
                 }
 
                 $statusLabel = $status['status_label'] ?? WinpayDriver::describeSnapStatus($latestCode ?: 'PENDING', $status['status_desc'] ?? null);

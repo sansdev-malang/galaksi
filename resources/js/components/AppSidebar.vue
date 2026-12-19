@@ -49,7 +49,8 @@ const managementDropdownItems: NavItem[] = [
         items: [
             { title: 'Transaksi & Kursi', href: '/admin?tab=ticket-sales', icon: ReceiptText },
             { title: 'Kelas & Harga Tiket', href: '/admin?tab=eticket', icon: Ticket },
-            { title: 'Wali Murid (KK)', href: '/admin?tab=families', icon: Users },
+            { title: 'Wali Murid', href: '/admin?tab=families', icon: Users },
+            { title: 'Keuangan Ticketing', href: '/admin?tab=finance&sub=tickets', icon: Coins },
             { title: 'Scan Gate & Check-in', href: '/gate', icon: ScanLine },
         ],
     },
@@ -61,7 +62,7 @@ const managementDropdownItems: NavItem[] = [
             { title: 'Tenant, Menu & Booth', href: '/admin?tab=bazar', icon: Store },
             { title: 'Hub Bazar Utama', href: '/hub', icon: MapPin },
             { title: 'Hub, Runner & Komisi', href: '/admin?tab=logistics', icon: Bike },
-            { title: 'Rekap Keuangan', href: '/admin?tab=finance', icon: Coins },
+            { title: 'Keuangan Bazar', href: '/admin?tab=finance&sub=bazar', icon: Coins },
         ],
     },
     {

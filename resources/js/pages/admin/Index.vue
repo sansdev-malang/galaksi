@@ -30,6 +30,7 @@ import {
     Camera,
     Check,
     ChevronDown,
+    ChevronRight,
     Clock,
     Copy,
     Crown,
@@ -53,6 +54,7 @@ import {
     Send,
     ShieldCheck,
     Sliders,
+    Store,
     Ticket,
     Trash2,
     Upload,
@@ -67,6 +69,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 
 interface Props {
     initialSection: string;
+    initialFinanceSub?: string;
     event: {
         id: number;
         code: string;
@@ -159,6 +162,7 @@ interface Props {
         phone: string | null;
         role: string;
         role_label: string;
+        is_parent?: boolean;
         linked_family_label?: string | null;
         is_active: boolean;
         created_at: string | null;
@@ -243,9 +247,14 @@ interface Props {
         name: string;
         category: string | null;
         booth_number: string | null;
+        logo_path?: string | null;
+        description?: string | null;
         is_open: boolean;
         is_active: boolean;
+        operator_name?: string | null;
+        operator_phone?: string | null;
         operator_email: string | null;
+        created_at?: string | null;
         menu_items: Array<{
             id: number;
             name: string;
@@ -253,9 +262,12 @@ interface Props {
             image_path?: string | null;
             price: number;
             stock_qty: number | null;
+            reserved_qty?: number;
+            available_stock?: number | null;
             is_available: boolean;
         }>;
     }>;
+    availableBooths?: Array<{ code: string; zone: string; zone_title: string }>;
     runners: Array<{
         id: number;
         code: string;
@@ -284,11 +296,114 @@ interface Props {
         tenant_id: number;
         tenant_name: string | null;
         booth_number: string | null;
+        category?: string | null;
+        logo_path?: string | null;
         total_orders: number;
         gross: number;
         commission: number;
         net_payout: number;
+        orders?: Array<{
+            id: number;
+            order_number: string;
+            status_label: string;
+            buyer_name: string;
+            hub_name: string;
+            runner_name: string | null;
+            paid_at: string | null;
+            subtotal_amount: number;
+            commission_amount: number;
+            tenant_net_amount: number;
+            items: Array<{ name: string; qty: number; line_total: number }>;
+        }>;
     }>;
+    runnerFinance?: {
+        summary: {
+            total_deliveries: number;
+            active_deliveries: number;
+            completed_batches: number;
+            total_runner_earnings: number;
+            paid_batch_runner_fee: number;
+            fee_per_tx: number;
+        };
+        by_runner: Array<{
+            runner_id: number;
+            code: string;
+            name: string;
+            phone: string | null;
+            zone_note: string | null;
+            availability_status: string;
+            deliveries_count: number;
+            active_count: number;
+            batches_count: number;
+            total_earnings: number;
+            deliveries: Array<{
+                id: number;
+                order_number: string;
+                batch_number: string;
+                tenant_name: string;
+                booth_number: string;
+                hub_name: string;
+                buyer_name: string;
+                status_label: string;
+                arrived_at: string | null;
+                fee_counted: number;
+                batch_fee_total: number;
+                items_summary: string;
+            }>;
+        }>;
+    };
+    ticketFinance?: {
+        summary: {
+            ticket_gross: number;
+            upgrade_gross: number;
+            total_revenue: number;
+            vvip_donation_total: number;
+            qris_fee_total: number;
+            paid_orders_count: number;
+            active_tickets_count: number;
+            free_kk_tickets_count: number;
+            paid_tickets_count: number;
+            checked_in_count: number;
+            upgrades_count: number;
+        };
+        by_tier: Array<{
+            tier_id: number;
+            code: string;
+            name: string;
+            wristband_color: string | null;
+            quota: number;
+            sold_count: number;
+            reserved_count: number;
+            available_quota: number;
+            checked_in_count: number;
+            free_kk_count: number;
+            paid_initial_count: number;
+            initial_revenue: number;
+            upgrade_in_count: number;
+            upgrade_in_revenue: number;
+            total_revenue: number;
+            transactions: Array<{
+                id: string;
+                ref_number: string;
+                type: string;
+                buyer_name: string;
+                qty: number;
+                seat_codes: string;
+                amount: number;
+                qris_fee_amount: number;
+                paid_at: string | null;
+            }>;
+        }>;
+        upgrades_by_path: Array<{
+            path: string;
+            count: number;
+            base_diff_total: number;
+            upgrade_fee_total: number;
+            extra_donation_total: number;
+            qris_fee_total: number;
+            total_amount: number;
+        }>;
+    };
     sponsors: Array<{
         id: number;
         name: string;
@@ -427,7 +542,7 @@ const sectionTitles: Record<string, string> = {
     overview: 'Monitor Live Order',
     'ticket-sales': 'Sisa Kursi & Transaksi Tiket',
     eticket: 'Kelas, Harga & Konten e-Ticket',
-    families: 'Wali Murid (KK)',
+    families: 'Wali Murid',
     bazar: 'Tenant, Menu & Info Booth',
     logistics: 'Hub, Runner & Komisi F&B',
     visibility: 'Menu & Visibilitas Publik',
@@ -439,7 +554,7 @@ const sectionTitles: Record<string, string> = {
     'payment-tests': 'Uji Bayar QRIS & Reimburse',
     editions: 'Edisi & Periode Acara',
     integrations: 'Integrasi & .env',
-    finance: 'Rekap Keuangan F&B',
+    finance: 'Rekap Keuangan Bazar & Ticketing',
     users: 'Manajemen User & Operator',
 };
 
@@ -447,7 +562,7 @@ const sectionDescriptions: Record<string, string> = {
     overview: 'Pantau pesanan bazar F&B aktif beserta progres runner secara real-time.',
     'ticket-sales': 'Cek status pembayaran transaksi, daftar e-Ticket, upgrade kelas, dan denah VVIP.',
     eticket: 'Atur kuota kursi, harga publik & KK, aturan upgrade, dan teks halaman e-Ticket.',
-    families: 'Kelola & import data KK Wali Murid lintas unit PAUD, SD, dan SMP beserta kuota tiket gratis.',
+    families: 'Kelola & import data siswa Wali Murid lintas unit PAUD, SD, dan SMP beserta kuota tiket gratis.',
     bazar: 'Setujui pendaftaran tenant baru, kelola daftar menu, gambar produk, dan Info Booth.',
     logistics: 'Atur titik pengambilan Hub Bazar, daftar kurir runner, dan persentase komisi.',
     visibility: 'Aktifkan atau nonaktifkan menu navbar, halaman publik, dan bagian konten di Beranda secara real-time.',
@@ -459,7 +574,7 @@ const sectionDescriptions: Record<string, string> = {
     'payment-tests': 'Uji coba pembayaran QRIS (Sandbox/Production) nominal bebas tanpa mencampuri data transaksi riil, plus catatan reimburse.',
     editions: 'Buat edisi / tahun acara baru (mis. 2029), arsip data per periode, dan pindah edisi aktif tanpa menghapus data tahun sebelumnya.',
     integrations: 'Atur mode Sandbox/Production WINPAY SNAP API, WhatsApp Fonnte, Reverb, & .env.',
-    finance: 'Pantau omzet kotor bazar, komisi panitia, dan hak bersih masing-masing tenant.',
+    finance: 'Rekap pemasukan & rincian transaksi Tenant/Booth, Runner Bazar, serta penjualan & upgrade Ticketing.',
     users: 'Kelola akun Super Admin, Admin Panitia, Resepsionis, Hub, Tenant, Runner & Pembeli.',
 };
 
@@ -474,7 +589,7 @@ const mobileAdminSections = [
     { id: 'overview', label: 'Live Order', href: '/admin' },
     { id: 'ticket-sales', label: 'Transaksi & Kursi', href: '/admin?tab=ticket-sales' },
     { id: 'eticket', label: 'Kelas & Kuota', href: '/admin?tab=eticket' },
-    { id: 'families', label: 'Wali Murid KK', href: '/admin?tab=families' },
+    { id: 'families', label: 'Wali Murid', href: '/admin?tab=families' },
     { id: 'users', label: 'Manajemen User', href: '/admin?tab=users' },
     { id: 'bazar', label: 'Tenant & Menu', href: '/admin?tab=bazar' },
     { id: 'logistics', label: 'Hub & Runner', href: '/admin?tab=logistics' },
@@ -491,7 +606,7 @@ const mobileAdminSections = [
 ] as const;
 
 useEchoPublic(`admin.event.${props.event.id}`, '.food-order.updated', () => {
-    router.reload({ only: ['stats', 'liveFoodOrders', 'tenantSettlement'] });
+    router.reload({ only: ['stats', 'liveFoodOrders', 'tenantSettlement', 'runnerFinance'] });
 });
 
 // Ticket Sales, VVIP Seat & Family Filters
@@ -513,6 +628,21 @@ const familySearch = ref('');
 const familyUnitFilter = ref<'ALL' | 'PAUD' | 'SD' | 'SMP' | 'MULTI'>('ALL');
 const userSearch = ref('');
 const userRoleFilter = ref<string>('all');
+const usersTab = ref<'accounts' | 'demo'>('accounts');
+const financeMainTab = ref<'bazar' | 'tickets'>(props.initialFinanceSub === 'tickets' ? 'tickets' : 'bazar');
+const bazarFinanceSubTab = ref<'tenants' | 'runners'>('tenants');
+const expandedTenantId = ref<number | null>(null);
+const expandedRunnerId = ref<number | null>(null);
+const expandedTierId = ref<number | null>(null);
+
+watch(
+    () => props.initialFinanceSub,
+    (sub) => {
+        if (sub === 'tickets' || sub === 'bazar') {
+            financeMainTab.value = sub;
+        }
+    },
+);
 
 const page = usePage<{
     flash?: {
@@ -628,19 +758,48 @@ const familyStats = computed(() => {
     };
 });
 
+function isParentAccount(u: NonNullable<Props['users']>[number]): boolean {
+    return Boolean(u.is_parent || u.linked_family_label);
+}
+
+const userRoleFilterOptions = computed(() => {
+    const list = props.users ?? [];
+    const options: Array<{ value: string; label: string }> = [{ value: 'all', label: `Semua Akun (${list.length})` }];
+
+    for (const r of props.userRoles ?? []) {
+        if (r.value === 'buyer') continue;
+        const count = list.filter((u) => u.role === r.value).length;
+        options.push({ value: r.value, label: `${r.label} (${count})` });
+    }
+
+    const parentCount = list.filter((u) => u.role === 'buyer' && isParentAccount(u)).length;
+    const publicCount = list.filter((u) => u.role === 'buyer' && !isParentAccount(u)).length;
+    options.push({ value: 'buyer_parent', label: `Wali Murid SAANS (${parentCount})` });
+    options.push({ value: 'buyer_public', label: `Pengunjung Umum (${publicCount})` });
+
+    return options;
+});
+
 const filteredUsers = computed(() => {
     const list = props.users ?? [];
     const q = userSearch.value.trim().toLowerCase();
     return list.filter((u) => {
-        if (userRoleFilter.value !== 'all' && u.role !== userRoleFilter.value) {
+        if (userRoleFilter.value === 'buyer_parent') {
+            if (u.role !== 'buyer' || !isParentAccount(u)) return false;
+        } else if (userRoleFilter.value === 'buyer_public') {
+            if (u.role !== 'buyer' || isParentAccount(u)) return false;
+        } else if (userRoleFilter.value !== 'all' && u.role !== userRoleFilter.value) {
             return false;
         }
         if (!q) return true;
+        const visitorType = u.role === 'buyer' ? (isParentAccount(u) ? 'wali murid saans' : 'pengunjung umum') : '';
         return (
             u.name.toLowerCase().includes(q) ||
             u.email.toLowerCase().includes(q) ||
             (u.phone || '').toLowerCase().includes(q) ||
-            u.role_label.toLowerCase().includes(q)
+            u.role_label.toLowerCase().includes(q) ||
+            (u.linked_family_label || '').toLowerCase().includes(q) ||
+            visitorType.includes(q)
         );
     });
 });
@@ -743,11 +902,13 @@ function toggleHub(id: number) {
     router.post(`/admin/hubs/${id}/toggle`, {}, { preserveScroll: true });
 }
 
-// Tenant Form
+// Tenant Form & Management
 const tenantForm = useForm({
     name: '',
     category: 'Makanan Berat',
     booth_number: '',
+    logo_path: '',
+    description: '',
     operator_name: '',
     operator_email: '',
     operator_password: 'password',
@@ -755,11 +916,39 @@ const tenantForm = useForm({
 function createTenant() {
     tenantForm.post('/admin/tenants', {
         preserveScroll: true,
-        onSuccess: () => tenantForm.reset('name', 'booth_number', 'operator_name', 'operator_email'),
+        onSuccess: () => tenantForm.reset('name', 'booth_number', 'logo_path', 'description', 'operator_name', 'operator_email'),
     });
 }
-function approveTenant(tenantId: number) {
-    router.post(`/admin/tenants/${tenantId}/approve`, {}, { preserveScroll: true });
+const pendingTenants = computed(() => (props.tenants ?? []).filter((t) => !t.is_active));
+const activeTenants = computed(() => (props.tenants ?? []).filter((t) => t.is_active));
+const approveBoothOverrides = reactive<Record<number, string>>({});
+function extractBoothCode(boothNumber?: string | null): string {
+    const m = String(boothNumber || '').match(/\b([A-Z]+-\d{2,3})\b/i);
+    return m ? `Booth ${m[1].toUpperCase()}` : '';
+}
+function getApproveBoothValue(t: Props['tenants'][number]): string {
+    if (approveBoothOverrides[t.id] !== undefined) return approveBoothOverrides[t.id];
+    const code = extractBoothCode(t.booth_number);
+    return code || (props.availableBooths?.[0] ? `Booth ${props.availableBooths[0].code}` : '');
+}
+function approveTenant(t: Props['tenants'][number]) {
+    router.post(`/admin/tenants/${t.id}/approve`, { booth_number: getApproveBoothValue(t) || undefined }, { preserveScroll: true });
+}
+function rejectPendingTenant(t: Props['tenants'][number]) {
+    if (!window.confirm(`Tolak dan hapus pendaftaran tenant ${t.name}?`)) return;
+    router.post(`/admin/tenants/${t.id}/reject`, {}, { preserveScroll: true });
+}
+function toggleTenantOpen(tenantId: number) {
+    router.post(`/admin/tenants/${tenantId}/toggle-open`, {}, { preserveScroll: true });
+}
+function saveTenantProfile(t: Props['tenants'][number]) {
+    postRowSave(`tenant-${t.id}`, `/admin/tenants/${t.id}/update`, {
+        name: t.name,
+        category: t.category ?? 'Kuliner',
+        booth_number: t.booth_number ?? '',
+        logo_path: t.logo_path ?? '',
+        description: t.description ?? '',
+    });
 }
 
 // Add & Edit Menu Item per tenant
@@ -965,21 +1154,54 @@ const loginDemoForm = useForm({
     demo_password_hint: props.loginDemoSettings?.demo_password_hint ?? 'password',
 });
 
+const demoUserSearch = ref('');
+
 const demoEligibleUsersByRole = computed(() => {
-    const groups: Array<{ role: string; title: string; badgeClass: string; users: NonNullable<Props['users']> }> = [
-        { role: 'buyer', title: 'Pengunjung Umum & Wali Murid', badgeClass: 'bg-emerald-500/15 text-emerald-700', users: [] },
-        { role: 'tenant', title: 'Tenant F&B / Booth', badgeClass: 'bg-amber-500/15 text-amber-700', users: [] },
-        { role: 'runner', title: 'Runner / Kurir Bazar', badgeClass: 'bg-sky-500/15 text-sky-700', users: [] },
-        { role: 'gate_officer', title: 'Petugas Gate / Resepsionis', badgeClass: 'bg-rose-500/15 text-rose-700', users: [] },
-        { role: 'hub_officer', title: 'Petugas Hub Bazar Utama', badgeClass: 'bg-teal-500/15 text-teal-700', users: [] },
-        { role: 'admin', title: 'Admin Panitia (Non-SuperAdmin)', badgeClass: 'bg-violet-500/15 text-violet-700', users: [] },
+    const q = demoUserSearch.value.trim().toLowerCase();
+    const groups: Array<{
+        role: string;
+        title: string;
+        badgeClass: string;
+        totalCount: number;
+        users: NonNullable<Props['users']>;
+    }> = [
+        {
+            role: 'buyer_parent',
+            title: 'Wali Murid SAANS',
+            badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+            totalCount: 0,
+            users: [],
+        },
+        {
+            role: 'buyer_public',
+            title: 'Pengunjung Umum',
+            badgeClass: 'bg-slate-500/15 text-slate-700 dark:text-slate-300',
+            totalCount: 0,
+            users: [],
+        },
+        { role: 'tenant', title: 'Tenant F&B / Booth', badgeClass: 'bg-amber-500/15 text-amber-700', totalCount: 0, users: [] },
+        { role: 'runner', title: 'Runner / Kurir Bazar', badgeClass: 'bg-sky-500/15 text-sky-700', totalCount: 0, users: [] },
+        { role: 'gate_officer', title: 'Petugas Gate / Resepsionis', badgeClass: 'bg-rose-500/15 text-rose-700', totalCount: 0, users: [] },
+        { role: 'hub_officer', title: 'Petugas Hub Bazar Utama', badgeClass: 'bg-teal-500/15 text-teal-700', totalCount: 0, users: [] },
+        { role: 'admin', title: 'Admin Panitia (Non-SuperAdmin)', badgeClass: 'bg-violet-500/15 text-violet-700', totalCount: 0, users: [] },
     ];
     for (const u of props.users ?? []) {
         if (u.role === 'super_admin' || !u.is_active) continue;
-        const g = groups.find((item) => item.role === u.role);
-        if (g) g.users.push(u);
+        const groupKey = u.role === 'buyer' ? (isParentAccount(u) ? 'buyer_parent' : 'buyer_public') : u.role;
+        const g = groups.find((item) => item.role === groupKey);
+        if (!g) continue;
+        g.totalCount++;
+        if (
+            !q ||
+            u.name.toLowerCase().includes(q) ||
+            u.email.toLowerCase().includes(q) ||
+            (u.phone || '').toLowerCase().includes(q) ||
+            (u.linked_family_label || '').toLowerCase().includes(q)
+        ) {
+            g.users.push(u);
+        }
     }
-    return groups.filter((g) => g.users.length > 0);
+    return groups.filter((g) => (q ? g.users.length > 0 : g.totalCount > 0));
 });
 
 function toggleDemoUser(userId: number) {
@@ -1002,6 +1224,7 @@ function clearAllDemoUsers() {
 function saveLoginDemoSettings() {
     loginDemoForm.post('/admin/login-demo-settings', {
         preserveScroll: true,
+        preserveState: true,
     });
 }
 
@@ -1011,7 +1234,12 @@ function updateSponsorStatus(id: number, status: string) {
 
 // Media Upload Helper
 const uploadingField = ref<string | null>(null);
-async function uploadMediaFile(event: Event, folder: 'cms' | 'sponsors' | 'menus' | 'coverages', key: string, onUrl: (url: string) => void) {
+async function uploadMediaFile(
+    event: Event,
+    folder: 'cms' | 'sponsors' | 'menus' | 'coverages' | 'tenants',
+    key: string,
+    onUrl: (url: string) => void,
+) {
     const target = event.target as HTMLInputElement;
     const file = target.files?.[0];
     if (!file) return;
@@ -2042,9 +2270,22 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                     </button>
                 </div>
 
-                <div v-if="['info-pages', 'coverages', 'bazar', 'sponsors', 'eticket', 'ticket-sales'].includes(activeSection)" class="mt-3">
+                <div
+                    v-if="['info-pages', 'coverages', 'bazar', 'sponsors', 'eticket', 'ticket-sales', 'editions'].includes(activeSection)"
+                    class="mt-3 flex flex-wrap items-center gap-2"
+                >
+                    <template v-if="activeSection === 'editions'">
+                        <span
+                            class="inline-flex items-center gap-1 rounded-full bg-emerald-500/25 px-3 py-1 text-[10px] font-black text-emerald-50 ring-1 ring-emerald-300/40"
+                        >
+                            <Check class="h-3 w-3" /> AKTIF DI PUBLIK
+                        </span>
+                        <span class="text-[11px] font-semibold text-emerald-100/90">
+                            {{ props.event.name }} · Kode <code class="font-mono font-bold text-[#F2C24E]">{{ props.event.code }}</code>
+                        </span>
+                    </template>
                     <Link
-                        v-if="activeSection === 'info-pages'"
+                        v-else-if="activeSection === 'info-pages'"
                         href="/informasi"
                         class="inline-flex items-center rounded-full bg-white/15 px-3.5 py-1.5 text-[11px] font-extrabold text-[#F2C24E] ring-1 ring-white/20 active:scale-95"
                     >
@@ -2104,8 +2345,25 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                     <p v-if="activeSectionDesc" class="mt-0.5 text-xs text-muted-foreground">
                         {{ activeSectionDesc }}
                     </p>
+                    <div v-if="activeSection === 'editions'" class="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                        <span class="font-bold text-foreground">{{ props.event.name }}</span>
+                        <span>·</span>
+                        <span
+                            >Kode <code class="font-mono font-bold text-foreground">{{ props.event.code }}</code></span
+                        >
+                        <template v-if="props.event.venue_name">
+                            <span>·</span>
+                            <span>{{ props.event.venue_name }}</span>
+                        </template>
+                    </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
+                    <span
+                        v-if="activeSection === 'editions'"
+                        class="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-1.5 text-[11px] font-black text-white shadow-sm"
+                    >
+                        <Check class="h-3.5 w-3.5" /> AKTIF DI PUBLIK
+                    </span>
                     <button
                         type="button"
                         @click="refreshAdminSection"
@@ -3506,6 +3764,107 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
 
             <!-- SECTION 3: INFO BOOTH & BAZAR (TENANT, MENU, & KONTEN /info-booth) -->
             <div v-else-if="activeSection === 'bazar'" class="space-y-6">
+                <!-- Pendaftaran Tenant Publik (Menunggu Verifikasi / ACC) -->
+                <div
+                    v-if="pendingTenants.length > 0"
+                    class="shadow-xs space-y-3 rounded-2xl border border-amber-500/40 bg-amber-500/[0.06] p-4 sm:p-5"
+                >
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="rounded-full bg-amber-500 px-2.5 py-0.5 text-[10px] font-black text-slate-950">
+                                    {{ pendingTenants.length }} PENDAFTAR BARU
+                                </span>
+                                <h2 class="text-sm font-black text-foreground">Pendaftaran Tenant dari Halaman Publik (`/info-booth`)</h2>
+                            </div>
+                            <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                Verifikasi pengajuan booth, tentukan/konfirmasi nomor booth final, lalu aktifkan agar akun kasir Tenant bisa login
+                                &amp; mengelola menu.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                        <div
+                            v-for="pt in pendingTenants"
+                            :key="`pending-${pt.id}`"
+                            class="space-y-3 rounded-2xl border border-amber-500/30 bg-card p-4"
+                        >
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="truncate text-sm font-black text-foreground">{{ pt.name }}</span>
+                                        <span class="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
+                                            {{ pt.category || 'Kuliner' }}
+                                        </span>
+                                    </div>
+                                    <div class="mt-0.5 text-[11px] text-muted-foreground">
+                                        Pilihan Booth Pendaftar: <strong>{{ pt.booth_number || 'Menunggu Penempatan' }}</strong>
+                                    </div>
+                                    <div class="mt-1 space-y-0.5 text-[11px] text-muted-foreground">
+                                        <div>
+                                            PIC: <strong class="text-foreground">{{ pt.operator_name || '-' }}</strong> ·
+                                            <span class="font-mono">{{ pt.operator_phone || '-' }}</span>
+                                        </div>
+                                        <div class="truncate">
+                                            Login Kasir: <span class="font-mono">{{ pt.operator_email || '-' }}</span>
+                                            <span v-if="pt.created_at"> · {{ pt.created_at }}</span>
+                                        </div>
+                                    </div>
+                                    <p v-if="pt.description" class="mt-1.5 rounded-lg bg-muted/40 px-2.5 py-1.5 text-[11px] text-muted-foreground">
+                                        {{ pt.description }}
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-col gap-2 border-t pt-3 sm:flex-row sm:items-center">
+                                <div class="min-w-0 flex-1">
+                                    <FloatingSelect
+                                        :model-value="getApproveBoothValue(pt)"
+                                        @update:model-value="(val) => (approveBoothOverrides[pt.id] = String(val))"
+                                        compact
+                                        theme="admin"
+                                        placeholder="Pilih Nomor Booth Final"
+                                        :options="[
+                                            ...(extractBoothCode(pt.booth_number)
+                                                ? [
+                                                      {
+                                                          value: extractBoothCode(pt.booth_number),
+                                                          label: `${extractBoothCode(pt.booth_number)} (Pilihan Pendaftar)`,
+                                                      },
+                                                  ]
+                                                : []),
+                                            ...(props.availableBooths || []).map((b) => ({
+                                                value: `Booth ${b.code}`,
+                                                label: `Booth ${b.code} — ${b.zone}`,
+                                            })),
+                                        ]"
+                                    />
+                                </div>
+                                <div class="flex shrink-0 items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        @click="approveTenant(pt)"
+                                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-black text-white shadow-sm transition hover:bg-emerald-500 active:scale-95"
+                                    >
+                                        <Check class="h-3.5 w-3.5" />
+                                        <span>Setujui &amp; Aktifkan</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        @click="rejectPendingTenant(pt)"
+                                        class="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-rose-300 bg-background px-3 py-2 text-xs font-bold text-rose-600 transition hover:bg-rose-50"
+                                    >
+                                        <Trash2 class="h-3.5 w-3.5" />
+                                        <span>Tolak</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tambah Tenant Manual oleh Admin -->
                 <form @submit.prevent="createTenant" class="shadow-xs space-y-3 rounded-2xl border bg-card p-5">
                     <h2 class="flex items-center gap-2 text-sm font-black">
                         <Plus class="h-4 w-4 text-primary" /> Daftarkan Tenant Bazar F&amp;B Baru
@@ -3516,13 +3875,13 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             type="text"
                             required
                             placeholder="Nama Tenant / Usaha"
-                            class="rounded-xl border bg-background px-3 py-2 text-xs"
+                            class="rounded-xl border bg-background px-3 py-2 text-xs font-bold"
                         />
                         <input
                             v-model="tenantForm.booth_number"
                             type="text"
                             required
-                            placeholder="No. Booth (Cth: C-02)"
+                            placeholder="No. Booth (Cth: Booth C-02)"
                             class="rounded-xl border bg-background px-3 py-2 text-xs"
                         />
                         <input
@@ -3553,41 +3912,142 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             + Tambah Tenant
                         </button>
                     </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input
+                            v-model="tenantForm.logo_path"
+                            type="text"
+                            placeholder="URL Logo / Foto Usaha (opsional)"
+                            class="min-w-[220px] flex-1 rounded-xl border bg-background px-3 py-2 text-xs"
+                        />
+                        <label
+                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border bg-background px-3 py-2 text-xs font-bold hover:bg-muted"
+                        >
+                            <Upload class="h-3.5 w-3.5 text-primary" />
+                            <span>{{ uploadingField === 'new-tenant-logo' ? 'Upload...' : 'Upload Logo Usaha' }}</span>
+                            <input
+                                type="file"
+                                accept="image/*"
+                                class="hidden"
+                                @change="
+                                    uploadMediaFile($event, 'tenants', 'new-tenant-logo', (url) => {
+                                        tenantForm.logo_path = url;
+                                    })
+                                "
+                            />
+                        </label>
+                    </div>
                 </form>
 
+                <!-- Daftar Tenant Aktif & Pengelolaan Booth / Menu / Stok -->
                 <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                    <div v-for="t in tenants" :key="t.id" class="shadow-xs space-y-3 rounded-2xl border bg-card p-5">
-                        <div class="flex flex-wrap items-start justify-between gap-2">
-                            <div class="min-w-0">
-                                <h3 class="text-sm font-black">{{ t.name }} ({{ t.booth_number }})</h3>
-                                <div class="truncate text-[11px] text-muted-foreground">
-                                    Login Kasir: {{ t.operator_email || '-' }} • {{ t.category }}
+                    <div v-for="t in activeTenants" :key="t.id" class="shadow-xs space-y-3 rounded-2xl border bg-card p-4 sm:p-5">
+                        <div class="flex flex-wrap items-start justify-between gap-2.5">
+                            <div class="flex min-w-0 items-center gap-3">
+                                <img
+                                    v-if="t.logo_path"
+                                    :src="t.logo_path"
+                                    :alt="t.name"
+                                    class="h-11 w-11 shrink-0 rounded-xl border bg-muted object-cover"
+                                />
+                                <span
+                                    v-else
+                                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border bg-muted/40 text-muted-foreground"
+                                >
+                                    <UtensilsCrossed class="h-4 w-4" />
+                                </span>
+                                <div class="min-w-0">
+                                    <h3 class="truncate text-sm font-black">{{ t.name }} ({{ t.booth_number }})</h3>
+                                    <div class="truncate text-[11px] text-muted-foreground">
+                                        Login Kasir: {{ t.operator_email || '-' }} · {{ t.category || 'Kuliner' }}
+                                    </div>
                                 </div>
                             </div>
-                            <div class="flex shrink-0 flex-wrap items-center gap-2">
+                            <div class="flex shrink-0 flex-wrap items-center gap-1.5">
                                 <button
-                                    v-if="!t.is_active"
                                     type="button"
-                                    @click="approveTenant(t.id)"
-                                    class="cursor-pointer rounded-full bg-amber-500 px-2.5 py-0.5 text-[10px] font-black text-slate-950 transition hover:brightness-105"
-                                >
-                                    Setujui &amp; Aktifkan
-                                </button>
-                                <span
+                                    @click="toggleTenantOpen(t.id)"
                                     :class="[
-                                        'rounded-full px-2.5 py-0.5 text-[10px] font-bold',
-                                        !t.is_active
-                                            ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
-                                            : t.is_open
-                                              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
-                                              : 'bg-rose-500/15 text-rose-500',
+                                        'inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1 text-[10px] font-black transition active:scale-95',
+                                        t.is_open
+                                            ? 'bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300'
+                                            : 'bg-rose-500/15 text-rose-600 hover:bg-rose-500/25',
                                     ]"
+                                    title="Klik untuk Buka / Tutup Booth di Bazar Publik"
                                 >
-                                    {{ !t.is_active ? 'Menunggu Verifikasi' : t.is_open ? 'Buka' : 'Tutup' }}
-                                </span>
+                                    <Power class="h-3 w-3" />
+                                    <span>{{ t.is_open ? 'Booth BUKA' : 'Booth TUTUP' }}</span>
+                                </button>
                             </div>
                         </div>
 
+                        <!-- Profil Booth (Logo, Nama, No. Booth, Kategori) -->
+                        <div class="grid grid-cols-1 gap-2 rounded-xl border bg-muted/20 p-2.5 text-xs sm:grid-cols-12">
+                            <input
+                                v-model="t.name"
+                                type="text"
+                                placeholder="Nama Usaha"
+                                class="rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold sm:col-span-4"
+                            />
+                            <input
+                                v-model="t.booth_number"
+                                type="text"
+                                placeholder="No. Booth"
+                                class="rounded-lg border bg-background px-2.5 py-1.5 text-xs sm:col-span-3"
+                            />
+                            <input
+                                v-model="t.category"
+                                type="text"
+                                placeholder="Kategori"
+                                class="rounded-lg border bg-background px-2.5 py-1.5 text-xs sm:col-span-5"
+                            />
+                            <div class="flex flex-wrap items-center gap-1.5 sm:col-span-12">
+                                <input
+                                    v-model="t.logo_path"
+                                    type="text"
+                                    placeholder="URL Logo / Foto Usaha"
+                                    class="min-w-[140px] flex-1 rounded-lg border bg-background px-2.5 py-1 text-[11px]"
+                                />
+                                <label
+                                    class="inline-flex cursor-pointer items-center gap-1 rounded-lg border bg-background px-2.5 py-1 text-[10px] font-bold hover:bg-muted"
+                                >
+                                    <Upload class="h-3 w-3" />
+                                    <span>{{ uploadingField === `tenant-logo-${t.id}` ? '...' : 'Logo' }}</span>
+                                    <input
+                                        type="file"
+                                        accept="image/*"
+                                        class="hidden"
+                                        @change="
+                                            uploadMediaFile($event, 'tenants', `tenant-logo-${t.id}`, (url) => {
+                                                t.logo_path = url;
+                                            })
+                                        "
+                                    />
+                                </label>
+                                <button
+                                    type="button"
+                                    @click="saveTenantProfile(t)"
+                                    :disabled="savingKey === `tenant-${t.id}`"
+                                    :class="[
+                                        'inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold transition active:scale-95 disabled:opacity-60',
+                                        savedKey === `tenant-${t.id}`
+                                            ? 'bg-emerald-600 text-white'
+                                            : 'bg-secondary text-secondary-foreground hover:bg-primary hover:text-primary-foreground',
+                                    ]"
+                                >
+                                    <Loader2 v-if="savingKey === `tenant-${t.id}`" class="h-3 w-3 animate-spin" />
+                                    <Check v-else-if="savedKey === `tenant-${t.id}`" class="h-3 w-3" />
+                                    <span>{{
+                                        savingKey === `tenant-${t.id}`
+                                            ? 'Menyimpan...'
+                                            : savedKey === `tenant-${t.id}`
+                                              ? 'Profil Tersimpan'
+                                              : 'Simpan Profil'
+                                    }}</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Daftar Menu & Stok -->
                         <div class="space-y-2 rounded-xl border bg-muted/20 p-3">
                             <div
                                 v-for="m in t.menu_items"
@@ -3603,19 +4063,42 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                 <input
                                     v-model="m.name"
                                     type="text"
-                                    class="min-w-[140px] flex-1 rounded-lg border bg-background px-2 py-1 text-xs font-bold"
+                                    class="min-w-[120px] flex-1 rounded-lg border bg-background px-2 py-1 text-xs font-bold"
                                 />
                                 <input
                                     v-model.number="m.price"
                                     type="number"
                                     step="500"
-                                    class="w-24 rounded-lg border bg-background px-2 py-1 text-xs font-bold"
+                                    class="w-20 rounded-lg border bg-background px-2 py-1 text-xs font-bold"
                                 />
+                                <div class="flex items-center gap-1" title="Stok menu (kosongkan jika stok bebas / tidak dibatasi angka)">
+                                    <span class="text-[10px] font-bold text-muted-foreground">Stok</span>
+                                    <input
+                                        :value="m.stock_qty ?? ''"
+                                        @input="
+                                            m.stock_qty =
+                                                ($event.target as HTMLInputElement).value === ''
+                                                    ? null
+                                                    : Math.max(0, Number(($event.target as HTMLInputElement).value))
+                                        "
+                                        type="number"
+                                        min="0"
+                                        placeholder="∞"
+                                        class="w-14 rounded-lg border bg-background px-1.5 py-1 text-center text-xs font-bold"
+                                    />
+                                    <span
+                                        v-if="(m.reserved_qty || 0) > 0"
+                                        class="rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold text-amber-700"
+                                        title="Sedang ditahan oleh checkout yang menunggu bayar QRIS"
+                                    >
+                                        -{{ m.reserved_qty }}
+                                    </span>
+                                </div>
                                 <input
                                     v-model="m.image_path"
                                     type="text"
-                                    placeholder="URL foto menu"
-                                    class="min-w-[130px] flex-1 rounded-lg border bg-background px-2 py-1 text-[11px] sm:w-36 sm:flex-none"
+                                    placeholder="URL foto"
+                                    class="min-w-[110px] flex-1 rounded-lg border bg-background px-2 py-1 text-[11px] sm:w-28 sm:flex-none"
                                 />
                                 <label
                                     class="inline-flex cursor-pointer items-center gap-1 rounded-lg border bg-background px-2 py-1 text-[10px] font-bold hover:bg-muted"
@@ -3653,11 +4136,16 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                     @click="toggleMenuItem(m.id)"
                                     :class="[
                                         'cursor-pointer rounded-lg px-2 py-1 text-[10px] font-bold',
-                                        m.is_available ? 'bg-emerald-500/15 text-emerald-600' : 'bg-rose-500/15 text-rose-500',
+                                        m.is_available && (m.stock_qty === null || (m.available_stock ?? m.stock_qty) > 0)
+                                            ? 'bg-emerald-500/15 text-emerald-600'
+                                            : 'bg-rose-500/15 text-rose-500',
                                     ]"
                                 >
-                                    {{ m.is_available ? 'Tersedia' : 'Habis' }}
+                                    {{ m.is_available && (m.stock_qty === null || (m.available_stock ?? m.stock_qty) > 0) ? 'Tersedia' : 'Habis' }}
                                 </button>
+                            </div>
+                            <div v-if="t.menu_items.length === 0" class="py-2 text-center text-[11px] text-muted-foreground">
+                                Belum ada menu. Tenant dapat menambahkan langsung lewat Portal Tenant atau tambahkan di bawah.
                             </div>
                         </div>
 
@@ -3817,158 +4305,251 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
 
             <!-- SECTION 4: HUB, RUNNER, BIAYA & KOMISI F&B -->
             <div v-else-if="activeSection === 'logistics'" class="space-y-6">
-                <form @submit.prevent="saveEvent" class="shadow-xs space-y-4 rounded-2xl border bg-card p-5">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <h2 class="text-sm font-black">Pengaturan Bazar F&amp;B, Biaya Runner, Biaya QRIS &amp; Auto-Complete Hub</h2>
-                        <button
-                            type="submit"
-                            :disabled="eventForm.processing"
-                            class="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground transition-all duration-150 active:scale-95 disabled:opacity-60"
-                        >
-                            <Loader2 v-if="eventForm.processing" class="h-3.5 w-3.5 animate-spin" />
-                            <Check v-else-if="savedKey === 'event'" class="h-3.5 w-3.5" />
-                            <Save v-else class="h-3.5 w-3.5" />
-                            <span>{{ eventForm.processing ? 'Menyimpan...' : savedKey === 'event' ? 'Tersimpan' : 'Simpan Pengaturan Bazar' }}</span>
-                        </button>
-                    </div>
-                    <div class="grid grid-cols-1 gap-4 md:grid-cols-5">
-                        <div class="flex items-center gap-3 rounded-xl border bg-muted/20 px-4 py-3">
-                            <label class="flex cursor-pointer items-center gap-2 text-xs font-bold">
-                                <input v-model="eventForm.fb_sales_open" type="checkbox" class="rounded" /> Buka Pemesanan Bazar F&amp;B
-                            </label>
-                        </div>
+                <form @submit.prevent="saveEvent" class="shadow-xs space-y-5 rounded-2xl border bg-card p-5">
+                    <div class="flex flex-col justify-between gap-3 border-b pb-4 sm:flex-row sm:items-center">
                         <div>
-                            <label class="mb-1 block text-xs font-bold">Biaya Runner Bazar (Rp / Transaksi)</label>
+                            <h2 class="flex items-center gap-2 text-sm font-black">
+                                <Sliders class="h-4 w-4 text-primary" />
+                                <span>Pengaturan Operasional, Biaya Runner &amp; Komisi Bazar</span>
+                            </h2>
+                            <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                Mengatur status buka pemesanan publik, biaya jasa runner per transaksi, biaya QRIS, komisi booth, &amp; batas waktu
+                                pengambilan di Hub.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <label
+                                :class="[
+                                    'flex cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-extrabold transition',
+                                    eventForm.fb_sales_open
+                                        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                                        : 'bg-muted/40 text-muted-foreground',
+                                ]"
+                            >
+                                <input v-model="eventForm.fb_sales_open" type="checkbox" class="h-4 w-4 rounded" />
+                                <span>{{ eventForm.fb_sales_open ? 'Pemesanan Bazar DIBUKA' : 'Pemesanan Bazar DITUTUP' }}</span>
+                            </label>
+                            <button
+                                type="submit"
+                                :disabled="eventForm.processing"
+                                class="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground shadow-sm transition-all duration-150 active:scale-95 disabled:opacity-60"
+                            >
+                                <Loader2 v-if="eventForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                                <Check v-else-if="savedKey === 'event'" class="h-3.5 w-3.5" />
+                                <Save v-else class="h-3.5 w-3.5" />
+                                <span>{{ eventForm.processing ? 'Menyimpan...' : savedKey === 'event' ? 'Tersimpan' : 'Simpan Pengaturan' }}</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <div class="rounded-xl border bg-muted/20 p-3.5">
+                            <label class="mb-1 block text-xs font-black">Biaya Runner Bazar (Rp)</label>
                             <input
                                 v-model.number="eventForm.fb_runner_fee"
                                 type="number"
                                 step="500"
                                 min="0"
                                 max="500000"
-                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-black tabular-nums"
                             />
+                            <p class="mt-1 text-[10px] text-muted-foreground">Dibebankan 1× per batch transaksi pesanan bazar.</p>
                         </div>
-                        <div>
-                            <label class="mb-1 block text-xs font-bold">Biaya Layanan QRIS (%)</label>
+                        <div class="rounded-xl border bg-muted/20 p-3.5">
+                            <label class="mb-1 block text-xs font-black">Biaya Layanan QRIS (%)</label>
                             <input
                                 v-model.number="eventForm.qris_fee_percent"
                                 type="number"
                                 step="0.05"
                                 min="0"
                                 max="20"
-                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-black tabular-nums"
                             />
+                            <p class="mt-1 text-[10px] text-muted-foreground">MDR QRIS WINPAY standar saat ini 0,70%.</p>
                         </div>
-                        <div>
-                            <label class="mb-1 block text-xs font-bold">Komisi F&amp;B Seragam (%)</label>
+                        <div class="rounded-xl border bg-muted/20 p-3.5">
+                            <label class="mb-1 block text-xs font-black">Komisi Panitia F&amp;B (%)</label>
                             <input
                                 v-model.number="eventForm.fb_commission_percent"
                                 type="number"
                                 step="0.5"
                                 min="0"
                                 max="100"
-                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-black tabular-nums"
                             />
+                            <p class="mt-1 text-[10px] text-muted-foreground">Dipotong otomatis dari omzet bruto masing-masing tenant.</p>
                         </div>
-                        <div>
-                            <label class="mb-1 block text-xs font-bold">Auto-Complete Order di Hub (Menit)</label>
+                        <div class="rounded-xl border bg-muted/20 p-3.5">
+                            <label class="mb-1 block text-xs font-black">Auto-Complete Hub (Menit)</label>
                             <input
                                 v-model.number="eventForm.auto_complete_hub_minutes"
                                 type="number"
                                 min="5"
                                 max="240"
-                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-black tabular-nums"
                             />
+                            <p class="mt-1 text-[10px] text-muted-foreground">Status otomatis selesai jika lupa dikonfirmasi pembeli.</p>
                         </div>
                     </div>
                 </form>
 
                 <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
                     <!-- Hubs -->
-                    <div class="shadow-xs space-y-4 rounded-2xl border bg-card p-5">
-                        <h2 class="flex items-center gap-2 text-sm font-black"><MapPin class="h-4 w-4 text-primary" /> Titik Hub Pengantaran</h2>
-                        <form @submit.prevent="createHub" class="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                            <input
-                                v-model="hubForm.code"
-                                type="text"
-                                required
-                                placeholder="Kode (HUB-TIMUR)"
-                                class="rounded-xl border bg-background px-3 py-2 text-xs"
-                            />
-                            <input
-                                v-model="hubForm.name"
-                                type="text"
-                                required
-                                placeholder="Nama Hub"
-                                class="rounded-xl border bg-background px-3 py-2 text-xs"
-                            />
-                            <button type="submit" class="cursor-pointer rounded-xl bg-primary px-3 py-2 text-xs font-black text-primary-foreground">
-                                + Tambah Hub
-                            </button>
+                    <div class="shadow-xs flex flex-col space-y-4 rounded-2xl border bg-card p-5">
+                        <div class="flex items-center justify-between gap-2">
+                            <div>
+                                <h2 class="flex items-center gap-2 text-sm font-black">
+                                    <MapPin class="h-4 w-4 text-primary" /> Titik Hub Pengantaran ({{ hubs.length }})
+                                </h2>
+                                <p class="mt-0.5 text-[11px] text-muted-foreground">Lokasi meja serah-terima pesanan runner ke pembeli.</p>
+                            </div>
+                        </div>
+                        <form @submit.prevent="createHub" class="space-y-2.5 rounded-xl border bg-muted/20 p-3">
+                            <div class="grid grid-cols-1 gap-2 sm:grid-cols-12">
+                                <input
+                                    v-model="hubForm.code"
+                                    type="text"
+                                    required
+                                    placeholder="Kode (Cth: HUB-TIMUR)"
+                                    class="rounded-xl border bg-background px-3 py-2 font-mono text-xs sm:col-span-4"
+                                />
+                                <input
+                                    v-model="hubForm.name"
+                                    type="text"
+                                    required
+                                    placeholder="Nama Hub Pengambilan"
+                                    class="rounded-xl border bg-background px-3 py-2 text-xs font-bold sm:col-span-8"
+                                />
+                                <input
+                                    v-model="hubForm.zone_note"
+                                    type="text"
+                                    placeholder="Catatan lokasi (Mis: Lobby Timur dekat pintu utama)"
+                                    class="rounded-xl border bg-background px-3 py-2 text-xs sm:col-span-8"
+                                />
+                                <button
+                                    type="submit"
+                                    :disabled="hubForm.processing"
+                                    class="inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl bg-primary px-3 py-2 text-xs font-black text-primary-foreground sm:col-span-4"
+                                >
+                                    <Plus class="h-3.5 w-3.5" />
+                                    <span>Tambah Hub</span>
+                                </button>
+                            </div>
                         </form>
-                        <div class="divide-y">
-                            <div v-for="h in hubs" :key="h.id" class="flex items-center justify-between py-2.5 text-xs">
-                                <div>
-                                    <div class="font-bold">{{ h.name }} ({{ h.code }})</div>
-                                    <div class="text-[11px] text-muted-foreground">{{ h.zone_note }}</div>
+                        <div class="divide-y rounded-xl border px-3.5">
+                            <div v-for="h in hubs" :key="h.id" class="flex items-center justify-between gap-2 py-3 text-xs">
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="font-bold text-foreground">{{ h.name }}</span>
+                                        <span class="rounded-md bg-muted px-2 py-0.5 font-mono text-[10px] font-bold text-muted-foreground">
+                                            {{ h.code }}
+                                        </span>
+                                    </div>
+                                    <div class="mt-0.5 truncate text-[11px] text-muted-foreground">
+                                        {{ h.zone_note || 'Lokasi utama area bazar' }}
+                                    </div>
                                 </div>
                                 <button
                                     type="button"
                                     @click="toggleHub(h.id)"
                                     :class="[
-                                        'cursor-pointer rounded-lg px-2.5 py-1 text-[10px] font-bold',
-                                        h.is_active ? 'bg-emerald-500/15 text-emerald-600' : 'bg-muted text-muted-foreground',
+                                        'shrink-0 cursor-pointer rounded-full px-3 py-1 text-[10px] font-extrabold transition',
+                                        h.is_active
+                                            ? 'bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300'
+                                            : 'bg-muted text-muted-foreground hover:text-foreground',
                                     ]"
                                 >
                                     {{ h.is_active ? 'Aktif' : 'Nonaktif' }}
                                 </button>
                             </div>
+                            <div v-if="hubs.length === 0" class="py-6 text-center text-xs text-muted-foreground">Belum ada titik Hub terdaftar.</div>
                         </div>
                     </div>
 
                     <!-- Runners -->
-                    <div class="shadow-xs space-y-4 rounded-2xl border bg-card p-5">
-                        <h2 class="flex items-center gap-2 text-sm font-black">
-                            <Bike class="h-4 w-4 text-amber-500" /> Daftar Runner (Kurir Event)
-                        </h2>
-                        <form @submit.prevent="createRunner" class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                            <input
-                                v-model="runnerForm.name"
-                                type="text"
-                                required
-                                placeholder="Nama Runner"
-                                class="rounded-xl border bg-background px-3 py-2 text-xs"
-                            />
-                            <input
-                                v-model="runnerForm.phone"
-                                type="text"
-                                required
-                                placeholder="No. WA"
-                                class="rounded-xl border bg-background px-3 py-2 text-xs"
-                            />
-                            <input
-                                v-model="runnerForm.email"
-                                type="email"
-                                required
-                                placeholder="Email Login Runner"
-                                class="rounded-xl border bg-background px-3 py-2 text-xs"
-                            />
-                            <button type="submit" class="cursor-pointer rounded-xl bg-primary px-3 py-2 text-xs font-black text-primary-foreground">
-                                + Tambah Runner
-                            </button>
+                    <div class="shadow-xs flex flex-col space-y-4 rounded-2xl border bg-card p-5">
+                        <div class="flex items-center justify-between gap-2">
+                            <div>
+                                <h2 class="flex items-center gap-2 text-sm font-black">
+                                    <Bike class="h-4 w-4 text-amber-500" /> Kurir / Runner Bazar ({{ runners.length }})
+                                </h2>
+                                <p class="mt-0.5 text-[11px] text-muted-foreground">Petugas pengantar pesanan dari booth ke titik Hub.</p>
+                            </div>
+                        </div>
+                        <form @submit.prevent="createRunner" class="space-y-2.5 rounded-xl border bg-muted/20 p-3">
+                            <div class="grid grid-cols-1 gap-2 sm:grid-cols-12">
+                                <input
+                                    v-model="runnerForm.name"
+                                    type="text"
+                                    required
+                                    placeholder="Nama Runner"
+                                    class="rounded-xl border bg-background px-3 py-2 text-xs font-bold sm:col-span-6"
+                                />
+                                <input
+                                    v-model="runnerForm.phone"
+                                    type="text"
+                                    required
+                                    placeholder="No. WA (0812...)"
+                                    class="rounded-xl border bg-background px-3 py-2 text-xs sm:col-span-6"
+                                />
+                                <input
+                                    v-model="runnerForm.email"
+                                    type="email"
+                                    required
+                                    placeholder="Email Login Runner"
+                                    class="rounded-xl border bg-background px-3 py-2 text-xs sm:col-span-6"
+                                />
+                                <input
+                                    v-model="runnerForm.zone_note"
+                                    type="text"
+                                    placeholder="Area Tugas (Semua Area)"
+                                    class="rounded-xl border bg-background px-3 py-2 text-xs sm:col-span-6"
+                                />
+                                <input
+                                    v-model="runnerForm.password"
+                                    type="text"
+                                    required
+                                    minlength="6"
+                                    placeholder="Sandi Login Awal (min. 6)"
+                                    class="rounded-xl border bg-background px-3 py-2 font-mono text-xs sm:col-span-7"
+                                />
+                                <button
+                                    type="submit"
+                                    :disabled="runnerForm.processing"
+                                    class="inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl bg-primary px-3 py-2 text-xs font-black text-primary-foreground sm:col-span-5"
+                                >
+                                    <Plus class="h-3.5 w-3.5" />
+                                    <span>Tambah Runner</span>
+                                </button>
+                            </div>
                         </form>
-                        <div class="divide-y">
-                            <div v-for="r in runners" :key="r.id" class="flex items-center justify-between gap-2 py-2.5 text-xs">
+                        <div class="divide-y rounded-xl border px-3.5">
+                            <div v-for="r in runners" :key="r.id" class="flex items-center justify-between gap-2 py-3 text-xs">
                                 <div class="min-w-0">
-                                    <div class="truncate font-bold">{{ r.name }} ({{ r.code }})</div>
-                                    <div class="truncate text-[11px] text-muted-foreground">
-                                        {{ r.email }} • {{ r.phone }} • {{ r.completed_deliveries_count }} pengantaran
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="truncate font-bold text-foreground">{{ r.name }}</span>
+                                        <span class="rounded-md bg-muted px-2 py-0.5 font-mono text-[10px] font-bold text-muted-foreground">
+                                            {{ r.code }}
+                                        </span>
+                                    </div>
+                                    <div class="mt-0.5 truncate text-[11px] text-muted-foreground">
+                                        {{ r.email }} · {{ r.phone }} · {{ r.completed_deliveries_count }} antar selesai
                                     </div>
                                 </div>
-                                <span class="shrink-0 rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-bold uppercase text-primary">{{
-                                    r.availability_status
-                                }}</span>
+                                <span
+                                    :class="[
+                                        'shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase',
+                                        r.availability_status === 'online'
+                                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                            : r.availability_status === 'busy'
+                                              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                              : 'bg-muted text-muted-foreground',
+                                    ]"
+                                >
+                                    {{ r.availability_status }}
+                                </span>
                             </div>
+                            <div v-if="runners.length === 0" class="py-6 text-center text-xs text-muted-foreground">Belum ada runner terdaftar.</div>
                         </div>
                     </div>
                 </div>
@@ -6366,28 +6947,6 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
 
             <!-- SECTION 4B-BIS: MULTI-EDITION / PERIODE ACARA -->
             <div v-else-if="activeSection === 'editions'" class="space-y-6">
-                <div class="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 sm:p-5">
-                    <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                        <div>
-                            <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                                Edisi Aktif Saat Ini
-                            </div>
-                            <h2 class="mt-0.5 text-lg font-black text-foreground">
-                                {{ props.event.name }}
-                            </h2>
-                            <p class="text-xs text-muted-foreground">
-                                {{ props.event.edition_label || `Edisi ${props.event.edition_year || 2027}` }} · Kode
-                                <code class="font-mono font-bold">{{ props.event.code }}</code> · {{ props.event.venue_name }}
-                            </p>
-                        </div>
-                        <span
-                            class="inline-flex w-fit items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-black text-white shadow-sm"
-                        >
-                            <Check class="h-3.5 w-3.5" /> AKTIF DI PUBLIK
-                        </span>
-                    </div>
-                </div>
-
                 <!-- Daftar Semua Edisi / Arsip -->
                 <div class="shadow-2xs rounded-2xl border bg-card p-4 sm:p-5">
                     <h3 class="mb-3 flex items-center gap-2 text-sm font-black">
@@ -7258,105 +7817,832 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                 </form>
             </div>
 
-            <!-- SECTION 5: FINANCE & TENANT SETTLEMENT -->
-            <div v-else-if="activeSection === 'finance'" class="space-y-4">
-                <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                    <div class="shadow-xs rounded-2xl border bg-card p-4">
-                        <div class="text-[11px] font-semibold text-muted-foreground">Omzet Menu Bazar (Bruto)</div>
-                        <div class="mt-1 text-lg font-black tabular-nums">{{ formatRupiah(stats.fb_gross) }}</div>
-                    </div>
-                    <div class="shadow-xs rounded-2xl border bg-card p-4">
-                        <div class="text-[11px] font-semibold text-muted-foreground">Komisi Panitia ({{ event.fb_commission_percent }}%)</div>
-                        <div class="mt-1 text-lg font-black tabular-nums text-emerald-600">{{ formatRupiah(stats.fb_commission) }}</div>
-                    </div>
-                    <div class="shadow-xs rounded-2xl border bg-card p-4">
-                        <div class="text-[11px] font-semibold text-muted-foreground">Total Biaya Runner Bazar</div>
-                        <div class="mt-1 text-lg font-black tabular-nums text-amber-600">{{ formatRupiah(stats.runner_fee_total) }}</div>
-                    </div>
-                    <div class="shadow-xs rounded-2xl border bg-card p-4">
-                        <div class="text-[11px] font-semibold text-muted-foreground">Total Biaya Layanan QRIS ({{ event.qris_fee_percent }}%)</div>
-                        <div class="mt-1 text-lg font-black tabular-nums text-slate-700 dark:text-slate-200">
-                            {{ formatRupiah(stats.qris_fee_total) }}
-                        </div>
-                    </div>
-                </div>
-                <div class="shadow-2xs rounded-3xl border border-slate-200/80 bg-card p-4 dark:border-border sm:rounded-2xl sm:p-5">
-                    <h2 class="mb-3 text-sm font-black">
-                        Rekap Keuangan &amp; Settlement Tenant (Komisi Seragam {{ event.fb_commission_percent }}%)
-                    </h2>
-
-                    <div class="space-y-2.5 md:hidden">
-                        <div
-                            v-for="row in tenantSettlement"
-                            :key="`mob-fin-${row.tenant_id}`"
-                            class="space-y-2 rounded-2xl border border-slate-200/80 bg-muted/20 p-3.5 text-xs dark:border-border"
+            <!-- SECTION 5: FINANCE BAZAR (TENANT & RUNNER) & KEUANGAN TICKETING -->
+            <div v-else-if="activeSection === 'finance'" class="space-y-5">
+                <!-- Primary Finance Module Switcher: Bazar F&B vs Ticketing -->
+                <div
+                    class="shadow-2xs flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-card p-2 dark:border-border"
+                >
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button
+                            type="button"
+                            @click="financeMainTab = 'bazar'"
+                            :class="[
+                                'inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition',
+                                financeMainTab === 'bazar'
+                                    ? 'bg-primary text-primary-foreground shadow-sm'
+                                    : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                            ]"
                         >
-                            <div class="flex items-center justify-between gap-2">
-                                <div>
-                                    <div class="font-bold">{{ row.tenant_name }}</div>
-                                    <div class="text-[10px] text-muted-foreground">Booth {{ row.booth_number }}</div>
+                            <Store class="h-3.5 w-3.5" />
+                            <span>Keuangan Bazar F&amp;B</span>
+                        </button>
+                        <button
+                            type="button"
+                            @click="financeMainTab = 'tickets'"
+                            :class="[
+                                'inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition',
+                                financeMainTab === 'tickets'
+                                    ? 'bg-primary text-primary-foreground shadow-sm'
+                                    : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                            ]"
+                        >
+                            <Ticket class="h-3.5 w-3.5" />
+                            <span>Keuangan Ticketing</span>
+                        </button>
+                    </div>
+
+                    <div v-if="financeMainTab === 'bazar'" class="flex items-center gap-1.5 rounded-xl bg-muted/50 p-1">
+                        <button
+                            type="button"
+                            @click="bazarFinanceSubTab = 'tenants'"
+                            :class="[
+                                'inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-extrabold transition',
+                                bazarFinanceSubTab === 'tenants'
+                                    ? 'shadow-xs bg-card text-foreground'
+                                    : 'text-muted-foreground hover:text-foreground',
+                            ]"
+                        >
+                            <Store class="h-3.5 w-3.5 text-primary" />
+                            <span>Tenant / Booth ({{ tenantSettlement.length }})</span>
+                        </button>
+                        <button
+                            type="button"
+                            @click="bazarFinanceSubTab = 'runners'"
+                            :class="[
+                                'inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-extrabold transition',
+                                bazarFinanceSubTab === 'runners'
+                                    ? 'shadow-xs bg-card text-foreground'
+                                    : 'text-muted-foreground hover:text-foreground',
+                            ]"
+                        >
+                            <Bike class="h-3.5 w-3.5 text-amber-500" />
+                            <span>Runner / Kurir ({{ runnerFinance?.by_runner.length ?? 0 }})</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- TAB 1: KEUANGAN BAZAR -->
+                <template v-if="financeMainTab === 'bazar'">
+                    <!-- SUB-TAB 1A: KEUANGAN TENANT / BOOTH -->
+                    <template v-if="bazarFinanceSubTab === 'tenants'">
+                        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                            <div class="shadow-xs rounded-2xl border bg-card p-4">
+                                <div class="text-[11px] font-semibold text-muted-foreground">Omzet Kotor Menu Booth</div>
+                                <div class="mt-1 text-lg font-black tabular-nums">{{ formatRupiah(stats.fb_gross) }}</div>
+                                <div class="mt-0.5 text-[10px] text-muted-foreground">
+                                    Dari {{ tenantSettlement.reduce((acc, r) => acc + r.total_orders, 0) }} pesanan terbayar
                                 </div>
-                                <span class="rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-bold text-primary">
-                                    {{ row.total_orders }} order
-                                </span>
                             </div>
-                            <div class="grid grid-cols-3 gap-2 border-t pt-2 text-[11px]">
-                                <div>
-                                    <span class="block text-[10px] text-muted-foreground">Bruto</span>
-                                    <span class="font-bold tabular-nums">{{ formatRupiah(row.gross) }}</span>
+                            <div class="shadow-xs rounded-2xl border bg-card p-4">
+                                <div class="text-[11px] font-semibold text-muted-foreground">Komisi Panitia ({{ event.fb_commission_percent }}%)</div>
+                                <div class="mt-1 text-lg font-black tabular-nums text-emerald-600">{{ formatRupiah(stats.fb_commission) }}</div>
+                                <div class="mt-0.5 text-[10px] text-muted-foreground">Hak panitia penyelenggara</div>
+                            </div>
+                            <div class="shadow-xs rounded-2xl border bg-card p-4">
+                                <div class="text-[11px] font-semibold text-muted-foreground">Total Hak Bersih Seluruh Booth</div>
+                                <div class="mt-1 text-lg font-black tabular-nums text-primary">
+                                    {{ formatRupiah(tenantSettlement.reduce((acc, r) => acc + r.net_payout, 0)) }}
                                 </div>
-                                <div>
-                                    <span class="block text-[10px] text-muted-foreground">Komisi</span>
-                                    <span class="font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{{
-                                        formatRupiah(row.commission)
-                                    }}</span>
+                                <div class="mt-0.5 text-[10px] text-muted-foreground">Disetorkan ke {{ tenantSettlement.length }} booth</div>
+                            </div>
+                            <div class="shadow-xs rounded-2xl border bg-card p-4">
+                                <div class="text-[11px] font-semibold text-muted-foreground">Biaya Runner + Layanan QRIS</div>
+                                <div class="mt-1 text-lg font-black tabular-nums text-amber-600">
+                                    {{ formatRupiah(stats.runner_fee_total) }}
                                 </div>
-                                <div class="text-right">
-                                    <span class="block text-[10px] text-muted-foreground">Hak Bersih</span>
-                                    <span class="font-black tabular-nums text-primary">{{ formatRupiah(row.net_payout) }}</span>
-                                </div>
+                                <div class="mt-0.5 text-[10px] text-muted-foreground">Total QRIS event: {{ formatRupiah(stats.qris_fee_total) }}</div>
                             </div>
                         </div>
-                        <div v-if="tenantSettlement.length === 0" class="py-6 text-center text-xs text-muted-foreground">
-                            Belum ada transaksi F&amp;B terbayar.
+
+                        <div class="shadow-2xs rounded-3xl border border-slate-200/80 bg-card p-4 dark:border-border sm:rounded-2xl sm:p-5">
+                            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <h2 class="text-sm font-black">
+                                        Rekap &amp; Rincian Keuangan Per Booth (Komisi {{ event.fb_commission_percent }}%)
+                                    </h2>
+                                    <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                        Klik baris booth mana saja untuk membuka atau menutup detail transaksi pesanannya.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <!-- Mobile Accordion Cards -->
+                            <div class="space-y-2.5 md:hidden">
+                                <div
+                                    v-for="row in tenantSettlement"
+                                    :key="`mob-fin-${row.tenant_id}`"
+                                    class="overflow-hidden rounded-2xl border border-slate-200/80 bg-muted/15 text-xs dark:border-border"
+                                >
+                                    <button
+                                        type="button"
+                                        @click="expandedTenantId = expandedTenantId === row.tenant_id ? null : row.tenant_id"
+                                        class="w-full cursor-pointer p-3.5 text-left transition hover:bg-muted/30"
+                                    >
+                                        <div class="flex items-center justify-between gap-2">
+                                            <div class="flex min-w-0 items-center gap-2">
+                                                <ChevronDown
+                                                    :class="[
+                                                        'h-4 w-4 shrink-0 text-muted-foreground transition-transform',
+                                                        expandedTenantId === row.tenant_id ? 'rotate-180 text-primary' : '',
+                                                    ]"
+                                                />
+                                                <div class="min-w-0">
+                                                    <div class="truncate font-bold">{{ row.tenant_name }}</div>
+                                                    <div class="text-[10px] text-muted-foreground">{{ row.booth_number }}</div>
+                                                </div>
+                                            </div>
+                                            <span class="shrink-0 rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-bold text-primary">
+                                                {{ row.total_orders }} order
+                                            </span>
+                                        </div>
+                                        <div class="mt-2.5 grid grid-cols-3 gap-2 border-t pt-2 text-[11px]">
+                                            <div>
+                                                <span class="block text-[10px] text-muted-foreground">Bruto</span>
+                                                <span class="font-bold tabular-nums">{{ formatRupiah(row.gross) }}</span>
+                                            </div>
+                                            <div>
+                                                <span class="block text-[10px] text-muted-foreground">Komisi</span>
+                                                <span class="font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{{
+                                                    formatRupiah(row.commission)
+                                                }}</span>
+                                            </div>
+                                            <div class="text-right">
+                                                <span class="block text-[10px] text-muted-foreground">Hak Bersih</span>
+                                                <span class="font-black tabular-nums text-primary">{{ formatRupiah(row.net_payout) }}</span>
+                                            </div>
+                                        </div>
+                                    </button>
+                                    <div
+                                        v-if="expandedTenantId === row.tenant_id && row.orders?.length"
+                                        class="space-y-2 border-t bg-background/80 p-3 text-[11px]"
+                                    >
+                                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
+                                            Detail Transaksi Booth ({{ row.orders.length }})
+                                        </div>
+                                        <div v-for="o in row.orders" :key="`mob-ord-${o.id}`" class="rounded-xl border bg-card p-2.5">
+                                            <div class="flex items-center justify-between gap-2">
+                                                <span class="font-mono font-bold">{{ o.order_number }}</span>
+                                                <span class="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold">{{ o.status_label }}</span>
+                                            </div>
+                                            <div class="mt-1 text-[10px] text-muted-foreground">
+                                                {{ o.paid_at }} · {{ o.buyer_name }} · {{ o.hub_name }}
+                                            </div>
+                                            <div class="mt-1 text-[11px] font-medium">
+                                                {{ o.items.map((it) => `${it.qty}x ${it.name}`).join(', ') }}
+                                            </div>
+                                            <div class="mt-1.5 flex items-center justify-between border-t pt-1.5 text-[10px]">
+                                                <span
+                                                    >Bruto {{ formatRupiah(o.subtotal_amount) }} · Komisi
+                                                    {{ formatRupiah(o.commission_amount) }}</span
+                                                >
+                                                <strong class="text-primary">Net {{ formatRupiah(o.tenant_net_amount) }}</strong>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div v-if="tenantSettlement.length === 0" class="py-6 text-center text-xs text-muted-foreground">
+                                    Belum ada transaksi F&amp;B terbayar.
+                                </div>
+                            </div>
+
+                            <!-- Desktop Accordion Table -->
+                            <div class="hidden overflow-x-auto md:block">
+                                <table class="w-full text-left text-xs">
+                                    <thead>
+                                        <tr class="border-b text-[11px] uppercase text-muted-foreground">
+                                            <th class="w-8 pb-2 pr-2" />
+                                            <th class="pb-2 pr-3">Tenant / Usaha</th>
+                                            <th class="pb-2 pr-3">Booth</th>
+                                            <th class="pb-2 pr-3">Order</th>
+                                            <th class="pb-2 pr-3">Omzet Kotor</th>
+                                            <th class="pb-2 pr-3">Komisi Panitia</th>
+                                            <th class="pb-2 text-right">Hak Bersih Tenant</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y">
+                                        <template v-for="row in tenantSettlement" :key="row.tenant_id">
+                                            <tr
+                                                @click="expandedTenantId = expandedTenantId === row.tenant_id ? null : row.tenant_id"
+                                                class="cursor-pointer transition hover:bg-muted/40"
+                                            >
+                                                <td class="py-3 pr-2 text-muted-foreground">
+                                                    <ChevronRight
+                                                        :class="[
+                                                            'h-4 w-4 transition-transform',
+                                                            expandedTenantId === row.tenant_id ? 'rotate-90 text-primary' : '',
+                                                        ]"
+                                                    />
+                                                </td>
+                                                <td class="py-3 pr-3">
+                                                    <div class="font-bold text-foreground">{{ row.tenant_name }}</div>
+                                                    <div v-if="row.category" class="text-[10px] text-muted-foreground">{{ row.category }}</div>
+                                                </td>
+                                                <td class="py-3 pr-3">{{ row.booth_number }}</td>
+                                                <td class="py-3 pr-3 font-bold tabular-nums">{{ row.total_orders }}</td>
+                                                <td class="py-3 pr-3 font-semibold tabular-nums">{{ formatRupiah(row.gross) }}</td>
+                                                <td class="py-3 pr-3 font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                                                    {{ formatRupiah(row.commission) }}
+                                                </td>
+                                                <td class="py-3 text-right font-black tabular-nums text-primary">
+                                                    {{ formatRupiah(row.net_payout) }}
+                                                </td>
+                                            </tr>
+                                            <tr v-if="expandedTenantId === row.tenant_id" class="bg-muted/20">
+                                                <td colspan="7" class="p-3.5">
+                                                    <div class="rounded-xl border bg-background p-3">
+                                                        <div class="mb-2 flex items-center justify-between text-[11px] font-black text-foreground">
+                                                            <span>Detail Transaksi {{ row.tenant_name }} ({{ row.orders?.length ?? 0 }} Order)</span>
+                                                            <span class="text-muted-foreground">Klik baris lagi untuk menutup</span>
+                                                        </div>
+                                                        <table class="w-full text-left text-[11px]">
+                                                            <thead>
+                                                                <tr class="border-b text-[10px] uppercase text-muted-foreground">
+                                                                    <th class="pb-1.5 pr-3">No. Order &amp; Waktu</th>
+                                                                    <th class="pb-1.5 pr-3">Pemesan &amp; Hub</th>
+                                                                    <th class="pb-1.5 pr-3">Rincian Item Menu</th>
+                                                                    <th class="pb-1.5 pr-3">Status</th>
+                                                                    <th class="pb-1.5 pr-3 text-right">Omzet</th>
+                                                                    <th class="pb-1.5 pr-3 text-right">Komisi</th>
+                                                                    <th class="pb-1.5 text-right">Hak Bersih</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody class="divide-y">
+                                                                <tr v-for="o in row.orders || []" :key="`dsk-ord-${o.id}`">
+                                                                    <td class="py-2 pr-3">
+                                                                        <div class="font-mono font-bold">{{ o.order_number }}</div>
+                                                                        <div class="text-[10px] text-muted-foreground">{{ o.paid_at || '-' }}</div>
+                                                                    </td>
+                                                                    <td class="py-2 pr-3">
+                                                                        <div class="font-semibold">{{ o.buyer_name }}</div>
+                                                                        <div class="text-[10px] text-muted-foreground">
+                                                                            {{ o.hub_name
+                                                                            }}<span v-if="o.runner_name"> · Runner: {{ o.runner_name }}</span>
+                                                                        </div>
+                                                                    </td>
+                                                                    <td class="py-2 pr-3">
+                                                                        <span v-for="(it, idx) in o.items" :key="idx">
+                                                                            {{ idx > 0 ? ', ' : '' }}{{ it.qty }}× {{ it.name }}
+                                                                        </span>
+                                                                    </td>
+                                                                    <td class="py-2 pr-3">
+                                                                        <span class="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold">
+                                                                            {{ o.status_label }}
+                                                                        </span>
+                                                                    </td>
+                                                                    <td class="py-2 pr-3 text-right tabular-nums">
+                                                                        {{ formatRupiah(o.subtotal_amount) }}
+                                                                    </td>
+                                                                    <td class="py-2 pr-3 text-right tabular-nums text-emerald-600">
+                                                                        {{ formatRupiah(o.commission_amount) }}
+                                                                    </td>
+                                                                    <td class="py-2 text-right font-black tabular-nums text-primary">
+                                                                        {{ formatRupiah(o.tenant_net_amount) }}
+                                                                    </td>
+                                                                </tr>
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        </template>
+                                        <tr v-if="tenantSettlement.length === 0">
+                                            <td colspan="7" class="py-6 text-center text-muted-foreground">Belum ada transaksi F&amp;B terbayar.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- SUB-TAB 1B: KEUANGAN RUNNER -->
+                    <template v-else>
+                        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                            <div class="shadow-xs rounded-2xl border bg-card p-4">
+                                <div class="text-[11px] font-semibold text-muted-foreground">Total Jasa Runner Diselesaikan</div>
+                                <div class="mt-1 text-lg font-black tabular-nums text-amber-600">
+                                    {{ formatRupiah(runnerFinance?.summary.total_runner_earnings ?? 0) }}
+                                </div>
+                                <div class="mt-0.5 text-[10px] text-muted-foreground">
+                                    Dari {{ runnerFinance?.summary.completed_batches ?? 0 }} batch sampai Hub
+                                </div>
+                            </div>
+                            <div class="shadow-xs rounded-2xl border bg-card p-4">
+                                <div class="text-[11px] font-semibold text-muted-foreground">Pengantaran Selesai / Tiba di Hub</div>
+                                <div class="mt-1 text-lg font-black tabular-nums text-emerald-600">
+                                    {{ runnerFinance?.summary.total_deliveries ?? 0 }} order
+                                </div>
+                                <div class="mt-0.5 text-[10px] text-muted-foreground">
+                                    {{ runnerFinance?.summary.active_deliveries ?? 0 }} order sedang jalan
+                                </div>
+                            </div>
+                            <div class="shadow-xs rounded-2xl border bg-card p-4">
+                                <div class="text-[11px] font-semibold text-muted-foreground">Total Dana Runner Terbayar (Batch)</div>
+                                <div class="mt-1 text-lg font-black tabular-nums">
+                                    {{ formatRupiah(runnerFinance?.summary.paid_batch_runner_fee ?? 0) }}
+                                </div>
+                                <div class="mt-0.5 text-[10px] text-muted-foreground">Akumulasi biaya runner seluruh batch lunas</div>
+                            </div>
+                            <div class="shadow-xs rounded-2xl border bg-card p-4">
+                                <div class="text-[11px] font-semibold text-muted-foreground">Tarif Runner Aktif Saat Ini</div>
+                                <div class="mt-1 text-lg font-black tabular-nums text-primary">
+                                    {{ formatRupiah(runnerFinance?.summary.fee_per_tx ?? 0) }}
+                                </div>
+                                <div class="mt-0.5 text-[10px] text-muted-foreground">Per transaksi / batch checkout</div>
+                            </div>
+                        </div>
+
+                        <div class="shadow-2xs rounded-3xl border border-slate-200/80 bg-card p-4 dark:border-border sm:rounded-2xl sm:p-5">
+                            <div class="mb-3">
+                                <h2 class="text-sm font-black">Rekap &amp; Detail Jasa Pengantaran Per Runner</h2>
+                                <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                    Klik baris nama runner untuk melihat rincian order, booth asal, hub tujuan, dan fee per batch yang telah diantar.
+                                </p>
+                            </div>
+
+                            <!-- Mobile Accordion Cards -->
+                            <div class="space-y-2.5 md:hidden">
+                                <div
+                                    v-for="r in runnerFinance?.by_runner || []"
+                                    :key="`mob-run-${r.runner_id}`"
+                                    class="overflow-hidden rounded-2xl border border-slate-200/80 bg-muted/15 text-xs dark:border-border"
+                                >
+                                    <button
+                                        type="button"
+                                        @click="expandedRunnerId = expandedRunnerId === r.runner_id ? null : r.runner_id"
+                                        class="w-full cursor-pointer p-3.5 text-left transition hover:bg-muted/30"
+                                    >
+                                        <div class="flex items-center justify-between gap-2">
+                                            <div class="flex min-w-0 items-center gap-2">
+                                                <ChevronDown
+                                                    :class="[
+                                                        'h-4 w-4 shrink-0 text-muted-foreground transition-transform',
+                                                        expandedRunnerId === r.runner_id ? 'rotate-180 text-primary' : '',
+                                                    ]"
+                                                />
+                                                <div class="min-w-0">
+                                                    <div class="truncate font-bold">{{ r.name }} ({{ r.code }})</div>
+                                                    <div class="text-[10px] text-muted-foreground">{{ r.zone_note || 'Semua Area' }}</div>
+                                                </div>
+                                            </div>
+                                            <span class="shrink-0 font-black tabular-nums text-amber-600">
+                                                {{ formatRupiah(r.total_earnings) }}
+                                            </span>
+                                        </div>
+                                        <div class="mt-2 flex items-center justify-between border-t pt-2 text-[10px] text-muted-foreground">
+                                            <span>{{ r.deliveries_count }} order ({{ r.batches_count }} batch selesai)</span>
+                                            <span>{{ r.active_count }} sedang diantar</span>
+                                        </div>
+                                    </button>
+                                    <div v-if="expandedRunnerId === r.runner_id" class="space-y-2 border-t bg-background/80 p-3 text-[11px]">
+                                        <div v-if="r.deliveries.length === 0" class="py-3 text-center text-muted-foreground">
+                                            Belum ada pengantaran selesai oleh runner ini.
+                                        </div>
+                                        <div v-for="d in r.deliveries" :key="`mob-del-${d.id}`" class="rounded-xl border bg-card p-2.5">
+                                            <div class="flex items-center justify-between gap-2">
+                                                <span class="font-mono font-bold">{{ d.order_number }}</span>
+                                                <span class="font-black text-amber-600">
+                                                    {{ d.fee_counted > 0 ? formatRupiah(d.fee_counted) : 'Satu batch' }}
+                                                </span>
+                                            </div>
+                                            <div class="mt-1 text-[10px] text-muted-foreground">
+                                                {{ d.booth_number }} {{ d.tenant_name }} → {{ d.hub_name }} · {{ d.arrived_at || '-' }}
+                                            </div>
+                                            <div class="mt-1 text-[11px] font-medium">{{ d.items_summary }}</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Desktop Accordion Table -->
+                            <div class="hidden overflow-x-auto md:block">
+                                <table class="w-full text-left text-xs">
+                                    <thead>
+                                        <tr class="border-b text-[11px] uppercase text-muted-foreground">
+                                            <th class="w-8 pb-2 pr-2" />
+                                            <th class="pb-2 pr-3">Runner</th>
+                                            <th class="pb-2 pr-3">Area / Status</th>
+                                            <th class="pb-2 pr-3">Order Selesai</th>
+                                            <th class="pb-2 pr-3">Batch Unik</th>
+                                            <th class="pb-2 pr-3">Sedang Jalan</th>
+                                            <th class="pb-2 text-right">Total Jasa Runner</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y">
+                                        <template v-for="r in runnerFinance?.by_runner || []" :key="r.runner_id">
+                                            <tr
+                                                @click="expandedRunnerId = expandedRunnerId === r.runner_id ? null : r.runner_id"
+                                                class="cursor-pointer transition hover:bg-muted/40"
+                                            >
+                                                <td class="py-3 pr-2 text-muted-foreground">
+                                                    <ChevronRight
+                                                        :class="[
+                                                            'h-4 w-4 transition-transform',
+                                                            expandedRunnerId === r.runner_id ? 'rotate-90 text-primary' : '',
+                                                        ]"
+                                                    />
+                                                </td>
+                                                <td class="py-3 pr-3">
+                                                    <div class="font-bold text-foreground">{{ r.name }}</div>
+                                                    <div class="font-mono text-[10px] text-muted-foreground">{{ r.code }} · {{ r.phone || '-' }}</div>
+                                                </td>
+                                                <td class="py-3 pr-3">
+                                                    <div>{{ r.zone_note || 'Semua Area' }}</div>
+                                                    <span class="text-[10px] font-bold uppercase text-muted-foreground">{{
+                                                        r.availability_status
+                                                    }}</span>
+                                                </td>
+                                                <td class="py-3 pr-3 font-bold tabular-nums">{{ r.deliveries_count }}</td>
+                                                <td class="py-3 pr-3 tabular-nums">{{ r.batches_count }}</td>
+                                                <td class="py-3 pr-3 tabular-nums">{{ r.active_count }}</td>
+                                                <td class="py-3 text-right font-black tabular-nums text-amber-600">
+                                                    {{ formatRupiah(r.total_earnings) }}
+                                                </td>
+                                            </tr>
+                                            <tr v-if="expandedRunnerId === r.runner_id" class="bg-muted/20">
+                                                <td colspan="7" class="p-3.5">
+                                                    <div class="rounded-xl border bg-background p-3">
+                                                        <div class="mb-2 flex items-center justify-between text-[11px] font-black">
+                                                            <span>Detail Pengantaran {{ r.name }} ({{ r.deliveries.length }} Order)</span>
+                                                            <span class="text-muted-foreground">Fee dihitung 1× per Batch Pengiriman</span>
+                                                        </div>
+                                                        <div
+                                                            v-if="r.deliveries.length === 0"
+                                                            class="py-4 text-center text-[11px] text-muted-foreground"
+                                                        >
+                                                            Belum ada pengantaran yang tiba di Hub oleh runner ini.
+                                                        </div>
+                                                        <table v-else class="w-full text-left text-[11px]">
+                                                            <thead>
+                                                                <tr class="border-b text-[10px] uppercase text-muted-foreground">
+                                                                    <th class="pb-1.5 pr-3">No. Order &amp; Batch</th>
+                                                                    <th class="pb-1.5 pr-3">Rute (Booth → Hub)</th>
+                                                                    <th class="pb-1.5 pr-3">Pembeli &amp; Menu</th>
+                                                                    <th class="pb-1.5 pr-3">Waktu Tiba</th>
+                                                                    <th class="pb-1.5 text-right">Jasa Runner</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody class="divide-y">
+                                                                <tr v-for="d in r.deliveries" :key="`dsk-del-${d.id}`">
+                                                                    <td class="py-2 pr-3">
+                                                                        <div class="font-mono font-bold">{{ d.order_number }}</div>
+                                                                        <div class="font-mono text-[10px] text-muted-foreground">
+                                                                            {{ d.batch_number }}
+                                                                        </div>
+                                                                    </td>
+                                                                    <td class="py-2 pr-3">
+                                                                        <div class="font-semibold">{{ d.booth_number }} {{ d.tenant_name }}</div>
+                                                                        <div class="text-[10px] text-muted-foreground">→ {{ d.hub_name }}</div>
+                                                                    </td>
+                                                                    <td class="py-2 pr-3">
+                                                                        <div class="font-semibold">{{ d.buyer_name }}</div>
+                                                                        <div class="text-[10px] text-muted-foreground">{{ d.items_summary }}</div>
+                                                                    </td>
+                                                                    <td class="py-2 pr-3 text-muted-foreground">{{ d.arrived_at || '-' }}</td>
+                                                                    <td class="py-2 text-right font-black tabular-nums text-amber-600">
+                                                                        {{ d.fee_counted > 0 ? formatRupiah(d.fee_counted) : 'Gabung 1 Batch' }}
+                                                                    </td>
+                                                                </tr>
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        </template>
+                                        <tr v-if="(runnerFinance?.by_runner.length ?? 0) === 0">
+                                            <td colspan="7" class="py-6 text-center text-muted-foreground">Belum ada runner terdaftar.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </template>
+                </template>
+
+                <!-- TAB 2: KEUANGAN TICKETING -->
+                <template v-else>
+                    <div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
+                        <div class="shadow-xs rounded-2xl border bg-card p-4">
+                            <div class="text-[11px] font-semibold text-muted-foreground">Total Pemasukan Tiket</div>
+                            <div class="mt-1 text-lg font-black tabular-nums text-primary">
+                                {{ formatRupiah(ticketFinance?.summary.total_revenue ?? 0) }}
+                            </div>
+                            <div class="mt-0.5 text-[10px] text-muted-foreground">Penjualan baru + seluruh upgrade kelas</div>
+                        </div>
+                        <div class="shadow-xs rounded-2xl border bg-card p-4">
+                            <div class="text-[11px] font-semibold text-muted-foreground">Penjualan Order Baru</div>
+                            <div class="mt-1 text-lg font-black tabular-nums">
+                                {{ formatRupiah(ticketFinance?.summary.ticket_gross ?? 0) }}
+                            </div>
+                            <div class="mt-0.5 text-[10px] text-muted-foreground">
+                                {{ ticketFinance?.summary.paid_orders_count ?? 0 }} transaksi lunas
+                            </div>
+                        </div>
+                        <div class="shadow-xs rounded-2xl border bg-card p-4">
+                            <div class="text-[11px] font-semibold text-muted-foreground">Pemasukan Upgrade Kelas</div>
+                            <div class="mt-1 text-lg font-black tabular-nums text-emerald-600">
+                                {{ formatRupiah(ticketFinance?.summary.upgrade_gross ?? 0) }}
+                            </div>
+                            <div class="mt-0.5 text-[10px] text-muted-foreground">
+                                {{ ticketFinance?.summary.upgrades_count ?? 0 }} tiket di-upgrade
+                            </div>
+                        </div>
+                        <div class="shadow-xs rounded-2xl border bg-card p-4">
+                            <div class="text-[11px] font-semibold text-muted-foreground">Donasi Kursi VVIP</div>
+                            <div class="mt-1 text-lg font-black tabular-nums text-amber-600">
+                                {{ formatRupiah(ticketFinance?.summary.vvip_donation_total ?? 0) }}
+                            </div>
+                            <div class="mt-0.5 text-[10px] text-muted-foreground">
+                                {{ ticketFinance?.summary.free_kk_tickets_count ?? 0 }} gratis KK ·
+                                {{ ticketFinance?.summary.paid_tickets_count ?? 0 }} berbayar
+                            </div>
+                        </div>
+                        <div class="shadow-xs col-span-2 rounded-2xl border bg-card p-4 lg:col-span-1">
+                            <div class="text-[11px] font-semibold text-muted-foreground">Biaya Layanan QRIS Tiket</div>
+                            <div class="mt-1 text-lg font-black tabular-nums">
+                                {{ formatRupiah(ticketFinance?.summary.qris_fee_total ?? 0) }}
+                            </div>
+                            <div class="mt-0.5 text-[10px] text-muted-foreground">
+                                {{ ticketFinance?.summary.checked_in_count ?? 0 }} / {{ ticketFinance?.summary.active_tickets_count ?? 0 }} sudah
+                                check-in
+                            </div>
                         </div>
                     </div>
 
-                    <div class="hidden overflow-x-auto md:block">
-                        <table class="w-full text-left text-xs">
-                            <thead>
-                                <tr class="border-b text-[11px] uppercase text-muted-foreground">
-                                    <th class="pb-2 pr-3">Tenant</th>
-                                    <th class="pb-2 pr-3">Booth</th>
-                                    <th class="pb-2 pr-3">Total Order</th>
-                                    <th class="pb-2 pr-3">Omzet Kotor</th>
-                                    <th class="pb-2 pr-3">Komisi Panitia</th>
-                                    <th class="pb-2">Hak Bersih Tenant</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y">
-                                <tr v-for="row in tenantSettlement" :key="row.tenant_id">
-                                    <td class="py-2.5 pr-3 font-bold">{{ row.tenant_name }}</td>
-                                    <td class="py-2.5 pr-3">{{ row.booth_number }}</td>
-                                    <td class="py-2.5 pr-3">{{ row.total_orders }}</td>
-                                    <td class="py-2.5 pr-3">{{ formatRupiah(row.gross) }}</td>
-                                    <td class="py-2.5 pr-3 text-emerald-600 dark:text-emerald-400">{{ formatRupiah(row.commission) }}</td>
-                                    <td class="py-2.5 font-black text-primary">{{ formatRupiah(row.net_payout) }}</td>
-                                </tr>
-                                <tr v-if="tenantSettlement.length === 0">
-                                    <td colspan="6" class="py-6 text-center text-muted-foreground">Belum ada transaksi F&amp;B terbayar.</td>
-                                </tr>
-                            </tbody>
-                        </table>
+                    <!-- Rekap Per Kelas Tiket dengan Accordion Detail -->
+                    <div class="shadow-2xs rounded-3xl border border-slate-200/80 bg-card p-4 dark:border-border sm:rounded-2xl sm:p-5">
+                        <div class="mb-3">
+                            <h2 class="text-sm font-black">Rekap &amp; Rincian Keuangan Per Kelas Tiket</h2>
+                            <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                Klik baris kelas tiket untuk melihat detail transaksi pembelian awal dan upgrade yang masuk ke kelas tersebut.
+                            </p>
+                        </div>
+
+                        <!-- Mobile Cards -->
+                        <div class="space-y-2.5 md:hidden">
+                            <div
+                                v-for="tr in ticketFinance?.by_tier || []"
+                                :key="`mob-tf-${tr.tier_id}`"
+                                class="overflow-hidden rounded-2xl border border-slate-200/80 bg-muted/15 text-xs dark:border-border"
+                            >
+                                <button
+                                    type="button"
+                                    @click="expandedTierId = expandedTierId === tr.tier_id ? null : tr.tier_id"
+                                    class="w-full cursor-pointer p-3.5 text-left transition hover:bg-muted/30"
+                                >
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="flex items-center gap-2">
+                                            <ChevronDown
+                                                :class="[
+                                                    'h-4 w-4 shrink-0 text-muted-foreground transition-transform',
+                                                    expandedTierId === tr.tier_id ? 'rotate-180 text-primary' : '',
+                                                ]"
+                                            />
+                                            <div>
+                                                <div class="font-black">{{ tr.name }}</div>
+                                                <div class="text-[10px] text-muted-foreground">
+                                                    Terisi {{ tr.sold_count }} / {{ tr.quota }} · Sisa {{ tr.available_quota }}
+                                                    <span v-if="tr.reserved_count > 0"> ({{ tr.reserved_count }} ditahan)</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <span class="font-black tabular-nums text-primary">{{ formatRupiah(tr.total_revenue) }}</span>
+                                    </div>
+                                    <div class="mt-2 grid grid-cols-3 gap-2 border-t pt-2 text-[10px]">
+                                        <div>
+                                            <span class="block text-muted-foreground">Order Awal</span>
+                                            <strong class="tabular-nums">{{ formatRupiah(tr.initial_revenue) }}</strong>
+                                        </div>
+                                        <div>
+                                            <span class="block text-muted-foreground">Upgrade Masuk</span>
+                                            <strong class="tabular-nums text-emerald-600">{{ formatRupiah(tr.upgrade_in_revenue) }}</strong>
+                                        </div>
+                                        <div class="text-right">
+                                            <span class="block text-muted-foreground">Gratis KK / Check-in</span>
+                                            <strong>{{ tr.free_kk_count }} / {{ tr.checked_in_count }}</strong>
+                                        </div>
+                                    </div>
+                                </button>
+                                <div v-if="expandedTierId === tr.tier_id" class="space-y-2 border-t bg-background/80 p-3 text-[11px]">
+                                    <div v-if="tr.transactions.length === 0" class="py-3 text-center text-muted-foreground">
+                                        Belum ada transaksi berbayar di kelas ini.
+                                    </div>
+                                    <div v-for="tx in tr.transactions" :key="`mob-tx-${tx.id}`" class="rounded-xl border bg-card p-2.5">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="font-mono font-bold">{{ tx.ref_number }}</span>
+                                            <strong class="text-primary">{{ formatRupiah(tx.amount) }}</strong>
+                                        </div>
+                                        <div class="mt-0.5 text-[10px] text-muted-foreground">
+                                            {{ tx.type }} · {{ tx.buyer_name }} · {{ tx.qty }} tiket
+                                            <span v-if="tx.seat_codes"> ({{ tx.seat_codes }})</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Desktop Table -->
+                        <div class="hidden overflow-x-auto md:block">
+                            <table class="w-full text-left text-xs">
+                                <thead>
+                                    <tr class="border-b text-[11px] uppercase text-muted-foreground">
+                                        <th class="w-8 pb-2 pr-2" />
+                                        <th class="pb-2 pr-3">Kelas Tiket</th>
+                                        <th class="pb-2 pr-3">Kuota / Terisi / Ditahan</th>
+                                        <th class="pb-2 pr-3">Gratis KK</th>
+                                        <th class="pb-2 pr-3 text-right">Order Awal</th>
+                                        <th class="pb-2 pr-3 text-right">Upgrade Masuk</th>
+                                        <th class="pb-2 text-right">Total Pemasukan</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y">
+                                    <template v-for="tr in ticketFinance?.by_tier || []" :key="tr.tier_id">
+                                        <tr
+                                            @click="expandedTierId = expandedTierId === tr.tier_id ? null : tr.tier_id"
+                                            class="cursor-pointer transition hover:bg-muted/40"
+                                        >
+                                            <td class="py-3 pr-2 text-muted-foreground">
+                                                <ChevronRight
+                                                    :class="[
+                                                        'h-4 w-4 transition-transform',
+                                                        expandedTierId === tr.tier_id ? 'rotate-90 text-primary' : '',
+                                                    ]"
+                                                />
+                                            </td>
+                                            <td class="py-3 pr-3 font-bold">
+                                                <div>{{ tr.name }}</div>
+                                                <div class="font-mono text-[10px] text-muted-foreground">{{ tr.code }}</div>
+                                            </td>
+                                            <td class="py-3 pr-3 tabular-nums">
+                                                <span class="font-bold">{{ tr.sold_count }}</span> / {{ tr.quota }}
+                                                <span class="text-muted-foreground">(Sisa {{ tr.available_quota }})</span>
+                                                <span
+                                                    v-if="tr.reserved_count > 0"
+                                                    class="ml-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-700"
+                                                >
+                                                    {{ tr.reserved_count }} hold
+                                                </span>
+                                            </td>
+                                            <td class="py-3 pr-3 tabular-nums">{{ tr.free_kk_count }} tiket</td>
+                                            <td class="py-3 pr-3 text-right tabular-nums">{{ formatRupiah(tr.initial_revenue) }}</td>
+                                            <td class="py-3 pr-3 text-right tabular-nums text-emerald-600">
+                                                {{ formatRupiah(tr.upgrade_in_revenue) }}
+                                                <span v-if="tr.upgrade_in_count > 0" class="text-[10px] text-muted-foreground">
+                                                    ({{ tr.upgrade_in_count }}×)
+                                                </span>
+                                            </td>
+                                            <td class="py-3 text-right font-black tabular-nums text-primary">{{ formatRupiah(tr.total_revenue) }}</td>
+                                        </tr>
+                                        <tr v-if="expandedTierId === tr.tier_id" class="bg-muted/20">
+                                            <td colspan="7" class="p-3.5">
+                                                <div class="rounded-xl border bg-background p-3">
+                                                    <div class="mb-2 flex items-center justify-between text-[11px] font-black">
+                                                        <span>Detail Transaksi {{ tr.name }} ({{ tr.transactions.length }} Catatan)</span>
+                                                        <span class="text-muted-foreground">Klik baris lagi untuk menutup</span>
+                                                    </div>
+                                                    <div
+                                                        v-if="tr.transactions.length === 0"
+                                                        class="py-4 text-center text-[11px] text-muted-foreground"
+                                                    >
+                                                        Belum ada transaksi lunas pada kelas ini.
+                                                    </div>
+                                                    <table v-else class="w-full text-left text-[11px]">
+                                                        <thead>
+                                                            <tr class="border-b text-[10px] uppercase text-muted-foreground">
+                                                                <th class="pb-1.5 pr-3">No. Ref &amp; Waktu</th>
+                                                                <th class="pb-1.5 pr-3">Jenis Transaksi</th>
+                                                                <th class="pb-1.5 pr-3">Pembeli / Wali</th>
+                                                                <th class="pb-1.5 pr-3">Qty / Kursi</th>
+                                                                <th class="pb-1.5 pr-3 text-right">Biaya QRIS</th>
+                                                                <th class="pb-1.5 text-right">Nominal Tiket</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody class="divide-y">
+                                                            <tr v-for="tx in tr.transactions" :key="`dsk-tx-${tx.id}`">
+                                                                <td class="py-2 pr-3">
+                                                                    <div class="font-mono font-bold">{{ tx.ref_number }}</div>
+                                                                    <div class="text-[10px] text-muted-foreground">{{ tx.paid_at || '-' }}</div>
+                                                                </td>
+                                                                <td class="py-2 pr-3 font-semibold">{{ tx.type }}</td>
+                                                                <td class="py-2 pr-3">{{ tx.buyer_name }}</td>
+                                                                <td class="py-2 pr-3">
+                                                                    {{ tx.qty }} tiket<span v-if="tx.seat_codes"> ({{ tx.seat_codes }})</span>
+                                                                </td>
+                                                                <td class="py-2 pr-3 text-right tabular-nums text-muted-foreground">
+                                                                    {{ formatRupiah(tx.qris_fee_amount) }}
+                                                                </td>
+                                                                <td class="py-2 text-right font-black tabular-nums text-primary">
+                                                                    {{ formatRupiah(tx.amount) }}
+                                                                </td>
+                                                            </tr>
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
-                </div>
+
+                    <!-- Ringkasan Upgrade Kelas -->
+                    <div
+                        v-if="(ticketFinance?.upgrades_by_path.length ?? 0) > 0"
+                        class="shadow-2xs rounded-3xl border border-slate-200/80 bg-card p-4 dark:border-border sm:rounded-2xl sm:p-5"
+                    >
+                        <h2 class="mb-3 text-sm font-black">Rincian Pemasukan Upgrade Kelas Tiket</h2>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs">
+                                <thead>
+                                    <tr class="border-b text-[11px] uppercase text-muted-foreground">
+                                        <th class="pb-2 pr-3">Jalur Upgrade</th>
+                                        <th class="pb-2 pr-3">Jumlah</th>
+                                        <th class="pb-2 pr-3 text-right">Selisih Harga</th>
+                                        <th class="pb-2 pr-3 text-right">Biaya Upgrade</th>
+                                        <th class="pb-2 pr-3 text-right">Donasi Tambahan</th>
+                                        <th class="pb-2 text-right">Total Pemasukan Upgrade</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y">
+                                    <tr v-for="up in ticketFinance?.upgrades_by_path || []" :key="up.path">
+                                        <td class="py-2.5 pr-3 font-bold">{{ up.path }}</td>
+                                        <td class="py-2.5 pr-3 tabular-nums">{{ up.count }}×</td>
+                                        <td class="py-2.5 pr-3 text-right tabular-nums">{{ formatRupiah(up.base_diff_total) }}</td>
+                                        <td class="py-2.5 pr-3 text-right tabular-nums">{{ formatRupiah(up.upgrade_fee_total) }}</td>
+                                        <td class="py-2.5 pr-3 text-right tabular-nums text-amber-600">
+                                            {{ formatRupiah(up.extra_donation_total) }}
+                                        </td>
+                                        <td class="py-2.5 text-right font-black tabular-nums text-emerald-600">
+                                            {{ formatRupiah(up.total_amount) }}
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </template>
             </div>
 
             <!-- SECTION 10: MANAJEMEN USER & OPERATOR -->
             <div v-else-if="activeSection === 'users'" class="space-y-5">
-                <!-- Super Admin Only: Login Demo Account Visibility & User Picker -->
-                <form
+                <!-- Sub-Tabs khusus Super Admin: Akun Pengguna vs Pengaturan Akun Demo -->
+                <div
                     v-if="currentUserRole === 'super_admin' && loginDemoSettings"
+                    class="shadow-2xs flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/80 bg-card p-2 dark:border-border"
+                >
+                    <button
+                        type="button"
+                        @click="usersTab = 'accounts'"
+                        :class="[
+                            'inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition',
+                            usersTab === 'accounts'
+                                ? 'bg-primary text-primary-foreground shadow-sm'
+                                : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                        ]"
+                    >
+                        <UserCog class="h-3.5 w-3.5" />
+                        <span>Daftar &amp; Tambah Akun</span>
+                        <span
+                            :class="[
+                                'rounded-full px-2 py-0.5 text-[10px] font-black',
+                                usersTab === 'accounts' ? 'bg-white/20 text-white' : 'bg-muted text-foreground',
+                            ]"
+                        >
+                            {{ (users ?? []).length }}
+                        </span>
+                    </button>
+
+                    <button
+                        type="button"
+                        @click="usersTab = 'demo'"
+                        :class="[
+                            'inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition',
+                            usersTab === 'demo'
+                                ? 'bg-amber-600 text-white shadow-sm'
+                                : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                        ]"
+                    >
+                        <KeyRound class="h-3.5 w-3.5" />
+                        <span>Pengaturan Akun Demo</span>
+                        <span
+                            :class="[
+                                'rounded-full px-2 py-0.5 text-[10px] font-black',
+                                usersTab === 'demo'
+                                    ? 'bg-white/20 text-white'
+                                    : loginDemoForm.enabled
+                                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                      : 'bg-muted text-muted-foreground',
+                            ]"
+                        >
+                            {{ loginDemoForm.enabled ? 'Aktif' : 'Nonaktif' }}
+                        </span>
+                    </button>
+                </div>
+
+                <!-- Tab 2 (Super Admin Only): Pengaturan Akun Demo -->
+                <form
+                    v-if="currentUserRole === 'super_admin' && loginDemoSettings && usersTab === 'demo'"
                     @submit.prevent="saveLoginDemoSettings"
                     class="shadow-xs space-y-4 rounded-2xl border border-amber-500/35 bg-amber-500/[0.04] p-4 sm:p-5"
                 >
@@ -7420,11 +8706,11 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
 
                         <!-- Manual User Picker grouped by role (excluding Super Admin) -->
                         <div v-if="loginDemoForm.selection_mode === 'custom'" class="space-y-3 rounded-2xl border bg-card p-3.5 sm:p-4">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center">
                                 <span class="text-xs font-extrabold">
                                     Pilih User yang Dijadikan Demo ({{ loginDemoForm.demo_user_ids.length }} dipilih · Super Admin terkecualikan)
                                 </span>
-                                <div class="flex items-center gap-1.5">
+                                <div class="flex flex-wrap items-center gap-1.5">
                                     <button
                                         type="button"
                                         @click="selectAllDemoUsers"
@@ -7442,15 +8728,50 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                 </div>
                             </div>
 
-                            <div class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-                                <div v-for="group in demoEligibleUsersByRole" :key="group.role" class="space-y-2 rounded-xl border bg-muted/20 p-3">
+                            <!-- Search Nama / Email / HP / Keluarga -->
+                            <div class="relative">
+                                <Search class="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                                <input
+                                    v-model="demoUserSearch"
+                                    type="text"
+                                    placeholder="Cari nama user, email, no. WA, atau nama keluarga..."
+                                    class="h-9 w-full rounded-xl border bg-background pl-8 pr-8 text-xs font-medium"
+                                />
+                                <button
+                                    v-if="demoUserSearch"
+                                    type="button"
+                                    @click="demoUserSearch = ''"
+                                    aria-label="Hapus pencarian"
+                                    class="absolute right-2.5 top-2 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                                >
+                                    <X class="h-3.5 w-3.5" />
+                                </button>
+                            </div>
+
+                            <div
+                                v-if="demoEligibleUsersByRole.length === 0"
+                                class="rounded-xl border border-dashed py-8 text-center text-xs text-muted-foreground"
+                            >
+                                Tidak ada akun aktif yang cocok dengan pencarian "{{ demoUserSearch }}".
+                            </div>
+
+                            <div v-else class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                                <div
+                                    v-for="group in demoEligibleUsersByRole"
+                                    :key="group.role"
+                                    class="flex flex-col space-y-2 rounded-xl border bg-muted/20 p-3"
+                                >
                                     <div class="flex items-center justify-between gap-2">
                                         <span :class="['rounded-full px-2.5 py-0.5 text-[10px] font-extrabold', group.badgeClass]">
                                             {{ group.title }}
                                         </span>
-                                        <span class="text-[10px] font-bold text-muted-foreground">{{ group.users.length }} akun</span>
+                                        <span class="text-[10px] font-bold text-muted-foreground">
+                                            {{ demoUserSearch.trim() ? `${group.users.length} / ${group.totalCount}` : group.totalCount }} akun
+                                        </span>
                                     </div>
-                                    <div class="max-h-44 space-y-1.5 overflow-y-auto pr-1">
+                                    <div
+                                        class="max-h-56 space-y-1.5 overflow-y-auto overscroll-contain rounded-xl border border-border/50 bg-background/50 p-1.5"
+                                    >
                                         <label
                                             v-for="u in group.users"
                                             :key="`demo-pick-${u.id}`"
@@ -7494,260 +8815,285 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                     </div>
                 </form>
 
-                <form @submit.prevent="submitCreateUser" class="shadow-xs space-y-3 rounded-2xl border bg-card p-4 sm:p-5">
-                    <h2 class="flex items-center gap-2 text-sm font-black">
-                        <UserCog class="h-4 w-4 text-primary" /> Tambah Akun User / Petugas Baru
-                    </h2>
-                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
-                        <div>
-                            <label class="mb-1 block text-[11px] font-bold">Nama Lengkap</label>
-                            <input
-                                v-model="userCreateForm.name"
-                                type="text"
-                                required
-                                placeholder="Nama petugas / admin"
-                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
-                            />
+                <!-- Tab 1: Tambah Akun & Daftar Akun Pengguna -->
+                <template v-if="usersTab === 'accounts' || currentUserRole !== 'super_admin' || !loginDemoSettings">
+                    <form @submit.prevent="submitCreateUser" class="shadow-xs space-y-3 rounded-2xl border bg-card p-4 sm:p-5">
+                        <h2 class="flex items-center gap-2 text-sm font-black">
+                            <UserCog class="h-4 w-4 text-primary" /> Tambah Akun User / Petugas Baru
+                        </h2>
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
+                            <div>
+                                <label class="mb-1 block text-[11px] font-bold">Nama Lengkap</label>
+                                <input
+                                    v-model="userCreateForm.name"
+                                    type="text"
+                                    required
+                                    placeholder="Nama petugas / admin"
+                                    class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                                />
+                            </div>
+                            <div>
+                                <label class="mb-1 block text-[11px] font-bold">Email Login</label>
+                                <input
+                                    v-model="userCreateForm.email"
+                                    type="email"
+                                    required
+                                    placeholder="petugas@galaksi.sch.id"
+                                    class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                                />
+                            </div>
+                            <div>
+                                <label class="mb-1 block text-[11px] font-bold">No. HP / WA</label>
+                                <input
+                                    v-model="userCreateForm.phone"
+                                    type="text"
+                                    placeholder="0812xxxxxxxx"
+                                    class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                                />
+                            </div>
+                            <div>
+                                <label class="mb-1 block text-[11px] font-bold">Role / Hak Akses</label>
+                                <FloatingSelect v-model="userCreateForm.role" compact theme="admin" :options="availableRoleOptions" />
+                            </div>
+                            <div>
+                                <label class="mb-1 block text-[11px] font-bold">Password Awal</label>
+                                <input
+                                    v-model="userCreateForm.password"
+                                    type="text"
+                                    required
+                                    minlength="6"
+                                    placeholder="Minimal 6 karakter"
+                                    class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                                />
+                            </div>
+                            <div class="flex items-end">
+                                <button
+                                    type="submit"
+                                    :disabled="userCreateForm.processing"
+                                    class="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-black text-primary-foreground disabled:opacity-50"
+                                >
+                                    <Plus class="h-3.5 w-3.5" />
+                                    <span>Buat Akun</span>
+                                </button>
+                            </div>
                         </div>
-                        <div>
-                            <label class="mb-1 block text-[11px] font-bold">Email Login</label>
-                            <input
-                                v-model="userCreateForm.email"
-                                type="email"
-                                required
-                                placeholder="petugas@galaksi.sch.id"
-                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
-                            />
+                        <div v-if="Object.keys(userCreateForm.errors).length > 0" class="space-y-0.5 text-xs font-bold text-rose-600">
+                            <div v-for="(err, k) in userCreateForm.errors" :key="k">{{ err }}</div>
                         </div>
-                        <div>
-                            <label class="mb-1 block text-[11px] font-bold">No. HP / WA</label>
-                            <input
-                                v-model="userCreateForm.phone"
-                                type="text"
-                                placeholder="0812xxxxxxxx"
-                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
-                            />
+                    </form>
+
+                    <div class="shadow-2xs rounded-3xl border border-slate-200/80 bg-card p-4 dark:border-border sm:rounded-2xl sm:p-5">
+                        <div class="mb-4 flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
+                            <div>
+                                <h2 class="text-sm font-black">Daftar Akun Pengguna ({{ filteredUsers.length }} / {{ (users ?? []).length }})</h2>
+                                <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                    Filter berdasarkan peran (termasuk pemisahan <strong>Wali Murid SAANS</strong> &amp;
+                                    <strong>Pengunjung Umum</strong>).
+                                </p>
+                            </div>
+                            <div class="flex w-full flex-col gap-2 sm:flex-row sm:items-center lg:w-auto">
+                                <div class="w-full sm:w-60">
+                                    <FloatingSelect v-model="userRoleFilter" compact theme="admin" :options="userRoleFilterOptions" />
+                                </div>
+                                <div class="relative w-full sm:w-64">
+                                    <Search class="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                                    <input
+                                        v-model="userSearch"
+                                        type="text"
+                                        placeholder="Cari nama, email, HP, keluarga..."
+                                        class="h-9 w-full rounded-xl border bg-background pl-8 pr-3 text-xs"
+                                    />
+                                </div>
+                            </div>
                         </div>
-                        <div>
-                            <label class="mb-1 block text-[11px] font-bold">Role / Hak Akses</label>
-                            <FloatingSelect v-model="userCreateForm.role" compact theme="admin" :options="availableRoleOptions" />
-                        </div>
-                        <div>
-                            <label class="mb-1 block text-[11px] font-bold">Password Awal</label>
-                            <input
-                                v-model="userCreateForm.password"
-                                type="text"
-                                required
-                                minlength="6"
-                                placeholder="Minimal 6 karakter"
-                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
-                            />
-                        </div>
-                        <div class="flex items-end">
-                            <button
-                                type="submit"
-                                :disabled="userCreateForm.processing"
-                                class="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-black text-primary-foreground disabled:opacity-50"
+
+                        <!-- Mobile User Cards -->
+                        <div class="space-y-2.5 md:hidden">
+                            <div
+                                v-for="u in filteredUsers"
+                                :key="`mob-usr-${u.id}`"
+                                :class="[
+                                    'space-y-2 rounded-2xl border border-slate-200/80 bg-muted/20 p-3.5 text-xs dark:border-border',
+                                    { 'opacity-65': !u.is_active },
+                                ]"
                             >
-                                <Plus class="h-3.5 w-3.5" />
-                                <span>Buat Akun</span>
-                            </button>
-                        </div>
-                    </div>
-                    <div v-if="Object.keys(userCreateForm.errors).length > 0" class="space-y-0.5 text-xs font-bold text-rose-600">
-                        <div v-for="(err, k) in userCreateForm.errors" :key="k">{{ err }}</div>
-                    </div>
-                </form>
-
-                <div class="shadow-2xs rounded-3xl border border-slate-200/80 bg-card p-4 dark:border-border sm:rounded-2xl sm:p-5">
-                    <div class="mb-3 flex flex-col justify-between gap-2.5 lg:flex-row lg:items-center">
-                        <div>
-                            <h2 class="text-sm font-black">Daftar Akun Pengguna ({{ filteredUsers.length }} / {{ (users ?? []).length }})</h2>
-                            <div class="mt-2 flex flex-wrap gap-1.5">
-                                <button
-                                    type="button"
-                                    @click="userRoleFilter = 'all'"
-                                    :class="[
-                                        'cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold transition',
-                                        userRoleFilter === 'all'
-                                            ? 'bg-primary text-primary-foreground'
-                                            : 'border bg-background text-muted-foreground hover:text-foreground',
-                                    ]"
-                                >
-                                    Semua ({{ (users ?? []).length }})
-                                </button>
-                                <button
-                                    v-for="r in userRoles ?? []"
-                                    :key="r.value"
-                                    type="button"
-                                    @click="userRoleFilter = r.value"
-                                    :class="[
-                                        'cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold transition',
-                                        userRoleFilter === r.value
-                                            ? 'bg-primary text-primary-foreground'
-                                            : 'border bg-background text-muted-foreground hover:text-foreground',
-                                    ]"
-                                >
-                                    {{ r.label }} ({{ (users ?? []).filter((u) => u.role === r.value).length }})
-                                </button>
-                            </div>
-                        </div>
-                        <div class="relative w-full lg:w-72">
-                            <Search class="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-                            <input
-                                v-model="userSearch"
-                                type="text"
-                                placeholder="Cari nama, email, HP, atau role..."
-                                class="h-9 w-full rounded-xl border bg-background pl-8 pr-3 text-xs"
-                            />
-                        </div>
-                    </div>
-
-                    <!-- Mobile User Cards -->
-                    <div class="space-y-2.5 md:hidden">
-                        <div
-                            v-for="u in filteredUsers"
-                            :key="`mob-usr-${u.id}`"
-                            :class="[
-                                'space-y-2 rounded-2xl border border-slate-200/80 bg-muted/20 p-3.5 text-xs dark:border-border',
-                                { 'opacity-65': !u.is_active },
-                            ]"
-                        >
-                            <div class="flex items-start justify-between gap-2">
-                                <div class="min-w-0">
-                                    <div class="flex flex-wrap items-center gap-1.5">
-                                        <span class="truncate font-bold">{{ u.name }}</span>
-                                        <span
-                                            v-if="u.id === currentUserId"
-                                            class="rounded-full bg-primary/15 px-2 py-0.5 text-[9px] font-extrabold text-primary"
-                                        >
-                                            Anda
-                                        </span>
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <span class="truncate font-bold">{{ u.name }}</span>
+                                            <span
+                                                v-if="u.id === currentUserId"
+                                                class="rounded-full bg-primary/15 px-2 py-0.5 text-[9px] font-extrabold text-primary"
+                                            >
+                                                Anda
+                                            </span>
+                                        </div>
+                                        <div class="truncate text-[11px] text-muted-foreground">{{ u.email }}</div>
+                                        <div class="text-[11px] text-muted-foreground">{{ u.phone || '-' }}</div>
                                     </div>
-                                    <div class="truncate text-[11px] text-muted-foreground">{{ u.email }}</div>
-                                    <div class="text-[11px] text-muted-foreground">{{ u.phone || '-' }}</div>
+                                    <span
+                                        :class="[
+                                            'shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold',
+                                            u.is_active ? 'bg-emerald-500/15 text-emerald-700' : 'bg-rose-500/15 text-rose-700',
+                                        ]"
+                                    >
+                                        {{ u.is_active ? 'Aktif' : 'Nonaktif' }}
+                                    </span>
                                 </div>
-                                <span
-                                    :class="[
-                                        'shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold',
-                                        u.is_active ? 'bg-emerald-500/15 text-emerald-700' : 'bg-rose-500/15 text-rose-700',
-                                    ]"
-                                >
-                                    {{ u.is_active ? 'Aktif' : 'Nonaktif' }}
-                                </span>
-                            </div>
 
-                            <div class="flex items-center justify-between gap-2 border-t pt-2">
-                                <span class="rounded-full border bg-background px-2.5 py-0.5 text-[10px] font-extrabold text-foreground">
-                                    {{ u.role_label }}
-                                </span>
-                                <div v-if="canManageUserRow(u)" class="flex items-center gap-1.5">
-                                    <button
-                                        type="button"
-                                        @click="openEditUser(u)"
-                                        class="inline-flex cursor-pointer items-center gap-1 rounded-lg border bg-background px-2.5 py-1 text-[10px] font-bold"
-                                    >
-                                        <Pencil class="h-3 w-3" /> Edit
-                                    </button>
-                                    <button
-                                        v-if="u.id !== currentUserId"
-                                        type="button"
-                                        @click="toggleUserStatus(u)"
-                                        class="inline-flex cursor-pointer items-center gap-1 rounded-lg border bg-background px-2 py-1 text-[10px] font-bold"
-                                    >
-                                        <Power class="h-3 w-3" />
-                                    </button>
-                                    <button
-                                        v-if="u.id !== currentUserId"
-                                        type="button"
-                                        @click="deleteUserRow(u)"
-                                        class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-rose-200 px-2 py-1 text-[10px] font-bold text-rose-600"
-                                    >
-                                        <Trash2 class="h-3 w-3" />
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                        <div v-if="filteredUsers.length === 0" class="py-6 text-center text-xs text-muted-foreground">
-                            Tidak ada akun yang cocok dengan pencarian.
-                        </div>
-                    </div>
-
-                    <!-- Desktop User Table -->
-                    <div class="hidden overflow-x-auto md:block">
-                        <table class="w-full text-left text-xs">
-                            <thead>
-                                <tr class="border-b text-[11px] uppercase text-muted-foreground">
-                                    <th class="pb-2 pr-3">Nama</th>
-                                    <th class="pb-2 pr-3">Email</th>
-                                    <th class="pb-2 pr-3">No. WA</th>
-                                    <th class="pb-2 pr-3">Role</th>
-                                    <th class="pb-2 pr-3">Status</th>
-                                    <th class="pb-2 text-right">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y">
-                                <tr v-for="u in filteredUsers" :key="u.id" :class="{ 'opacity-60': !u.is_active }">
-                                    <td class="py-2.5 pr-3 font-bold">
-                                        {{ u.name }}
-                                        <span
-                                            v-if="u.id === currentUserId"
-                                            class="ml-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-extrabold text-primary"
-                                        >
-                                            Anda
-                                        </span>
-                                    </td>
-                                    <td class="py-2.5 pr-3 font-mono text-[11px]">{{ u.email }}</td>
-                                    <td class="py-2.5 pr-3">{{ u.phone || '-' }}</td>
-                                    <td class="py-2.5 pr-3">
-                                        <span class="rounded-full border bg-muted/40 px-2.5 py-0.5 text-[11px] font-bold">{{ u.role_label }}</span>
-                                    </td>
-                                    <td class="py-2.5 pr-3">
+                                <div class="flex items-center justify-between gap-2 border-t pt-2">
+                                    <div class="flex flex-col items-start gap-1">
                                         <span
                                             :class="[
-                                                'rounded-full px-2.5 py-0.5 text-[10px] font-bold',
-                                                u.is_active ? 'bg-emerald-500/15 text-emerald-700' : 'bg-rose-500/15 text-rose-700',
+                                                'rounded-full px-2.5 py-0.5 text-[10px] font-extrabold',
+                                                u.role === 'buyer' && isParentAccount(u)
+                                                    ? 'border border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                                    : u.role === 'buyer'
+                                                      ? 'border border-slate-300/80 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                                                      : 'border bg-background text-foreground',
                                             ]"
                                         >
-                                            {{ u.is_active ? 'Aktif' : 'Nonaktif' }}
+                                            {{ u.role === 'buyer' ? (isParentAccount(u) ? 'Wali Murid SAANS' : 'Pengunjung Umum') : u.role_label }}
                                         </span>
-                                    </td>
-                                    <td class="py-2.5 text-right">
-                                        <div v-if="canManageUserRow(u)" class="inline-flex items-center gap-1.5">
-                                            <button
-                                                type="button"
-                                                @click="openEditUser(u)"
-                                                class="cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-bold hover:bg-muted"
+                                        <span v-if="u.linked_family_label" class="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                            {{ u.linked_family_label }}
+                                        </span>
+                                    </div>
+                                    <div v-if="canManageUserRow(u)" class="flex items-center gap-1.5">
+                                        <button
+                                            type="button"
+                                            @click="openEditUser(u)"
+                                            class="inline-flex cursor-pointer items-center gap-1 rounded-lg border bg-background px-2.5 py-1 text-[10px] font-bold"
+                                        >
+                                            <Pencil class="h-3 w-3" /> Edit
+                                        </button>
+                                        <button
+                                            v-if="u.id !== currentUserId"
+                                            type="button"
+                                            @click="toggleUserStatus(u)"
+                                            class="inline-flex cursor-pointer items-center gap-1 rounded-lg border bg-background px-2 py-1 text-[10px] font-bold"
+                                        >
+                                            <Power class="h-3 w-3" />
+                                        </button>
+                                        <button
+                                            v-if="u.id !== currentUserId"
+                                            type="button"
+                                            @click="deleteUserRow(u)"
+                                            class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-rose-200 px-2 py-1 text-[10px] font-bold text-rose-600"
+                                        >
+                                            <Trash2 class="h-3 w-3" />
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div v-if="filteredUsers.length === 0" class="py-6 text-center text-xs text-muted-foreground">
+                                Tidak ada akun yang cocok dengan pencarian.
+                            </div>
+                        </div>
+
+                        <!-- Desktop User Table -->
+                        <div class="hidden overflow-x-auto md:block">
+                            <table class="w-full text-left text-xs">
+                                <thead>
+                                    <tr class="border-b text-[11px] uppercase text-muted-foreground">
+                                        <th class="pb-2 pr-3">Nama</th>
+                                        <th class="pb-2 pr-3">Email</th>
+                                        <th class="pb-2 pr-3">No. WA</th>
+                                        <th class="pb-2 pr-3">Role</th>
+                                        <th class="pb-2 pr-3">Status</th>
+                                        <th class="pb-2 text-right">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y">
+                                    <tr v-for="u in filteredUsers" :key="u.id" :class="{ 'opacity-60': !u.is_active }">
+                                        <td class="py-2.5 pr-3 font-bold">
+                                            {{ u.name }}
+                                            <span
+                                                v-if="u.id === currentUserId"
+                                                class="ml-1 rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-extrabold text-primary"
                                             >
-                                                Edit / Password
-                                            </button>
-                                            <button
-                                                v-if="u.id !== currentUserId"
-                                                type="button"
-                                                @click="toggleUserStatus(u)"
-                                                class="cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-bold hover:bg-muted"
+                                                Anda
+                                            </span>
+                                        </td>
+                                        <td class="py-2.5 pr-3 font-mono text-[11px]">{{ u.email }}</td>
+                                        <td class="py-2.5 pr-3">{{ u.phone || '-' }}</td>
+                                        <td class="py-2.5 pr-3">
+                                            <div class="flex flex-col items-start gap-1">
+                                                <span
+                                                    :class="[
+                                                        'rounded-full px-2.5 py-0.5 text-[11px] font-bold',
+                                                        u.role === 'buyer' && isParentAccount(u)
+                                                            ? 'border border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                                            : u.role === 'buyer'
+                                                              ? 'border border-slate-300/80 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                                                              : 'border bg-muted/40 text-foreground',
+                                                    ]"
+                                                >
+                                                    {{
+                                                        u.role === 'buyer'
+                                                            ? isParentAccount(u)
+                                                                ? 'Wali Murid SAANS'
+                                                                : 'Pengunjung Umum'
+                                                            : u.role_label
+                                                    }}
+                                                </span>
+                                                <span
+                                                    v-if="u.linked_family_label"
+                                                    class="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
+                                                >
+                                                    {{ u.linked_family_label }}
+                                                </span>
+                                            </div>
+                                        </td>
+                                        <td class="py-2.5 pr-3">
+                                            <span
+                                                :class="[
+                                                    'rounded-full px-2.5 py-0.5 text-[10px] font-bold',
+                                                    u.is_active ? 'bg-emerald-500/15 text-emerald-700' : 'bg-rose-500/15 text-rose-700',
+                                                ]"
                                             >
-                                                {{ u.is_active ? 'Nonaktifkan' : 'Aktifkan' }}
-                                            </button>
-                                            <button
-                                                v-if="u.id !== currentUserId"
-                                                type="button"
-                                                @click="deleteUserRow(u)"
-                                                class="cursor-pointer rounded-lg border border-rose-200 px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50"
-                                            >
-                                                Hapus
-                                            </button>
-                                        </div>
-                                        <span v-else class="text-[11px] text-muted-foreground">Khusus Super Admin</span>
-                                    </td>
-                                </tr>
-                                <tr v-if="filteredUsers.length === 0">
-                                    <td colspan="6" class="py-6 text-center text-muted-foreground">Tidak ada akun yang cocok dengan pencarian.</td>
-                                </tr>
-                            </tbody>
-                        </table>
+                                                {{ u.is_active ? 'Aktif' : 'Nonaktif' }}
+                                            </span>
+                                        </td>
+                                        <td class="py-2.5 text-right">
+                                            <div v-if="canManageUserRow(u)" class="inline-flex items-center gap-1.5">
+                                                <button
+                                                    type="button"
+                                                    @click="openEditUser(u)"
+                                                    class="cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-bold hover:bg-muted"
+                                                >
+                                                    Edit / Password
+                                                </button>
+                                                <button
+                                                    v-if="u.id !== currentUserId"
+                                                    type="button"
+                                                    @click="toggleUserStatus(u)"
+                                                    class="cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-bold hover:bg-muted"
+                                                >
+                                                    {{ u.is_active ? 'Nonaktifkan' : 'Aktifkan' }}
+                                                </button>
+                                                <button
+                                                    v-if="u.id !== currentUserId"
+                                                    type="button"
+                                                    @click="deleteUserRow(u)"
+                                                    class="cursor-pointer rounded-lg border border-rose-200 px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50"
+                                                >
+                                                    Hapus
+                                                </button>
+                                            </div>
+                                            <span v-else class="text-[11px] text-muted-foreground">Khusus Super Admin</span>
+                                        </td>
+                                    </tr>
+                                    <tr v-if="filteredUsers.length === 0">
+                                        <td colspan="6" class="py-6 text-center text-muted-foreground">
+                                            Tidak ada akun yang cocok dengan pencarian.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
-                </div>
+                </template>
             </div>
         </div>
 

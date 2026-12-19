@@ -25,6 +25,8 @@ class BazarController extends Controller
 {
     private function loadCatalogProps(Event $event): array
     {
+        app(FoodCheckoutService::class)->releaseExpiredFoodHolds($event->id);
+
         $hubs = Hub::where('event_id', $event->id)
             ->where('is_active', true)
             ->orderBy('sort_order')
@@ -40,15 +42,16 @@ class BazarController extends Controller
                 'name' => $t->name,
                 'category' => $t->category,
                 'booth_number' => $t->booth_number,
+                'logo_path' => $t->logo_path,
                 'description' => $t->description,
                 'is_open' => $t->is_open,
-                'menu_items' => $t->menuItems->map(fn ($m) => [
+                'menu_items' => $t->menuItems->map(fn (MenuItem $m) => [
                     'id' => $m->id,
                     'name' => $m->name,
                     'description' => $m->description,
                     'image' => $m->image_path,
                     'price' => $m->price,
-                    'stock_qty' => $m->stock_qty,
+                    'stock_qty' => $m->availableStock(),
                     'is_available' => $m->is_available,
                 ]),
             ]);
