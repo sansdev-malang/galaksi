@@ -53,24 +53,32 @@ class HandleInertiaRequests extends Middleware
                 'user' => $user ? array_merge($user->toArray(), [
                     'role_label' => $user->role?->label() ?? 'Panitia',
                 ]) : null,
-                'parentFamily' => function () use ($request) {
-                    $familyId = $request->session()->get('parent_family_id');
-                    if (! $familyId) {
-                        return null;
-                    }
+                'parentFamily' => function () use ($request, $user) {
                     try {
                         if (! Schema::hasTable('families')) {
                             return null;
                         }
-                        $family = Family::whereKey($familyId)
-                            ->where('is_active', true)
-                            ->first(['id', 'parent_name', 'kk_number', 'phone']);
+                        $activeEventId = Schema::hasTable('events') ? Event::where('is_active', true)->value('id') : null;
+                        $family = null;
+
+                        if ($user) {
+                            $family = $user->linkedFamilyForEvent($activeEventId);
+                        }
+
+                        if (! $family && ($familyId = $request->session()->get('parent_family_id'))) {
+                            $family = Family::whereKey($familyId)
+                                ->where('is_active', true)
+                                ->when($activeEventId, fn ($q) => $q->where('event_id', $activeEventId))
+                                ->first(['id', 'parent_name', 'kk_number', 'phone', 'children', 'max_free_tickets', 'claimed_count']);
+                        }
 
                         return $family ? [
                             'id' => $family->id,
                             'parent_name' => $family->parent_name,
                             'kk_number' => $family->kk_number,
                             'phone' => $family->phone,
+                            'children' => $family->children ?? [],
+                            'remaining_quota' => $family->remainingQuota(),
                         ] : null;
                     } catch (\Throwable) {
                         return null;
@@ -100,11 +108,13 @@ class HandleInertiaRequests extends Middleware
             ],
             'publicShell' => function () {
                 try {
-                    $event = Schema::hasTable('events') ? Event::where('is_active', true)->first(['name', 'tagline', 'venue_name', 'venue_address']) : null;
+                    $event = Schema::hasTable('events') ? Event::where('is_active', true)->first(['name', 'edition_year', 'edition_label', 'tagline', 'venue_name', 'venue_address']) : null;
                     $cms = app(SiteSettingService::class)->getCmsContent();
 
                     return [
                         'event_name' => $event?->name ?? 'GALAKSI 2027',
+                        'edition_year' => $event?->edition_year ?? 2027,
+                        'edition_label' => $event?->edition_label ?? 'Edisi 2027',
                         'tagline' => $event?->tagline ?? 'Gelaran Aktualisasi Talenta, Seni dan Prestasi',
                         'venue_name' => $event?->venue_name ?? 'Graha Cakrawala, Universitas Negeri Malang',
                         'venue_address' => $event?->venue_address ?? 'Jl. Ambarawa, Sumbersari, Kec. Lowokwaru, Kota Malang',

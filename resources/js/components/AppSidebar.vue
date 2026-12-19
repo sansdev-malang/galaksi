@@ -9,6 +9,7 @@ import {
     Award,
     Bike,
     BookOpenText,
+    Calendar,
     Camera,
     Coins,
     ExternalLink,
@@ -79,6 +80,7 @@ const managementDropdownItems: NavItem[] = [
         href: '/admin?tab=visibility',
         icon: Sliders,
         items: [
+            { title: 'Edisi & Periode Acara', href: '/admin?tab=editions', icon: Calendar },
             { title: 'Menu & Visibilitas', href: '/admin?tab=visibility', icon: Eye },
             { title: 'Suara Notifikasi', href: '/admin?tab=notifications', icon: Volume2 },
             { title: 'Manajemen User', href: '/admin?tab=users', icon: UserCog },

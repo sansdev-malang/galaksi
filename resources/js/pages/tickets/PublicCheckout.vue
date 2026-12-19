@@ -51,6 +51,10 @@ const page = usePage<{
     };
 }>();
 const isVisitorLoggedIn = computed(() => Boolean(page.props.auth?.user || page.props.auth?.parentFamily || page.props.auth?.buyer));
+const waliMuridHref = computed(() => {
+    if (page.props.auth?.parentFamily) return '/parent/dashboard';
+    return '/masuk';
+});
 
 const form = useForm({
     quantities: {} as Record<number, number>,
@@ -231,10 +235,10 @@ function tierZoneText(code: string): string {
                             </div>
                         </div>
                         <Link
-                            href="/parent/login"
-                            class="inline-flex w-fit shrink-0 items-center rounded-full bg-[#064E3B] px-4 py-1.5 text-[11px] font-bold text-[#F2C24E] transition hover:brightness-110"
+                            :href="waliMuridHref"
+                            class="inline-flex w-fit shrink-0 items-center rounded-full bg-[#007B69] px-4 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#006153]"
                         >
-                            Login Wali Murid
+                            Masuk / Klaim
                         </Link>
                     </div>
                 </div>

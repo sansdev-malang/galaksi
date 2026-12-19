@@ -94,6 +94,7 @@ class RegisteredUserController extends Controller
 
         Auth::login($user);
         $request->session()->put('buyer_portal_id', $buyer->id);
+        $request->session()->flash('show_family_welcome_prompt', true);
 
         $pendingCart = $request->input('pending_cart');
         if (is_array($pendingCart) && ! empty($pendingCart['quantities']) && is_array($pendingCart['quantities'])) {

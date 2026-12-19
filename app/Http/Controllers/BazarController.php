@@ -327,7 +327,8 @@ class BazarController extends Controller
 
         $activeBuyer = null;
         $buyerId = $request->session()->get('buyer_portal_id');
-        if (! $buyerId && ($familyId = $request->session()->get('parent_family_id'))) {
+        $familyId = $request->session()->get('parent_family_id') ?? $request->user()?->linkedFamilyForEvent($event->id)?->id;
+        if (! $buyerId && $familyId) {
             $family = Family::find($familyId);
             if ($family) {
                 $activeBuyer = Buyer::where('phone', $family->phone)->first(['id', 'name', 'phone', 'portal_token']);
@@ -337,9 +338,16 @@ class BazarController extends Controller
             $activeBuyer = Buyer::find($buyerId, ['id', 'name', 'phone', 'portal_token']);
         }
 
-        $vouchers = $buyerId
+        $vouchers = ($buyerId || $familyId)
             ? BazarVoucher::where('event_id', $event->id)
-                ->where('buyer_id', $buyerId)
+                ->where(function ($q) use ($buyerId, $familyId) {
+                    if ($buyerId) {
+                        $q->where('buyer_id', $buyerId);
+                    }
+                    if ($familyId) {
+                        $q->orWhereHas('ticket', fn ($tq) => $tq->where('family_id', $familyId));
+                    }
+                })
                 ->where('status', 'active')
                 ->with('ticket:id,ticket_code,seat_code')
                 ->latest()

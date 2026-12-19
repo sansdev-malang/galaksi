@@ -1,0 +1,284 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\UserRole;
+use App\Models\Buyer;
+use App\Models\Event;
+use App\Models\Family;
+use App\Models\TicketTier;
+use App\Models\User;
+use App\Models\VvipSeat;
+use App\Services\Settings\SiteSettingService;
+use Database\Seeders\GalaksiSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\TestCase;
+
+class GalaksiMultiEditionAndUnifiedAuthTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(GalaksiSeeder::class);
+    }
+
+    public function test_admin_can_create_and_switch_editions_with_isolated_data(): void
+    {
+        $admin = User::where('role', UserRole::SUPER_ADMIN->value)->firstOrFail();
+        $event2027 = Event::where('is_active', true)->firstOrFail();
+
+        // Mutate CMS setting on 2027 edition
+        app(SiteSettingService::class)->saveCmsContent(['organizer_name' => 'SAANS Edisi 2027'], $event2027->id);
+
+        // Create 2029 edition and activate immediately
+        $this->actingAs($admin)->post('/admin/editions', [
+            'edition_year' => 2029,
+            'edition_label' => 'Edisi 2029',
+            'name' => 'GALAKSI 2029',
+            'venue_name' => 'Graha Cakrawala UM',
+            'copy_tiers_and_rules' => true,
+            'copy_hubs_and_tenants' => true,
+            'copy_cms_and_sponsors' => true,
+            'activate_now' => true,
+        ])->assertRedirect();
+
+        $event2029 = Event::where('edition_year', 2029)->firstOrFail();
+        $this->assertTrue($event2029->is_active);
+        $this->assertFalse($event2027->fresh()->is_active);
+
+        // New edition has 104 fresh VVIP seats, 0 families ready for manual import, and fresh 0 sold quotas
+        $this->assertSame(104, VvipSeat::where('event_id', $event2029->id)->where('status', 'AVAILABLE')->count());
+        $this->assertSame(0, Family::where('event_id', $event2029->id)->count());
+        $this->assertSame(0, (int) TicketTier::where('event_id', $event2029->id)->sum('sold_count'));
+
+        // Import manual family for 2029 with NIS + birth_date without touching 2027 families
+        $csv = implode("\n", [
+            'no_kk,kode_akses,nama_wali,no_wa,nis,nama_siswa,tanggal_lahir,unit,kelas,kuota_tiket',
+            '3573019999000001,KK-2029A,Bapak Budi Santoso,081288889999,29001,Rania Santoso,2021-06-15,PAUD,TK A,2',
+            '3573019999000001,KK-2029A,Bapak Budi Santoso,081288889999,29002,Farel Santoso,2016-04-20,SD,SD 4,2',
+        ]);
+        $file = UploadedFile::fake()->createWithContent('siswa-2029.csv', $csv);
+
+        $this->actingAs($admin)->post('/admin/families/import', [
+            'file' => $file,
+            'default_unit' => 'AUTO',
+            'default_max_free_tickets' => 2,
+        ])->assertRedirect();
+
+        $fam2029 = Family::where('event_id', $event2029->id)->where('kk_number', '3573019999000001')->firstOrFail();
+        $this->assertCount(2, $fam2029->children);
+        $this->assertSame('29001', $fam2029->children[0]['nis']);
+        $this->assertSame('2021-06-15', $fam2029->children[0]['birth_date']);
+        $this->assertSame(4, Family::where('event_id', $event2027->id)->count());
+
+        // Switching back to 2027 restores 2027 CMS settings & 2027 families
+        $this->actingAs($admin)->post("/admin/editions/{$event2027->id}/activate")->assertRedirect();
+        $this->assertTrue($event2027->fresh()->is_active);
+        $this->assertSame('SAANS Edisi 2027', app(SiteSettingService::class)->getCmsContent()['organizer_name']);
+    }
+
+    public function test_unified_registration_shows_parent_prompt_and_allows_mom_and_dad_shared_kk_quota(): void
+    {
+        // Demo family 1 in GalaksiSeeder: KK 3573011205120001, phone 081211110001, children NIS 20271001 (2021-05-12) & 20241002 (2017-08-19)
+        $dadReg = $this->post('/register', [
+            'name' => 'Ayah Ahmad',
+            'phone' => '081211110001', // Matches family phone!
+            'email' => 'ayah.ahmad@example.test',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ]);
+        $dadReg->assertRedirect(route('dashboard', absolute: false));
+
+        // Following /dashboard lands on Buyer Portal with auto-detected family prompt & hint
+        $dadBuyer = Buyer::where('email', 'ayah.ahmad@example.test')->firstOrFail();
+        $this->get('/dashboard')->assertRedirect(route('buyer.portal', $dadBuyer->portal_token));
+
+        $this->get(route('buyer.portal', $dadBuyer->portal_token))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('buyer/Portal')
+                ->where('showParentPrompt', true)
+                ->where('canLinkFamily', true)
+                ->has('matchingFamilies', 1)
+                ->where('matchingFamilies.0.parent_name', 'Bapak Ahmad Fauzi')
+            );
+
+        // Wrong child birth date must fail verification
+        $this->post('/portal/link-family', [
+            'identifier' => '3573011205120001',
+            'birth_date' => '2015-01-01',
+        ])->assertSessionHasErrors('birth_date');
+
+        // Dad verifies using NIS of second child (SD) + child's DOB
+        $this->post('/portal/link-family', [
+            'identifier' => '20241002',
+            'birth_date' => '2017-08-19',
+            'relationship_label' => 'Ayah',
+        ])->assertRedirect();
+
+        // Dad claims 1 free festival ticket via /parent/redeem-festival
+        $this->post('/parent/redeem-festival', [
+            'slots' => ['FESTIVAL'],
+        ])->assertRedirect();
+
+        $family = Family::where('kk_number', '3573011205120001')->firstOrFail();
+        $this->assertSame(1, $family->claimed_count);
+        $this->assertSame(1, $family->remainingQuota());
+
+        // Logout Dad, register Mom using a DIFFERENT phone/email (not in school CSV!)
+        $this->post('/logout');
+
+        $this->post('/register', [
+            'name' => 'Ibu Fauzi',
+            'phone' => '081999888777',
+            'email' => 'ibu.fauzi@example.test',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])->assertRedirect(route('dashboard', absolute: false));
+
+        $momBuyer = Buyer::where('email', 'ibu.fauzi@example.test')->firstOrFail();
+
+        // Mom links to same KK using KK number + first child's DOB
+        $this->post('/portal/link-family', [
+            'identifier' => '3573011205120001',
+            'birth_date' => '2021-05-12',
+            'relationship_label' => 'Ibu',
+        ])->assertRedirect();
+
+        // Mom opens her portal and sees shared remaining quota (1/2) & Dad's claimed ticket!
+        $this->get(route('buyer.portal', $momBuyer->portal_token))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('linkedFamily.remaining_quota', 1)
+                ->where('linkedFamily.max_free_tickets', 2)
+                ->has('linkedFamily.children', 2)
+                ->has('tickets', 1)
+            );
+
+        // Trying to claim 2 more slots from Mom's account fails because total quota per KK is strictly 2!
+        $this->post('/parent/redeem-festival', [
+            'slots' => ['FESTIVAL', 'FESTIVAL'],
+        ])->assertSessionHasErrors('slots');
+
+        // Mom claims the last remaining 1 free slot cleanly
+        $this->post('/parent/redeem-festival', [
+            'slots' => ['FESTIVAL'],
+        ])->assertRedirect();
+
+        $this->assertSame(2, $family->fresh()->claimed_count);
+        $this->assertSame(0, $family->fresh()->remainingQuota());
+
+        // Logout Mom and log back in via Unified single login form (/masuk -> POST /login without intended_role)
+        $this->post('/logout');
+
+        $this->get('/masuk')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('auth/RoleSelect'));
+
+        $this->post('/login', [
+            'email' => '081999888777',
+            'password' => 'password123',
+        ])->assertRedirect(route('dashboard', absolute: false));
+
+        // Linked family session is automatically restored on /dashboard -> /my/{token}
+        $this->get('/dashboard')->assertRedirect(route('buyer.portal', $momBuyer->portal_token));
+        $this->assertSame($family->id, session('parent_family_id'));
+    }
+
+    public function test_unified_login_routes_staff_accounts_directly_without_role_selector(): void
+    {
+        $tenant = User::where('role', UserRole::TENANT->value)->firstOrFail();
+
+        $this->post('/login', [
+            'email' => $tenant->email,
+            'password' => 'password',
+        ])->assertRedirect(route('tenant.index', absolute: false));
+    }
+
+    public function test_superadmin_can_toggle_and_curate_login_demo_accounts_excluding_superadmin(): void
+    {
+        $superAdmin = User::where('role', UserRole::SUPER_ADMIN->value)->firstOrFail();
+        $regularAdmin = User::where('role', UserRole::ADMIN->value)->firstOrFail();
+        $tenant = User::where('role', UserRole::TENANT->value)->firstOrFail();
+        $runner = User::where('role', UserRole::RUNNER->value)->firstOrFail();
+        $gate = User::where('role', UserRole::GATE_OFFICER->value)->firstOrFail();
+        $buyer = User::where('role', UserRole::BUYER->value)->firstOrFail();
+
+        // Regular admin cannot update login demo settings
+        $this->actingAs($regularAdmin)->post('/admin/login-demo-settings', [
+            'enabled' => false,
+            'selection_mode' => 'auto',
+            'demo_user_ids' => [],
+            'show_parent_demo_families' => false,
+            'show_buyer_demo_tickets' => false,
+        ])->assertForbidden();
+
+        // Superadmin turns OFF demo accounts globally
+        $this->actingAs($superAdmin)->post('/admin/login-demo-settings', [
+            'enabled' => false,
+            'selection_mode' => 'auto',
+            'demo_user_ids' => [],
+            'show_parent_demo_families' => false,
+            'show_buyer_demo_tickets' => false,
+            'demo_password_hint' => '',
+        ])->assertRedirect();
+
+        $this->post('/logout');
+
+        $this->get('/masuk')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('demoBuyerAccounts', 0)
+                ->has('demoStaffAccounts', 0)
+            );
+        $this->get('/login?role=tenant')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->has('demoAccounts', 0));
+        $this->get('/parent/login')
+            ->assertRedirect(route('login.roles'));
+        $this->get('/buyer/login')
+            ->assertRedirect(route('login.roles'));
+
+        // Logged-in unlinked buyer hitting /parent/dashboard or /parent/login redirects to portal with link_family modal
+        $this->actingAs($buyer)->get('/parent/dashboard')
+            ->assertRedirectContains('link_family=1');
+        $buyerPortal = Buyer::where('email', $buyer->email)->firstOrFail();
+        $this->actingAs($buyer)->get(route('buyer.portal', ['token' => $buyerPortal->portal_token, 'link_family' => 1]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('autoOpenFamilyModal', true));
+
+        // Superadmin enables custom picker selecting buyer, tenant, runner, gate, admin — and attempts to sneak in superAdmin ID
+        $this->actingAs($superAdmin)->post('/admin/login-demo-settings', [
+            'enabled' => true,
+            'selection_mode' => 'custom',
+            'demo_user_ids' => [$superAdmin->id, $regularAdmin->id, $tenant->id, $runner->id, $gate->id, $buyer->id],
+            'show_parent_demo_families' => true,
+            'show_buyer_demo_tickets' => false,
+            'demo_password_hint' => 'password',
+        ])->assertRedirect();
+
+        $this->post('/logout');
+
+        // /login?role=admin must show ONLY regularAdmin and NEVER superAdmin
+        $this->get('/login?role=admin')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('demoAccounts', 1)
+                ->where('demoAccounts.0.email', $regularAdmin->email)
+            );
+
+        // /masuk shows selected buyer + selected staff (tenant, runner, gate, regularAdmin — without superAdmin)
+        $this->get('/masuk')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('demoBuyerAccounts', 1)
+                ->where('demoBuyerAccounts.0.email', $buyer->email)
+                ->has('demoStaffAccounts', 4)
+                ->where('demoStaffAccounts', fn ($items) => ! collect($items)->pluck('email')->contains($superAdmin->email))
+            );
+    }
+}

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { BazarVoucherOption, HubOption, TenantCatalogItem } from '@/components/BazarCatalogCart.vue';
 import DigitalTicketPass from '@/components/DigitalTicketPass.vue';
+import FloatingInput from '@/components/FloatingInput.vue';
+import InputError from '@/components/InputError.vue';
 import PwaInstallCard from '@/components/PwaInstallCard.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { playAlertChime, showBrowserNotification } from '@/lib/galaksiAudio';
@@ -14,7 +16,9 @@ import {
     Clock,
     CreditCard,
     ExternalLink,
+    GraduationCap,
     KeyRound,
+    LoaderCircle,
     MapPin,
     PackageCheck,
     QrCode,
@@ -24,6 +28,7 @@ import {
     Ticket,
     Trash2,
     Truck,
+    Users,
     UtensilsCrossed,
     Wallet,
     X,
@@ -156,6 +161,24 @@ interface VenueGuideItem {
     badgeClass: string;
 }
 
+interface FamilyChildItem {
+    name: string;
+    unit: string;
+    class_name?: string;
+    nis?: string;
+    birth_date?: string;
+}
+
+interface MatchingFamilyHint {
+    id: number;
+    parent_name: string;
+    masked_kk: string;
+    children_count: number;
+    units: string[];
+    has_birth_dates: boolean;
+    remaining_quota: number;
+}
+
 interface Props {
     buyer: {
         name: string;
@@ -165,13 +188,19 @@ interface Props {
         default_hub_id: number | null;
     };
     linkedFamily?: {
+        id?: number;
         parent_name: string;
         kk_number: string;
         max_free_tickets: number;
         claimed_count: number;
         remaining_quota: number;
+        children?: FamilyChildItem[];
         is_parent_session: boolean;
     } | null;
+    canLinkFamily?: boolean;
+    matchingFamilies?: MatchingFamilyHint[];
+    showParentPrompt?: boolean;
+    autoOpenFamilyModal?: boolean;
     event: {
         id: number;
         name: string;
@@ -207,6 +236,10 @@ const props = withDefaults(defineProps<Props>(), {
     cartOrders: () => [],
     pendingPayments: () => [],
     recentPayments: () => [],
+    canLinkFamily: false,
+    matchingFamilies: () => [],
+    showParentPrompt: false,
+    autoOpenFamilyModal: false,
     feeSettings: () => ({ qris_fee_percent: 0.7, fb_runner_fee: 2000 }),
 });
 function useVoucherInBazar(code: string) {
@@ -340,7 +373,66 @@ function paymentStatusBadge(status: string): { label: string; classes: string } 
     return { label: status, classes: 'bg-rose-50 text-rose-700' };
 }
 
-const claimPortalHref = computed(() => (props.linkedFamily?.is_parent_session ? '/parent/dashboard' : '/parent/login'));
+const claimPortalHref = computed(() => '/parent/dashboard');
+
+// Wali Murid SAANS linking & post-registration confirmation prompt
+const isFamilyPromptOpen = ref(Boolean(props.showParentPrompt || props.autoOpenFamilyModal));
+const familyPromptStep = ref<'ask' | 'verify'>(
+    props.autoOpenFamilyModal || (props.matchingFamilies && props.matchingFamilies.length > 0) ? 'verify' : 'ask',
+);
+const selectedHintFamilyId = ref<number | null>(props.matchingFamilies?.[0]?.id ?? null);
+
+const linkFamilyForm = useForm({
+    family_id: props.matchingFamilies?.[0]?.id ?? (null as number | null),
+    identifier: '',
+    birth_date: '',
+    access_code: '',
+    relationship_label: 'Ayah / Ibu',
+});
+
+const selectedMatchingHint = computed(() => (props.matchingFamilies || []).find((f) => f.id === selectedHintFamilyId.value) ?? null);
+
+function openFamilyLinkModal(preferHint = true) {
+    linkFamilyForm.clearErrors();
+    if (preferHint && props.matchingFamilies && props.matchingFamilies.length > 0) {
+        selectedHintFamilyId.value = props.matchingFamilies[0].id;
+        linkFamilyForm.family_id = props.matchingFamilies[0].id;
+        familyPromptStep.value = 'verify';
+    } else {
+        selectedHintFamilyId.value = null;
+        linkFamilyForm.family_id = null;
+        familyPromptStep.value = 'verify';
+    }
+    isFamilyPromptOpen.value = true;
+}
+
+function chooseManualKkEntry() {
+    selectedHintFamilyId.value = null;
+    linkFamilyForm.family_id = null;
+    linkFamilyForm.clearErrors();
+    familyPromptStep.value = 'verify';
+}
+
+function dismissFamilyPromptModal() {
+    isFamilyPromptOpen.value = false;
+    router.post('/portal/dismiss-family-prompt', {}, { preserveScroll: true });
+}
+
+function submitLinkFamily() {
+    linkFamilyForm.family_id = selectedHintFamilyId.value;
+    linkFamilyForm.post('/portal/link-family', {
+        preserveScroll: true,
+        onSuccess: () => {
+            isFamilyPromptOpen.value = false;
+            linkFamilyForm.reset('identifier', 'birth_date', 'access_code');
+        },
+    });
+}
+
+function unlinkFamilyAccount() {
+    if (!window.confirm('Lepas tautan akun Wali Murid SAANS dari akun login Anda?')) return;
+    router.post('/portal/unlink-family', {}, { preserveScroll: true });
+}
 
 // Upgrade modal
 const upgradingTicket = ref<TicketItem | null>(null);
@@ -482,6 +574,64 @@ function stepReached(status: string, stepIndex: number): boolean {
 
             <!-- Compact PWA Install Prompt (Auto-hides if already installed) -->
             <PwaInstallCard :app-name="event?.name || 'GALAKSI 2027'" compact />
+
+            <!-- Mobile Linked Family Children Card / Prompt to Link Wali Murid -->
+            <div v-if="linkedFamily" class="shadow-2xs rounded-3xl border border-[#007B69]/25 bg-white p-4">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <div class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#007B69]">
+                            <GraduationCap class="h-3.5 w-3.5" />
+                            <span>Data Keluarga Wali Murid SAANS</span>
+                        </div>
+                        <div class="mt-0.5 text-xs font-extrabold text-[#14201E]">
+                            {{ linkedFamily.parent_name }} · Kuota KK bersama {{ linkedFamily.remaining_quota }}/{{ linkedFamily.max_free_tickets }}
+                            tiket
+                        </div>
+                    </div>
+                    <button
+                        v-if="!linkedFamily.is_parent_session || (linkedFamily.children && linkedFamily.children.length > 0)"
+                        type="button"
+                        @click="unlinkFamilyAccount"
+                        class="shrink-0 cursor-pointer rounded-full px-2 py-0.5 text-[10px] font-bold text-slate-400 hover:bg-slate-100 hover:text-rose-600"
+                    >
+                        Lepas
+                    </button>
+                </div>
+                <div v-if="linkedFamily.children && linkedFamily.children.length > 0" class="mt-2.5 flex flex-wrap gap-1.5">
+                    <span
+                        v-for="(c, idx) in linkedFamily.children"
+                        :key="`mob-child-${idx}`"
+                        class="inline-flex items-center gap-1 rounded-full bg-[#EBF6F3] px-2.5 py-1 text-[10px] font-bold text-[#005E50]"
+                    >
+                        <strong class="rounded bg-white px-1 py-0.5 text-[9px] text-[#007B69]">{{ c.unit }}</strong>
+                        <span>{{ c.name }}</span>
+                        <span v-if="c.class_name && c.class_name !== '-'" class="font-medium text-[#546460]">({{ c.class_name }})</span>
+                    </span>
+                </div>
+            </div>
+
+            <div
+                v-else-if="canLinkFamily"
+                class="shadow-2xs flex items-center justify-between gap-3 rounded-3xl border border-[#EAD8A6] bg-[#FFFBF0] p-3.5"
+            >
+                <div class="min-w-0">
+                    <div class="text-[11px] font-extrabold text-[#9A6E14]">Wali Murid SAANS?</div>
+                    <p class="mt-0.5 text-[11px] leading-snug text-[#546460]">
+                        {{
+                            matchingFamilies.length > 0
+                                ? `Terdeteksi data keluarga (${matchingFamilies[0].units.join(' · ')}) cocok dengan WA Anda.`
+                                : 'Hubungkan No. KK / NIS & tgl lahir anak untuk klaim 2 tiket gratis.'
+                        }}
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    @click="openFamilyLinkModal(true)"
+                    class="shrink-0 cursor-pointer rounded-2xl bg-[#064E3B] px-3.5 py-2 text-[11px] font-extrabold text-[#F2C24E] active:scale-95"
+                >
+                    Hubungkan
+                </button>
+            </div>
 
             <!-- Ready at Hub Quick Notification Banner (Mobile) -->
             <div
@@ -633,7 +783,96 @@ function stepReached(status: string, stepIndex: number): boolean {
                     <KeyRound class="h-3.5 w-3.5" />
                     <span>Klaim Tiket Wali Murid</span>
                 </Link>
+                <button
+                    v-else-if="canLinkFamily"
+                    type="button"
+                    @click="openFamilyLinkModal(true)"
+                    class="shadow-xs inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#FAF6EC] px-4 py-1.5 text-xs font-extrabold text-[#9A6E14] ring-1 ring-[#EAE0C8] transition hover:bg-[#F5EBD2]"
+                >
+                    <GraduationCap class="h-3.5 w-3.5" />
+                    <span>Hubungkan Wali Murid SAANS</span>
+                </button>
             </div>
+        </div>
+
+        <!-- Desktop Linked Family Card / Prompt Banner (>= 1024px) -->
+        <div
+            v-if="linkedFamily"
+            class="mt-5 hidden items-center justify-between gap-4 rounded-3xl border border-[#007B69]/20 bg-[#F4FAF8] px-5 py-4 lg:flex"
+        >
+            <div class="flex min-w-0 items-center gap-3.5">
+                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#007B69] text-white">
+                    <GraduationCap class="h-5 w-5" />
+                </div>
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-xs font-extrabold text-[#005E50]">
+                            Terhubung dengan Keluarga {{ linkedFamily.parent_name }} (KK {{ linkedFamily.kk_number }})
+                        </span>
+                        <span class="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-extrabold text-[#007B69] ring-1 ring-[#007B69]/20">
+                            Kuota Gratis Bersama: {{ linkedFamily.remaining_quota }}/{{ linkedFamily.max_free_tickets }} tiket
+                        </span>
+                    </div>
+                    <div v-if="linkedFamily.children && linkedFamily.children.length > 0" class="mt-2 flex flex-wrap gap-1.5">
+                        <span
+                            v-for="(c, idx) in linkedFamily.children"
+                            :key="`desk-child-${idx}`"
+                            class="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#14201E] ring-1 ring-black/[0.06]"
+                        >
+                            <strong class="text-[#007B69]">{{ c.unit }}</strong>
+                            <span>{{ c.name }}</span>
+                            <span v-if="c.class_name && c.class_name !== '-'" class="font-medium text-[#60706D]">({{ c.class_name }})</span>
+                        </span>
+                    </div>
+                </div>
+            </div>
+            <div class="flex shrink-0 items-center gap-2">
+                <Link
+                    :href="claimPortalHref"
+                    class="rounded-full bg-[#064E3B] px-4 py-2 text-xs font-extrabold text-[#F2C24E] transition hover:brightness-110"
+                >
+                    Klaim Tiket &amp; Kursi VVIP →
+                </Link>
+                <button
+                    type="button"
+                    @click="unlinkFamilyAccount"
+                    class="cursor-pointer rounded-full px-3 py-2 text-[11px] font-bold text-[#60706D] transition hover:bg-white hover:text-rose-600"
+                >
+                    Lepas Tautan
+                </button>
+            </div>
+        </div>
+
+        <div
+            v-else-if="canLinkFamily"
+            class="mt-5 hidden items-center justify-between gap-4 rounded-3xl border border-[#EAD8A6] bg-[#FFFBF0] px-5 py-3.5 lg:flex"
+        >
+            <div class="flex items-center gap-3">
+                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#FBF0D1] text-[#9A6E14]">
+                    <GraduationCap class="h-5 w-5" />
+                </div>
+                <div>
+                    <div class="text-xs font-extrabold text-[#14201E]">Apakah Anda Wali Murid Sekolah Alam Anak Saleh (SAANS)?</div>
+                    <p class="mt-0.5 text-[11px] text-[#546460]">
+                        <template v-if="matchingFamilies.length > 0">
+                            Terdeteksi data siswa atas nama <strong>{{ matchingFamilies[0].parent_name }}</strong> ({{
+                                matchingFamilies[0].units.join(' · ')
+                            }}) sesuai nomor WA Anda. Verifikasi tanggal lahir anak untuk klaim 2 tiket Festival gratis &amp; kursi VVIP.
+                        </template>
+                        <template v-else>
+                            Hubungkan akun ini dengan Nomor KK atau NIS Anak &amp; Tanggal Lahir Anak (Ayah &amp; Ibu dapat menghubungkan akun
+                            masing-masing ke kuota KK yang sama).
+                        </template>
+                    </p>
+                </div>
+            </div>
+            <button
+                type="button"
+                @click="openFamilyLinkModal(true)"
+                class="shadow-xs shrink-0 cursor-pointer rounded-full bg-[#064E3B] px-4 py-2 text-xs font-extrabold text-[#F2C24E] transition hover:brightness-110"
+            >
+                Hubungkan Data Siswa →
+            </button>
         </div>
 
         <!-- Pending Payment Alert Banner -->
@@ -1509,6 +1748,174 @@ function stepReached(status: string, stepIndex: number): boolean {
                         >
                             {{ upgradeForm.processing ? 'Menyiapkan QRIS...' : `Lanjut Bayar ${formatRupiah(upgradeGrandTotal)}` }}
                         </button>
+                    </form>
+                </div>
+            </div>
+        </Teleport>
+
+        <!-- Responsive Modal / Bottom Sheet: Konfirmasi & Tautkan Wali Murid SAANS (Mobile + Desktop) -->
+        <Teleport to="body">
+            <div
+                v-if="isFamilyPromptOpen"
+                class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-0 sm:items-center sm:p-4"
+                @click.self="dismissFamilyPromptModal"
+            >
+                <div
+                    class="galaksi-sheet-enter max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#14201E] shadow-2xl sm:max-w-lg sm:rounded-3xl sm:border-t-0 sm:p-6"
+                >
+                    <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-[#DCE3E0] sm:hidden" />
+
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="flex items-start gap-3">
+                            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#E3F4F0] text-[#007B69]">
+                                <GraduationCap class="h-5 w-5" />
+                            </div>
+                            <div>
+                                <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]"> Deteksi Wali Murid SAANS </span>
+                                <h3 class="mt-0.5 text-lg font-extrabold leading-tight text-[#14201E]">
+                                    {{ familyPromptStep === 'ask' ? 'Apakah Anda Wali Murid SAANS?' : 'Verifikasi Data Siswa SAANS' }}
+                                </h3>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            @click="dismissFamilyPromptModal"
+                            aria-label="Tutup popup"
+                            class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-[#6E7C79] hover:bg-slate-200"
+                        >
+                            <X class="h-4 w-4" />
+                        </button>
+                    </div>
+
+                    <!-- Step 1: Post-Register Confirmation Question -->
+                    <div v-if="familyPromptStep === 'ask'" class="mt-4 space-y-4">
+                        <p class="text-xs leading-relaxed text-[#546460]">
+                            Akun Anda sudah aktif sebagai Pengunjung Umum. Jika Anda memiliki putra/putri di
+                            <strong>PAUD, SD, atau SMP Sekolah Alam Anak Saleh</strong>, hubungkan data keluarga Anda untuk mendapatkan
+                            <strong>2 tiket Festival gratis per KK</strong> (dapat diakses bersama oleh Ayah &amp; Ibu) serta akses pemilihan Kursi
+                            VVIP.
+                        </p>
+
+                        <div class="space-y-2.5">
+                            <button
+                                type="button"
+                                @click="familyPromptStep = 'verify'"
+                                class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#007B69] px-4 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#006153] active:scale-[0.99]"
+                            >
+                                <Users class="h-4 w-4" />
+                                <span>Ya, Saya Wali Murid SAANS</span>
+                            </button>
+                            <button
+                                type="button"
+                                @click="dismissFamilyPromptModal"
+                                class="flex w-full cursor-pointer items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-extrabold text-[#4D5E5A] transition hover:bg-slate-50 active:scale-[0.99]"
+                            >
+                                Bukan, Lanjutkan Sebagai Pengunjung Umum
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Step 2: Verify Auto-Detected Family OR Manual KK / NIS + Child DOB -->
+                    <form v-else @submit.prevent="submitLinkFamily" class="mt-4 space-y-4">
+                        <!-- Auto-Detected Family Box (Matching Phone/Email) -->
+                        <div v-if="selectedMatchingHint" class="rounded-2xl border border-[#007B69]/25 bg-[#EBF6F3] p-3.5 text-xs">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#007B69]">
+                                    Data Keluarga Terdeteksi Otomatis
+                                </span>
+                                <span class="rounded-full bg-white px-2 py-0.5 text-[10px] font-extrabold text-[#005E50]">
+                                    {{ selectedMatchingHint.units.join(' · ') }}
+                                </span>
+                            </div>
+                            <div class="mt-1 font-extrabold text-[#14201E]">{{ selectedMatchingHint.parent_name }}</div>
+                            <div class="text-[11px] text-[#45615B]">
+                                KK <span class="font-mono font-bold">{{ selectedMatchingHint.masked_kk }}</span> ·
+                                {{ selectedMatchingHint.children_count }} anak terdaftar · Sisa kuota
+                                <strong>{{ selectedMatchingHint.remaining_quota }} tiket</strong>
+                            </div>
+                            <button
+                                type="button"
+                                @click="chooseManualKkEntry"
+                                class="mt-2 cursor-pointer text-[11px] font-bold text-[#007B69] underline"
+                            >
+                                Bukan keluarga ini / input No. KK atau NIS manual →
+                            </button>
+                        </div>
+
+                        <div v-else class="space-y-3">
+                            <p class="text-xs leading-relaxed text-[#546460]">
+                                Masukkan <strong>Nomor KK atau NIS salah satu anak</strong> beserta <strong>Tanggal Lahir Anak</strong> untuk
+                                menautkan seluruh anak lintas PAUD, SD, dan SMP ke akun Anda (mendukung kuota bersama Ayah &amp; Ibu).
+                            </p>
+                            <div>
+                                <FloatingInput
+                                    id="link-family-identifier"
+                                    v-model="linkFamilyForm.identifier"
+                                    label="Nomor KK atau NIS Anak"
+                                    type="text"
+                                    required
+                                    :icon="KeyRound"
+                                    :has-error="Boolean(linkFamilyForm.errors.identifier)"
+                                />
+                                <InputError class="mt-1" :message="linkFamilyForm.errors.identifier" />
+                            </div>
+                        </div>
+
+                        <div v-if="!selectedMatchingHint || selectedMatchingHint.has_birth_dates">
+                            <FloatingInput
+                                id="link-family-dob"
+                                v-model="linkFamilyForm.birth_date"
+                                label="Tanggal Lahir Salah Satu Anak"
+                                type="date"
+                                required
+                                :icon="Calendar"
+                                :has-error="Boolean(linkFamilyForm.errors.birth_date)"
+                            />
+                            <InputError class="mt-1" :message="linkFamilyForm.errors.birth_date" />
+                        </div>
+
+                        <div v-else>
+                            <FloatingInput
+                                id="link-family-code"
+                                v-model="linkFamilyForm.access_code"
+                                label="Kode Akses KK (Jika Tgl Lahir Belum Terisi)"
+                                type="text"
+                                :icon="KeyRound"
+                                :has-error="Boolean(linkFamilyForm.errors.access_code)"
+                            />
+                            <InputError class="mt-1" :message="linkFamilyForm.errors.access_code" />
+                        </div>
+
+                        <div>
+                            <label class="mb-1 block text-[11px] font-bold text-[#546460]">Status Wali di Akun Ini (Opsional)</label>
+                            <select
+                                v-model="linkFamilyForm.relationship_label"
+                                class="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-[#14201E] outline-none focus:border-[#007B69]"
+                            >
+                                <option value="Ayah">Ayah</option>
+                                <option value="Ibu">Ibu</option>
+                                <option value="Ayah / Ibu">Ayah / Ibu</option>
+                                <option value="Wali Murid">Wali Murid</option>
+                            </select>
+                        </div>
+
+                        <div class="flex flex-col gap-2 pt-1 sm:flex-row-reverse">
+                            <button
+                                type="submit"
+                                :disabled="linkFamilyForm.processing"
+                                class="flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#007B69] px-4 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#006153] active:scale-[0.99] disabled:opacity-60"
+                            >
+                                <LoaderCircle v-if="linkFamilyForm.processing" class="h-4 w-4 animate-spin" />
+                                <span>Verifikasi &amp; Hubungkan Data Siswa</span>
+                            </button>
+                            <button
+                                type="button"
+                                @click="dismissFamilyPromptModal"
+                                class="flex h-11 cursor-pointer items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 text-xs font-bold text-[#60706D] hover:bg-slate-50"
+                            >
+                                Lewati Dulu
+                            </button>
+                        </div>
                     </form>
                 </div>
             </div>

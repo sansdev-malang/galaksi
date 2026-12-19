@@ -237,6 +237,8 @@ const takenStaticSeats = computed(() => {
 
 const activeTab = ref<'order' | 'my'>(props.initialTab);
 
+const hasExplicitInitialTier = props.initialTier === 'FESTIVAL' || props.initialTier === 'VIP1' || props.initialTier === 'VIP2';
+
 const defaultTierCode: 'FESTIVAL' | 'VIP2' | 'VIP1' | 'VVIP' =
     props.initialTier === 'FESTIVAL' || props.initialTier === 'VIP1' || props.initialTier === 'VVIP' || props.initialTier === 'VIP2'
         ? props.initialTier
@@ -245,9 +247,9 @@ const defaultTierCode: 'FESTIVAL' | 'VIP2' | 'VIP1' | 'VVIP' =
 const selectedTierCode = ref<'FESTIVAL' | 'VIP2' | 'VIP1' | 'VVIP'>(defaultTierCode);
 
 const tierQuantities = ref<Record<string, number>>({
-    FESTIVAL: defaultTierCode === 'FESTIVAL' ? 1 : 0,
-    VIP2: defaultTierCode === 'VIP2' ? 1 : 0,
-    VIP1: defaultTierCode === 'VIP1' ? 1 : 0,
+    FESTIVAL: hasExplicitInitialTier && props.initialTier === 'FESTIVAL' ? 1 : 0,
+    VIP2: hasExplicitInitialTier && props.initialTier === 'VIP2' ? 1 : 0,
+    VIP1: hasExplicitInitialTier && props.initialTier === 'VIP1' ? 1 : 0,
 });
 const vvipNominal = ref(500000);
 const selectedVvipSeats = ref<string[]>(['A1', 'A2']);
@@ -276,6 +278,13 @@ const page = usePage<{
 const isVisitorLoggedIn = computed(() => Boolean(page.props.auth?.user || page.props.auth?.parentFamily || page.props.auth?.buyer));
 const isParentAuth = computed(() => Boolean(props.isParentLoggedIn || page.props.auth?.parentFamily));
 const isGeneralBuyerSession = computed(() => isVisitorLoggedIn.value && !isParentAuth.value);
+const waliMuridHref = computed(() => {
+    if (isParentAuth.value) return '/parent/dashboard';
+    const token = page.props.auth?.buyer?.portal_token;
+    if (page.props.auth?.user && token) return `/my/${token}?link_family=1`;
+    return '/masuk';
+});
+const vvipHref = computed(() => (isParentAuth.value ? '/parent/vvip' : waliMuridHref.value));
 const visibleTiers = computed(() => (isGeneralBuyerSession.value ? purchasableTiers.value.filter((t) => t.code !== 'VVIP') : purchasableTiers.value));
 const selectedTier = computed(() => visibleTiers.value.find((t) => t.code === selectedTierCode.value) ?? visibleTiers.value[0]);
 
@@ -727,10 +736,10 @@ function handleMobileCheckoutClick() {
                         <div class="shrink-0">
                             <Link
                                 v-if="tier.code === 'VVIP'"
-                                :href="isParentLoggedIn ? '/parent/vvip' : '/parent/login'"
+                                :href="vvipHref"
                                 class="inline-flex h-9 items-center gap-1 rounded-2xl bg-[#064E3B] px-3 text-[11px] font-extrabold text-[#F2C24E] active:scale-95"
                             >
-                                <span>{{ isParentLoggedIn ? 'Pilih Kursi' : 'Login' }}</span>
+                                <span>{{ isParentAuth ? 'Pilih Kursi' : 'Klaim VVIP' }}</span>
                             </Link>
 
                             <div
@@ -796,9 +805,9 @@ function handleMobileCheckoutClick() {
                 </div>
             </div>
 
-            <!-- Compact Wali Murid Banner (Distinct warm-ivory info card so it doesn't visually clash with sticky checkout bar) -->
+            <!-- Compact Wali Murid Banner -->
             <div
-                v-if="!isGeneralBuyerSession"
+                v-if="!isParentAuth"
                 class="shadow-2xs flex items-center justify-between gap-3 rounded-2xl border border-[#EAE0C8] bg-[#FDF9EE] p-3.5"
             >
                 <div class="flex min-w-0 items-start gap-2.5">
@@ -813,10 +822,10 @@ function handleMobileCheckoutClick() {
                     </div>
                 </div>
                 <Link
-                    :href="isParentLoggedIn ? '/parent/dashboard' : '/parent/login'"
-                    class="shrink-0 rounded-xl bg-white px-3 py-2 text-[11px] font-extrabold text-[#006858] ring-1 ring-[#007B69]/25 transition active:scale-95"
+                    :href="waliMuridHref"
+                    class="shrink-0 rounded-full bg-[#007B69] px-3.5 py-2 text-[11px] font-extrabold text-white transition active:scale-95"
                 >
-                    {{ isParentLoggedIn ? 'Buka Portal' : 'Klaim Sekarang' }}
+                    {{ isVisitorLoggedIn ? 'Tautkan Siswa' : 'Klaim Sekarang' }}
                 </Link>
             </div>
         </div>
@@ -918,23 +927,23 @@ function handleMobileCheckoutClick() {
                         </button>
                     </div>
 
-                    <!-- Wali Murid Subtle Info Strip (Only shown for guests or Wali Murid, hidden for logged-in Umum buyers) -->
+                    <!-- Wali Murid Subtle Info Strip -->
                     <div
-                        v-if="!isGeneralBuyerSession"
+                        v-if="!isParentAuth"
                         class="mt-4 flex flex-col justify-between gap-3 rounded-2xl bg-[#FAF8F1] px-4 py-3.5 ring-1 ring-[#EAE3CE] sm:flex-row sm:items-center sm:px-5"
                     >
                         <div class="flex items-start gap-3">
                             <KeyRound class="mt-0.5 h-4 w-4 shrink-0 text-[#9A6E14]" />
                             <div class="text-xs leading-relaxed text-[#465552]">
                                 <strong class="text-[#14201E]">Wali Murid SAANS?</strong> Otomatis mendapat 2 tiket Festival gratis, tarif khusus VIP
-                                2 (Rp 75.000) &amp; VIP 1 (Rp 100.000), serta hak pesan Kursi VVIP melalui Login Wali Murid.
+                                2 (Rp 75.000) &amp; VIP 1 (Rp 100.000), serta hak pesan Kursi VVIP melalui akun Anda.
                             </div>
                         </div>
                         <Link
-                            :href="isParentLoggedIn ? '/parent/dashboard' : '/parent/login'"
-                            class="inline-flex w-fit shrink-0 items-center rounded-full bg-[#064E3B] px-4 py-1.5 text-[11px] font-bold text-[#F2C24E] transition hover:brightness-110"
+                            :href="waliMuridHref"
+                            class="inline-flex w-fit shrink-0 items-center rounded-full bg-[#007B69] px-4 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#006153]"
                         >
-                            {{ isParentLoggedIn ? 'Buka Portal Wali Murid' : 'Login Wali Murid' }}
+                            {{ isVisitorLoggedIn ? 'Tautkan Data Siswa' : 'Masuk / Klaim' }}
                         </Link>
                     </div>
                 </div>
@@ -1016,8 +1025,8 @@ function handleMobileCheckoutClick() {
                                     <p class="font-bold text-[#14201E]">Kursi VVIP hanya tersedia untuk Wali Murid SAANS.</p>
                                     <p class="mt-1">
                                         Sekali transaksi langsung mendapat <strong>2 tiket (pilih 2 kursi VVIP)</strong> dengan nominal total minimal
-                                        <strong>{{ formatRupiah(selectedTier.minPrice ?? 500000) }}</strong> melalui Cinema Seat Map setelah login KK
-                                        Wali Murid. Bonus <strong>2× Voucher Bazar Rp 25.000</strong>.
+                                        <strong>{{ formatRupiah(selectedTier.minPrice ?? 500000) }}</strong> melalui Cinema Seat Map setelah menautkan
+                                        data siswa Wali Murid. Bonus <strong>2× Voucher Bazar Rp 25.000</strong>.
                                     </p>
                                 </div>
                             </div>
@@ -1031,11 +1040,17 @@ function handleMobileCheckoutClick() {
                         </div>
 
                         <Link
-                            :href="isParentLoggedIn ? '/parent/vvip' : '/parent/login'"
-                            class="flex w-full items-center justify-center gap-2 rounded-full bg-[#064E3B] px-6 py-3.5 text-sm font-extrabold text-[#F2C24E] shadow-[0_10px_24px_rgba(6,78,59,0.22)] transition hover:brightness-110"
+                            :href="vvipHref"
+                            class="flex w-full items-center justify-center gap-2 rounded-full bg-[#007B69] px-6 py-3.5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.22)] transition hover:bg-[#006153]"
                         >
                             <KeyRound class="h-4 w-4" />
-                            <span>{{ isParentLoggedIn ? 'Pilih 2 Kursi VVIP Sekarang →' : 'Login Wali Murid untuk Pesan VVIP →' }}</span>
+                            <span>{{
+                                isParentAuth
+                                    ? 'Pilih 2 Kursi VVIP Sekarang →'
+                                    : isVisitorLoggedIn
+                                      ? 'Tautkan Data Wali Murid untuk VVIP →'
+                                      : 'Masuk untuk Pesan Kursi VVIP →'
+                            }}</span>
                         </Link>
                     </div>
                 </div>
@@ -1215,39 +1230,37 @@ function handleMobileCheckoutClick() {
         <div v-else class="mt-4 lg:mt-8">
             <div class="mx-auto max-w-3xl">
                 <!-- Lookup Bar -->
-                <form @submit.prevent="submitLookup" class="flex items-center gap-2 lg:block">
+                <form @submit.prevent="submitLookup">
                     <div
-                        class="flex h-11 flex-1 items-center gap-2 rounded-2xl border border-slate-200 bg-white pl-3.5 pr-1.5 focus-within:border-[#007B69] lg:h-12 lg:rounded-full lg:border-black/[0.08] lg:pl-4 lg:shadow-[0_6px_22px_rgba(16,42,35,0.05)]"
+                        class="flex h-12 items-center gap-1.5 rounded-full border border-[#DCE5E2] bg-white pl-2 pr-1.5 shadow-[0_8px_24px_rgba(16,42,35,0.06)] transition-all focus-within:border-[#007B69] focus-within:shadow-[0_10px_28px_rgba(0,123,105,0.12)] focus-within:ring-2 focus-within:ring-[#007B69]/15"
                     >
-                        <Search class="h-4 w-4 shrink-0 text-slate-400" />
+                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EBF6F3] text-[#007B69]">
+                            <Search class="h-4 w-4" />
+                        </span>
                         <input
                             v-model="lookupForm.query"
                             type="text"
                             @input="searchError = ''"
-                            placeholder="Cari kode GLK-..., No. HP, email, atau no. order"
-                            class="h-full w-full border-0 bg-transparent p-0 text-xs font-medium text-[#14201E] placeholder-slate-400 outline-none focus:ring-0 sm:text-sm"
+                            placeholder="Cari kode GLK, No. HP, atau email..."
+                            class="h-full min-w-0 flex-1 border-0 bg-transparent px-1.5 text-xs font-semibold text-[#14201E] placeholder-slate-400 outline-none focus:ring-0 sm:text-sm"
                         />
                         <button
                             v-if="hasSearchQuery || lookupForm.query.trim().length > 0 || searchError !== ''"
                             type="button"
                             @click="clearLookup"
-                            class="cursor-pointer rounded-full px-2 py-1 text-[11px] font-bold text-[#60706D] hover:bg-[#F3F5F4]"
+                            aria-label="Reset pencarian"
+                            class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 active:scale-90"
                         >
-                            Reset
+                            <X class="h-3.5 w-3.5" />
                         </button>
                         <button
                             type="submit"
-                            class="hidden h-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#007B69] px-5 text-xs font-bold text-white transition hover:bg-[#006153] lg:flex"
+                            :disabled="lookupForm.processing || lookupForm.query.trim().length === 0"
+                            class="shadow-xs flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#007B69] px-4 text-xs font-extrabold text-white transition hover:bg-[#006153] active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 disabled:shadow-none sm:px-5"
                         >
                             Cari
                         </button>
                     </div>
-                    <button
-                        type="submit"
-                        class="h-11 shrink-0 cursor-pointer rounded-2xl bg-[#007B69] px-4 text-xs font-extrabold text-white transition active:scale-95 lg:hidden"
-                    >
-                        Cari
-                    </button>
                 </form>
 
                 <div v-if="searchError" class="mt-2.5 flex justify-center">
@@ -1722,7 +1735,7 @@ function handleMobileCheckoutClick() {
 
             <div class="mt-4 border-t border-[#F0EFEA] pt-3 text-center text-[11px] text-[#60706D]">
                 Wali Murid SAANS?
-                <Link href="/parent/login" class="font-extrabold text-[#007B69] hover:underline"> Login Wali Murid → </Link>
+                <Link :href="waliMuridHref" class="font-extrabold text-[#007B69] hover:underline"> Masuk / Klaim Wali Murid → </Link>
             </div>
         </div>
     </div>

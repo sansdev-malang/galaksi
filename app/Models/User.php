@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\UserRole;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -70,5 +71,38 @@ class User extends Authenticatable
     public function supervisedHubs(): HasMany
     {
         return $this->hasMany(Hub::class, 'pic_user_id');
+    }
+
+    public function activeTenant(?int $eventId = null): ?Tenant
+    {
+        $eventId ??= Event::where('is_active', true)->value('id');
+        if ($eventId) {
+            $tenant = Tenant::where('user_id', $this->id)->where('event_id', $eventId)->first();
+            if ($tenant) {
+                return $tenant;
+            }
+        }
+
+        return Tenant::where('user_id', $this->id)->latest('id')->first();
+    }
+
+    public function families(): BelongsToMany
+    {
+        return $this->belongsToMany(Family::class, 'family_user')
+            ->withPivot(['relationship_label', 'linked_at'])
+            ->withTimestamps();
+    }
+
+    public function linkedFamilyForEvent(?int $eventId = null): ?Family
+    {
+        $eventId ??= Event::where('is_active', true)->value('id');
+        if (! $eventId) {
+            return null;
+        }
+
+        return $this->families()
+            ->where('families.event_id', $eventId)
+            ->where('families.is_active', true)
+            ->first();
     }
 }

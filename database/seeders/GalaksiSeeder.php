@@ -81,6 +81,8 @@ class GalaksiSeeder extends Seeder
             ['code' => 'GALAKSI-2026'],
             [
                 'name' => 'GALAKSI 2027',
+                'edition_year' => 2027,
+                'edition_label' => 'Edisi 2027',
                 'tagline' => 'Gelaran Aktualisasi Talenta, Seni, dan Prestasi — Sekolah Alam Anak Saleh',
                 'description' => 'Pertunjukan Teater Musikal lintas jenjang Playgroup, TK, SD, dan SMP disertai Expo Pendidikan dan Bazar Kuliner Sekolah Alam Anak Saleh.',
                 'start_at' => '2027-01-16 07:00:00',
@@ -296,8 +298,8 @@ class GalaksiSeeder extends Seeder
                 'parent_name' => 'Bapak Ahmad Fauzi',
                 'phone' => '081211110001',
                 'children' => [
-                    ['name' => 'Aisyah Humaira', 'unit' => 'PAUD', 'class_name' => 'TK B - Merpati'],
-                    ['name' => 'Zaidan Al-Fatih', 'unit' => 'SD', 'class_name' => 'SD 3 - Ibnu Sina'],
+                    ['name' => 'Aisyah Humaira', 'unit' => 'PAUD', 'class_name' => 'TK B - Merpati', 'nis' => '20271001', 'birth_date' => '2021-05-12'],
+                    ['name' => 'Zaidan Al-Fatih', 'unit' => 'SD', 'class_name' => 'SD 3 - Ibnu Sina', 'nis' => '20241002', 'birth_date' => '2017-08-19'],
                 ],
             ],
             [
@@ -306,8 +308,8 @@ class GalaksiSeeder extends Seeder
                 'parent_name' => 'Ibu Siti Rahmawati',
                 'phone' => '081211110002',
                 'children' => [
-                    ['name' => 'Nayla Azkadina', 'unit' => 'PAUD', 'class_name' => 'TPA Al-Kautsar'],
-                    ['name' => 'Raka Pratama', 'unit' => 'SMP', 'class_name' => 'SMP 8 - Al Farabi'],
+                    ['name' => 'Nayla Azkadina', 'unit' => 'PAUD', 'class_name' => 'TPA Al-Kautsar', 'nis' => '20271003', 'birth_date' => '2022-03-04'],
+                    ['name' => 'Raka Pratama', 'unit' => 'SMP', 'class_name' => 'SMP 8 - Al Farabi', 'nis' => '20211004', 'birth_date' => '2013-09-18'],
                 ],
             ],
             [
@@ -316,7 +318,7 @@ class GalaksiSeeder extends Seeder
                 'parent_name' => 'Bapak Hendra Wijaya',
                 'phone' => '081211110003',
                 'children' => [
-                    ['name' => 'Kiano Arkanza', 'unit' => 'PAUD', 'class_name' => 'KB Bintang'],
+                    ['name' => 'Kiano Arkanza', 'unit' => 'PAUD', 'class_name' => 'KB Bintang', 'nis' => '20271005', 'birth_date' => '2023-01-22'],
                 ],
             ],
             [
@@ -325,9 +327,9 @@ class GalaksiSeeder extends Seeder
                 'parent_name' => 'Ibu Ratna Kusumawardani',
                 'phone' => '081211110004',
                 'children' => [
-                    ['name' => 'Alya Putri', 'unit' => 'SD', 'class_name' => 'SD 5 - Umar'],
-                    ['name' => 'Bagas Putra', 'unit' => 'SMP', 'class_name' => 'SMP 7 - Khalid'],
-                    ['name' => 'Cinta Kirana', 'unit' => 'PAUD', 'class_name' => 'TK A - Cendrawasih'],
+                    ['name' => 'Alya Putri', 'unit' => 'SD', 'class_name' => 'SD 5 - Umar', 'nis' => '20221006', 'birth_date' => '2015-04-09'],
+                    ['name' => 'Bagas Putra', 'unit' => 'SMP', 'class_name' => 'SMP 7 - Khalid', 'nis' => '20201007', 'birth_date' => '2014-07-15'],
+                    ['name' => 'Cinta Kirana', 'unit' => 'PAUD', 'class_name' => 'TK A - Cendrawasih', 'nis' => '20271008', 'birth_date' => '2021-11-28'],
                 ],
             ],
         ];

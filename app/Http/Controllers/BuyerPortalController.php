@@ -21,6 +21,7 @@ use App\Models\TicketUpgrade;
 use App\Models\User;
 use App\Services\Fnb\FoodOrderWorkflowService;
 use App\Services\Settings\SiteSettingService;
+use App\Services\Ticketing\ParentTicketingService;
 use App\Services\Ticketing\TicketPurchaseService;
 use App\Services\Ticketing\TicketUpgradeService;
 use Illuminate\Http\RedirectResponse;
@@ -33,57 +34,13 @@ use Inertia\Response;
 
 class BuyerPortalController extends Controller
 {
-    public function showLogin(): Response
+    public function showLogin(Request $request): RedirectResponse
     {
-        $isLocal = app()->environment('local', 'testing');
-        $familyPhones = $isLocal ? Family::pluck('phone')->filter()->all() : [];
+        if ($request->user()) {
+            return redirect()->route('dashboard');
+        }
 
-        $demoTickets = $isLocal
-            ? Ticket::with(['buyer:id,name,email,phone', 'currentTier:id,name'])
-                ->whereNull('family_id')
-                ->latest()
-                ->limit(3)
-                ->get()
-                ->map(fn (Ticket $t) => [
-                    'ticket_code' => $t->ticket_code,
-                    'holder_name' => $t->holder_name,
-                    'tier_name' => $t->currentTier?->name,
-                    'query' => $t->ticket_code,
-                ])
-            : collect();
-
-        $demoBuyers = $isLocal
-            ? Buyer::when(! empty($familyPhones), fn ($q) => $q->whereNotIn('phone', $familyPhones))
-                ->orderBy('id')
-                ->limit(3)
-                ->get(['name', 'phone', 'email'])
-                ->map(fn (Buyer $b) => [
-                    'name' => $b->name,
-                    'phone' => $b->phone,
-                    'email' => $b->email,
-                    'query' => $b->phone,
-                ])
-            : collect();
-
-        $demoAccounts = $isLocal
-            ? User::where('role', UserRole::BUYER)
-                ->where('is_active', true)
-                ->orderBy('id')
-                ->limit(4)
-                ->get(['name', 'email'])
-                ->map(fn ($u) => [
-                    'name' => $u->name,
-                    'email' => $u->email,
-                    'role' => 'Pembeli / Akun Umum',
-                ])
-            : collect();
-
-        return Inertia::render('buyer/Login', [
-            'demoTickets' => $demoTickets,
-            'demoBuyers' => $demoBuyers,
-            'demoAccounts' => $demoAccounts,
-            'canResetPassword' => Route::has('password.request'),
-        ]);
+        return redirect()->route('login.roles');
     }
 
     public function logout(Request $request): RedirectResponse
@@ -127,6 +84,7 @@ class BuyerPortalController extends Controller
         TicketUpgradeService $upgradeService,
         SiteSettingService $siteSettings,
         TicketPurchaseService $purchaseService,
+        ParentTicketingService $parentService,
     ): Response {
         $buyer = Buyer::where('portal_token', $token)->firstOrFail();
         $request->session()->put('buyer_portal_id', $buyer->id);
@@ -136,11 +94,56 @@ class BuyerPortalController extends Controller
         }
         $cms = $siteSettings->getCmsContent();
 
-        // Only treat as Wali Murid when actively authenticated in parent_family_id session
-        $parentFamilyId = $request->session()->get('parent_family_id');
-        $linkedFamily = $parentFamilyId
-            ? Family::whereKey($parentFamilyId)->where('is_active', true)->first()
-            : null;
+        $user = $request->user();
+        $linkedFamily = null;
+
+        if ($user) {
+            $linkedFamily = $user->linkedFamilyForEvent($event?->id);
+            if ($linkedFamily) {
+                $request->session()->put('parent_family_id', $linkedFamily->id);
+            }
+        }
+
+        if (! $linkedFamily && ($parentFamilyId = $request->session()->get('parent_family_id'))) {
+            $candidate = Family::whereKey($parentFamilyId)
+                ->where('is_active', true)
+                ->when($event, fn ($q) => $q->where('event_id', $event->id))
+                ->first();
+            if ($candidate) {
+                $linkedFamily = $candidate;
+            } else {
+                $request->session()->forget('parent_family_id');
+            }
+        }
+
+        $matchingFamilies = ($user && ! $linkedFamily && $event)
+            ? $parentService->findMatchingFamiliesForUser($user, $event->id)
+                ->map(function (Family $fam) use ($parentService) {
+                    $kk = (string) $fam->kk_number;
+                    $maskedKk = strlen($kk) > 8
+                        ? substr($kk, 0, 4).str_repeat('•', max(4, strlen($kk) - 8)).substr($kk, -4)
+                        : $kk;
+                    $children = is_array($fam->children) ? $fam->children : [];
+                    $units = collect($children)->pluck('unit')->filter()->unique()->values()->all();
+
+                    return [
+                        'id' => $fam->id,
+                        'parent_name' => $fam->parent_name,
+                        'masked_kk' => $maskedKk,
+                        'children_count' => count($children),
+                        'units' => $units,
+                        'has_birth_dates' => $parentService->familyHasChildBirthDates($fam),
+                        'remaining_quota' => $fam->remainingQuota(),
+                    ];
+                })
+                ->all()
+            : [];
+
+        $justRegisteredPrompt = (bool) ($request->session()->pull('show_family_welcome_prompt') || $request->boolean('welcome'));
+        $explicitLinkRequest = (bool) ($user && ! $linkedFamily && $request->boolean('link_family'));
+        $showParentPrompt = (bool) ($user?->hasRole(UserRole::BUYER)
+            && ! $linkedFamily
+            && ($explicitLinkRequest || $justRegisteredPrompt || (! empty($matchingFamilies) && ! $request->session()->get('family_prompt_dismissed', false))));
 
         $tickets = Ticket::where(function ($q) use ($buyer, $linkedFamily) {
             $q->where('buyer_id', $buyer->id);
@@ -148,6 +151,7 @@ class BuyerPortalController extends Controller
                 $q->orWhere('family_id', $linkedFamily->id);
             }
         })
+            ->when($event, fn ($q) => $q->where('event_id', $event->id))
             ->where('status', '!=', TicketStatus::CANCELLED->value)
             ->where(fn ($oq) => $oq->whereDoesntHave('order')->orWhereHas('order', fn ($q) => $q->where('status', '!=', 'in_cart')))
             ->with([
@@ -265,7 +269,12 @@ class BuyerPortalController extends Controller
                 ]),
             ]);
 
-        $vouchers = BazarVoucher::where('buyer_id', $buyer->id)
+        $vouchers = BazarVoucher::where(function ($q) use ($buyer, $linkedFamily) {
+            $q->where('buyer_id', $buyer->id);
+            if ($linkedFamily) {
+                $q->orWhereHas('ticket', fn ($tq) => $tq->where('family_id', $linkedFamily->id));
+            }
+        })
             ->with('ticket:id,ticket_code,seat_code')
             ->latest()
             ->get()
@@ -384,13 +393,19 @@ class BuyerPortalController extends Controller
                 'default_hub_id' => $buyer->default_hub_id ?? $hubs->first()?->id,
             ],
             'linkedFamily' => $linkedFamily ? [
+                'id' => $linkedFamily->id,
                 'parent_name' => $linkedFamily->parent_name,
                 'kk_number' => $linkedFamily->kk_number,
                 'max_free_tickets' => (int) $linkedFamily->max_free_tickets,
                 'claimed_count' => (int) $linkedFamily->claimed_count,
                 'remaining_quota' => $linkedFamily->remainingQuota(),
+                'children' => array_values($linkedFamily->children ?? []),
                 'is_parent_session' => $request->session()->get('parent_family_id') === $linkedFamily->id,
             ] : null,
+            'canLinkFamily' => (bool) ($user && ! $linkedFamily),
+            'matchingFamilies' => $matchingFamilies,
+            'showParentPrompt' => $showParentPrompt,
+            'autoOpenFamilyModal' => $explicitLinkRequest,
             'event' => $event ? [
                 'id' => $event->id,
                 'name' => $event->name,
@@ -444,7 +459,9 @@ class BuyerPortalController extends Controller
     public function upgrade(Request $request, string $token, Ticket $ticket, TicketUpgradeService $upgradeService): RedirectResponse
     {
         $buyer = Buyer::where('portal_token', $token)->firstOrFail();
-        abort_unless($ticket->buyer_id === $buyer->id, 403);
+        $linkedFamily = $request->user()?->linkedFamilyForEvent() ?? (session('parent_family_id') ? Family::find(session('parent_family_id')) : null);
+        $allowed = $ticket->buyer_id === $buyer->id || ($linkedFamily && $ticket->family_id === $linkedFamily->id);
+        abort_unless($allowed, 403);
 
         $validated = $request->validate([
             'to_tier_id' => 'required|integer|exists:ticket_tiers,id',
@@ -471,14 +488,60 @@ class BuyerPortalController extends Controller
             ->with('success', "Terima kasih! Pesanan {$foodOrder->order_number} selesai.");
     }
 
+    public function linkFamily(Request $request, ParentTicketingService $parentService): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user !== null, 403);
+
+        $validated = $request->validate([
+            'family_id' => 'nullable|integer',
+            'identifier' => 'nullable|string|max:40',
+            'birth_date' => 'nullable|string|max:30',
+            'access_code' => 'nullable|string|max:40',
+            'relationship_label' => 'nullable|string|max:40',
+        ]);
+
+        $family = $parentService->verifyAndLinkFamily($user, null, $validated);
+        $request->session()->put('parent_family_id', $family->id);
+        $request->session()->forget(['family_prompt_dismissed', 'show_family_welcome_prompt']);
+
+        $childCount = count($family->children ?? []);
+
+        return back()->with('success', "Berhasil terhubung sebagai Wali Murid ({$family->parent_name}, {$childCount} anak terdaftar). Sisa hak tiket gratis KK: {$family->remainingQuota()} tiket.");
+    }
+
+    public function dismissFamilyPrompt(Request $request): RedirectResponse
+    {
+        $request->session()->put('family_prompt_dismissed', true);
+        $request->session()->forget('show_family_welcome_prompt');
+
+        return back();
+    }
+
+    public function unlinkFamily(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        if ($user) {
+            $activeEventId = Event::where('is_active', true)->value('id');
+            if ($activeEventId) {
+                $ids = Family::where('event_id', $activeEventId)->pluck('id');
+                if ($ids->isNotEmpty()) {
+                    $user->families()->detach($ids);
+                }
+            }
+        }
+        $request->session()->forget('parent_family_id');
+
+        return back()->with('success', 'Tautan akun Wali Murid telah dilepas.');
+    }
+
     public function showProfile(Request $request, TicketPurchaseService $purchaseService): Response|RedirectResponse
     {
         $user = $request->user();
         $buyer = $purchaseService->resolveVisitorBuyer($request);
         $parentFamilyId = $request->session()->get('parent_family_id');
-        $linkedFamily = $parentFamilyId
-            ? Family::whereKey($parentFamilyId)->where('is_active', true)->first()
-            : null;
+        $linkedFamily = $user?->linkedFamilyForEvent()
+            ?? ($parentFamilyId ? Family::whereKey($parentFamilyId)->where('is_active', true)->first() : null);
 
         if (! $buyer && ! $user && ! $linkedFamily) {
             return redirect()->route('login.roles');

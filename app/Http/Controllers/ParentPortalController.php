@@ -11,6 +11,7 @@ use App\Models\TicketOrder;
 use App\Models\TicketTier;
 use App\Models\TicketUpgrade;
 use App\Models\VvipSeat;
+use App\Services\Settings\SiteSettingService;
 use App\Services\Ticketing\ParentTicketingService;
 use App\Services\Ticketing\TicketUpgradeService;
 use Illuminate\Http\RedirectResponse;
@@ -20,19 +21,13 @@ use Inertia\Response;
 
 class ParentPortalController extends Controller
 {
-    public function showLogin(): Response|RedirectResponse
+    public function showLogin(Request $request): RedirectResponse
     {
-        if (session()->has('parent_family_id') && Family::whereKey(session('parent_family_id'))->where('is_active', true)->exists()) {
+        if ($this->currentFamily($request)) {
             return redirect()->route('parent.dashboard');
         }
 
-        $demoFamilies = app()->environment('local', 'testing')
-            ? Family::where('is_active', true)->orderBy('id')->get(['kk_number', 'access_code', 'parent_name', 'children'])
-            : collect();
-
-        return Inertia::render('parent/Login', [
-            'demoFamilies' => $demoFamilies,
-        ]);
+        return $this->redirectUnlinkedParent($request);
     }
 
     public function login(Request $request, ParentTicketingService $parentService): RedirectResponse
@@ -64,11 +59,11 @@ class ParentPortalController extends Controller
         return redirect()->route('home');
     }
 
-    public function dashboard(ParentTicketingService $parentService, TicketUpgradeService $upgradeService): Response|RedirectResponse
+    public function dashboard(Request $request, ParentTicketingService $parentService, TicketUpgradeService $upgradeService): Response|RedirectResponse
     {
-        $family = $this->currentFamily();
+        $family = $this->currentFamily($request);
         if (! $family) {
-            return redirect()->route('parent.login');
+            return $this->redirectUnlinkedParent($request);
         }
 
         $parentService->releaseExpiredVvipHolds($family->event_id);
@@ -185,9 +180,9 @@ class ParentPortalController extends Controller
 
     public function redeemFestival(Request $request, ParentTicketingService $parentService): RedirectResponse
     {
-        $family = $this->currentFamily();
+        $family = $this->currentFamily($request);
         if (! $family) {
-            return redirect()->route('parent.login');
+            return $this->redirectUnlinkedParent($request);
         }
 
         $validated = $request->validate([
@@ -204,11 +199,11 @@ class ParentPortalController extends Controller
         return redirect()->route('payments.show', $result['payment']->payment_code);
     }
 
-    public function vvipSeatMap(ParentTicketingService $parentService): Response|RedirectResponse
+    public function vvipSeatMap(Request $request, ParentTicketingService $parentService): Response|RedirectResponse
     {
-        $family = $this->currentFamily();
+        $family = $this->currentFamily($request);
         if (! $family) {
-            return redirect()->route('parent.login');
+            return $this->redirectUnlinkedParent($request);
         }
 
         $parentService->releaseExpiredVvipHolds($family->event_id);
@@ -263,9 +258,9 @@ class ParentPortalController extends Controller
 
     public function holdVvip(Request $request, ParentTicketingService $parentService): RedirectResponse
     {
-        $family = $this->currentFamily();
+        $family = $this->currentFamily($request);
         if (! $family) {
-            return redirect()->route('parent.login');
+            return $this->redirectUnlinkedParent($request);
         }
 
         $validated = $request->validate([
@@ -279,10 +274,58 @@ class ParentPortalController extends Controller
         return redirect()->route('payments.show', $result['payment']->payment_code);
     }
 
-    private function currentFamily(): ?Family
+    private function redirectUnlinkedParent(Request $request): RedirectResponse
     {
-        $id = session('parent_family_id');
+        $user = $request->user();
+        if ($user) {
+            $buyer = \App\Models\Buyer::where('email', strtolower((string) $user->email))->first()
+                ?? ($user->phone ? \App\Models\Buyer::where('phone', $user->phone)->first() : null);
 
-        return $id ? Family::whereKey($id)->where('is_active', true)->first() : null;
+            if (! $buyer) {
+                $buyer = \App\Models\Buyer::create([
+                    'name' => $user->name,
+                    'phone' => $user->phone ?: '0800'.random_int(10000000, 99999999),
+                    'email' => strtolower((string) $user->email),
+                    'portal_token' => 'BYR-'.strtoupper(\Illuminate\Support\Str::random(12)),
+                    'default_hub_id' => \App\Models\Hub::where('is_active', true)->value('id'),
+                ]);
+            }
+
+            $request->session()->put('buyer_portal_id', $buyer->id);
+
+            return redirect()->route('buyer.portal', ['token' => $buyer->portal_token, 'link_family' => 1]);
+        }
+
+        return redirect()->route('login.roles');
+    }
+
+    private function currentFamily(?Request $request = null): ?Family
+    {
+        $request ??= request();
+        $activeEventId = Event::where('is_active', true)->value('id');
+
+        $id = $request->session()->get('parent_family_id');
+        if ($id) {
+            $sessionFamily = Family::whereKey($id)
+                ->where('is_active', true)
+                ->when($activeEventId, fn ($q) => $q->where('event_id', $activeEventId))
+                ->first();
+            if ($sessionFamily) {
+                return $sessionFamily;
+            }
+            $request->session()->forget('parent_family_id');
+        }
+
+        $user = $request->user();
+        if ($user) {
+            $linked = $user->linkedFamilyForEvent($activeEventId);
+            if ($linked) {
+                $request->session()->put('parent_family_id', $linked->id);
+
+                return $linked;
+            }
+        }
+
+        return null;
     }
 }

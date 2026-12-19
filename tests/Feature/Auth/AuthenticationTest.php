@@ -90,8 +90,7 @@ class AuthenticationTest extends TestCase
         $this->seed(\Database\Seeders\GalaksiSeeder::class);
 
         $this->get('/buyer/login')
-            ->assertOk()
-            ->assertInertia(fn ($page) => $page->component('buyer/Login'));
+            ->assertRedirect(route('login.roles'));
 
         $vip1 = \App\Models\TicketTier::where('code', 'VIP1')->firstOrFail();
         $buyerUser = \App\Models\User::where('email', 'pengunjung@galaksi.test')->firstOrFail();
@@ -172,13 +171,10 @@ class AuthenticationTest extends TestCase
                 ->where('linkedFamily.is_parent_session', true)
             );
 
-        // If user logs out of parent and checks /buyer/login, parentBuyer is excluded from demoBuyers
+        // Legacy /buyer/login redirects cleanly to unified /masuk
         $this->post('/parent/logout')->assertRedirect('/');
         $this->get('/buyer/login')
-            ->assertOk()
-            ->assertInertia(fn ($page) => $page
-                ->where('demoBuyers', fn ($items) => ! collect($items)->pluck('phone')->contains($family->phone))
-            );
+            ->assertRedirect(route('login.roles'));
     }
 
     public function test_users_can_logout()

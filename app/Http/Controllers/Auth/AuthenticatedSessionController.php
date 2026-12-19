@@ -19,9 +19,19 @@ use Inertia\Response;
 
 class AuthenticatedSessionController extends Controller
 {
-    public function roleSelect(SiteSettingService $siteSettings): Response
+    public function roleSelect(Request $request, SiteSettingService $siteSettings): Response
     {
         $event = Event::where('is_active', true)->first();
+        $loginDemo = $siteSettings->getLoginDemoSettings();
+        $demoBuyerAccounts = ($loginDemo['enabled'] ?? false)
+            ? $siteSettings->getDemoAccountsForRole('buyer', 10)
+            : [];
+        $demoStaffAccounts = ($loginDemo['enabled'] ?? false)
+            ? collect($siteSettings->getDemoAccountsForRole(null, 24))
+                ->where('role_key', '!=', UserRole::BUYER->value)
+                ->values()
+                ->all()
+            : [];
 
         return Inertia::render('auth/RoleSelect', [
             'event' => [
@@ -30,45 +40,35 @@ class AuthenticatedSessionController extends Controller
                 'venue_name' => $event?->venue_name ?? 'Graha Cakrawala UM',
             ],
             'cms' => $siteSettings->getCmsContent(),
+            'canResetPassword' => Route::has('password.request'),
+            'status' => $request->session()->get('status'),
+            'demoBuyerAccounts' => $demoBuyerAccounts,
+            'demoStaffAccounts' => $demoStaffAccounts,
+            'demoPasswordHint' => ($loginDemo['enabled'] ?? false) ? ($loginDemo['demo_password_hint'] ?? '') : '',
         ]);
     }
 
     /**
      * Show the login page.
      */
-    public function create(Request $request): Response
+    public function create(Request $request, SiteSettingService $siteSettings): Response
     {
         $roleKey = strtolower((string) $request->query('role', ''));
         if (! in_array($roleKey, ['admin', 'tenant', 'runner', 'gate', 'hub', 'buyer'], true)) {
             $roleKey = '';
         }
 
-        $demoAccounts = [];
-        if (app()->environment('local', 'testing')) {
-            $query = User::where('is_active', true)->orderBy('id');
-            match ($roleKey) {
-                'admin' => $query->whereIn('role', [UserRole::SUPER_ADMIN->value, UserRole::ADMIN->value]),
-                'tenant' => $query->where('role', UserRole::TENANT->value),
-                'runner' => $query->where('role', UserRole::RUNNER->value),
-                'gate' => $query->where('role', UserRole::GATE_OFFICER->value),
-                'hub' => $query->where('role', UserRole::HUB_OFFICER->value),
-                'buyer' => $query->where('role', UserRole::BUYER->value),
-                default => null,
-            };
-
-            $demoAccounts = $query->limit(12)->get(['name', 'email', 'role'])
-                ->map(fn (User $u) => [
-                    'name' => $u->name,
-                    'email' => $u->email,
-                    'role' => $u->role?->label() ?? 'Panitia',
-                ])->all();
-        }
+        $loginDemo = $siteSettings->getLoginDemoSettings();
+        $demoAccounts = ($loginDemo['enabled'] ?? false)
+            ? $siteSettings->getDemoAccountsForRole($roleKey !== '' ? $roleKey : null, 16)
+            : [];
 
         return Inertia::render('auth/Login', [
             'canResetPassword' => Route::has('password.request'),
             'status' => $request->session()->get('status'),
             'roleKey' => $roleKey,
             'demoAccounts' => $demoAccounts,
+            'demoPasswordHint' => ($loginDemo['enabled'] ?? false) ? ($loginDemo['demo_password_hint'] ?? '') : '',
         ]);
     }
 
@@ -109,6 +109,10 @@ class AuthenticatedSessionController extends Controller
 
         if ($user?->hasRole(UserRole::BUYER)) {
             $request->session()->forget('parent_family_id');
+            $linkedFamily = $user->linkedFamilyForEvent();
+            if ($linkedFamily) {
+                $request->session()->put('parent_family_id', $linkedFamily->id);
+            }
             $buyer = app(TicketPurchaseService::class)->resolveVisitorBuyer($request);
 
             $pendingCart = $request->input('pending_cart');
@@ -131,14 +135,24 @@ class AuthenticatedSessionController extends Controller
             }
         }
 
-        $target = match ($intendedRole) {
-            'tenant' => route('tenant.index', absolute: false),
-            'runner' => route('runner.index', absolute: false),
-            'gate' => route('gate.index', absolute: false),
-            'hub' => route('hub.index', absolute: false),
-            'admin' => route('dashboard', absolute: false),
-            default => route('dashboard', absolute: false),
-        };
+        if ($intendedRole === '' && $user) {
+            $target = match ($user->role) {
+                UserRole::TENANT => route('tenant.index', absolute: false),
+                UserRole::RUNNER => route('runner.index', absolute: false),
+                UserRole::GATE_OFFICER => route('gate.index', absolute: false),
+                UserRole::HUB_OFFICER => route('hub.index', absolute: false),
+                default => route('dashboard', absolute: false),
+            };
+        } else {
+            $target = match ($intendedRole) {
+                'tenant' => route('tenant.index', absolute: false),
+                'runner' => route('runner.index', absolute: false),
+                'gate' => route('gate.index', absolute: false),
+                'hub' => route('hub.index', absolute: false),
+                'admin' => route('dashboard', absolute: false),
+                default => route('dashboard', absolute: false),
+            };
+        }
 
         return redirect()->intended($target);
     }

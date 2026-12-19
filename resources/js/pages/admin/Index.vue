@@ -25,6 +25,7 @@ import {
     Ban,
     Bike,
     BookOpenText,
+    Calendar,
     Camera,
     Check,
     Clock,
@@ -68,6 +69,8 @@ interface Props {
         id: number;
         code: string;
         name: string;
+        edition_year?: number;
+        edition_label?: string;
         tagline: string | null;
         description: string | null;
         start_at: string | null;
@@ -128,10 +131,24 @@ interface Props {
         access_code: string;
         parent_name: string;
         phone: string | null;
-        children: Array<{ name: string; unit: string; class_name?: string }>;
+        children: Array<{ name: string; unit: string; class_name?: string; nis?: string; birth_date?: string }>;
         max_free_tickets: number;
         claimed_count: number;
         is_active: boolean;
+    }>;
+    editions?: Array<{
+        id: number;
+        code: string;
+        name: string;
+        edition_year: number;
+        edition_label: string;
+        venue_name: string | null;
+        start_at_label: string | null;
+        is_active: boolean;
+        families_count: number;
+        tickets_count: number;
+        food_orders_count: number;
+        sponsors_count: number;
     }>;
     users?: Array<{
         id: number;
@@ -140,10 +157,19 @@ interface Props {
         phone: string | null;
         role: string;
         role_label: string;
+        linked_family_label?: string | null;
         is_active: boolean;
         created_at: string | null;
     }>;
     userRoles?: Array<{ value: string; label: string }>;
+    loginDemoSettings?: {
+        enabled: boolean;
+        selection_mode: 'auto' | 'custom';
+        demo_user_ids: number[];
+        show_parent_demo_families: boolean;
+        show_buyer_demo_tickets: boolean;
+        demo_password_hint: string;
+    } | null;
     currentUserId?: number | null;
     currentUserRole?: string;
     vvipSeatStats: {
@@ -409,6 +435,7 @@ const sectionTitles: Record<string, string> = {
     coverages: 'Liputan, Foto & Video',
     sponsors: 'Sponsor & Mitra',
     'payment-tests': 'Uji Bayar QRIS & Reimburse',
+    editions: 'Edisi & Periode Acara',
     integrations: 'Integrasi & .env',
     finance: 'Rekap Keuangan F&B',
     users: 'Manajemen User & Operator',
@@ -428,6 +455,7 @@ const sectionDescriptions: Record<string, string> = {
     coverages: 'Publikasikan foto, video highlight, artikel berita, serta tautan Live Streaming.',
     sponsors: 'Kelola logo sponsor & mitra resmi serta tindak lanjut pengajuan sponsor masuk.',
     'payment-tests': 'Uji coba pembayaran QRIS (Sandbox/Production) nominal bebas tanpa mencampuri data transaksi riil, plus catatan reimburse.',
+    editions: 'Buat edisi / tahun acara baru (mis. 2029), arsip data per periode, dan pindah edisi aktif tanpa menghapus data tahun sebelumnya.',
     integrations: 'Atur mode Sandbox/Production WINPAY SNAP API, WhatsApp Fonnte, Reverb, & .env.',
     finance: 'Pantau omzet kotor bazar, komisi panitia, dan hak bersih masing-masing tenant.',
     users: 'Kelola akun Super Admin, Admin Panitia, Resepsionis, Hub, Tenant, Runner & Pembeli.',
@@ -456,6 +484,7 @@ const mobileAdminSections = [
     { id: 'info-pages', label: 'Info Acara', href: '/admin?tab=info-pages' },
     { id: 'coverages', label: 'Liputan', href: '/admin?tab=coverages' },
     { id: 'payment-tests', label: 'Uji Bayar', href: '/admin?tab=payment-tests' },
+    { id: 'editions', label: 'Edisi Acara', href: '/admin?tab=editions' },
     { id: 'integrations', label: 'Integrasi .env', href: '/admin?tab=integrations' },
 ] as const;
 
@@ -791,14 +820,20 @@ const familyForm = useForm({
     parent_name: '',
     phone: '',
     max_free_tickets: 2,
-    children: [{ name: '', unit: 'PAUD', class_name: '' }] as Array<{ name: string; unit: string; class_name: string }>,
+    children: [{ name: '', unit: 'PAUD', class_name: '', nis: '', birth_date: '' }] as Array<{
+        name: string;
+        unit: string;
+        class_name: string;
+        nis: string;
+        birth_date: string;
+    }>,
 });
 function addChildRow() {
-    familyForm.children.push({ name: '', unit: 'SD', class_name: '' });
+    familyForm.children.push({ name: '', unit: 'SD', class_name: '', nis: '', birth_date: '' });
 }
 function removeChildRow(idx: number) {
     if (familyForm.children.length <= 1) {
-        familyForm.children[0] = { name: '', unit: 'PAUD', class_name: '' };
+        familyForm.children[0] = { name: '', unit: 'PAUD', class_name: '', nis: '', birth_date: '' };
         return;
     }
     familyForm.children.splice(idx, 1);
@@ -808,7 +843,7 @@ function resetFamilyForm() {
     familyForm.reset();
     familyForm.access_code = 'SALEH26';
     familyForm.max_free_tickets = 2;
-    familyForm.children = [{ name: '', unit: 'PAUD', class_name: '' }];
+    familyForm.children = [{ name: '', unit: 'PAUD', class_name: '', nis: '', birth_date: '' }];
 }
 function editFamilyRow(fam: Props['families'][number]) {
     editingFamilyKk.value = fam.kk_number;
@@ -823,8 +858,10 @@ function editFamilyRow(fam: Props['families'][number]) {
                   name: c.name,
                   unit: normalizeChildUnit(c.unit),
                   class_name: c.class_name || '',
+                  nis: c.nis || '',
+                  birth_date: c.birth_date || '',
               }))
-            : [{ name: '', unit: 'PAUD', class_name: '' }];
+            : [{ name: '', unit: 'PAUD', class_name: '', nis: '', birth_date: '' }];
 }
 function createFamily() {
     familyForm.post('/admin/families', {
@@ -914,6 +951,56 @@ function deleteUserRow(user: NonNullable<Props['users']>[number]) {
 function canManageUserRow(user: NonNullable<Props['users']>[number]): boolean {
     if (props.currentUserRole === 'super_admin') return true;
     return user.role !== 'super_admin';
+}
+
+// Super Admin: Login Page Demo Account Picker
+const loginDemoForm = useForm({
+    enabled: Boolean(props.loginDemoSettings?.enabled ?? false),
+    selection_mode: (props.loginDemoSettings?.selection_mode ?? 'auto') as 'auto' | 'custom',
+    demo_user_ids: [...(props.loginDemoSettings?.demo_user_ids ?? [])] as number[],
+    show_parent_demo_families: Boolean(props.loginDemoSettings?.show_parent_demo_families ?? false),
+    show_buyer_demo_tickets: Boolean(props.loginDemoSettings?.show_buyer_demo_tickets ?? false),
+    demo_password_hint: props.loginDemoSettings?.demo_password_hint ?? 'password',
+});
+
+const demoEligibleUsersByRole = computed(() => {
+    const groups: Array<{ role: string; title: string; badgeClass: string; users: NonNullable<Props['users']> }> = [
+        { role: 'buyer', title: 'Pengunjung Umum & Wali Murid', badgeClass: 'bg-emerald-500/15 text-emerald-700', users: [] },
+        { role: 'tenant', title: 'Tenant F&B / Booth', badgeClass: 'bg-amber-500/15 text-amber-700', users: [] },
+        { role: 'runner', title: 'Runner / Kurir Bazar', badgeClass: 'bg-sky-500/15 text-sky-700', users: [] },
+        { role: 'gate_officer', title: 'Petugas Gate / Resepsionis', badgeClass: 'bg-rose-500/15 text-rose-700', users: [] },
+        { role: 'hub_officer', title: 'Petugas Hub Bazar Utama', badgeClass: 'bg-teal-500/15 text-teal-700', users: [] },
+        { role: 'admin', title: 'Admin Panitia (Non-SuperAdmin)', badgeClass: 'bg-violet-500/15 text-violet-700', users: [] },
+    ];
+    for (const u of props.users ?? []) {
+        if (u.role === 'super_admin' || !u.is_active) continue;
+        const g = groups.find((item) => item.role === u.role);
+        if (g) g.users.push(u);
+    }
+    return groups.filter((g) => g.users.length > 0);
+});
+
+function toggleDemoUser(userId: number) {
+    const idx = loginDemoForm.demo_user_ids.indexOf(userId);
+    if (idx >= 0) {
+        loginDemoForm.demo_user_ids.splice(idx, 1);
+    } else {
+        loginDemoForm.demo_user_ids.push(userId);
+    }
+}
+
+function selectAllDemoUsers() {
+    loginDemoForm.demo_user_ids = (props.users ?? []).filter((u) => u.role !== 'super_admin' && u.is_active).map((u) => u.id);
+}
+
+function clearAllDemoUsers() {
+    loginDemoForm.demo_user_ids = [];
+}
+
+function saveLoginDemoSettings() {
+    loginDemoForm.post('/admin/login-demo-settings', {
+        preserveScroll: true,
+    });
 }
 
 function updateSponsorStatus(id: number, status: string) {
@@ -1048,9 +1135,9 @@ const publicPageOptions = [
     { key: 'liputan', label: 'Menu & Halaman Liputan & Live', path: '/liputan', desc: 'Navbar, drawer mobile, galeri foto/video, & live streaming.' },
     {
         key: 'parent_portal',
-        label: 'Portal Wali Murid (KK)',
-        path: '/parent/login',
-        desc: 'Akses klaim 2 tiket Festival gratis & pemesanan kursi VVIP.',
+        label: 'Portal Wali Murid & Kursi VVIP',
+        path: '/parent/dashboard',
+        desc: 'Akses klaim 2 tiket Festival gratis & pemesanan kursi VVIP setelah login.',
     },
 ] as const;
 
@@ -1876,6 +1963,38 @@ function submitResetSimulationTransactions() {
         },
     });
 }
+
+// Multi-Edition Event Management
+const defaultNextYear = (props.event.edition_year || 2027) + 2;
+const editionForm = useForm({
+    edition_year: defaultNextYear,
+    edition_label: `Edisi ${defaultNextYear}`,
+    name: `GALAKSI ${defaultNextYear}`,
+    tagline: props.event.tagline || 'Gelaran Aktualisasi Talenta, Seni, dan Prestasi',
+    venue_name: props.event.venue_name || 'Graha Cakrawala, Universitas Negeri Malang',
+    venue_address: props.event.venue_address || '',
+    start_at: `${defaultNextYear}-01-16T07:00`,
+    end_at: `${defaultNextYear}-01-16T17:00`,
+    copy_tiers_and_rules: true,
+    copy_hubs_and_tenants: true,
+    copy_cms_and_sponsors: true,
+    activate_now: false,
+});
+function createEdition() {
+    editionForm.post('/admin/editions', {
+        preserveScroll: true,
+    });
+}
+function activateEdition(ed: NonNullable<Props['editions']>[number]) {
+    if (
+        !window.confirm(
+            `Aktifkan edisi "${ed.name}" (${ed.edition_label}) sebagai edisi utama saat ini?\n\nData siswa, tiket, bazar, & pengaturan tahun lain tetap tersimpan rapi di arsip.`,
+        )
+    ) {
+        return;
+    }
+    router.post(`/admin/editions/${ed.id}/activate`, {}, { preserveScroll: true });
+}
 </script>
 
 <template>
@@ -1892,7 +2011,17 @@ function submitResetSimulationTransactions() {
             <div class="rounded-3xl bg-gradient-to-br from-[#064E3B] via-[#045E48] to-[#007B69] p-4 text-white shadow-md md:hidden">
                 <div class="flex items-start justify-between gap-2.5">
                     <div class="min-w-0">
-                        <div class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#F2C24E]">Admin GALAKSI 2027</div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#F2C24E]">
+                                Admin GALAKSI {{ props.event.edition_year || 2027 }}
+                            </span>
+                            <Link
+                                href="/admin?tab=editions"
+                                class="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold text-white ring-1 ring-white/25"
+                            >
+                                {{ props.event.edition_label || 'Edisi Aktif' }}
+                            </Link>
+                        </div>
                         <h1 class="mt-0.5 truncate text-lg font-black tracking-tight">
                             {{ activeSectionLabel }}
                         </h1>
@@ -1955,7 +2084,18 @@ function submitResetSimulationTransactions() {
                 class="shadow-2xs hidden flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-card px-5 py-4 dark:border-border md:flex"
             >
                 <div>
-                    <div class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">Admin GALAKSI 2027</div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">
+                            Admin GALAKSI {{ props.event.edition_year || 2027 }}
+                        </span>
+                        <Link
+                            href="/admin?tab=editions"
+                            class="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-extrabold text-primary hover:bg-primary/20"
+                        >
+                            <Calendar class="h-3 w-3" />
+                            <span>{{ props.event.edition_label || `Edisi ${props.event.edition_year || 2027}` }}</span>
+                        </Link>
+                    </div>
                     <h1 class="mt-0.5 text-lg font-black tracking-tight text-foreground sm:text-xl">
                         {{ activeSectionLabel }}
                     </h1>
@@ -3089,14 +3229,30 @@ function submitResetSimulationTransactions() {
                             </button>
                         </div>
 
-                        <div v-for="(child, cIdx) in familyForm.children" :key="cIdx" class="grid grid-cols-1 gap-2 sm:grid-cols-12 sm:items-center">
+                        <div
+                            v-for="(child, cIdx) in familyForm.children"
+                            :key="cIdx"
+                            class="grid grid-cols-1 gap-2 rounded-xl border border-border/60 bg-background/60 p-2.5 sm:grid-cols-12 sm:items-center sm:border-0 sm:bg-transparent sm:p-0"
+                        >
                             <input
                                 v-model="child.name"
                                 type="text"
                                 placeholder="Nama Siswa (Cth: Aisyah Humaira)"
-                                class="rounded-xl border bg-background px-3 py-2 text-xs sm:col-span-5"
+                                class="rounded-xl border bg-background px-3 py-2 text-xs sm:col-span-3"
                             />
-                            <select v-model="child.unit" class="rounded-xl border bg-background px-3 py-2 text-xs font-bold sm:col-span-3">
+                            <input
+                                v-model="child.nis"
+                                type="text"
+                                placeholder="NIS (Opsional)"
+                                class="rounded-xl border bg-background px-3 py-2 font-mono text-xs sm:col-span-2"
+                            />
+                            <input
+                                v-model="child.birth_date"
+                                type="date"
+                                title="Tanggal lahir siswa untuk verifikasi wali murid"
+                                class="rounded-xl border bg-background px-2.5 py-2 text-xs sm:col-span-2"
+                            />
+                            <select v-model="child.unit" class="rounded-xl border bg-background px-3 py-2 text-xs font-bold sm:col-span-2">
                                 <option value="PAUD">PAUD</option>
                                 <option value="SD">SD</option>
                                 <option value="SMP">SMP</option>
@@ -3104,8 +3260,8 @@ function submitResetSimulationTransactions() {
                             <input
                                 v-model="child.class_name"
                                 type="text"
-                                placeholder="Kelas (Cth: SD 3 - Ibnu Sina)"
-                                class="rounded-xl border bg-background px-3 py-2 text-xs sm:col-span-3"
+                                placeholder="Kelas (Cth: SD 3)"
+                                class="rounded-xl border bg-background px-3 py-2 text-xs sm:col-span-2"
                             />
                             <button
                                 type="button"
@@ -3205,6 +3361,8 @@ function submitResetSimulationTransactions() {
                                     <span class="font-bold text-primary">{{ normalizeChildUnit(c.unit) }}</span>
                                     <span>{{ c.name }}</span>
                                     <span v-if="c.class_name && c.class_name !== '-'" class="text-muted-foreground">({{ c.class_name }})</span>
+                                    <span v-if="c.nis" class="font-mono text-[9px] text-emerald-700 dark:text-emerald-300">· NIS {{ c.nis }}</span>
+                                    <span v-if="c.birth_date" class="text-[9px] text-muted-foreground">· {{ c.birth_date }}</span>
                                 </span>
                                 <span v-if="fam.children.length === 0" class="text-[11px] text-muted-foreground">Belum ada data siswa</span>
                             </div>
@@ -3280,6 +3438,10 @@ function submitResetSimulationTransactions() {
                                                 <span v-if="c.class_name && c.class_name !== '-'" class="text-muted-foreground">
                                                     ({{ c.class_name }})
                                                 </span>
+                                                <span v-if="c.nis" class="font-mono text-[9px] text-emerald-700 dark:text-emerald-300">
+                                                    · NIS {{ c.nis }}
+                                                </span>
+                                                <span v-if="c.birth_date" class="text-[9px] text-muted-foreground"> · {{ c.birth_date }} </span>
                                             </span>
                                             <span v-if="fam.children.length === 0" class="text-muted-foreground">-</span>
                                         </div>
@@ -4881,7 +5043,7 @@ function submitResetSimulationTransactions() {
                                     <input
                                         v-model="activeInfoPage.secondary_cta_href"
                                         type="text"
-                                        placeholder="/parent/login"
+                                        placeholder="/masuk"
                                         class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
                                     />
                                 </div>
@@ -6149,6 +6311,238 @@ function submitResetSimulationTransactions() {
                 </form>
             </div>
 
+            <!-- SECTION 4B-BIS: MULTI-EDITION / PERIODE ACARA -->
+            <div v-else-if="activeSection === 'editions'" class="space-y-6">
+                <div class="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 sm:p-5">
+                    <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                        <div>
+                            <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                                Edisi Aktif Saat Ini
+                            </div>
+                            <h2 class="mt-0.5 text-lg font-black text-foreground">
+                                {{ props.event.name }}
+                            </h2>
+                            <p class="text-xs text-muted-foreground">
+                                {{ props.event.edition_label || `Edisi ${props.event.edition_year || 2027}` }} · Kode
+                                <code class="font-mono font-bold">{{ props.event.code }}</code> · {{ props.event.venue_name }}
+                            </p>
+                        </div>
+                        <span
+                            class="inline-flex w-fit items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-black text-white shadow-sm"
+                        >
+                            <Check class="h-3.5 w-3.5" /> AKTIF DI PUBLIK
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Daftar Semua Edisi / Arsip -->
+                <div class="shadow-2xs rounded-2xl border bg-card p-4 sm:p-5">
+                    <h3 class="mb-3 flex items-center gap-2 text-sm font-black">
+                        <Calendar class="h-4 w-4 text-primary" /> Arsip &amp; Daftar Edisi GALAKSI ({{ (props.editions || []).length }})
+                    </h3>
+
+                    <!-- Mobile Cards -->
+                    <div class="space-y-2.5 md:hidden">
+                        <div
+                            v-for="ed in props.editions || []"
+                            :key="`mob-ed-${ed.id}`"
+                            :class="[
+                                'space-y-2 rounded-2xl border p-3.5 text-xs',
+                                ed.is_active ? 'border-emerald-500/45 bg-emerald-500/5' : 'bg-muted/20',
+                            ]"
+                        >
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <div class="font-black text-foreground">{{ ed.name }}</div>
+                                    <div class="text-[11px] font-semibold text-muted-foreground">
+                                        {{ ed.edition_label }} · {{ ed.start_at_label || '-' }}
+                                    </div>
+                                </div>
+                                <span
+                                    v-if="ed.is_active"
+                                    class="shrink-0 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-extrabold text-white"
+                                >
+                                    AKTIF
+                                </span>
+                            </div>
+                            <div class="grid grid-cols-4 gap-1.5 rounded-xl border bg-background/80 p-2 text-center text-[10px]">
+                                <div>
+                                    <div class="font-black">{{ ed.families_count }}</div>
+                                    <div class="text-muted-foreground">KK</div>
+                                </div>
+                                <div>
+                                    <div class="font-black">{{ ed.tickets_count }}</div>
+                                    <div class="text-muted-foreground">Tiket</div>
+                                </div>
+                                <div>
+                                    <div class="font-black">{{ ed.food_orders_count }}</div>
+                                    <div class="text-muted-foreground">Bazar</div>
+                                </div>
+                                <div>
+                                    <div class="font-black">{{ ed.sponsors_count }}</div>
+                                    <div class="text-muted-foreground">Mitra</div>
+                                </div>
+                            </div>
+                            <button
+                                v-if="!ed.is_active"
+                                type="button"
+                                @click="activateEdition(ed)"
+                                class="w-full cursor-pointer rounded-xl bg-primary px-3 py-2 text-xs font-extrabold text-primary-foreground"
+                            >
+                                Aktifkan Edisi Ini
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Desktop Table -->
+                    <div class="hidden overflow-x-auto md:block">
+                        <table class="w-full text-left text-xs">
+                            <thead>
+                                <tr class="border-b text-[11px] uppercase text-muted-foreground">
+                                    <th class="pb-2 pr-3">Tahun / Label</th>
+                                    <th class="pb-2 pr-3">Nama Acara</th>
+                                    <th class="pb-2 pr-3">Tanggal</th>
+                                    <th class="pb-2 pr-3">Data KK</th>
+                                    <th class="pb-2 pr-3">Tiket</th>
+                                    <th class="pb-2 pr-3">Bazar</th>
+                                    <th class="pb-2 pr-3">Status</th>
+                                    <th class="pb-2 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y">
+                                <tr v-for="ed in props.editions || []" :key="`ed-${ed.id}`">
+                                    <td class="py-2.5 pr-3 font-mono font-bold">{{ ed.edition_year }} · {{ ed.edition_label }}</td>
+                                    <td class="py-2.5 pr-3 font-semibold">{{ ed.name }}</td>
+                                    <td class="py-2.5 pr-3 text-muted-foreground">{{ ed.start_at_label || '-' }}</td>
+                                    <td class="py-2.5 pr-3 font-bold">{{ ed.families_count }} KK</td>
+                                    <td class="py-2.5 pr-3 font-bold">{{ ed.tickets_count }}</td>
+                                    <td class="py-2.5 pr-3 font-bold">{{ ed.food_orders_count }}</td>
+                                    <td class="py-2.5 pr-3">
+                                        <span
+                                            v-if="ed.is_active"
+                                            class="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-700 dark:text-emerald-300"
+                                        >
+                                            Aktif
+                                        </span>
+                                        <span v-else class="rounded-full bg-muted px-2.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                                            Arsip
+                                        </span>
+                                    </td>
+                                    <td class="py-2.5 text-right">
+                                        <button
+                                            v-if="!ed.is_active"
+                                            type="button"
+                                            @click="activateEdition(ed)"
+                                            class="cursor-pointer rounded-lg border bg-primary px-3 py-1 text-[11px] font-extrabold text-primary-foreground hover:bg-primary/90"
+                                        >
+                                            Aktifkan Edisi Ini
+                                        </button>
+                                        <span v-else class="text-[11px] font-semibold text-emerald-600">Sedang Berjalan</span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Buat Edisi Baru (Mis. 2029, 2031, dst.) -->
+                <form @submit.prevent="createEdition" class="shadow-xs space-y-4 rounded-2xl border bg-card p-4 sm:p-5">
+                    <div>
+                        <h3 class="flex items-center gap-2 text-sm font-black">
+                            <Plus class="h-4 w-4 text-primary" /> Buat Edisi / Tahun Acara Baru (Mandiri per Periode)
+                        </h3>
+                        <p class="mt-0.5 text-[11px] text-muted-foreground">
+                            Cocok saat acara digelar ulang 2 atau 3 tahun kemudian (misalnya GALAKSI 2029). Kursi VVIP (104 kursi) &amp; kuota tiket
+                            dimulai dari 0, sedangkan data KK siswa kosong agar Anda bisa import manual khusus siswa periode baru tersebut.
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <div>
+                            <label class="mb-1 block text-[11px] font-bold">Tahun Acara</label>
+                            <input
+                                v-model.number="editionForm.edition_year"
+                                type="number"
+                                min="2024"
+                                max="2099"
+                                required
+                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs font-bold"
+                            />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-[11px] font-bold">Label Edisi</label>
+                            <input
+                                v-model="editionForm.edition_label"
+                                type="text"
+                                placeholder="Edisi 2029"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="mb-1 block text-[11px] font-bold">Nama Resmi Acara</label>
+                            <input
+                                v-model="editionForm.name"
+                                type="text"
+                                required
+                                placeholder="GALAKSI 2029 - Gelaran Aktualisasi Talenta..."
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                            />
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="mb-1 block text-[11px] font-bold">Lokasi Venue</label>
+                            <input v-model="editionForm.venue_name" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-[11px] font-bold">Mulai Acara</label>
+                            <input
+                                v-model="editionForm.start_at"
+                                type="datetime-local"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-[11px] font-bold">Selesai Acara</label>
+                            <input
+                                v-model="editionForm.end_at"
+                                type="datetime-local"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-2 rounded-xl border bg-muted/20 p-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                        <label class="flex cursor-pointer items-center gap-2 font-semibold">
+                            <input v-model="editionForm.copy_tiers_and_rules" type="checkbox" class="rounded" />
+                            <span>Salin Template Harga &amp; Kategori Tiket</span>
+                        </label>
+                        <label class="flex cursor-pointer items-center gap-2 font-semibold">
+                            <input v-model="editionForm.copy_hubs_and_tenants" type="checkbox" class="rounded" />
+                            <span>Salin Template Hub, Tenant &amp; Menu</span>
+                        </label>
+                        <label class="flex cursor-pointer items-center gap-2 font-semibold">
+                            <input v-model="editionForm.copy_cms_and_sponsors" type="checkbox" class="rounded" />
+                            <span>Salin Pengaturan Konten CMS &amp; Sponsor</span>
+                        </label>
+                        <label class="flex cursor-pointer items-center gap-2 font-bold text-emerald-700 dark:text-emerald-300">
+                            <input v-model="editionForm.activate_now" type="checkbox" class="rounded" />
+                            <span>Langsung Aktifkan Sekarang</span>
+                        </label>
+                    </div>
+
+                    <div class="flex justify-end">
+                        <button
+                            type="submit"
+                            :disabled="editionForm.processing"
+                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-5 py-2.5 text-xs font-black text-primary-foreground shadow-sm transition active:scale-95 disabled:opacity-60"
+                        >
+                            <Loader2 v-if="editionForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                            <Plus v-else class="h-3.5 w-3.5" />
+                            <span>{{ editionForm.processing ? 'Membuat Edisi...' : 'Buat Edisi Acara Baru' }}</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+
             <!-- SECTION 4C: INTEGRASI & KONFIGURASI .ENV (PER-SECTION SAVE) -->
             <div v-else-if="activeSection === 'integrations'" class="space-y-6">
                 <div class="shadow-xs flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card px-5 py-3.5">
@@ -6886,6 +7280,144 @@ function submitResetSimulationTransactions() {
 
             <!-- SECTION 10: MANAJEMEN USER & OPERATOR -->
             <div v-else-if="activeSection === 'users'" class="space-y-5">
+                <!-- Super Admin Only: Login Demo Account Visibility & User Picker -->
+                <form
+                    v-if="currentUserRole === 'super_admin' && loginDemoSettings"
+                    @submit.prevent="saveLoginDemoSettings"
+                    class="shadow-xs space-y-4 rounded-2xl border border-amber-500/35 bg-amber-500/[0.04] p-4 sm:p-5"
+                >
+                    <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h2 class="flex items-center gap-2 text-sm font-black">
+                                    <KeyRound class="h-4 w-4 text-amber-600" /> Pengaturan Akun Demo di Halaman Login
+                                </h2>
+                                <span
+                                    :class="[
+                                        'rounded-full px-2.5 py-0.5 text-[10px] font-extrabold',
+                                        loginDemoForm.enabled
+                                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                            : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+                                    ]"
+                                >
+                                    {{ loginDemoForm.enabled ? 'AKTIF DI LOGIN' : 'DISEMBUNYIKAN' }}
+                                </span>
+                            </div>
+                            <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                Khusus <strong>Super Admin</strong>: tentukan apakah daftar akun demo tampil di halaman login (Pengunjung/Wali Murid,
+                                Tenant, Runner, Resepsionis/Gate, Hub, Admin Panitia). Akun <strong>Super Admin dikecualikan otomatis</strong> demi
+                                keamanan.
+                            </p>
+                        </div>
+
+                        <label
+                            class="flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border bg-background px-3.5 py-2 text-xs font-extrabold"
+                        >
+                            <input v-model="loginDemoForm.enabled" type="checkbox" class="h-4 w-4 rounded" />
+                            <span>{{ loginDemoForm.enabled ? 'Tampilkan Akun Demo' : 'Sembunyikan Semua Demo' }}</span>
+                        </label>
+                    </div>
+
+                    <div v-if="loginDemoForm.enabled" class="space-y-4 border-t border-amber-500/20 pt-4">
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                                <label class="mb-1 block text-[11px] font-bold">Mode Pemilihan Akun Demo</label>
+                                <select
+                                    v-model="loginDemoForm.selection_mode"
+                                    class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                                >
+                                    <option value="auto">Otomatis (Semua Peran Non-SuperAdmin)</option>
+                                    <option value="custom">Pilih Akun User Secara Manual</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="mb-1 block text-[11px] font-bold">Catatan / Autofill Sandi Demo</label>
+                                <input
+                                    v-model="loginDemoForm.demo_password_hint"
+                                    type="text"
+                                    placeholder="Kosongkan jika manual / mis: password"
+                                    class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
+                                />
+                            </div>
+                        </div>
+
+                        <!-- Manual User Picker grouped by role (excluding Super Admin) -->
+                        <div v-if="loginDemoForm.selection_mode === 'custom'" class="space-y-3 rounded-2xl border bg-card p-3.5 sm:p-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-xs font-extrabold">
+                                    Pilih User yang Dijadikan Demo ({{ loginDemoForm.demo_user_ids.length }} dipilih · Super Admin terkecualikan)
+                                </span>
+                                <div class="flex items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        @click="selectAllDemoUsers"
+                                        class="cursor-pointer rounded-lg border bg-background px-2.5 py-1 text-[11px] font-bold hover:bg-muted"
+                                    >
+                                        Pilih Semua
+                                    </button>
+                                    <button
+                                        type="button"
+                                        @click="clearAllDemoUsers"
+                                        class="cursor-pointer rounded-lg border bg-background px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50"
+                                    >
+                                        Kosongkan
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                                <div v-for="group in demoEligibleUsersByRole" :key="group.role" class="space-y-2 rounded-xl border bg-muted/20 p-3">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span :class="['rounded-full px-2.5 py-0.5 text-[10px] font-extrabold', group.badgeClass]">
+                                            {{ group.title }}
+                                        </span>
+                                        <span class="text-[10px] font-bold text-muted-foreground">{{ group.users.length }} akun</span>
+                                    </div>
+                                    <div class="max-h-44 space-y-1.5 overflow-y-auto pr-1">
+                                        <label
+                                            v-for="u in group.users"
+                                            :key="`demo-pick-${u.id}`"
+                                            class="flex cursor-pointer items-start gap-2 rounded-lg border bg-background p-2 text-xs transition hover:border-primary/40"
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                :checked="loginDemoForm.demo_user_ids.includes(u.id)"
+                                                @change="toggleDemoUser(u.id)"
+                                                class="mt-0.5 h-3.5 w-3.5 shrink-0 rounded"
+                                            />
+                                            <div class="min-w-0 flex-1">
+                                                <div class="truncate font-bold text-foreground">{{ u.name }}</div>
+                                                <div class="truncate font-mono text-[10px] text-muted-foreground">
+                                                    {{ u.phone || u.email }}
+                                                </div>
+                                                <div
+                                                    v-if="u.linked_family_label"
+                                                    class="mt-0.5 truncate text-[10px] font-bold text-emerald-700 dark:text-emerald-300"
+                                                >
+                                                    {{ u.linked_family_label }}
+                                                </div>
+                                            </div>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end">
+                        <button
+                            type="submit"
+                            :disabled="loginDemoForm.processing"
+                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-black text-white shadow-sm transition hover:bg-amber-500 active:scale-95 disabled:opacity-60"
+                        >
+                            <Loader2 v-if="loginDemoForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                            <Save v-else class="h-3.5 w-3.5" />
+                            <span>{{ loginDemoForm.processing ? 'Menyimpan...' : 'Simpan Pengaturan Akun Demo' }}</span>
+                        </button>
+                    </div>
+                </form>
+
                 <form @submit.prevent="submitCreateUser" class="shadow-xs space-y-3 rounded-2xl border bg-card p-4 sm:p-5">
                     <h2 class="flex items-center gap-2 text-sm font-black">
                         <UserCog class="h-4 w-4 text-primary" /> Tambah Akun User / Petugas Baru

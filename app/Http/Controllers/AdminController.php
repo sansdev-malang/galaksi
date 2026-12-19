@@ -385,18 +385,29 @@ class AdminController extends Controller
             ]);
 
         $users = User::orderByRaw("CASE role WHEN 'super_admin' THEN 1 WHEN 'admin' THEN 2 WHEN 'gate_officer' THEN 3 WHEN 'hub_officer' THEN 4 WHEN 'tenant' THEN 5 WHEN 'runner' THEN 6 ELSE 7 END")
+            ->with(['families' => fn ($q) => $q->where('families.event_id', $event->id)->where('families.is_active', true)])
             ->orderByDesc('id')
             ->get()
-            ->map(fn (User $u) => [
-                'id' => $u->id,
-                'name' => $u->name,
-                'email' => $u->email,
-                'phone' => $u->phone,
-                'role' => $u->role?->value ?? 'buyer',
-                'role_label' => $u->role?->label() ?? 'Pengguna',
-                'is_active' => (bool) $u->is_active,
-                'created_at' => $u->created_at?->format('d M Y'),
-            ]);
+            ->map(function (User $u) {
+                $linkedFamily = $u->families->first();
+                $familyLabel = null;
+                if ($linkedFamily) {
+                    $units = collect($linkedFamily->children ?? [])->pluck('unit')->filter()->unique()->implode('·');
+                    $familyLabel = "Wali Murid ({$linkedFamily->parent_name}".($units !== '' ? " · {$units}" : '').')';
+                }
+
+                return [
+                    'id' => $u->id,
+                    'name' => $u->name,
+                    'email' => $u->email,
+                    'phone' => $u->phone,
+                    'role' => $u->role?->value ?? 'buyer',
+                    'role_label' => $u->role?->label() ?? 'Pengguna',
+                    'linked_family_label' => $familyLabel,
+                    'is_active' => (bool) $u->is_active,
+                    'created_at' => $u->created_at?->format('d M Y'),
+                ];
+            });
 
         $userRoles = collect(UserRole::cases())
             ->map(fn (UserRole $r) => [
@@ -570,6 +581,8 @@ class AdminController extends Controller
                 'id' => $event->id,
                 'code' => $event->code,
                 'name' => $event->name,
+                'edition_year' => $event->edition_year ?? 2027,
+                'edition_label' => $event->edition_label ?? ('Edisi '.($event->edition_year ?? 2027)),
                 'tagline' => $event->tagline,
                 'description' => $event->description,
                 'start_at' => $event->start_at?->format('Y-m-d\TH:i'),
@@ -617,9 +630,30 @@ class AdminController extends Controller
             'coverages' => $coverages,
             'cms' => $siteSettings->getCmsContent(),
             'envSettings' => $siteSettings->getEnvValuesForAdmin(),
+            'loginDemoSettings' => $request->user()?->hasRole(UserRole::SUPER_ADMIN)
+                ? $siteSettings->getLoginDemoSettings()
+                : null,
             'paymentMode' => $siteSettings->getPaymentModeStatus(),
             'paymentTests' => $paymentTests,
             'paymentTestSummary' => $paymentTestSummary,
+            'editions' => Event::orderByDesc('edition_year')
+                ->orderByDesc('id')
+                ->get()
+                ->map(fn (Event $e) => [
+                    'id' => $e->id,
+                    'code' => $e->code,
+                    'name' => $e->name,
+                    'edition_year' => $e->edition_year ?? 2027,
+                    'edition_label' => $e->edition_label ?? ('Edisi '.($e->edition_year ?? 2027)),
+                    'venue_name' => $e->venue_name,
+                    'start_at_label' => $e->start_at?->timezone('Asia/Jakarta')->format('d M Y'),
+                    'is_active' => (bool) $e->is_active,
+                    'families_count' => Family::where('event_id', $e->id)->count(),
+                    'tickets_count' => Ticket::where('event_id', $e->id)->where('status', '!=', TicketStatus::CANCELLED->value)->count(),
+                    'food_orders_count' => FoodOrder::where('event_id', $e->id)->count(),
+                    'sponsors_count' => Sponsor::where('event_id', $e->id)->count(),
+                ])
+                ->values(),
         ]);
     }
 
@@ -629,6 +663,8 @@ class AdminController extends Controller
 
         $validated = $request->validate([
             'name' => 'required|string|max:150',
+            'edition_year' => 'nullable|integer|min:2024|max:2099',
+            'edition_label' => 'nullable|string|max:60',
             'tagline' => 'nullable|string|max:255',
             'description' => 'nullable|string|max:1000',
             'start_at' => 'nullable|date',
@@ -654,6 +690,213 @@ class AdminController extends Controller
         $event->update($validated);
 
         return back()->with('success', 'Pengaturan Event GALAKSI tersimpan.');
+    }
+
+    public function storeEdition(Request $request, SiteSettingService $siteSettings): RedirectResponse
+    {
+        $validated = $request->validate([
+            'edition_year' => 'required|integer|min:2024|max:2099',
+            'edition_label' => 'nullable|string|max:60',
+            'name' => 'required|string|max:150',
+            'tagline' => 'nullable|string|max:255',
+            'venue_name' => 'nullable|string|max:255',
+            'venue_address' => 'nullable|string|max:255',
+            'start_at' => 'nullable|date',
+            'end_at' => 'nullable|date',
+            'copy_tiers_and_rules' => 'boolean',
+            'copy_hubs_and_tenants' => 'boolean',
+            'copy_cms_and_sponsors' => 'boolean',
+            'activate_now' => 'boolean',
+        ]);
+
+        $year = (int) $validated['edition_year'];
+        $baseCode = 'GALAKSI-'.$year;
+        $code = $baseCode;
+        $suffix = 2;
+        while (Event::where('code', $code)->exists()) {
+            $code = $baseCode.'-'.$suffix;
+            $suffix++;
+        }
+
+        $newEvent = DB::transaction(function () use ($validated, $year, $code, $siteSettings, $request) {
+            $source = Event::where('is_active', true)->first() ?? Event::orderByDesc('id')->first();
+
+            if ($request->boolean('activate_now')) {
+                Event::query()->update(['is_active' => false]);
+            }
+
+            $newEvent = Event::create([
+                'code' => $code,
+                'name' => trim($validated['name']),
+                'edition_year' => $year,
+                'edition_label' => trim((string) ($validated['edition_label'] ?? '')) ?: "Edisi {$year}",
+                'tagline' => trim((string) ($validated['tagline'] ?? '')) ?: ($source?->tagline ?? 'Gelaran Aktualisasi Talenta, Seni, dan Prestasi'),
+                'description' => $source?->description,
+                'start_at' => $validated['start_at'] ?? "{$year}-01-16 07:00:00",
+                'end_at' => $validated['end_at'] ?? "{$year}-01-16 17:00:00",
+                'venue_name' => trim((string) ($validated['venue_name'] ?? '')) ?: ($source?->venue_name ?? 'Graha Cakrawala, Universitas Negeri Malang'),
+                'venue_address' => trim((string) ($validated['venue_address'] ?? '')) ?: ($source?->venue_address ?? ''),
+                'ticket_sales_open' => false,
+                'fb_sales_open' => false,
+                'fb_commission_percent' => $source?->fb_commission_percent ?? 10.00,
+                'qris_fee_percent' => $source?->qris_fee_percent ?? 0.70,
+                'fb_runner_fee' => $source?->fb_runner_fee ?? 2000,
+                'payment_expiry_minutes' => $source?->payment_expiry_minutes ?? 15,
+                'auto_complete_hub_minutes' => $source?->auto_complete_hub_minutes ?? 45,
+                'is_active' => $request->boolean('activate_now'),
+            ]);
+
+            // Seed 104 clean VVIP cinema seats for the new edition
+            foreach (['A', 'B'] as $rowLabel) {
+                foreach (['LEFT' => 'L', 'RIGHT' => 'R'] as $side => $sideCode) {
+                    for ($num = 1; $num <= 26; $num++) {
+                        VvipSeat::create([
+                            'event_id' => $newEvent->id,
+                            'seat_code' => sprintf('%s-%s%02d', $rowLabel, $sideCode, $num),
+                            'row_label' => $rowLabel,
+                            'side' => $side,
+                            'seat_number' => $num,
+                            'status' => 'AVAILABLE',
+                        ]);
+                    }
+                }
+            }
+
+            // Clone Hubs & Tenants if selected, else create default Hub Utama
+            $hubMap = [];
+            if ($source && $request->boolean('copy_hubs_and_tenants', true)) {
+                foreach (Hub::where('event_id', $source->id)->orderBy('sort_order')->get() as $oldHub) {
+                    $newHub = Hub::create([
+                        'event_id' => $newEvent->id,
+                        'code' => $oldHub->code,
+                        'name' => $oldHub->name,
+                        'zone_note' => $oldHub->zone_note,
+                        'pic_user_id' => $oldHub->pic_user_id,
+                        'sort_order' => $oldHub->sort_order,
+                        'is_active' => $oldHub->is_active,
+                    ]);
+                    $hubMap[$oldHub->id] = $newHub->id;
+                }
+
+                foreach (Tenant::where('event_id', $source->id)->with('menuItems')->get() as $oldTenant) {
+                    $newTenant = Tenant::create([
+                        'event_id' => $newEvent->id,
+                        'code' => $oldTenant->code,
+                        'user_id' => $oldTenant->user_id,
+                        'name' => $oldTenant->name,
+                        'category' => $oldTenant->category,
+                        'booth_number' => $oldTenant->booth_number,
+                        'description' => $oldTenant->description,
+                        'image_path' => $oldTenant->image_path,
+                        'is_open' => false,
+                        'is_active' => $oldTenant->is_active,
+                    ]);
+
+                    foreach ($oldTenant->menuItems as $oldMenu) {
+                        MenuItem::create([
+                            'tenant_id' => $newTenant->id,
+                            'name' => $oldMenu->name,
+                            'price' => $oldMenu->price,
+                            'stock_qty' => $oldMenu->stock_qty,
+                            'description' => $oldMenu->description,
+                            'image_path' => $oldMenu->image_path,
+                            'is_available' => $oldMenu->is_available,
+                            'sort_order' => $oldMenu->sort_order,
+                        ]);
+                    }
+                }
+            } else {
+                Hub::create([
+                    'event_id' => $newEvent->id,
+                    'code' => 'HUB-UTAMA',
+                    'name' => 'Hub Bazar Utama',
+                    'zone_note' => 'Lobby Utama',
+                    'sort_order' => 1,
+                    'is_active' => true,
+                ]);
+            }
+
+            $defaultHubId = reset($hubMap) ?: Hub::where('event_id', $newEvent->id)->value('id');
+
+            // Clone Ticket Tiers & Upgrade Rules with 0 sold/reserved quotas
+            if ($source && $request->boolean('copy_tiers_and_rules', true)) {
+                $tierMap = [];
+                foreach (TicketTier::where('event_id', $source->id)->orderBy('level')->get() as $oldTier) {
+                    $newTier = TicketTier::create([
+                        'event_id' => $newEvent->id,
+                        'code' => $oldTier->code,
+                        'name' => $oldTier->name,
+                        'level' => $oldTier->level,
+                        'pricing_type' => $oldTier->pricing_type,
+                        'price' => $oldTier->price,
+                        'kk_upgrade_price' => $oldTier->kk_upgrade_price,
+                        'public_price' => $oldTier->public_price,
+                        'min_price' => $oldTier->min_price,
+                        'quota' => $oldTier->quota,
+                        'sold_count' => 0,
+                        'reserved_count' => 0,
+                        'default_hub_id' => $oldTier->default_hub_id ? ($hubMap[$oldTier->default_hub_id] ?? $defaultHubId) : $defaultHubId,
+                        'wristband_color' => $oldTier->wristband_color,
+                        'benefits' => $oldTier->benefits,
+                        'allow_checkin_upgrade' => $oldTier->allow_checkin_upgrade,
+                        'is_active' => $oldTier->is_active,
+                        'is_public_purchasable' => $oldTier->is_public_purchasable,
+                        'max_per_order' => $oldTier->max_per_order,
+                    ]);
+                    $tierMap[$oldTier->id] = $newTier->id;
+                }
+
+                foreach (TicketUpgradeRule::where('event_id', $source->id)->get() as $oldRule) {
+                    $fromId = $tierMap[$oldRule->from_tier_id] ?? null;
+                    $toId = $tierMap[$oldRule->to_tier_id] ?? null;
+                    if ($fromId && $toId) {
+                        TicketUpgradeRule::create([
+                            'event_id' => $newEvent->id,
+                            'from_tier_id' => $fromId,
+                            'to_tier_id' => $toId,
+                            'calculation_mode' => $oldRule->calculation_mode,
+                            'upgrade_fee' => $oldRule->upgrade_fee,
+                            'fixed_upgrade_price' => $oldRule->fixed_upgrade_price,
+                            'is_active' => $oldRule->is_active,
+                        ]);
+                    }
+                }
+            }
+
+            // Clone CMS settings & sponsors if requested
+            if ($source && $request->boolean('copy_cms_and_sponsors', true)) {
+                $cmsPayload = $siteSettings->getCmsContent($source->id);
+                $cmsPayload['event_date_label'] = "Edisi {$year}";
+                $siteSettings->saveCmsContent($cmsPayload, $newEvent->id);
+
+                foreach (Sponsor::where('event_id', $source->id)->orderBy('sort_order')->get() as $oldSponsor) {
+                    Sponsor::create([
+                        'event_id' => $newEvent->id,
+                        'name' => $oldSponsor->name,
+                        'tier_type' => $oldSponsor->tier_type,
+                        'role_label' => $oldSponsor->role_label,
+                        'image_path' => $oldSponsor->image_path,
+                        'website_url' => $oldSponsor->website_url,
+                        'sort_order' => $oldSponsor->sort_order,
+                        'is_active' => $oldSponsor->is_active,
+                    ]);
+                }
+            }
+
+            return $newEvent;
+        });
+
+        return back()->with('success', "Edisi {$newEvent->name} ({$newEvent->edition_label}) siap dengan 104 kursi VVIP & data KK siswa bersih siap import manual.");
+    }
+
+    public function activateEdition(Event $event): RedirectResponse
+    {
+        DB::transaction(function () use ($event) {
+            Event::query()->update(['is_active' => false]);
+            $event->update(['is_active' => true]);
+        });
+
+        return back()->with('success', "Edisi aktif beralih ke {$event->name} ({$event->edition_label}). Data edisi lain tetap tersimpan rapi.");
     }
 
     public function updateTier(Request $request, TicketTier $tier): RedirectResponse
@@ -886,6 +1129,8 @@ class AdminController extends Controller
             'children.*.name' => 'required_with:children|string|max:120',
             'children.*.unit' => 'nullable|string|max:30',
             'children.*.class_name' => 'nullable|string|max:80',
+            'children.*.nis' => 'nullable|string|max:40',
+            'children.*.birth_date' => 'nullable|string|max:30',
             'max_free_tickets' => 'required|integer|min:1|max:10',
         ]);
 
@@ -896,11 +1141,20 @@ class AdminController extends Controller
                 if ($name === '') {
                     continue;
                 }
-                $children[] = [
+                $childRow = [
                     'name' => $name,
                     'unit' => $importer->normalizeUnit((string) ($child['unit'] ?? 'PAUD')),
                     'class_name' => trim((string) ($child['class_name'] ?? '')) ?: '-',
                 ];
+                $nis = preg_replace('/\s+/', '', ltrim(trim((string) ($child['nis'] ?? '')), "'")) ?? '';
+                if ($nis !== '') {
+                    $childRow['nis'] = $nis;
+                }
+                $dob = $importer->normalizeBirthDate((string) ($child['birth_date'] ?? ''));
+                if ($dob !== null) {
+                    $childRow['birth_date'] = $dob;
+                }
+                $children[] = $childRow;
             }
         } elseif (! empty($validated['children_note'])) {
             $children[] = [
@@ -1002,6 +1256,26 @@ class AdminController extends Controller
         ]);
 
         return back()->with('success', "Akun {$user->name} ({$user->role?->label()}) berhasil dibuat.");
+    }
+
+    public function updateLoginDemoSettings(Request $request, SiteSettingService $siteSettings): RedirectResponse
+    {
+        abort_unless($request->user()?->hasRole(UserRole::SUPER_ADMIN), 403, 'Hanya Super Admin yang dapat mengatur akun demo halaman login.');
+
+        $validated = $request->validate([
+            'enabled' => 'required|boolean',
+            'selection_mode' => 'required|string|in:auto,custom',
+            'demo_user_ids' => 'nullable|array',
+            'demo_user_ids.*' => 'integer|exists:users,id',
+            'show_parent_demo_families' => 'required|boolean',
+            'show_buyer_demo_tickets' => 'required|boolean',
+            'demo_password_hint' => 'nullable|string|max:80',
+        ]);
+
+        $saved = $siteSettings->saveLoginDemoSettings($validated);
+        $state = $saved['enabled'] ? 'diaktifkan' : 'dinonaktifkan';
+
+        return back()->with('success', "Pengaturan akun demo halaman login berhasil {$state}.");
     }
 
     public function updateUser(Request $request, User $managedUser): RedirectResponse

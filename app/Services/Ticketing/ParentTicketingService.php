@@ -11,8 +11,11 @@ use App\Models\Payment;
 use App\Models\Ticket;
 use App\Models\TicketOrder;
 use App\Models\TicketTier;
+use App\Models\User;
 use App\Models\VvipSeat;
+use App\Services\Families\FamilyImportService;
 use App\Services\Payment\PaymentFulfillmentService;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -361,6 +364,157 @@ class ParentTicketingService
         });
 
         return $released;
+    }
+
+    public function findMatchingFamiliesForUser(User $user, ?int $eventId = null): Collection
+    {
+        $eventId ??= Event::where('is_active', true)->value('id');
+        if (! $eventId) {
+            return collect();
+        }
+
+        $userPhone = $this->normalizePhone((string) $user->phone);
+        $userEmail = strtolower(trim((string) $user->email));
+
+        return Family::where('event_id', $eventId)
+            ->where('is_active', true)
+            ->get()
+            ->filter(function (Family $family) use ($userPhone, $userEmail) {
+                $familyPhone = $this->normalizePhone((string) $family->phone);
+                if ($userPhone !== '' && $familyPhone !== '' && $familyPhone === $userPhone) {
+                    return true;
+                }
+                $familyEmail = strtolower(trim((string) ($family->email ?? '')));
+
+                return $userEmail !== '' && $familyEmail !== '' && $familyEmail === $userEmail;
+            })
+            ->values();
+    }
+
+    public function familyHasChildBirthDates(Family $family): bool
+    {
+        foreach ($family->children ?? [] as $child) {
+            if (trim((string) ($child['birth_date'] ?? '')) !== '') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Verify Wali Murid ownership by KK/NIS + child's birth date (or fallback access_code / WA match)
+     * and attach user to family_user pivot so multiple parents share the same KK quota.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    public function verifyAndLinkFamily(User $user, ?int $eventId = null, array $input = []): Family
+    {
+        $eventId ??= Event::where('is_active', true)->value('id');
+        if (! $eventId) {
+            throw ValidationException::withMessages([
+                'identifier' => 'Tidak ada edisi acara GALAKSI yang sedang aktif.',
+            ]);
+        }
+
+        $cleanIdentifier = preg_replace('/\s+/', '', ltrim(trim((string) ($input['identifier'] ?? '')), "'")) ?? '';
+        $familyId = isset($input['family_id']) && is_numeric($input['family_id']) ? (int) $input['family_id'] : null;
+
+        /** @var Family|null $family */
+        $family = null;
+        if ($familyId) {
+            $candidate = Family::where('event_id', $eventId)->where('is_active', true)->find($familyId);
+            if ($candidate) {
+                $userPhone = $this->normalizePhone((string) $user->phone);
+                $familyPhone = $this->normalizePhone((string) $candidate->phone);
+                $phoneOrEmailMatched = ($userPhone !== '' && $familyPhone === $userPhone)
+                    || ($user->email && $candidate->email && strtolower($user->email) === strtolower($candidate->email));
+                if ($phoneOrEmailMatched) {
+                    $family = $candidate;
+                }
+            }
+        }
+
+        if (! $family) {
+            if ($cleanIdentifier === '') {
+                throw ValidationException::withMessages([
+                    'identifier' => 'Masukkan Nomor KK atau NIS Anak untuk verifikasi Wali Murid.',
+                ]);
+            }
+
+            $activeFamilies = Family::where('event_id', $eventId)->where('is_active', true)->get();
+            $family = $activeFamilies->first(function (Family $fam) use ($cleanIdentifier) {
+                if (strcasecmp(trim((string) $fam->kk_number), $cleanIdentifier) === 0) {
+                    return true;
+                }
+                foreach ($fam->children ?? [] as $child) {
+                    $nis = preg_replace('/\s+/', '', trim((string) ($child['nis'] ?? ''))) ?? '';
+                    if ($nis !== '' && strcasecmp($nis, $cleanIdentifier) === 0) {
+                        return true;
+                    }
+                }
+
+                return false;
+            });
+        }
+
+        if (! $family) {
+            throw ValidationException::withMessages([
+                'identifier' => 'Nomor KK atau NIS Anak tidak ditemukan pada data siswa edisi acara aktif.',
+            ]);
+        }
+
+        if ($this->familyHasChildBirthDates($family)) {
+            $rawDob = trim((string) ($input['birth_date'] ?? ''));
+            $normalizedDob = $rawDob !== '' ? app(FamilyImportService::class)->normalizeBirthDate($rawDob) : null;
+            if (! $normalizedDob) {
+                throw ValidationException::withMessages([
+                    'birth_date' => 'Masukkan tanggal lahir salah satu anak (format YYYY-MM-DD) untuk verifikasi.',
+                ]);
+            }
+
+            $dobMatched = false;
+            foreach ($family->children ?? [] as $child) {
+                if (trim((string) ($child['birth_date'] ?? '')) === $normalizedDob) {
+                    $dobMatched = true;
+                    break;
+                }
+            }
+
+            if (! $dobMatched) {
+                throw ValidationException::withMessages([
+                    'birth_date' => 'Tanggal lahir anak tidak cocok dengan data siswa pada keluarga tersebut.',
+                ]);
+            }
+        } else {
+            $userPhone = $this->normalizePhone((string) $user->phone);
+            $familyPhone = $this->normalizePhone((string) $family->phone);
+            $phoneMatched = $userPhone !== '' && $familyPhone === $userPhone;
+            $codeInput = strtoupper(trim((string) ($input['access_code'] ?? '')));
+            $codeMatched = $codeInput !== '' && $codeInput === strtoupper(trim((string) $family->access_code));
+
+            if (! $phoneMatched && ! $codeMatched) {
+                throw ValidationException::withMessages([
+                    'access_code' => 'Tanggal lahir siswa belum terisi pada data sekolah. Masukkan Kode Akses KK yang valid untuk verifikasi.',
+                ]);
+            }
+        }
+
+        // Unlink any other family on the same event for this user before attaching
+        $sameEventFamilyIds = Family::where('event_id', $eventId)->where('id', '!=', $family->id)->pluck('id');
+        if ($sameEventFamilyIds->isNotEmpty()) {
+            $user->families()->detach($sameEventFamilyIds);
+        }
+
+        $label = trim((string) ($input['relationship_label'] ?? '')) ?: 'Wali Murid';
+        $family->users()->syncWithoutDetaching([
+            $user->id => [
+                'relationship_label' => $label,
+                'linked_at' => now(),
+            ],
+        ]);
+
+        return $family->fresh();
     }
 
     private function normalizePhone(string $raw): string

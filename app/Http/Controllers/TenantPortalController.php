@@ -223,13 +223,20 @@ class TenantPortalController extends Controller
     private function resolveTenant(Request $request, ?int $requestedTenantId = null, bool $requireActive = false): Tenant
     {
         $user = $request->user();
+        $activeEventId = \App\Models\Event::where('is_active', true)->value('id');
+
         if ($user->isAdmin()) {
             $id = $requestedTenantId ?: $request->query('tenant_id');
 
-            return $id ? Tenant::findOrFail($id) : Tenant::where('is_active', true)->orderBy('id')->firstOrFail();
+            return $id
+                ? Tenant::findOrFail($id)
+                : Tenant::when($activeEventId, fn ($q) => $q->where('event_id', $activeEventId))
+                    ->where('is_active', true)
+                    ->orderBy('id')
+                    ->firstOrFail();
         }
 
-        $tenant = Tenant::where('user_id', $user->id)->firstOrFail();
+        $tenant = $user->activeTenant($activeEventId) ?? Tenant::where('user_id', $user->id)->firstOrFail();
         if ($requireActive && ! $tenant->is_active) {
             abort(403, 'Tenant Anda masih menunggu persetujuan panitia.');
         }

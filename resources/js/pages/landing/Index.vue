@@ -460,6 +460,24 @@ const promoCards = computed(() => {
 
 const page = usePage();
 
+const authUser = computed(() => (page.props as { auth?: { user?: { role?: string } | null } }).auth?.user ?? null);
+const authParentFamily = computed(() => (page.props as { auth?: { parentFamily?: { id?: number } | null } }).auth?.parentFamily ?? null);
+const authBuyer = computed(() => (page.props as { auth?: { buyer?: { portal_token?: string } | null } }).auth?.buyer ?? null);
+
+const waliMuridHref = computed(() => {
+    if (authParentFamily.value) return '/parent/dashboard';
+    if (authUser.value?.role === 'buyer' && authBuyer.value?.portal_token) {
+        return `/my/${authBuyer.value.portal_token}?link_family=1`;
+    }
+    return '/masuk';
+});
+
+const waliMuridCtaLabel = computed(() => {
+    if (authParentFamily.value) return 'Portal Wali Murid';
+    if (authUser.value?.role === 'buyer' && authBuyer.value?.portal_token) return 'Tautkan Data Siswa';
+    return props.cms?.parent_dialog_button || 'Klaim Sekarang';
+});
+
 const visibility = computed(() => {
     const raw =
         (page.props.publicShell as { visibility?: { pages?: Record<string, boolean>; home_sections?: Record<string, boolean> } } | undefined)
@@ -667,7 +685,7 @@ function tenantPhoto(name: string): string {
                 </Link>
                 <Link
                     v-if="visibility.pages.parent_portal"
-                    href="/parent/login"
+                    :href="waliMuridHref"
                     class="flex h-10 items-center justify-center gap-1.5 rounded-2xl bg-white/15 text-xs font-extrabold text-white ring-1 ring-white/20 transition-transform active:scale-95"
                 >
                     <Crown class="h-3.5 w-3.5 text-[#F2C24E]" />
@@ -864,21 +882,26 @@ function tenantPhoto(name: string): string {
         <!-- WALI MURID QUICK STRIP -->
         <div
             v-if="showParentDialog && visibility.home_sections.parent_banner && visibility.pages.parent_portal"
-            class="flex items-center justify-between gap-3 rounded-3xl bg-[#064E3B] p-4 text-white shadow-sm"
+            class="shadow-2xs border-[#007B69]/18 flex items-center justify-between gap-3 rounded-3xl border bg-gradient-to-r from-white via-[#F6FBF9] to-[#FCF7EA] p-4"
         >
-            <div class="min-w-0">
-                <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#F2C24E]">
-                    {{ cms?.parent_dialog_title || 'Wali Murid SAANS?' }}
+            <div class="flex min-w-0 items-center gap-3">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#E3F4F0] text-[#007B69] ring-1 ring-[#007B69]/10">
+                    <Crown class="h-4 w-4 text-[#B87D14]" />
+                </span>
+                <div class="min-w-0">
+                    <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#9A6E14]">
+                        {{ cms?.parent_dialog_title || 'Wali Murid SAANS?' }}
+                    </div>
+                    <p class="mt-0.5 line-clamp-2 text-[11px] font-medium leading-snug text-[#4D5E5A]">
+                        {{ cms?.parent_dialog_body || 'Otomatis dapat 2 tiket Festival gratis & akses Kursi VVIP.' }}
+                    </p>
                 </div>
-                <p class="mt-0.5 line-clamp-2 text-[11px] leading-snug text-white/90">
-                    {{ cms?.parent_dialog_body || 'Otomatis dapat 2 tiket Festival gratis & akses Kursi VVIP.' }}
-                </p>
             </div>
             <Link
-                href="/parent/login"
-                class="shrink-0 rounded-2xl bg-[#F2C24E] px-3.5 py-2 text-[11px] font-extrabold text-[#052920] active:scale-95"
+                :href="waliMuridHref"
+                class="shadow-2xs shrink-0 rounded-full bg-[#007B69] px-3.5 py-2 text-[11px] font-extrabold text-white transition hover:bg-[#006153] active:scale-95"
             >
-                Klaim Sekarang
+                {{ waliMuridCtaLabel }}
             </Link>
         </div>
 
@@ -1084,36 +1107,37 @@ function tenantPhoto(name: string): string {
         <div
             class="relative mx-auto flex w-full max-w-[1520px] flex-col justify-between px-4 pb-10 pt-6 sm:px-8 sm:pt-8 lg:min-h-[calc(100vh-72px)] lg:px-14 lg:pb-12 lg:pt-10"
         >
-            <!-- Floating Emerald Toast Notification (Desktop Top-Right Overlay) -->
+            <!-- Floating Refined Editorial Card (Desktop Top-Right Overlay) -->
             <div
                 v-if="showParentDialog && visibility.home_sections.parent_banner && visibility.pages.parent_portal"
                 class="hidden lg:fixed lg:right-8 lg:top-20 lg:z-30 lg:block lg:w-[275px]"
             >
                 <div
-                    class="rounded-2xl bg-[#064E3B]/75 p-4 text-left text-white shadow-[0_18px_42px_rgba(4,40,32,0.16)] ring-1 ring-white/25 backdrop-blur-xl"
+                    class="border-[#007B69]/18 bg-white/92 rounded-2xl border p-4 text-left text-[#14201E] shadow-[0_16px_40px_rgba(16,42,35,0.09)] backdrop-blur-xl"
                 >
                     <div class="flex items-start justify-between gap-2">
-                        <span class="text-[11px] font-extrabold tracking-wide text-[#F2C24E]">
-                            {{ cms?.parent_dialog_title || 'Wali Murid SAANS?' }}
+                        <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold tracking-wide text-[#9A6E14]">
+                            <Crown class="h-3.5 w-3.5 text-[#B87D14]" />
+                            <span>{{ cms?.parent_dialog_title || 'Wali Murid SAANS?' }}</span>
                         </span>
                         <button
                             type="button"
                             @click="showParentDialog = false"
                             aria-label="Tutup dialog"
-                            class="-mr-1 -mt-1 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-white/70 transition hover:bg-white/15 hover:text-white"
+                            class="-mr-1 -mt-1 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#7D8A87] transition hover:bg-slate-100 hover:text-[#14201E]"
                         >
                             <X class="h-3.5 w-3.5" />
                         </button>
                     </div>
-                    <p class="mt-1 text-xs leading-relaxed text-white/90">
+                    <p class="mt-1.5 text-xs leading-relaxed text-[#4D5E5A]">
                         {{ cms?.parent_dialog_body || 'Wali Murid otomatis dapat 2 tiket Festival gratis & akses Kursi VVIP.' }}
                     </p>
                     <div class="mt-3 pt-0.5">
                         <Link
-                            href="/parent/login"
-                            class="shadow-xs inline-flex w-full items-center justify-center rounded-full bg-[#F2C24E] px-4 py-1.5 text-[11px] font-extrabold text-[#052920] transition hover:brightness-105"
+                            :href="waliMuridHref"
+                            class="shadow-2xs inline-flex w-full items-center justify-center rounded-full bg-[#007B69] px-4 py-1.5 text-[11px] font-extrabold text-white transition hover:bg-[#006153]"
                         >
-                            {{ cms?.parent_dialog_button || 'Login Wali Murid' }}
+                            {{ waliMuridCtaLabel }}
                         </Link>
                     </div>
                 </div>
@@ -1161,31 +1185,31 @@ function tenantPhoto(name: string): string {
                 <!-- Refined Fixed-Height Compact Search Pill -->
                 <form v-if="visibility.home_sections.ticket_lookup" @submit.prevent="submitLookup" class="mt-5 w-full max-w-md sm:max-w-lg">
                     <div
-                        class="flex h-11 items-center gap-1.5 rounded-full border border-black/[0.07] bg-white/95 pl-4 pr-1.5 shadow-[0_6px_20px_rgba(16,42,35,0.05)] backdrop-blur-sm transition-all duration-200 focus-within:border-[#007B69]/40 focus-within:bg-white focus-within:shadow-[0_10px_28px_rgba(0,123,105,0.10)] sm:h-12 sm:pl-5 sm:pr-2"
+                        class="flex h-12 items-center gap-1.5 rounded-full border border-[#DCE5E2] bg-white pl-2 pr-1.5 shadow-[0_8px_24px_rgba(16,42,35,0.06)] backdrop-blur-sm transition-all focus-within:border-[#007B69] focus-within:shadow-[0_10px_28px_rgba(0,123,105,0.12)] focus-within:ring-2 focus-within:ring-[#007B69]/15"
                     >
-                        <Search class="h-4 w-4 shrink-0 text-[#7A8885]" />
+                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EBF6F3] text-[#007B69]">
+                            <Search class="h-4 w-4" />
+                        </span>
                         <input
                             v-model="lookupForm.query"
                             type="text"
                             @input="lookupForm.clearErrors('query')"
-                            placeholder="Cari tiket"
-                            class="h-full w-full border-0 bg-transparent p-0 text-xs font-medium text-[#14201E] placeholder-[#8E9A97] shadow-none outline-none focus:ring-0 sm:text-[13px]"
+                            placeholder="Cari kode tiket, No. HP, atau email..."
+                            class="h-full min-w-0 flex-1 border-0 bg-transparent px-1.5 text-xs font-semibold text-[#14201E] placeholder-slate-400 shadow-none outline-none focus:ring-0 sm:text-[13px]"
                         />
                         <button
                             v-if="lookupForm.query.length > 0 || lookupForm.errors.query"
                             type="button"
                             @click="resetLookup"
-                            class="shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-bold text-[#60706D] transition hover:bg-[#F3F5F4] hover:text-[#14201E]"
+                            aria-label="Reset pencarian"
+                            class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 active:scale-90"
                         >
-                            Reset
+                            <X class="h-3.5 w-3.5" />
                         </button>
                         <button
                             type="submit"
                             :disabled="lookupForm.processing || lookupForm.query.trim().length === 0"
-                            :class="[
-                                'flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#007B69] px-4 text-xs font-bold text-white transition-all duration-200 hover:bg-[#006153] sm:h-8',
-                                lookupForm.query.trim().length > 0 ? 'opacity-100' : 'pointer-events-none opacity-0',
-                            ]"
+                            class="shadow-xs flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#007B69] px-5 text-xs font-extrabold text-white transition hover:bg-[#006153] active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 disabled:shadow-none"
                         >
                             Cari
                         </button>
@@ -1255,21 +1279,26 @@ function tenantPhoto(name: string): string {
                 <!-- Mobile Wali Murid Quick Action Strip (< 1024px) -->
                 <div
                     v-if="showParentDialog"
-                    class="mt-5 flex w-full max-w-md items-center justify-between gap-3 rounded-2xl bg-[#064E3B] px-4 py-3 text-left text-white shadow-[0_12px_28px_rgba(6,78,59,0.18)] lg:hidden"
+                    class="shadow-2xs border-[#007B69]/18 mt-5 flex w-full max-w-md items-center justify-between gap-3 rounded-3xl border bg-gradient-to-r from-white via-[#F6FBF9] to-[#FCF7EA] p-4 text-left lg:hidden"
                 >
-                    <div class="min-w-0">
-                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#F2C24E]">
-                            {{ cms?.parent_dialog_title || 'Wali Murid SAANS?' }}
+                    <div class="flex min-w-0 items-center gap-3">
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[#E3F4F0] text-[#007B69]">
+                            <Crown class="h-4 w-4 text-[#B87D14]" />
+                        </span>
+                        <div class="min-w-0">
+                            <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#9A6E14]">
+                                {{ cms?.parent_dialog_title || 'Wali Murid SAANS?' }}
+                            </div>
+                            <p class="mt-0.5 line-clamp-2 text-[11px] font-medium leading-snug text-[#4D5E5A]">
+                                {{ cms?.parent_dialog_body || 'Otomatis dapat 2 tiket Festival gratis & akses Kursi VVIP.' }}
+                            </p>
                         </div>
-                        <p class="mt-0.5 line-clamp-2 text-[11px] leading-snug text-white/90">
-                            {{ cms?.parent_dialog_body || 'Otomatis dapat 2 tiket Festival gratis & akses Kursi VVIP.' }}
-                        </p>
                     </div>
                     <Link
-                        href="/parent/login"
-                        class="shrink-0 rounded-full bg-[#F2C24E] px-3.5 py-2 text-[11px] font-extrabold text-[#052920] active:scale-95"
+                        :href="waliMuridHref"
+                        class="shadow-2xs shrink-0 rounded-full bg-[#007B69] px-3.5 py-2 text-[11px] font-extrabold text-white transition hover:bg-[#006153] active:scale-95"
                     >
-                        Klaim Sekarang
+                        {{ waliMuridCtaLabel }}
                     </Link>
                 </div>
 
@@ -1492,7 +1521,7 @@ function tenantPhoto(name: string): string {
                         * Wali Murid SAANS otomatis mendapat 2 tiket Festival gratis, tarif khusus VIP 2 ({{
                             formatRupiah(vip2Tier.kk_upgrade_price)
                         }}) &amp; VIP 1 ({{ formatRupiah(vip1Tier.kk_upgrade_price) }}), serta akses Kursi VVIP setelah
-                        <Link href="/parent/login" class="font-bold text-[#007B69] underline-offset-2 hover:underline">Login Wali Murid</Link>.
+                        <Link :href="waliMuridHref" class="font-bold text-[#007B69] underline-offset-2 hover:underline">Masuk Akun Wali Murid</Link>.
                     </p>
                 </div>
             </div>

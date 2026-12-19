@@ -1,14 +1,50 @@
 <script setup lang="ts">
+import FloatingInput from '@/components/FloatingInput.vue';
+import InputError from '@/components/InputError.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
-import { Head, Link, usePage } from '@inertiajs/vue3';
-import { ArrowRight, Bike, ChevronDown, ChevronRight, KeyRound, MapPin, ScanLine, ShieldCheck, Store, Ticket, Users } from 'lucide-vue-next';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import {
+    ArrowRight,
+    Bike,
+    ChevronDown,
+    ChevronRight,
+    KeyRound,
+    LoaderCircle,
+    Lock,
+    Mail,
+    MapPin,
+    ScanLine,
+    ShieldCheck,
+    Store,
+    Users,
+} from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
 
 defineOptions({ layout: PublicLayout });
 
+interface DemoAccount {
+    name: string;
+    email: string;
+    phone?: string | null;
+    role: string;
+}
+
+const props = defineProps<{
+    event?: {
+        name?: string;
+        tagline?: string;
+        venue_name?: string;
+    };
+    canResetPassword?: boolean;
+    status?: string;
+    demoBuyerAccounts?: DemoAccount[];
+    demoStaffAccounts?: DemoAccount[];
+    demoPasswordHint?: string;
+}>();
+
 const page = usePage<{
     auth?: {
-        user?: { name: string; role_label?: string } | null;
+        user?: { name: string; role?: string; role_label?: string } | null;
         parentFamily?: { parent_name: string } | null;
         buyer?: { name: string; portal_token: string } | null;
     };
@@ -22,6 +58,13 @@ const page = usePage<{
 const showInfoBooth = computed(() => page.props.publicShell?.visibility?.pages?.info_booth ?? true);
 const showStaffSection = ref(false);
 
+const form = useForm({
+    email: '',
+    password: '',
+    remember: false,
+    intended_role: '',
+});
+
 onMounted(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.has('staff') || params.has('tim')) {
@@ -30,33 +73,30 @@ onMounted(() => {
 });
 
 const activePortal = computed(() => {
+    const b = page.props.auth?.buyer;
     const u = page.props.auth?.user;
+    if (u && u.role === 'buyer' && b?.portal_token) {
+        return { name: u.name, href: `/my/${b.portal_token}` };
+    }
     if (u) return { name: u.name, href: '/dashboard' };
     const pf = page.props.auth?.parentFamily;
     if (pf) return { name: pf.parent_name, href: '/parent/dashboard' };
-    const b = page.props.auth?.buyer;
     if (b) return { name: b.name, href: `/my/${b.portal_token}` };
     return null;
 });
 
-const visitorRoles = [
-    {
-        key: 'buyer',
-        title: 'Pengunjung & Pembeli Tiket',
-        badge: 'Umum',
-        desc: 'Cek QR e-Ticket, pantau pesanan Bazar F&B, atau login dengan akun email Anda.',
-        href: '/buyer/login',
-        icon: Ticket,
-    },
-    {
-        key: 'parent',
-        title: 'Wali Murid SAANS',
-        badge: 'PAUD · SD · SMP',
-        desc: 'Khusus orang tua siswa SAANS untuk klaim 2 tiket Festival gratis & pilih kursi VVIP.',
-        href: '/parent/login',
-        icon: Users,
-    },
-];
+function submitLogin() {
+    form.post(route('login'), {
+        onFinish: () => form.reset('password'),
+    });
+}
+
+function fillDemo(identifier: string) {
+    form.email = identifier;
+    if (props.demoPasswordHint) {
+        form.password = props.demoPasswordHint;
+    }
+}
 
 const operatorRoles = [
     {
@@ -98,27 +138,13 @@ const operatorRoles = [
 </script>
 
 <template>
-    <Head title="Login — GALAKSI 2027" />
+    <Head :title="`Masuk — ${props.event?.name || 'GALAKSI 2027'}`" />
 
-    <main class="relative z-10 mx-auto w-full max-w-xl px-4 pb-28 pt-3 sm:pt-6 lg:max-w-2xl lg:pb-16 lg:pt-12">
-        <!-- Seamless Centered Header (Desktop Focus; App Bar handles title on Mobile) -->
-        <div class="mx-auto hidden max-w-xl text-center lg:block">
-            <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]"> Portal Pengunjung GALAKSI 2027 </span>
-            <h1 class="text-galaksi-gold mt-1 inline-block text-4xl font-extrabold tracking-tight">Masuk ke Akun Anda</h1>
-            <p class="mt-2 text-sm leading-relaxed text-[#546460]">
-                Pilih akses pengunjung umum atau akun keluarga Wali Murid SAANS untuk mulai mengelola tiket &amp; pesanan Anda.
-            </p>
-        </div>
-
-        <!-- Mobile Intro Caption -->
-        <p class="px-1 text-xs leading-relaxed text-[#546460] lg:hidden">
-            Pilih akses masuk Anda di bawah ini untuk melihat e-Ticket, pesanan Bazar, atau klaim tiket Wali Murid SAANS.
-        </p>
-
+    <main class="relative z-10 mx-auto w-full max-w-xl px-4 pb-28 pt-3 sm:pt-6 lg:max-w-lg lg:pb-16 lg:pt-10">
         <!-- Active Session Shortcut -->
         <div
             v-if="activePortal"
-            class="mt-3 flex flex-col items-center justify-between gap-3 rounded-2xl bg-[#EBF6F3] px-4 py-3 text-xs ring-1 ring-[#007B69]/20 sm:flex-row sm:px-5 lg:mt-6"
+            class="mb-4 flex flex-col items-center justify-between gap-3 rounded-2xl bg-[#EBF6F3] px-4 py-3 text-xs ring-1 ring-[#007B69]/20 sm:flex-row sm:px-5"
         >
             <div class="text-center sm:text-left">
                 <span class="text-[#546460]">Anda sedang masuk sebagai </span>
@@ -128,65 +154,129 @@ const operatorRoles = [
                 :href="activePortal.href"
                 class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#007B69] px-4 py-1.5 text-xs font-extrabold text-white transition hover:bg-[#006153]"
             >
-                <span>Lanjut ke Portal Saya</span>
+                <span>Buka Portal Saya</span>
                 <ArrowRight class="h-3.5 w-3.5" />
             </Link>
         </div>
 
-        <!-- Primary Visitor Entry Card (Focused & Simple: Only 2 clear choices) -->
-        <div class="mt-3.5 space-y-3 lg:mt-8">
-            <Link
-                v-for="role in visitorRoles"
-                :key="role.key"
-                :href="role.href"
-                class="shadow-2xs group flex items-center justify-between gap-3.5 rounded-2xl border border-slate-200/80 bg-white p-4 transition hover:border-[#007B69]/40 hover:shadow-[0_14px_34px_rgba(16,42,35,0.08)] sm:p-5"
+        <!-- Unified Single Login Card (Pengunjung Umum & Wali Murid SAANS) -->
+        <div
+            class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-8 lg:border-0 lg:shadow-[0_24px_64px_rgba(16,42,35,0.09)] lg:ring-1 lg:ring-black/[0.06]"
+        >
+            <div class="text-center">
+                <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E3F4F0] text-[#007B69]">
+                    <Users class="h-6 w-6" />
+                </div>
+                <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">
+                    {{ props.event?.name || 'GALAKSI 2027' }}
+                </span>
+                <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl">Masuk Akun GALAKSI</h1>
+                <p class="mt-1.5 text-xs leading-relaxed text-[#546460]">
+                    Satu pintu login untuk <strong>Pengunjung Umum</strong> maupun <strong>Wali Murid SAANS</strong>.
+                </p>
+            </div>
+
+            <div
+                v-if="status"
+                class="mt-4 rounded-2xl bg-[#EBF6F3] px-4 py-2.5 text-center text-xs font-bold text-[#005E50] ring-1 ring-[#007B69]/20"
             >
-                <div class="flex min-w-0 items-start gap-3.5">
-                    <div
-                        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#E3F4F0] text-[#007B69] transition group-hover:bg-[#007B69] group-hover:text-white"
-                    >
-                        <component :is="role.icon" class="h-5 w-5" />
-                    </div>
-                    <div class="min-w-0">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span class="text-sm font-extrabold text-[#14201E] transition group-hover:text-[#007B69] sm:text-base">
-                                {{ role.title }}
-                            </span>
-                            <span class="rounded-full bg-[#FAF6EC] px-2 py-0.5 text-[10px] font-bold text-[#9A6E14] ring-1 ring-[#EAE0C8]">
-                                {{ role.badge }}
-                            </span>
-                        </div>
-                        <p class="mt-1 text-xs leading-relaxed text-[#5C6B68]">
-                            {{ role.desc }}
-                        </p>
-                    </div>
+                {{ status }}
+            </div>
+
+            <form @submit.prevent="submitLogin" class="mt-6 space-y-4">
+                <div>
+                    <FloatingInput
+                        id="unified-login-email"
+                        v-model="form.email"
+                        label="Email atau Nomor WhatsApp"
+                        type="text"
+                        inputmode="email"
+                        autocomplete="username"
+                        required
+                        autofocus
+                        :icon="Mail"
+                        :has-error="Boolean(form.errors.email)"
+                    />
+                    <InputError class="mt-1.5" :message="form.errors.email" />
                 </div>
 
-                <span
-                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F3F6F5] text-[#5C6B68] transition group-hover:translate-x-0.5 group-hover:bg-[#007B69] group-hover:text-white"
+                <div>
+                    <FloatingInput
+                        id="unified-login-password"
+                        v-model="form.password"
+                        label="Kata Sandi"
+                        type="password"
+                        autocomplete="current-password"
+                        required
+                        :icon="Lock"
+                        :has-error="Boolean(form.errors.password)"
+                    />
+                    <InputError class="mt-1.5" :message="form.errors.password" />
+                </div>
+
+                <div class="flex items-center justify-between text-xs">
+                    <label class="flex cursor-pointer items-center gap-2 font-medium text-[#4D5E5A]">
+                        <input
+                            v-model="form.remember"
+                            type="checkbox"
+                            class="h-4 w-4 rounded border-slate-300 text-[#007B69] focus:ring-[#007B69]/30"
+                        />
+                        <span>Ingat saya</span>
+                    </label>
+                    <Link v-if="canResetPassword" :href="route('password.request')" class="font-bold text-[#007B69] hover:underline">
+                        Lupa sandi?
+                    </Link>
+                </div>
+
+                <button
+                    type="submit"
+                    :disabled="form.processing"
+                    class="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#007B69] text-sm font-extrabold text-white shadow-sm transition hover:bg-[#006153] active:scale-[0.99] disabled:opacity-60"
                 >
-                    <ChevronRight class="h-4 w-4" />
-                </span>
-            </Link>
+                    <LoaderCircle v-if="form.processing" class="h-4 w-4 animate-spin" />
+                    <span>Masuk Sekarang</span>
+                    <ArrowRight v-if="!form.processing" class="h-4 w-4" />
+                </button>
+            </form>
+
+            <!-- Register CTA -->
+            <div
+                class="mt-5 flex flex-col items-center justify-between gap-2 rounded-2xl border border-[#DCEAE4] bg-[#F7FAF8] px-4 py-3 text-xs sm:flex-row"
+            >
+                <span class="text-[#5C6B68]">Belum punya akun pengunjung / wali murid?</span>
+                <Link href="/register" class="inline-flex items-center gap-1 font-extrabold text-[#007B69] hover:underline">
+                    <span>Daftar Akun Baru</span>
+                    <ArrowRight class="h-3.5 w-3.5" />
+                </Link>
+            </div>
+
+            <!-- Demo Quick-Fill (Pengunjung & Wali Murid) -->
+            <div v-if="(demoBuyerAccounts?.length || 0) > 0" class="mt-4 rounded-2xl border border-dashed border-[#007B69]/25 bg-[#F4FAF8] p-3">
+                <div class="mb-2 flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase tracking-wider text-[#006858]">
+                    <span>Akun Demo Pengunjung &amp; Wali Murid</span>
+                    <span v-if="demoPasswordHint" class="font-mono lowercase text-[#60706D]">pass: {{ demoPasswordHint }}</span>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                    <button
+                        v-for="acc in demoBuyerAccounts"
+                        :key="acc.email"
+                        type="button"
+                        @click="fillDemo(acc.phone || acc.email)"
+                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[11px] font-bold text-[#005E50] ring-1 ring-[#007B69]/20 transition hover:bg-[#007B69] hover:text-white"
+                    >
+                        <span>{{ acc.name }}</span>
+                        <span class="rounded bg-[#EBF6F3] px-1.5 py-0.5 text-[9px] font-extrabold text-[#007B69]">{{ acc.role }}</span>
+                    </button>
+                </div>
+            </div>
         </div>
 
-        <!-- Register CTA -->
-        <div
-            class="mt-4 flex flex-col items-center justify-between gap-2 rounded-2xl border border-[#DCEAE4] bg-[#F7FAF8] px-4 py-3 text-xs sm:flex-row"
-        >
-            <span class="text-[#5C6B68]">Belum punya akun pengunjung?</span>
-            <Link href="/register" class="inline-flex items-center gap-1 font-extrabold text-[#007B69] hover:underline">
-                <span>Daftar Akun Baru</span>
-                <ArrowRight class="h-3.5 w-3.5" />
-            </Link>
-        </div>
-
-        <!-- Collapsible Staff, Tenant & Panitia Portal (Hidden by default so visitors stay focused) -->
-        <div class="mt-6 border-t border-[#E5EAE8] pt-5">
+        <!-- Collapsible Staff, Tenant & Panitia Portal -->
+        <div class="mt-5 border-t border-[#E5EAE8] pt-4">
             <button
                 type="button"
                 @click="showStaffSection = !showStaffSection"
-                class="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white/80 px-4 py-3 text-left transition hover:bg-white"
+                class="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white/85 px-4 py-3 text-left transition hover:bg-white"
             >
                 <div class="flex min-w-0 items-center gap-2.5">
                     <KeyRound class="h-4 w-4 shrink-0 text-[#9A6E14]" />
@@ -232,6 +322,25 @@ const operatorRoles = [
                             <ChevronRight class="h-3.5 w-3.5" />
                         </span>
                     </Link>
+                </div>
+
+                <div v-if="(demoStaffAccounts?.length || 0) > 0" class="mt-3 border-t border-[#EFECE4] pt-3">
+                    <div class="mb-2 flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase tracking-wider text-[#9A6E14]">
+                        <span>Akun Demo Staf, Tenant &amp; Panitia</span>
+                        <span v-if="demoPasswordHint" class="font-mono lowercase text-[#60706D]">pass: {{ demoPasswordHint }}</span>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button
+                            v-for="acc in demoStaffAccounts"
+                            :key="acc.email"
+                            type="button"
+                            @click="fillDemo(acc.email)"
+                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#FAF8F1] px-3 py-1 text-[11px] font-bold text-[#14201E] ring-1 ring-[#EAE0C8] transition hover:bg-[#064E3B] hover:text-[#F2C24E]"
+                        >
+                            <span>{{ acc.name }}</span>
+                            <span class="rounded bg-white px-1.5 py-0.5 text-[9px] font-extrabold text-[#9A6E14]">{{ acc.role }}</span>
+                        </button>
+                    </div>
                 </div>
 
                 <div v-if="showInfoBooth" class="mt-3 border-t border-[#EFECE4] pt-3 text-xs text-[#6E7C79]">

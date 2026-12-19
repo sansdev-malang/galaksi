@@ -2,7 +2,9 @@
 
 namespace App\Services\Settings;
 
+use App\Enums\UserRole;
 use App\Models\SiteSetting;
+use App\Models\User;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
@@ -74,7 +76,7 @@ class SiteSettingService
             'event_date_label' => 'Sabtu, 16 Januari 2027',
             'parent_dialog_title' => 'Wali Murid SAANS?',
             'parent_dialog_body' => 'Wali Murid otomatis dapat 2 tiket Festival gratis & akses Kursi VVIP.',
-            'parent_dialog_button' => 'Login Wali Murid',
+            'parent_dialog_button' => 'Klaim Sekarang',
             'promo_cards' => [
                 [
                     'slug' => 'pentas-seni-tiket-festival',
@@ -91,8 +93,8 @@ class SiteSettingService
                     'widget' => 'rundown',
                     'cta_label' => 'Pesan / Klaim Tiket Festival',
                     'cta_href' => '/e-ticket?tier=FESTIVAL',
-                    'secondary_cta_label' => 'Login Wali Murid (KK)',
-                    'secondary_cta_href' => '/parent/login',
+                    'secondary_cta_label' => 'Masuk Akun Wali Murid',
+                    'secondary_cta_href' => '/masuk',
                     'href' => '/informasi/pentas-seni-tiket-festival',
                     'image' => '/images/galaksi/promo-festival.jpg?v=2',
                     'is_active' => true,
@@ -113,8 +115,8 @@ class SiteSettingService
                     'widget' => 'tiers',
                     'cta_label' => 'Lihat Kategori & Pilih Kursi',
                     'cta_href' => '/e-ticket',
-                    'secondary_cta_label' => 'Masuk Seat Map VVIP (KK)',
-                    'secondary_cta_href' => '/parent/login',
+                    'secondary_cta_label' => 'Klaim & Seat Map VVIP',
+                    'secondary_cta_href' => '/masuk',
                     'href' => '/informasi/zona-vip-kursi-vvip',
                     'image' => '/images/galaksi/promo-vvip.jpg?v=2',
                     'is_active' => true,
@@ -309,16 +311,43 @@ class SiteSettingService
         }
     }
 
-    public function getCmsContent(): array
+    private function resolveActiveEventId(?int $eventId = null): ?int
+    {
+        if ($eventId) {
+            return $eventId;
+        }
+        try {
+            if (! Schema::hasTable('events')) {
+                return null;
+            }
+
+            return \App\Models\Event::where('is_active', true)->value('id')
+                ?? \App\Models\Event::orderBy('id')->value('id');
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    public function getCmsContent(?int $eventId = null): array
     {
         $defaults = self::defaultCms();
+        $resolvedEventId = $this->resolveActiveEventId($eventId);
 
         try {
             if (! Schema::hasTable('site_settings')) {
                 return $defaults;
             }
 
-            $rows = SiteSetting::where('group', 'cms')->get()->keyBy('key');
+            $hasEventCol = Schema::hasColumn('site_settings', 'event_id');
+            if ($hasEventCol) {
+                $globalRows = SiteSetting::where('group', 'cms')->whereNull('event_id')->get()->keyBy('key')->toBase();
+                $eventRows = $resolvedEventId
+                    ? SiteSetting::where('group', 'cms')->where('event_id', $resolvedEventId)->get()->keyBy('key')->toBase()
+                    : collect();
+                $rows = $globalRows->merge($eventRows);
+            } else {
+                $rows = SiteSetting::where('group', 'cms')->get()->keyBy('key')->toBase();
+            }
             foreach ($defaults as $key => $fallback) {
                 $row = $rows->get($key);
                 if (! $row || $row->value === null || $row->value === '') {
@@ -643,9 +672,11 @@ class SiteSettingService
         return (bool) data_get($cms, "public_visibility.pages.{$feature}", true);
     }
 
-    public function saveCmsContent(array $payload): void
+    public function saveCmsContent(array $payload, ?int $eventId = null): void
     {
         $defaults = self::defaultCms();
+        $resolvedEventId = $this->resolveActiveEventId($eventId);
+        $hasEventCol = Schema::hasTable('site_settings') && Schema::hasColumn('site_settings', 'event_id');
 
         foreach ($defaults as $key => $defaultVal) {
             if (! array_key_exists($key, $payload)) {
@@ -664,21 +695,36 @@ class SiteSettingService
                 $stored = (string) ($val ?? '');
             }
 
-            SiteSetting::updateOrCreate(
-                ['key' => $key],
-                [
-                    'group' => 'cms',
-                    'value' => $stored,
-                    'is_secret' => false,
-                ]
-            );
+            if ($hasEventCol) {
+                SiteSetting::updateOrCreate(
+                    ['event_id' => $resolvedEventId, 'key' => $key],
+                    [
+                        'group' => 'cms',
+                        'value' => $stored,
+                        'is_secret' => false,
+                    ]
+                );
+            } else {
+                SiteSetting::updateOrCreate(
+                    ['key' => $key],
+                    [
+                        'group' => 'cms',
+                        'value' => $stored,
+                        'is_secret' => false,
+                    ]
+                );
+            }
         }
     }
 
     public function getEnvValuesForAdmin(): array
     {
+        $hasEventCol = Schema::hasTable('site_settings') && Schema::hasColumn('site_settings', 'event_id');
         $stored = Schema::hasTable('site_settings')
-            ? SiteSetting::whereIn('key', array_keys(self::ENV_CONFIG_MAP))->get()->keyBy('key')
+            ? SiteSetting::whereIn('key', array_keys(self::ENV_CONFIG_MAP))
+                ->when($hasEventCol, fn ($q) => $q->whereNull('event_id'))
+                ->get()
+                ->keyBy('key')
             : collect();
 
         $out = [];
@@ -804,14 +850,34 @@ class SiteSettingService
                 ? (filter_var($val, FILTER_VALIDATE_BOOLEAN) ? 'true' : 'false')
                 : trim((string) ($val ?? ''));
 
-            SiteSetting::updateOrCreate(
-                ['key' => $settingKey],
-                [
-                    'group' => $meta['group'],
-                    'value' => $normalized,
-                    'is_secret' => $isSecret,
-                ]
-            );
+            $hasEventCol = Schema::hasTable('site_settings') && Schema::hasColumn('site_settings', 'event_id');
+            if ($hasEventCol) {
+                $existingEnv = SiteSetting::whereNull('event_id')->where('key', $settingKey)->first();
+                if ($existingEnv) {
+                    $existingEnv->update([
+                        'group' => $meta['group'],
+                        'value' => $normalized,
+                        'is_secret' => $isSecret,
+                    ]);
+                } else {
+                    SiteSetting::create([
+                        'event_id' => null,
+                        'key' => $settingKey,
+                        'group' => $meta['group'],
+                        'value' => $normalized,
+                        'is_secret' => $isSecret,
+                    ]);
+                }
+            } else {
+                SiteSetting::updateOrCreate(
+                    ['key' => $settingKey],
+                    [
+                        'group' => $meta['group'],
+                        'value' => $normalized,
+                        'is_secret' => $isSecret,
+                    ]
+                );
+            }
 
             $envPairs[$meta['env']] = $normalized;
             if ($settingKey === 'reverb_app_key') {
@@ -873,5 +939,199 @@ class SiteSettingService
         }
 
         return $value;
+    }
+
+    public static function defaultLoginDemoSettings(): array
+    {
+        $isDevOrTest = app()->environment('local', 'testing');
+
+        return [
+            'enabled' => $isDevOrTest,
+            'selection_mode' => 'auto', // 'auto' | 'custom'
+            'demo_user_ids' => [],
+            'show_parent_demo_families' => $isDevOrTest,
+            'show_buyer_demo_tickets' => $isDevOrTest,
+            'demo_password_hint' => 'password',
+        ];
+    }
+
+    public function getLoginDemoSettings(): array
+    {
+        $defaults = self::defaultLoginDemoSettings();
+
+        try {
+            if (! Schema::hasTable('site_settings')) {
+                return $defaults;
+            }
+
+            $hasEventCol = Schema::hasColumn('site_settings', 'event_id');
+            $row = SiteSetting::where('key', 'login_demo_settings')
+                ->when($hasEventCol, fn ($q) => $q->whereNull('event_id'))
+                ->first();
+
+            if (! $row || ! $row->value) {
+                return $defaults;
+            }
+
+            $decoded = json_decode($row->value, true);
+            if (! is_array($decoded)) {
+                return $defaults;
+            }
+
+            $mode = (string) ($decoded['selection_mode'] ?? $defaults['selection_mode']);
+            if (! in_array($mode, ['auto', 'custom'], true)) {
+                $mode = 'auto';
+            }
+
+            $rawIds = is_array($decoded['demo_user_ids'] ?? null) ? $decoded['demo_user_ids'] : [];
+            $cleanIds = array_values(array_unique(array_filter(array_map('intval', $rawIds), fn ($id) => $id > 0)));
+            if (! empty($cleanIds) && Schema::hasTable('users')) {
+                // Strictly forbid Super Admin accounts from ever being selected as demo accounts
+                $cleanIds = User::whereIn('id', $cleanIds)
+                    ->where('role', '!=', UserRole::SUPER_ADMIN->value)
+                    ->pluck('id')
+                    ->map(fn ($id) => (int) $id)
+                    ->values()
+                    ->all();
+            }
+
+            return [
+                'enabled' => array_key_exists('enabled', $decoded)
+                    ? filter_var($decoded['enabled'], FILTER_VALIDATE_BOOLEAN)
+                    : $defaults['enabled'],
+                'selection_mode' => $mode,
+                'demo_user_ids' => $cleanIds,
+                'show_parent_demo_families' => array_key_exists('show_parent_demo_families', $decoded)
+                    ? filter_var($decoded['show_parent_demo_families'], FILTER_VALIDATE_BOOLEAN)
+                    : $defaults['show_parent_demo_families'],
+                'show_buyer_demo_tickets' => array_key_exists('show_buyer_demo_tickets', $decoded)
+                    ? filter_var($decoded['show_buyer_demo_tickets'], FILTER_VALIDATE_BOOLEAN)
+                    : $defaults['show_buyer_demo_tickets'],
+                'demo_password_hint' => trim((string) ($decoded['demo_password_hint'] ?? $defaults['demo_password_hint'])),
+            ];
+        } catch (\Throwable) {
+            return $defaults;
+        }
+    }
+
+    public function saveLoginDemoSettings(array $input): array
+    {
+        $defaults = self::defaultLoginDemoSettings();
+        $mode = (string) ($input['selection_mode'] ?? $defaults['selection_mode']);
+        if (! in_array($mode, ['auto', 'custom'], true)) {
+            $mode = 'auto';
+        }
+
+        $rawIds = is_array($input['demo_user_ids'] ?? null) ? $input['demo_user_ids'] : [];
+        $cleanIds = array_values(array_unique(array_filter(array_map('intval', $rawIds), fn ($id) => $id > 0)));
+        if (! empty($cleanIds)) {
+            $cleanIds = User::whereIn('id', $cleanIds)
+                ->where('role', '!=', UserRole::SUPER_ADMIN->value)
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->values()
+                ->all();
+        }
+
+        $normalized = [
+            'enabled' => filter_var($input['enabled'] ?? false, FILTER_VALIDATE_BOOLEAN),
+            'selection_mode' => $mode,
+            'demo_user_ids' => $cleanIds,
+            'show_parent_demo_families' => filter_var($input['show_parent_demo_families'] ?? false, FILTER_VALIDATE_BOOLEAN),
+            'show_buyer_demo_tickets' => filter_var($input['show_buyer_demo_tickets'] ?? false, FILTER_VALIDATE_BOOLEAN),
+            'demo_password_hint' => trim((string) ($input['demo_password_hint'] ?? '')),
+        ];
+
+        $hasEventCol = Schema::hasTable('site_settings') && Schema::hasColumn('site_settings', 'event_id');
+        $encoded = json_encode($normalized, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        if ($hasEventCol) {
+            $existing = SiteSetting::whereNull('event_id')->where('key', 'login_demo_settings')->first();
+            if ($existing) {
+                $existing->update([
+                    'group' => 'security',
+                    'value' => $encoded,
+                    'is_secret' => false,
+                ]);
+            } else {
+                SiteSetting::create([
+                    'event_id' => null,
+                    'key' => 'login_demo_settings',
+                    'group' => 'security',
+                    'value' => $encoded,
+                    'is_secret' => false,
+                ]);
+            }
+        } else {
+            SiteSetting::updateOrCreate(
+                ['key' => 'login_demo_settings'],
+                [
+                    'group' => 'security',
+                    'value' => $encoded,
+                    'is_secret' => false,
+                ]
+            );
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function getDemoAccountsForRole(?string $roleKey = null, int $limit = 12): array
+    {
+        $settings = $this->getLoginDemoSettings();
+        if (! ($settings['enabled'] ?? false)) {
+            return [];
+        }
+
+        $query = User::where('is_active', true)
+            ->where('role', '!=', UserRole::SUPER_ADMIN->value)
+            ->with(['families' => fn ($q) => $q->where('families.is_active', true)])
+            ->orderBy('id');
+
+        match (strtolower(trim((string) $roleKey))) {
+            'admin' => $query->where('role', UserRole::ADMIN->value),
+            'tenant' => $query->where('role', UserRole::TENANT->value),
+            'runner' => $query->where('role', UserRole::RUNNER->value),
+            'gate' => $query->where('role', UserRole::GATE_OFFICER->value),
+            'hub' => $query->where('role', UserRole::HUB_OFFICER->value),
+            'buyer' => $query->where('role', UserRole::BUYER->value),
+            default => null,
+        };
+
+        if (($settings['selection_mode'] ?? 'auto') === 'custom') {
+            $ids = $settings['demo_user_ids'] ?? [];
+            if (empty($ids)) {
+                return [];
+            }
+            $query->whereIn('id', $ids);
+        }
+
+        return $query->limit($limit)
+            ->get(['id', 'name', 'email', 'phone', 'role'])
+            ->map(function (User $u) {
+                $roleLabel = $u->role?->label() ?? 'Panitia';
+                if ($u->role === UserRole::BUYER) {
+                    $linkedFamily = $u->families->first();
+                    if ($linkedFamily) {
+                        $units = collect($linkedFamily->children ?? [])->pluck('unit')->filter()->unique()->implode('·');
+                        $roleLabel = 'Wali Murid'.($units !== '' ? " ({$units})" : '');
+                    } else {
+                        $roleLabel = 'Pengunjung Umum';
+                    }
+                }
+
+                return [
+                    'id' => $u->id,
+                    'name' => $u->name,
+                    'email' => $u->email,
+                    'phone' => $u->phone,
+                    'role' => $roleLabel,
+                    'role_key' => $u->role?->value ?? 'buyer',
+                ];
+            })
+            ->all();
     }
 }

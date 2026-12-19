@@ -28,6 +28,16 @@ class Event extends Model
         return $this->hasMany(Hub::class)->orderBy('sort_order');
     }
 
+    public function families(): HasMany
+    {
+        return $this->hasMany(Family::class);
+    }
+
+    public function sponsors(): HasMany
+    {
+        return $this->hasMany(Sponsor::class);
+    }
+
     public function ticketTiers(): HasMany
     {
         return $this->hasMany(TicketTier::class)->orderBy('level');

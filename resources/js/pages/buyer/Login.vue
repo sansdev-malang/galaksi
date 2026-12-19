@@ -28,10 +28,11 @@ interface DemoAccount {
     role: string;
 }
 
-defineProps<{
+const props = defineProps<{
     demoTickets?: DemoTicket[];
     demoBuyers?: DemoBuyer[];
     demoAccounts?: DemoAccount[];
+    demoPasswordHint?: string;
     canResetPassword?: boolean;
 }>();
 
@@ -61,7 +62,9 @@ function fillDemoBuyer(b: DemoBuyer) {
 function fillDemoAccount(acc: DemoAccount) {
     loginMode.value = 'account';
     accountForm.email = acc.email;
-    accountForm.password = 'password';
+    if (props.demoPasswordHint) {
+        accountForm.password = props.demoPasswordHint;
+    }
 }
 
 function submitLookup() {
@@ -247,7 +250,7 @@ function submitAccount() {
                 <div v-if="demoAccounts && demoAccounts.length > 0" class="border-t border-[#F0EFEA] pt-4">
                     <div class="mb-2.5 flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-[#9A6E14]">
                         <span class="inline-flex items-center gap-1.5"><ShieldCheck class="h-3.5 w-3.5" /> Isi Cepat Akun Demo</span>
-                        <span class="font-mono lowercase text-[#60706D]">pass: password</span>
+                        <span v-if="demoPasswordHint" class="font-mono lowercase text-[#60706D]">pass: {{ demoPasswordHint }}</span>
                     </div>
                     <div class="space-y-2">
                         <button

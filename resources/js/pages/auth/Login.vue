@@ -19,6 +19,7 @@ const props = defineProps<{
     canResetPassword: boolean;
     roleKey?: string;
     demoAccounts?: DemoAccount[];
+    demoPasswordHint?: string;
 }>();
 
 const roleMetaMap: Record<
@@ -88,7 +89,9 @@ const form = useForm({
 
 function fillDemo(acc: DemoAccount) {
     form.email = acc.email;
-    form.password = 'password';
+    if (props.demoPasswordHint) {
+        form.password = props.demoPasswordHint;
+    }
 }
 
 const submit = () => {
@@ -201,7 +204,7 @@ const submit = () => {
                         <ShieldCheck class="h-3.5 w-3.5" />
                         <span>Isi Cepat Akun Demo ({{ currentRoleMeta.title.replace('Login ', '') }})</span>
                     </span>
-                    <span class="font-mono lowercase text-[#60706D]">pass: password</span>
+                    <span v-if="demoPasswordHint" class="font-mono lowercase text-[#60706D]">pass: {{ demoPasswordHint }}</span>
                 </div>
                 <div class="space-y-2">
                     <button
@@ -222,8 +225,8 @@ const submit = () => {
         </div>
 
         <div class="mt-6 text-center text-xs text-[#6E7C79]">
-            Wali Murid Sekolah Alam Anak Saleh?
-            <Link href="/parent/login" class="font-bold text-[#007B69] hover:underline">Masuk Portal KK di sini →</Link>
+            Pengunjung Umum atau Wali Murid SAANS?
+            <Link href="/masuk" class="font-bold text-[#007B69] hover:underline">Masuk Akun di sini →</Link>
         </div>
     </main>
 </template>

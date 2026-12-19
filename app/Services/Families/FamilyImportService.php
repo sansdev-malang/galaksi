@@ -78,6 +78,8 @@ class FamilyImportService
             $accessCode = strtoupper(trim($this->cell($row, $colMap['access_code'])));
             $phone = $this->cleanPhone($this->cell($row, $colMap['phone']));
             $studentName = trim($this->cell($row, $colMap['student_name']));
+            $nis = $this->cleanKkNumber($this->cell($row, $colMap['nis']));
+            $birthDate = $this->normalizeBirthDate($this->cell($row, $colMap['birth_date']));
             $rawUnit = trim($this->cell($row, $colMap['unit']));
             $className = trim($this->cell($row, $colMap['class_name']));
             $quotaRaw = trim($this->cell($row, $colMap['max_free_tickets']));
@@ -107,11 +109,18 @@ class FamilyImportService
             }
 
             if ($studentName !== '') {
-                $grouped[$kk]['children'][] = [
+                $childRow = [
                     'name' => $studentName,
                     'unit' => $resolvedUnit,
                     'class_name' => $className !== '' ? $className : '-',
                 ];
+                if ($nis !== '') {
+                    $childRow['nis'] = $nis;
+                }
+                if ($birthDate !== null) {
+                    $childRow['birth_date'] = $birthDate;
+                }
+                $grouped[$kk]['children'][] = $childRow;
             }
         }
 
@@ -144,6 +153,12 @@ class FamilyImportService
                         if ($curName === mb_strtolower($child['name']) && $curUnit === $child['unit']) {
                             if (($child['class_name'] ?? '-') !== '-' && trim((string) ($cur['class_name'] ?? '')) !== $child['class_name']) {
                                 $mergedChildren[$idx]['class_name'] = $child['class_name'];
+                            }
+                            if (! empty($child['nis'])) {
+                                $mergedChildren[$idx]['nis'] = $child['nis'];
+                            }
+                            if (! empty($child['birth_date'])) {
+                                $mergedChildren[$idx]['birth_date'] = $child['birth_date'];
                             }
                             $duplicate = true;
                             break;
@@ -242,11 +257,11 @@ class FamilyImportService
     {
         $bom = "\xEF\xBB\xBF";
         $lines = [
-            ['no_kk', 'kode_akses', 'nama_wali', 'no_wa', 'nama_siswa', 'unit', 'kelas', 'kuota_tiket'],
-            ['3573011205120001', 'KK-SALEH01', 'Bapak Ahmad Fauzi', '081211110001', 'Aisyah Humaira', 'PAUD', 'TK B - Merpati', '2'],
-            ['3573011205120001', 'KK-SALEH01', 'Bapak Ahmad Fauzi', '081211110001', 'Zaidan Al-Fatih', 'SD', 'SD 3 - Ibnu Sina', '2'],
-            ['3573010904110004', 'KK-SALEH04', 'Ibu Ratna Kusumawardani', '081211110004', 'Bagas Putra', 'SMP', 'SMP 7 - Khalid', '2'],
-            ['3573010904110004', 'KK-SALEH04', 'Ibu Ratna Kusumawardani', '081211110004', 'Alya Putri', 'SD', 'SD 5 - Umar', '2'],
+            ['no_kk', 'kode_akses', 'nama_wali', 'no_wa', 'nis', 'nama_siswa', 'tanggal_lahir', 'unit', 'kelas', 'kuota_tiket'],
+            ['3573011205120001', 'KK-SALEH01', 'Bapak Ahmad Fauzi', '081211110001', '20271001', 'Aisyah Humaira', '2021-05-12', 'PAUD', 'TK B - Merpati', '2'],
+            ['3573011205120001', 'KK-SALEH01', 'Bapak Ahmad Fauzi', '081211110001', '20241002', 'Zaidan Al-Fatih', '2017-08-19', 'SD', 'SD 3 - Ibnu Sina', '2'],
+            ['3573010904110004', 'KK-SALEH04', 'Ibu Ratna Kusumawardani', '081211110004', '20201007', 'Bagas Putra', '2014-07-15', 'SMP', 'SMP 7 - Khalid', '2'],
+            ['3573010904110004', 'KK-SALEH04', 'Ibu Ratna Kusumawardani', '081211110004', '20221006', 'Alya Putri', '2015-04-09', 'SD', 'SD 5 - Umar', '2'],
         ];
 
         $out = fopen('php://temp', 'r+');
@@ -441,7 +456,9 @@ class FamilyImportService
             'access_code' => ['kode_akses', 'access_code', 'kode', 'pin', 'kode_kk'],
             'parent_name' => ['nama_wali', 'nama_orang_tua', 'nama_ortu', 'parent_name', 'wali_murid', 'orang_tua'],
             'phone' => ['no_wa', 'wa', 'phone', 'no_hp', 'hp', 'telepon', 'whatsapp'],
+            'nis' => ['nis', 'nisn', 'no_induk', 'nomor_induk', 'student_id'],
             'student_name' => ['nama_siswa', 'nama_anak', 'student_name', 'siswa', 'anak', 'nama_murid'],
+            'birth_date' => ['tanggal_lahir', 'tgl_lahir', 'dob', 'birth_date', 'lahir'],
             'unit' => ['unit', 'jenjang', 'satuan_pendidikan'],
             'class_name' => ['kelas', 'class', 'class_name', 'rombel', 'kelompok'],
             'max_free_tickets' => ['kuota_tiket', 'kuota', 'max_free_tickets', 'hak_tiket'],
@@ -487,6 +504,53 @@ class FamilyImportService
         $cleaned = ltrim($cleaned, "'");
 
         return preg_replace('/\s+/', '', $cleaned) ?? $cleaned;
+    }
+
+    public function normalizeBirthDate(string $raw): ?string
+    {
+        $val = trim(ltrim($raw, "'"));
+        if ($val === '') {
+            return null;
+        }
+
+        // Handle numeric Excel serial date (days since 1899-12-30)
+        if (is_numeric($val)) {
+            $serial = (float) $val;
+            if ($serial >= 15000 && $serial <= 65000) {
+                try {
+                    return \Carbon\CarbonImmutable::create(1899, 12, 30, 0, 0, 0)
+                        ->addDays((int) round($serial))
+                        ->format('Y-m-d');
+                } catch (\Throwable) {
+                    return null;
+                }
+            }
+        }
+
+        foreach (['Y-m-d', 'd/m/Y', 'd-m-Y', 'd.m.Y', 'Y/m/d'] as $fmt) {
+            try {
+                $dt = \Carbon\CarbonImmutable::createFromFormat('!'.$fmt, $val);
+                if ($dt && $dt->year >= 1995 && $dt->year <= ((int) now()->format('Y') + 1)) {
+                    return $dt->format('Y-m-d');
+                }
+            } catch (\Throwable) {
+                // try next format
+            }
+        }
+
+        try {
+            $ts = strtotime($val);
+            if ($ts !== false) {
+                $dt = \Carbon\CarbonImmutable::createFromTimestamp($ts);
+                if ($dt->year >= 1995 && $dt->year <= ((int) now()->format('Y') + 1)) {
+                    return $dt->format('Y-m-d');
+                }
+            }
+        } catch (\Throwable) {
+            // ignore
+        }
+
+        return null;
     }
 
     private function ensureUniqueAccessCode(int $eventId, string $preferred): string

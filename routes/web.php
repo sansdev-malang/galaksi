@@ -92,6 +92,12 @@ Route::post('/buyer/logout', [BuyerPortalController::class, 'logout'])->name('bu
 Route::post('/portal/lookup', [BuyerPortalController::class, 'lookup'])->name('buyer.lookup');
 Route::get('/my/{token}', [BuyerPortalController::class, 'show'])->name('buyer.portal');
 
+Route::middleware('auth')->group(function () {
+    Route::post('/portal/link-family', [BuyerPortalController::class, 'linkFamily'])->name('buyer.family.link');
+    Route::post('/portal/dismiss-family-prompt', [BuyerPortalController::class, 'dismissFamilyPrompt'])->name('buyer.family.dismiss');
+    Route::post('/portal/unlink-family', [BuyerPortalController::class, 'unlinkFamily'])->name('buyer.family.unlink');
+});
+
 Route::post('/push/subscribe', [PushSubscriptionController::class, 'store'])->name('push.subscribe');
 
 // Authenticated Operator Portals
@@ -112,6 +118,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
             return redirect()->route('runner.index');
         }
         if ($user?->hasRole(UserRole::BUYER)) {
+            if ($request->session()->has('show_family_welcome_prompt')) {
+                $request->session()->keep(['show_family_welcome_prompt']);
+            }
+            if ($linkedFamily = $user->linkedFamilyForEvent()) {
+                $request->session()->put('parent_family_id', $linkedFamily->id);
+            }
             $buyer = Buyer::where('email', strtolower((string) $user->email))->first();
             if (! $buyer) {
                 $buyer = Buyer::create([
@@ -136,6 +148,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->group(function () {
             Route::get('/', [AdminController::class, 'index'])->name('index');
             Route::post('/event', [AdminController::class, 'updateEvent'])->name('event.update');
+            Route::post('/editions', [AdminController::class, 'storeEdition'])->name('editions.store');
+            Route::post('/editions/{event}/activate', [AdminController::class, 'activateEdition'])->name('editions.activate');
             Route::post('/tiers/{tier}', [AdminController::class, 'updateTier'])->name('tiers.update');
             Route::post('/upgrade-rules/{rule}', [AdminController::class, 'updateUpgradeRule'])->name('upgrade-rules.update');
             Route::post('/hubs', [AdminController::class, 'storeHub'])->name('hubs.store');
@@ -155,6 +169,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/users/{managedUser}/update', [AdminController::class, 'updateUser'])->name('users.update');
             Route::post('/users/{managedUser}/toggle', [AdminController::class, 'toggleUser'])->name('users.toggle');
             Route::post('/users/{managedUser}/delete', [AdminController::class, 'destroyUser'])->name('users.destroy');
+            Route::post('/login-demo-settings', [AdminController::class, 'updateLoginDemoSettings'])->name('login-demo-settings.update');
             Route::post('/cms', [AdminController::class, 'updateCms'])->name('cms.update');
             Route::post('/cms/upload', [AdminController::class, 'uploadMedia'])->name('cms.upload');
             Route::post('/info-pages', [AdminController::class, 'updateInfoPages'])->name('info-pages.update');

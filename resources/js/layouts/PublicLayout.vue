@@ -12,11 +12,9 @@ import {
     Camera,
     CheckCircle2,
     ChevronDown,
-    ChevronRight,
     Download,
     ExternalLink,
     Home,
-    KeyRound,
     LayoutDashboard,
     LayoutGrid,
     LogOut,
@@ -255,6 +253,17 @@ const authSession = computed(() => {
         };
     }
 
+    if (staffUser?.role === 'buyer') {
+        return {
+            loggedIn: true,
+            name: staffUser.name || buyer?.name || 'Pengunjung',
+            roleLabel: parentFamily ? `Wali Murid · KK ${parentFamily.kk_number}` : 'Pengunjung & Akun Umum',
+            portalHref: buyer?.portal_token ? `/my/${buyer.portal_token}` : parentFamily ? '/parent/dashboard' : '/dashboard',
+            profileHref: '/profil',
+            logoutUrl: '/logout',
+        };
+    }
+
     if (parentFamily) {
         return {
             loggedIn: true,
@@ -266,14 +275,14 @@ const authSession = computed(() => {
         };
     }
 
-    if (buyer || staffUser?.role === 'buyer') {
+    if (buyer) {
         return {
             loggedIn: true,
-            name: buyer?.name || staffUser?.name || 'Pengunjung',
+            name: buyer.name || 'Pengunjung',
             roleLabel: 'Pembeli Tiket / Akun Umum',
-            portalHref: buyer?.portal_token ? `/my/${buyer.portal_token}` : '/dashboard',
+            portalHref: buyer.portal_token ? `/my/${buyer.portal_token}` : '/dashboard',
             profileHref: '/profil',
-            logoutUrl: staffUser ? '/logout' : '/buyer/logout',
+            logoutUrl: '/buyer/logout',
         };
     }
 
@@ -1148,7 +1157,8 @@ function goMobileBack() {
                     </div>
 
                     <div v-else class="mt-4 rounded-2xl bg-[#FAF8F1] p-4 ring-1 ring-[#EAE3CE]">
-                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#9A6E14]">Akses Akun &amp; Wali Murid</div>
+                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#9A6E14]">Akses Akun GALAKSI</div>
+                        <p class="mt-1 text-[11px] text-[#5C6B68]">1 pintu masuk untuk Pengunjung Umum &amp; Wali Murid SAANS (PAUD, SD, SMP).</p>
                         <div class="mt-2.5 grid grid-cols-2 gap-2">
                             <Link
                                 href="/masuk"
@@ -1164,21 +1174,9 @@ function goMobileBack() {
                                 class="flex items-center justify-center gap-1.5 rounded-xl bg-white py-2.5 text-xs font-extrabold text-[#005E50] ring-1 ring-[#007B69]/25 active:scale-95"
                             >
                                 <UserPlus class="h-3.5 w-3.5" />
-                                <span>Daftar Umum</span>
+                                <span>Daftar Akun</span>
                             </Link>
                         </div>
-                        <Link
-                            v-if="publicVisibility.pages.parent_portal"
-                            href="/parent/login"
-                            @click="showMobileSheet = false"
-                            class="mt-2 flex items-center justify-between rounded-xl bg-[#064E3B] px-3.5 py-2.5 text-xs font-extrabold text-[#F2C24E] active:scale-[0.99]"
-                        >
-                            <span class="inline-flex items-center gap-2">
-                                <KeyRound class="h-3.5 w-3.5" />
-                                <span>Portal Wali Murid SAANS</span>
-                            </span>
-                            <ChevronRight class="h-4 w-4" />
-                        </Link>
                     </div>
 
                     <!-- Explore Menus Grid -->
