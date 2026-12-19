@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FloatingSelect from '@/components/FloatingSelect.vue';
 import QrCodeCanvas from '@/components/QrCodeCanvas.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import {
@@ -28,6 +29,7 @@ import {
     Calendar,
     Camera,
     Check,
+    ChevronDown,
     Clock,
     Copy,
     Crown,
@@ -2382,16 +2384,19 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         </div>
 
                         <div v-if="ticketSalesTab !== 'vvip'" class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-                            <select
-                                v-if="ticketSalesTab === 'orders'"
-                                v-model="ticketStatusFilter"
-                                class="h-9 w-full rounded-xl border bg-background px-3 text-xs font-bold sm:w-auto"
-                            >
-                                <option value="all">Semua Status</option>
-                                <option value="paid">Lunas (Paid)</option>
-                                <option value="pending_payment">Menunggu Bayar</option>
-                                <option value="expired">Kedaluwarsa</option>
-                            </select>
+                            <div v-if="ticketSalesTab === 'orders'" class="w-full sm:w-44">
+                                <FloatingSelect
+                                    v-model="ticketStatusFilter"
+                                    compact
+                                    theme="admin"
+                                    :options="[
+                                        { value: 'all', label: 'Semua Status' },
+                                        { value: 'paid', label: 'Lunas (Paid)' },
+                                        { value: 'pending_payment', label: 'Menunggu Bayar' },
+                                        { value: 'expired', label: 'Kedaluwarsa' },
+                                    ]"
+                                />
+                            </div>
                             <div class="relative w-full sm:w-64">
                                 <Search class="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                                 <input
@@ -2902,10 +2907,14 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                 />
                             </div>
                             <div>
-                                <label class="text-[10px] font-bold text-muted-foreground">Hub Rekomendasi</label>
-                                <select v-model="t.default_hub_id" class="mt-1 w-full rounded-lg border bg-background px-2 py-1.5 text-xs">
-                                    <option v-for="h in hubs" :key="h.id" :value="h.id">{{ h.name }}</option>
-                                </select>
+                                <label class="mb-1 block text-[10px] font-bold text-muted-foreground">Hub Rekomendasi</label>
+                                <FloatingSelect
+                                    v-model="t.default_hub_id"
+                                    compact
+                                    theme="admin"
+                                    placeholder="Pilih Hub"
+                                    :options="hubs.map((h) => ({ value: h.id, label: h.name }))"
+                                />
                             </div>
                             <div class="col-span-2 flex flex-wrap gap-3 text-[11px] font-semibold md:col-span-1 md:flex-col md:gap-1 md:text-[10px]">
                                 <label class="flex items-center gap-1.5"
@@ -2941,13 +2950,17 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                     <div class="space-y-2.5">
                         <div v-for="r in ruleEdits" :key="r.id" class="grid grid-cols-2 items-center gap-3 rounded-xl border p-3 md:grid-cols-6">
                             <div class="col-span-2 text-xs font-extrabold md:col-span-1">{{ r.from_name }} → {{ r.to_name }}</div>
-                            <select
-                                v-model="r.calculation_mode"
-                                class="col-span-2 rounded-lg border bg-background px-2.5 py-2 text-xs font-semibold md:col-span-1 md:py-1.5"
-                            >
-                                <option value="diff_plus_fee">Selisih Harga + Fee</option>
-                                <option value="fixed_amount">Tarif Upgrade Flat</option>
-                            </select>
+                            <div class="col-span-2 md:col-span-1">
+                                <FloatingSelect
+                                    v-model="r.calculation_mode"
+                                    compact
+                                    theme="admin"
+                                    :options="[
+                                        { value: 'diff_plus_fee', label: 'Selisih Harga + Fee' },
+                                        { value: 'fixed_amount', label: 'Tarif Upgrade Flat' },
+                                    ]"
+                                />
+                            </div>
                             <div>
                                 <label class="text-[10px] text-muted-foreground">Biaya Tambahan (upgrade_fee)</label>
                                 <input
@@ -3097,15 +3110,17 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         </div>
                         <div class="md:col-span-3">
                             <label class="mb-1 block text-[11px] font-bold">Unit Default (Jika Kolom Unit Kosong)</label>
-                            <select
+                            <FloatingSelect
                                 v-model="familyImportForm.default_unit"
-                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-semibold"
-                            >
-                                <option value="AUTO">Sesuai Kolom Unit di File</option>
-                                <option value="PAUD">PAUD (KB / PG / TK / TPA)</option>
-                                <option value="SD">SD</option>
-                                <option value="SMP">SMP</option>
-                            </select>
+                                compact
+                                theme="admin"
+                                :options="[
+                                    { value: 'AUTO', label: 'Sesuai Kolom Unit di File' },
+                                    { value: 'PAUD', label: 'PAUD (KB / PG / TK / TPA)' },
+                                    { value: 'SD', label: 'SD' },
+                                    { value: 'SMP', label: 'SMP' },
+                                ]"
+                            />
                         </div>
                         <div class="md:col-span-2">
                             <label class="mb-1 block text-[11px] font-bold">Kuota Tiket / KK</label>
@@ -3252,11 +3267,18 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                 title="Tanggal lahir siswa untuk verifikasi wali murid"
                                 class="rounded-xl border bg-background px-2.5 py-2 text-xs sm:col-span-2"
                             />
-                            <select v-model="child.unit" class="rounded-xl border bg-background px-3 py-2 text-xs font-bold sm:col-span-2">
-                                <option value="PAUD">PAUD</option>
-                                <option value="SD">SD</option>
-                                <option value="SMP">SMP</option>
-                            </select>
+                            <div class="sm:col-span-2">
+                                <FloatingSelect
+                                    v-model="child.unit"
+                                    compact
+                                    theme="admin"
+                                    :options="[
+                                        { value: 'PAUD', label: 'PAUD' },
+                                        { value: 'SD', label: 'SD' },
+                                        { value: 'SMP', label: 'SMP' },
+                                    ]"
+                                />
+                            </div>
                             <input
                                 v-model="child.class_name"
                                 type="text"
@@ -4424,30 +4446,30 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             <!-- Preset Selector -->
                             <div v-if="notificationSoundsForm.channels[meta.key].source === 'preset'" class="space-y-1.5">
                                 <label class="block text-[11px] font-bold text-muted-foreground">Pilih Jingle Bawaan</label>
-                                <select
+                                <FloatingSelect
                                     v-model="notificationSoundsForm.channels[meta.key].preset"
-                                    class="w-full rounded-xl border bg-card px-3 py-2 text-xs font-bold text-foreground"
-                                >
-                                    <option v-for="p in SOUND_PRESETS" :key="`${meta.key}-${p.id}`" :value="p.id">
-                                        {{ p.name }} ({{ p.notesLabel }})
-                                    </option>
-                                </select>
+                                    compact
+                                    theme="admin"
+                                    :options="SOUND_PRESETS.map((p) => ({ value: p.id, label: `${p.name} (${p.notesLabel})` }))"
+                                />
                             </div>
 
                             <!-- Custom Audio Selector & Quick Upload -->
                             <div v-else class="space-y-2">
                                 <label class="block text-[11px] font-bold text-muted-foreground">Pilih File Audio atau Upload Langsung</label>
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <select
-                                        :value="notificationSoundsForm.channels[meta.key].custom_url || ''"
-                                        @change="selectChannelCustomAudio(meta.key, ($event.target as HTMLSelectElement).value)"
-                                        class="min-w-0 flex-1 rounded-xl border bg-card px-3 py-2 text-xs font-bold text-foreground"
-                                    >
-                                        <option value="">-- Pilih dari Koleksi Audio --</option>
-                                        <option v-for="item in notificationSoundsForm.library" :key="`${meta.key}-lib-${item.url}`" :value="item.url">
-                                            {{ item.name }}
-                                        </option>
-                                    </select>
+                                    <div class="min-w-0 flex-1">
+                                        <FloatingSelect
+                                            :model-value="notificationSoundsForm.channels[meta.key].custom_url || ''"
+                                            @update:model-value="(val) => selectChannelCustomAudio(meta.key, String(val))"
+                                            compact
+                                            theme="admin"
+                                            :options="[
+                                                { value: '', label: '-- Pilih dari Koleksi Audio --' },
+                                                ...notificationSoundsForm.library.map((item) => ({ value: item.url, label: item.name })),
+                                            ]"
+                                        />
+                                    </div>
                                     <label
                                         class="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border bg-card px-3 py-2 text-xs font-bold hover:bg-muted"
                                     >
@@ -4911,16 +4933,18 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                 </div>
                                 <div>
                                     <label class="mb-1 block text-xs font-bold">Widget Pendukung Halaman</label>
-                                    <select
+                                    <FloatingSelect
                                         v-model="activeInfoPage.widget"
-                                        class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
-                                    >
-                                        <option value="rundown">Rangkaian Acara (Rundown)</option>
-                                        <option value="tiers">Daftar Zona Kursi &amp; Kuota Live</option>
-                                        <option value="bazar_zones">Zona Booth Bazar &amp; Hub</option>
-                                        <option value="venue_guides">Panduan Lokasi &amp; Check-in</option>
-                                        <option value="none">Tanpa Widget Tambahan</option>
-                                    </select>
+                                        compact
+                                        theme="admin"
+                                        :options="[
+                                            { value: 'rundown', label: 'Rangkaian Acara (Rundown)' },
+                                            { value: 'tiers', label: 'Daftar Zona Kursi & Kuota Live' },
+                                            { value: 'bazar_zones', label: 'Zona Booth Bazar & Hub' },
+                                            { value: 'venue_guides', label: 'Panduan Lokasi & Check-in' },
+                                            { value: 'none', label: 'Tanpa Widget Tambahan' },
+                                        ]"
+                                    />
                                 </div>
                             </div>
 
@@ -5096,11 +5120,16 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">Tipe Media</label>
-                            <select v-model="coverageForm.media_type" class="w-full rounded-xl border bg-background px-2.5 py-2 text-xs font-bold">
-                                <option value="photo">Foto</option>
-                                <option value="video">Video (YouTube / MP4)</option>
-                                <option value="article">Berita &amp; Liputan</option>
-                            </select>
+                            <FloatingSelect
+                                v-model="coverageForm.media_type"
+                                compact
+                                theme="admin"
+                                :options="[
+                                    { value: 'photo', label: 'Foto' },
+                                    { value: 'video', label: 'Video (YouTube / MP4)' },
+                                    { value: 'article', label: 'Berita & Liputan' },
+                                ]"
+                            />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">Kategori</label>
@@ -5232,11 +5261,16 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                     />
                                 </div>
                                 <div class="md:col-span-2">
-                                    <select v-model="cv.media_type" class="w-full rounded-lg border bg-background px-2 py-1.5 text-xs font-bold">
-                                        <option value="photo">Foto</option>
-                                        <option value="video">Video</option>
-                                        <option value="article">Liputan</option>
-                                    </select>
+                                    <FloatingSelect
+                                        v-model="cv.media_type"
+                                        compact
+                                        theme="admin"
+                                        :options="[
+                                            { value: 'photo', label: 'Foto' },
+                                            { value: 'video', label: 'Video' },
+                                            { value: 'article', label: 'Liputan' },
+                                        ]"
+                                    />
                                 </div>
                                 <div class="md:col-span-2">
                                     <input
@@ -5467,10 +5501,15 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             placeholder="Nama Brand / Sponsor"
                             class="rounded-xl border bg-background px-3 py-2 text-xs font-bold"
                         />
-                        <select v-model="sponsorForm.tier_type" class="rounded-xl border bg-background px-3 py-2 text-xs font-bold">
-                            <option value="main">Sponsor Utama</option>
-                            <option value="partner">Collaboration Partner</option>
-                        </select>
+                        <FloatingSelect
+                            v-model="sponsorForm.tier_type"
+                            compact
+                            theme="admin"
+                            :options="[
+                                { value: 'main', label: 'Sponsor Utama' },
+                                { value: 'partner', label: 'Collaboration Partner' },
+                            ]"
+                        />
                         <input
                             v-model="sponsorForm.role_label"
                             type="text"
@@ -5530,10 +5569,15 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                 />
                             </div>
                             <div class="md:col-span-2">
-                                <select v-model="sp.tier_type" class="w-full rounded-lg border bg-background px-2 py-1.5 text-xs font-bold">
-                                    <option value="main">Sponsor Utama</option>
-                                    <option value="partner">Partner</option>
-                                </select>
+                                <FloatingSelect
+                                    v-model="sp.tier_type"
+                                    compact
+                                    theme="admin"
+                                    :options="[
+                                        { value: 'main', label: 'Sponsor Utama' },
+                                        { value: 'partner', label: 'Partner' },
+                                    ]"
+                                />
                             </div>
                             <div class="md:col-span-2">
                                 <input
@@ -5664,16 +5708,20 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                     <div class="font-bold">{{ s.brand_name }}</div>
                                     <div class="text-[10px] text-muted-foreground">{{ s.created_at }} · {{ s.support_type }}</div>
                                 </div>
-                                <select
-                                    :value="s.status"
-                                    @change="updateSponsorStatus(s.id, ($event.target as HTMLSelectElement).value)"
-                                    class="rounded-xl border bg-background px-2.5 py-1 text-[11px] font-bold"
-                                >
-                                    <option value="new">Baru</option>
-                                    <option value="contacted">Dihubungi</option>
-                                    <option value="confirmed">Terkonfirmasi</option>
-                                    <option value="archived">Arsip</option>
-                                </select>
+                                <div class="w-36 shrink-0">
+                                    <FloatingSelect
+                                        :model-value="s.status"
+                                        @update:model-value="(val) => updateSponsorStatus(s.id, String(val))"
+                                        compact
+                                        theme="admin"
+                                        :options="[
+                                            { value: 'new', label: 'Baru' },
+                                            { value: 'contacted', label: 'Dihubungi' },
+                                            { value: 'confirmed', label: 'Terkonfirmasi' },
+                                            { value: 'archived', label: 'Arsip' },
+                                        ]"
+                                    />
+                                </div>
                             </div>
                             <div class="border-t pt-2 text-[11px]">
                                 <div class="font-semibold">{{ s.pic_name }} ({{ s.contact_info }})</div>
@@ -5708,16 +5756,19 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                     <td class="py-2.5 pr-3">{{ s.support_type }}</td>
                                     <td class="max-w-xs py-2.5 pr-3 text-muted-foreground">{{ s.notes || '-' }}</td>
                                     <td class="py-2.5">
-                                        <select
-                                            :value="s.status"
-                                            @change="updateSponsorStatus(s.id, ($event.target as HTMLSelectElement).value)"
-                                            class="rounded-lg border bg-background px-2.5 py-1 text-xs font-bold"
-                                        >
-                                            <option value="new">Baru</option>
-                                            <option value="contacted">Dihubungi</option>
-                                            <option value="confirmed">Terkonfirmasi</option>
-                                            <option value="archived">Arsip</option>
-                                        </select>
+                                        <div class="relative inline-flex min-w-[135px] items-center">
+                                            <select
+                                                :value="s.status"
+                                                @change="updateSponsorStatus(s.id, ($event.target as HTMLSelectElement).value)"
+                                                class="h-8 w-full cursor-pointer appearance-none rounded-xl border border-input bg-background pl-3 pr-8 text-xs font-bold text-foreground transition focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                                            >
+                                                <option value="new">Baru</option>
+                                                <option value="contacted">Dihubungi</option>
+                                                <option value="confirmed">Terkonfirmasi</option>
+                                                <option value="archived">Arsip</option>
+                                            </select>
+                                            <ChevronDown class="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                                        </div>
                                     </td>
                                 </tr>
                                 <tr v-if="sponsorInquiries.length === 0">
@@ -5875,14 +5926,16 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             </div>
                             <div class="sm:col-span-5">
                                 <label class="mb-1 block text-xs font-bold">Batas Waktu QR (WINPAY)</label>
-                                <select
-                                    v-model.number="paymentTestForm.expiry_minutes"
-                                    class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
-                                >
-                                    <option :value="5">5 Menit (Uji Cepat)</option>
-                                    <option :value="15">15 Menit (Standar SNAP)</option>
-                                    <option :value="30">30 Menit</option>
-                                </select>
+                                <FloatingSelect
+                                    v-model="paymentTestForm.expiry_minutes"
+                                    compact
+                                    theme="admin"
+                                    :options="[
+                                        { value: 5, label: '5 Menit (Uji Cepat)' },
+                                        { value: 15, label: '15 Menit (Standar SNAP)' },
+                                        { value: 30, label: '30 Menit' },
+                                    ]"
+                                />
                             </div>
                         </div>
 
@@ -6594,10 +6647,17 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             />
                         </div>
                         <div class="flex flex-wrap items-center gap-4 pt-1 md:pt-5">
-                            <select v-model="appEnvForm.app_locale" class="rounded-xl border bg-background px-3 py-2 text-xs font-bold">
-                                <option value="id">Bahasa: ID</option>
-                                <option value="en">Language: EN</option>
-                            </select>
+                            <div class="w-40">
+                                <FloatingSelect
+                                    v-model="appEnvForm.app_locale"
+                                    compact
+                                    theme="admin"
+                                    :options="[
+                                        { value: 'id', label: 'Bahasa: ID' },
+                                        { value: 'en', label: 'Language: EN' },
+                                    ]"
+                                />
+                            </div>
                             <label class="flex cursor-pointer items-center gap-1.5 text-xs font-bold">
                                 <input v-model="appEnvForm.app_debug" type="checkbox" class="rounded" /> Debug Mode
                             </label>
@@ -6832,10 +6892,15 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                     <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
                         <div>
                             <label class="mb-1 block text-xs font-bold">PAYMENT_DRIVER</label>
-                            <select v-model="winpayEnvForm.payment_driver" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold">
-                                <option value="manual_sim">manual_sim (Simulasi Lokal)</option>
-                                <option value="winpay">winpay (WINPAY SNAP QRIS)</option>
-                            </select>
+                            <FloatingSelect
+                                v-model="winpayEnvForm.payment_driver"
+                                compact
+                                theme="admin"
+                                :options="[
+                                    { value: 'manual_sim', label: 'manual_sim (Simulasi Lokal)' },
+                                    { value: 'winpay', label: 'winpay (WINPAY SNAP QRIS)' },
+                                ]"
+                            />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">Biaya Layanan QRIS (%)</label>
@@ -7005,10 +7070,15 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                     <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
                         <div>
                             <label class="mb-1 block text-xs font-bold">WHATSAPP_DRIVER</label>
-                            <select v-model="waEnvForm.whatsapp_driver" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold">
-                                <option value="log">log (Simpan ke Log Database Saja)</option>
-                                <option value="fonnte">fonnte (Kirim WA Live via Fonnte)</option>
-                            </select>
+                            <FloatingSelect
+                                v-model="waEnvForm.whatsapp_driver"
+                                compact
+                                theme="admin"
+                                :options="[
+                                    { value: 'log', label: 'log (Simpan ke Log Database Saja)' },
+                                    { value: 'fonnte', label: 'fonnte (Kirim WA Live via Fonnte)' },
+                                ]"
+                            />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">
@@ -7054,14 +7124,16 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                     <div class="grid grid-cols-1 gap-4 md:grid-cols-4">
                         <div>
                             <label class="mb-1 block text-xs font-bold">BROADCAST_CONNECTION</label>
-                            <select
+                            <FloatingSelect
                                 v-model="realtimeEnvForm.broadcast_connection"
-                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
-                            >
-                                <option value="reverb">reverb</option>
-                                <option value="log">log</option>
-                                <option value="null">null</option>
-                            </select>
+                                compact
+                                theme="admin"
+                                :options="[
+                                    { value: 'reverb', label: 'reverb' },
+                                    { value: 'log', label: 'log' },
+                                    { value: 'null', label: 'null' },
+                                ]"
+                            />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">REVERB_APP_ID</label>
@@ -7111,13 +7183,15 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">REVERB_SCHEME</label>
-                            <select
+                            <FloatingSelect
                                 v-model="realtimeEnvForm.reverb_scheme"
-                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
-                            >
-                                <option value="http">http</option>
-                                <option value="https">https</option>
-                            </select>
+                                compact
+                                theme="admin"
+                                :options="[
+                                    { value: 'http', label: 'http' },
+                                    { value: 'https', label: 'https' },
+                                ]"
+                            />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">VAPID_SUBJECT</label>
@@ -7322,13 +7396,15 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
                                 <label class="mb-1 block text-[11px] font-bold">Mode Pemilihan Akun Demo</label>
-                                <select
+                                <FloatingSelect
                                     v-model="loginDemoForm.selection_mode"
-                                    class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
-                                >
-                                    <option value="auto">Otomatis (Semua Peran Non-SuperAdmin)</option>
-                                    <option value="custom">Pilih Akun User Secara Manual</option>
-                                </select>
+                                    compact
+                                    theme="admin"
+                                    :options="[
+                                        { value: 'auto', label: 'Otomatis (Semua Peran Non-SuperAdmin)' },
+                                        { value: 'custom', label: 'Pilih Akun User Secara Manual' },
+                                    ]"
+                                />
                             </div>
 
                             <div>
@@ -7454,9 +7530,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         </div>
                         <div>
                             <label class="mb-1 block text-[11px] font-bold">Role / Hak Akses</label>
-                            <select v-model="userCreateForm.role" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold">
-                                <option v-for="r in availableRoleOptions" :key="r.value" :value="r.value">{{ r.label }}</option>
-                            </select>
+                            <FloatingSelect v-model="userCreateForm.role" compact theme="admin" :options="availableRoleOptions" />
                         </div>
                         <div>
                             <label class="mb-1 block text-[11px] font-bold">Password Awal</label>
@@ -7713,9 +7787,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">Role</label>
-                            <select v-model="userEditForm.role" class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold">
-                                <option v-for="r in availableRoleOptions" :key="r.value" :value="r.value">{{ r.label }}</option>
-                            </select>
+                            <FloatingSelect v-model="userEditForm.role" compact theme="admin" :options="availableRoleOptions" />
                         </div>
                     </div>
                     <div>

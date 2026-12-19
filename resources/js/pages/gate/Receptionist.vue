@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FloatingSelect from '@/components/FloatingSelect.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { formatRupiah, tierLightThemeClasses, wristbandLabel } from '@/lib/galaksiFormat';
 import { Head, router } from '@inertiajs/vue3';
@@ -460,15 +461,17 @@ function actionLabel(action: string): string {
                             Usher Zona
                         </button>
                     </div>
-                    <select
+                    <FloatingSelect
                         v-if="deskMode === 'zone_usher'"
-                        v-model.number="requiredMinLevel"
-                        class="h-9 w-full rounded-xl border border-white/20 bg-white/95 px-3 text-xs font-bold text-slate-900 outline-none"
-                    >
-                        <option :value="2">Minimal Zona VIP 2 (Level 2+)</option>
-                        <option :value="3">Minimal Zona VIP 1 (Level 3+)</option>
-                        <option :value="4">Khusus Zona VVIP (Level 4)</option>
-                    </select>
+                        v-model="requiredMinLevel"
+                        compact
+                        theme="hero"
+                        :options="[
+                            { value: 2, label: 'Minimal Zona VIP 2 (Level 2+)' },
+                            { value: 3, label: 'Minimal Zona VIP 1 (Level 3+)' },
+                            { value: 4, label: 'Khusus Zona VVIP (Level 4)' },
+                        ]"
+                    />
                     <div class="flex items-center gap-2 rounded-xl bg-white/95 px-3 py-2 text-slate-900">
                         <MapPin class="h-3.5 w-3.5 shrink-0 text-[#B57710]" />
                         <input
@@ -622,15 +625,18 @@ function actionLabel(action: string): string {
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2.5">
-                    <select
-                        v-if="deskMode === 'zone_usher'"
-                        v-model.number="requiredMinLevel"
-                        class="h-9 rounded-xl border bg-background px-3 text-xs font-bold outline-none focus:border-primary"
-                    >
-                        <option :value="2">Minimal Zona VIP 2 (Level 2+)</option>
-                        <option :value="3">Minimal Zona VIP 1 (Level 3+)</option>
-                        <option :value="4">Khusus Zona VVIP (Level 4)</option>
-                    </select>
+                    <div v-if="deskMode === 'zone_usher'" class="w-56">
+                        <FloatingSelect
+                            v-model="requiredMinLevel"
+                            compact
+                            theme="admin"
+                            :options="[
+                                { value: 2, label: 'Minimal Zona VIP 2 (Level 2+)' },
+                                { value: 3, label: 'Minimal Zona VIP 1 (Level 3+)' },
+                                { value: 4, label: 'Khusus Zona VVIP (Level 4)' },
+                            ]"
+                        />
+                    </div>
                     <div class="flex items-center gap-2 rounded-xl border bg-background px-3 py-1.5">
                         <MapPin class="h-3.5 w-3.5 shrink-0 text-[#B57710]" />
                         <span class="text-[11px] font-bold text-muted-foreground">Pos:</span>

@@ -115,9 +115,6 @@ class GalaksiBazarAndOperationalTest extends TestCase
             'operator_phone' => '081299998888',
             'operator_email' => 'doger@galaksi.test',
             'operator_password' => 'password',
-            'menus' => [
-                ['name' => 'Es Doger Spesial', 'price' => 15000],
-            ],
         ])->assertRedirect(route('bazar.info-booth'));
 
         $tenant = Tenant::where('name', 'Es Doger Segar')->firstOrFail();
@@ -129,6 +126,18 @@ class GalaksiBazarAndOperationalTest extends TestCase
                 ->where('boothSummary.pending', 1)
                 ->where('boothSummary.available', 25)
             );
+
+        // Once approved, tenant can add >5 menus unlimited inside Tenant Portal
+        $admin = User::where('role', UserRole::ADMIN)->firstOrFail();
+        $this->actingAs($admin)->post("/admin/tenants/{$tenant->id}/approve")->assertRedirect();
+        $dogerOp = User::where('email', 'doger@galaksi.test')->firstOrFail();
+        for ($i = 1; $i <= 6; $i++) {
+            $this->actingAs($dogerOp)->post('/tenant/menu-items', [
+                'name' => "Varian Es #{$i}",
+                'price' => 15000,
+            ])->assertRedirect();
+        }
+        $this->assertSame(6, MenuItem::where('tenant_id', $tenant->id)->count());
     }
 
     public function test_end_to_end_bazar_food_order_from_checkout_to_hub_completion(): void

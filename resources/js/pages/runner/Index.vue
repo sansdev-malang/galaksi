@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FloatingSelect from '@/components/FloatingSelect.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { playAlertChime, showBrowserNotification, subscribeToWebPush } from '@/lib/galaksiAudio';
 import { formatRupiah } from '@/lib/galaksiFormat';
@@ -171,11 +172,6 @@ function whatsappUrl(rawPhone?: string | null, orderNumber?: string): string {
     return `https://wa.me/${intl}?text=${text}`;
 }
 
-function switchRunner(event: Event) {
-    const id = (event.target as HTMLSelectElement).value;
-    router.get('/runner', { runner_id: id });
-}
-
 function toggleOnline() {
     router.post('/runner/toggle-status', { runner_id: props.runner?.id }, { preserveScroll: true });
 }
@@ -290,15 +286,20 @@ function arriveAtHub(id: number) {
 
                 <!-- Admin Runner Switcher on Mobile -->
                 <div v-if="allRunners.length > 1" class="mt-3">
-                    <select
-                        :value="runner?.id"
-                        @change="switchRunner"
-                        class="h-9 w-full rounded-2xl border border-white/20 bg-white/95 px-3 text-xs font-extrabold text-slate-900 outline-none"
-                    >
-                        <option v-for="r in allRunners" :key="`mob-rn-${r.id}`" :value="r.id">
-                            {{ r.name }} ({{ r.code }} · {{ r.availability_status.toUpperCase() }})
-                        </option>
-                    </select>
+                    <FloatingSelect
+                        :model-value="runner?.id"
+                        compact
+                        theme="hero"
+                        :icon="Bike"
+                        :options="
+                            allRunners.map((r) => ({
+                                value: r.id,
+                                label: `${r.name} (${r.code})`,
+                                description: r.availability_status.toUpperCase(),
+                            }))
+                        "
+                        @change="(val) => router.get('/runner', { runner_id: val }, { preserveState: false })"
+                    />
                 </div>
 
                 <!-- Compact Courier KPI Strip -->
@@ -351,14 +352,16 @@ function arriveAtHub(id: number) {
                         <span :class="['h-2 w-2 rounded-full', wsStatus === 'connected' ? 'bg-emerald-500' : 'bg-amber-400']" />
                         <span>{{ wsStatus === 'connected' ? 'Reverb Live' : 'Polling' }}</span>
                     </span>
-                    <select
-                        v-if="allRunners.length > 1"
-                        :value="runner?.id"
-                        @change="switchRunner"
-                        class="h-9 rounded-xl border bg-background px-3 text-xs font-bold"
-                    >
-                        <option v-for="r in allRunners" :key="r.id" :value="r.id">{{ r.name }} ({{ r.code }})</option>
-                    </select>
+                    <div v-if="allRunners.length > 1" class="w-48">
+                        <FloatingSelect
+                            :model-value="runner?.id"
+                            compact
+                            theme="admin"
+                            :icon="Bike"
+                            :options="allRunners.map((r) => ({ value: r.id, label: `${r.name} (${r.code})` }))"
+                            @change="(val) => router.get('/runner', { runner_id: val }, { preserveState: false })"
+                        />
+                    </div>
                     <button
                         type="button"
                         @click="reloadPortalData"

@@ -2,6 +2,7 @@
 import type { BazarVoucherOption, HubOption, TenantCatalogItem } from '@/components/BazarCatalogCart.vue';
 import DigitalTicketPass from '@/components/DigitalTicketPass.vue';
 import FloatingInput from '@/components/FloatingInput.vue';
+import FloatingSelect from '@/components/FloatingSelect.vue';
 import InputError from '@/components/InputError.vue';
 import PwaInstallCard from '@/components/PwaInstallCard.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
@@ -1886,18 +1887,18 @@ function stepReached(status: string, stepIndex: number): boolean {
                             <InputError class="mt-1" :message="linkFamilyForm.errors.access_code" />
                         </div>
 
-                        <div>
-                            <label class="mb-1 block text-[11px] font-bold text-[#546460]">Status Wali di Akun Ini (Opsional)</label>
-                            <select
-                                v-model="linkFamilyForm.relationship_label"
-                                class="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-[#14201E] outline-none focus:border-[#007B69]"
-                            >
-                                <option value="Ayah">Ayah</option>
-                                <option value="Ibu">Ibu</option>
-                                <option value="Ayah / Ibu">Ayah / Ibu</option>
-                                <option value="Wali Murid">Wali Murid</option>
-                            </select>
-                        </div>
+                        <FloatingSelect
+                            id="link-family-relationship"
+                            v-model="linkFamilyForm.relationship_label"
+                            label="Status Wali di Akun Ini (Opsional)"
+                            :icon="Users"
+                            :options="[
+                                { value: 'Ayah', label: 'Ayah' },
+                                { value: 'Ibu', label: 'Ibu' },
+                                { value: 'Ayah / Ibu', label: 'Ayah / Ibu' },
+                                { value: 'Wali Murid', label: 'Wali Murid' },
+                            ]"
+                        />
 
                         <div class="flex flex-col gap-2 pt-1 sm:flex-row-reverse">
                             <button

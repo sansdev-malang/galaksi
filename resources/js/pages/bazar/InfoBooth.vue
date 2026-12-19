@@ -1,22 +1,25 @@
 <script setup lang="ts">
+import FloatingInput from '@/components/FloatingInput.vue';
+import FloatingSelect, { type SelectOption } from '@/components/FloatingSelect.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import {
     CheckCircle2,
-    Compass,
+    FileText,
     KeyRound,
-    LayoutGrid,
-    MapPin,
-    Plus,
+    Lock,
+    Mail,
+    Phone,
     QrCode,
     Sparkles,
     Store,
-    Trash2,
+    Tag,
     TriangleAlert,
     Truck,
+    User,
     UtensilsCrossed,
 } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 
 defineOptions({ layout: PublicLayout });
 
@@ -91,7 +94,6 @@ const eventMeta = computed(() => ({
     hubNote: props.hubs?.[0]?.zone_note || 'Lobby Selatan Graha Cakrawala',
 }));
 
-const zones = computed<BoothZone[]>(() => props.boothZones || []);
 const emptyBooths = computed<AvailableBoothOption[]>(() => props.availableBooths || []);
 const summary = computed(() => ({
     total: props.boothSummary?.total ?? 28,
@@ -100,14 +102,18 @@ const summary = computed(() => ({
     available: props.boothSummary?.available ?? emptyBooths.value.length,
 }));
 
-const selectedSlot = ref<BoothSlot | null>(null);
-
-function emptyCodesForZone(zone: BoothZone): string {
-    const empty = zone.slots.filter((s) => s.status === 'available').map((s) => s.code);
-    return empty.length > 0 ? empty.join(', ') : 'Tidak ada slot kosong';
-}
-
 const categoryOptions = ['Makanan Berat', 'Minuman & Pastry', 'Dessert & Camilan', 'UMKM & Kreatif'] as const;
+
+const boothSelectOptions = computed<SelectOption[]>(() => [
+    { value: '', label: 'Biar Panitia Menentukan Booth Kosong', description: 'Panitia akan memilihkan lokasi strategis yang tersedia' },
+    ...emptyBooths.value.map((slot) => ({
+        value: slot.code,
+        label: `Booth ${slot.code}`,
+        description: `${slot.zone} (${slot.zone_title})`,
+    })),
+]);
+
+const categorySelectOptions = categoryOptions.map((cat) => ({ value: cat, label: cat }));
 
 const form = useForm({
     name: '',
@@ -119,39 +125,7 @@ const form = useForm({
     operator_phone: '',
     operator_email: '',
     operator_password: '',
-    menus: [{ name: '', price: 20000, description: '' }],
 });
-
-function pickBoothForRegistration(code: string, zoneTitle?: string) {
-    form.preferred_booth = code;
-    if (zoneTitle) {
-        const matchCat = categoryOptions.find((c) => zoneTitle.toLowerCase().includes(c.split(' ')[0].toLowerCase()));
-        if (matchCat) {
-            form.category = matchCat;
-        }
-    }
-    const el = document.getElementById('form-daftar-tenant');
-    if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-}
-
-function handleSlotClick(slot: BoothSlot, zone: BoothZone) {
-    selectedSlot.value = slot;
-    if (slot.status === 'available') {
-        pickBoothForRegistration(slot.code, zone.title);
-    }
-}
-
-function addMenuRow() {
-    if (form.menus.length >= 5) return;
-    form.menus.push({ name: '', price: 20000, description: '' });
-}
-
-function removeMenuRow(index: number) {
-    if (form.menus.length <= 1) return;
-    form.menus.splice(index, 1);
-}
 
 function submitRegistration() {
     form.post('/daftar-tenant', {
@@ -160,7 +134,6 @@ function submitRegistration() {
             form.reset();
             form.preferred_booth = '';
             form.redirect_to = 'info-booth';
-            form.menus = [{ name: '', price: 20000, description: '' }];
         },
     });
 }
@@ -185,12 +158,10 @@ const tenantHighlights = [
         badgeClass: 'bg-[#E8F3FC] text-[#155E95]',
     },
 ];
-
-const activeMobileZone = ref<string>('ALL');
 </script>
 
 <template>
-    <Head title="Info Booth, Denah &amp; Pendaftaran Tenant GALAKSI 2027 - SAANS" />
+    <Head title="Info Booth &amp; Pendaftaran Tenant GALAKSI 2027 - SAANS" />
 
     <main class="relative z-10 mx-auto w-full max-w-xl space-y-4 px-4 pb-24 pt-4 lg:max-w-[1520px] lg:space-y-0 lg:px-14 lg:pb-16 lg:pt-8">
         <!-- Mobile Quick Action Row (< 1024px) -->
@@ -214,14 +185,14 @@ const activeMobileZone = ref<string>('ALL');
         <!-- Desktop Hero Intro (>= 1024px) -->
         <div class="hidden flex-row items-end justify-between gap-6 border-b border-[#EFECE4] pb-7 lg:flex">
             <div>
-                <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]"> Zona, Denah &amp; Kemitraan Tenant </span>
+                <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]"> Ketersediaan &amp; Kemitraan Tenant </span>
                 <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">
-                    {{ cms?.infobooth_headline || 'Info Booth, Denah & Pendaftaran Tenant' }}
+                    {{ cms?.infobooth_headline || 'Info Booth & Pendaftaran Tenant' }}
                 </h1>
                 <p class="mt-2 max-w-2xl text-xs leading-relaxed text-[#546460] sm:text-sm">
                     {{
                         cms?.infobooth_subheadline ||
-                        'Pantau ketersediaan booth per zona, cek nomor booth yang masih kosong pada denah area bazar, dan daftarkan tenant Anda langsung di sini.'
+                        'Pantau ketersediaan booth bazar dan daftarkan usaha tenant Anda langsung melalui formulir di bawah ini.'
                     }}
                 </p>
             </div>
@@ -279,196 +250,8 @@ const activeMobileZone = ref<string>('ALL');
             </div>
         </section>
 
-        <!-- 2. Denah Booth Area Bazar -->
-        <section
-            class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-4 lg:mt-8 lg:border-0 lg:bg-white/95 lg:p-7 lg:shadow-[0_14px_40px_rgba(16,42,35,0.05)] lg:ring-1 lg:ring-black/[0.06]"
-        >
-            <div class="flex flex-col justify-between gap-4 border-b border-[#F0EFEA] pb-4 lg:flex-row lg:items-center">
-                <div>
-                    <span class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">
-                        <Compass class="h-3.5 w-3.5" />
-                        Denah Lokasi Area Bazar
-                    </span>
-                    <h2 class="mt-0.5 text-base font-extrabold text-[#14201E] sm:text-lg">Denah Booth Graha Cakrawala UM</h2>
-                    <p class="mt-0.5 text-xs text-[#60706D]">
-                        Arahkan atau klik kotak booth pada denah untuk melihat tenant pengisi atau memilih slot yang masih kosong.
-                    </p>
-                </div>
-
-                <!-- Map Legend -->
-                <div class="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-[#4D5E5A]">
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="h-3.5 w-3.5 rounded border border-dashed border-[#007B69] bg-[#F5FBF9]" />
-                        Kosong (Tersedia)
-                    </span>
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="h-3.5 w-3.5 rounded bg-[#064E3B]" />
-                        Terisi Tenant
-                    </span>
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="h-3.5 w-3.5 rounded bg-[#F59E0B]/30 ring-1 ring-[#D97706]/50" />
-                        Menunggu ACC
-                    </span>
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="h-3.5 w-3.5 rounded bg-[#FCF2DC] ring-2 ring-[#D4A024]" />
-                        Dipilih untuk Daftar
-                    </span>
-                </div>
-            </div>
-
-            <!-- Architectural Stage & Hub Reference Bar -->
-            <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div
-                    class="flex items-center justify-center gap-2 rounded-2xl bg-[#14201E] px-4 py-3 text-center text-xs font-extrabold tracking-wide text-[#F2C24E]"
-                >
-                    <Sparkles class="h-4 w-4 shrink-0" />
-                    <span>ARAH PANGGUNG UTAMA &amp; HALL GRAHA CAKRAWALA</span>
-                </div>
-                <div
-                    class="flex items-center justify-center gap-2 rounded-2xl bg-[#EBF6F3] px-4 py-3 text-center text-xs font-extrabold text-[#005E50] ring-1 ring-[#007B69]/20"
-                >
-                    <MapPin class="h-4 w-4 shrink-0 text-[#007B69]" />
-                    <span>TITIK HUB BAZAR UTAMA · {{ eventMeta.hubNote }}</span>
-                </div>
-            </div>
-
-            <!-- Mobile Zone Filter Pills (< 1024px) -->
-            <div class="no-scrollbar mt-4 flex gap-1.5 overflow-x-auto pb-0.5 lg:hidden">
-                <button
-                    type="button"
-                    @click="activeMobileZone = 'ALL'"
-                    :class="[
-                        'h-8 shrink-0 cursor-pointer rounded-full px-3.5 text-[11px] font-extrabold transition',
-                        activeMobileZone === 'ALL' ? 'bg-[#007B69] text-white' : 'bg-[#F3F5F4] text-slate-600',
-                    ]"
-                >
-                    Semua Zona
-                </button>
-                <button
-                    v-for="zone in zones"
-                    :key="`mob-z-${zone.code}`"
-                    type="button"
-                    @click="activeMobileZone = zone.code"
-                    :class="[
-                        'h-8 shrink-0 cursor-pointer rounded-full px-3.5 text-[11px] font-extrabold transition',
-                        activeMobileZone === zone.code ? 'bg-[#007B69] text-white' : 'bg-[#F3F5F4] text-slate-600',
-                    ]"
-                >
-                    {{ zone.code }} ({{ zone.available_count }})
-                </button>
-            </div>
-
-            <!-- Floor Plan Grid (4 Zones) -->
-            <div class="mt-4 grid grid-cols-1 gap-4 lg:mt-6 lg:grid-cols-2 lg:gap-5">
-                <div
-                    v-for="zone in zones"
-                    :key="zone.code"
-                    :class="[
-                        'rounded-2xl border border-[#E8ECEA] bg-[#FAFBF9] p-4 sm:p-5',
-                        activeMobileZone !== 'ALL' && activeMobileZone !== zone.code ? 'hidden lg:block' : '',
-                    ]"
-                >
-                    <div class="flex items-center justify-between gap-3 border-b border-[#E8ECEA] pb-3">
-                        <div class="flex items-center gap-2.5">
-                            <span :class="['h-2.5 w-2.5 rounded-full', zone.dotClass]" />
-                            <div>
-                                <div class="text-xs font-extrabold text-[#14201E] sm:text-sm">{{ zone.code }} · {{ zone.title }}</div>
-                                <div class="text-[11px] font-medium text-[#60706D]">
-                                    Nomor: {{ zone.booths }} ·
-                                    <span class="font-semibold text-[#006858]">Kosong: {{ emptyCodesForZone(zone) }}</span>
-                                </div>
-                            </div>
-                        </div>
-                        <span class="rounded-full bg-white px-3 py-1 text-[11px] font-bold text-[#006858] ring-1 ring-black/[0.06]">
-                            {{ zone.available_count }} / {{ zone.total_count }} Kosong
-                        </span>
-                    </div>
-
-                    <div class="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
-                        <button
-                            v-for="slot in zone.slots"
-                            :key="slot.code"
-                            type="button"
-                            @click="handleSlotClick(slot, zone)"
-                            :class="[
-                                'flex min-h-[78px] cursor-pointer flex-col justify-between rounded-xl p-2.5 text-left transition',
-                                slot.status === 'occupied'
-                                    ? 'shadow-xs bg-[#064E3B] text-white hover:bg-[#053D2F]'
-                                    : slot.status === 'pending'
-                                      ? 'border border-[#F59E0B]/50 bg-[#FFF7ED] text-[#9A4D10]'
-                                      : form.preferred_booth === slot.code
-                                        ? 'border-2 border-[#D4A024] bg-[#FCF2DC] text-[#7A5208] shadow-sm'
-                                        : 'border border-dashed border-[#007B69]/45 bg-white text-[#14201E] hover:border-[#007B69] hover:bg-[#EBF6F3]',
-                            ]"
-                        >
-                            <div class="flex items-center justify-between gap-1">
-                                <span class="font-mono text-xs font-extrabold">{{ slot.code }}</span>
-                                <span
-                                    v-if="slot.status === 'available'"
-                                    :class="[
-                                        'rounded-full px-1.5 py-0.5 text-[9px] font-extrabold uppercase',
-                                        form.preferred_booth === slot.code ? 'bg-[#D4A024] text-white' : 'bg-[#E6F4F1] text-[#006858]',
-                                    ]"
-                                >
-                                    {{ form.preferred_booth === slot.code ? 'Dipilih' : 'Kosong' }}
-                                </span>
-                                <span
-                                    v-else-if="slot.status === 'pending'"
-                                    class="rounded-full bg-[#FDE6CC] px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[#9A4D10]"
-                                >
-                                    ACC
-                                </span>
-                                <span v-else :class="['h-2 w-2 rounded-full', slot.is_open ? 'bg-[#34D399]' : 'bg-rose-400']" />
-                            </div>
-
-                            <div class="mt-2">
-                                <div v-if="slot.status === 'occupied'" class="line-clamp-2 text-[11px] font-bold leading-tight text-white/95">
-                                    {{ slot.tenant_name }}
-                                </div>
-                                <div v-else-if="slot.status === 'pending'" class="line-clamp-1 text-[10px] font-semibold text-[#9A4D10]">
-                                    {{ slot.tenant_name || 'Menunggu ACC' }}
-                                </div>
-                                <div v-else class="text-[10px] font-semibold text-[#546460]">Klik untuk pilih</div>
-                            </div>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Selected Slot Detail Bar -->
-            <div
-                v-if="selectedSlot"
-                class="mt-5 flex flex-col justify-between gap-3 rounded-2xl bg-[#FAF6EC] px-4 py-3 text-xs ring-1 ring-[#EAE0C8] sm:flex-row sm:items-center"
-            >
-                <div class="flex items-center gap-2.5">
-                    <LayoutGrid class="h-4 w-4 shrink-0 text-[#9A6E14]" />
-                    <span v-if="selectedSlot.status === 'occupied'">
-                        <strong>Booth {{ selectedSlot.code }}</strong> ditempati oleh <strong>{{ selectedSlot.tenant_name }}</strong> ({{
-                            selectedSlot.tenant_category || 'Kuliner'
-                        }}
-                        · {{ selectedSlot.menu_count }} menu).
-                    </span>
-                    <span v-else-if="selectedSlot.status === 'pending'">
-                        <strong>Booth {{ selectedSlot.code }}</strong> sedang diajukan oleh <strong>{{ selectedSlot.tenant_name }}</strong> dan
-                        menunggu verifikasi panitia.
-                    </span>
-                    <span v-else>
-                        <strong>Booth {{ selectedSlot.code }}</strong> masih <strong>KOSONG</strong> dan telah dipilih pada formulir pendaftaran
-                        tenant di bawah.
-                    </span>
-                </div>
-                <Link
-                    v-if="selectedSlot.status === 'occupied'"
-                    href="/bazar"
-                    class="inline-flex w-fit shrink-0 items-center rounded-full bg-[#007B69] px-4 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#006153]"
-                >
-                    Pesan Menu Tenant Ini →
-                </Link>
-            </div>
-        </section>
-
-        <!-- 4. Formulir Pendaftaran Tenant (Khusus di Menu Info Booth, Terpisah dari Sponsor) -->
-        <section id="form-daftar-tenant" class="mt-12 scroll-mt-24 border-t border-[#F0EFEA] pt-10">
+        <!-- 2. Formulir Pendaftaran Tenant (Khusus di Menu Info Booth, Terpisah dari Sponsor) -->
+        <section id="form-daftar-tenant" class="mt-6 scroll-mt-24 border-t border-[#F0EFEA] pt-8 lg:mt-10 lg:pt-10">
             <div class="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
                 <!-- Left Column: Alur & Keunggulan Tenant -->
                 <div class="lg:col-span-5">
@@ -477,8 +260,8 @@ const activeMobileZone = ref<string>('ALL');
                         Buka Booth Usaha di {{ eventMeta.name }}
                     </h2>
                     <p class="mt-2 text-xs leading-relaxed text-[#546460] sm:text-sm">
-                        Pilih nomor booth yang masih kosong pada denah, isi data usaha serta minimal 1 produk/menu, dan akun kasir Tenant Anda akan
-                        siap setelah disetujui panitia.
+                        Pilih nomor booth yang masih kosong pada formulir di samping, lalu isi data usaha dan akun kasir Anda. Pengelolaan daftar menu
+                        (tambah, ubah harga, foto &amp; stok tanpa batas) dilakukan langsung setelah Anda login ke Portal Tenant.
                     </p>
 
                     <div class="mt-6 space-y-5">
@@ -494,11 +277,6 @@ const activeMobileZone = ref<string>('ALL');
                             </div>
                         </div>
                     </div>
-
-                    <div class="mt-6 rounded-2xl bg-[#FAF6EC] px-4 py-3.5 text-xs text-[#6E561C] ring-1 ring-[#EAE0C8]">
-                        <strong>Kontribusi Sistem Bazar:</strong> {{ eventMeta.commissionPercent }}% dari transaksi F&amp;B online digunakan untuk
-                        operasional kurir runner &amp; Hub Bazar Utama.
-                    </div>
                 </div>
 
                 <!-- Right Column: Form -->
@@ -512,8 +290,8 @@ const activeMobileZone = ref<string>('ALL');
                             <p class="mt-1.5 text-xs leading-relaxed text-[#546460] sm:text-sm">
                                 Usaha <strong>{{ registeredTenant.name }}</strong> (kode
                                 <span class="font-mono font-bold text-[#006858]">{{ registeredTenant.code }}</span
-                                >) telah tercatat dengan {{ registeredTenant.menu_count }} menu awal dan menunggu konfirmasi penempatan booth dari
-                                panitia.
+                                >) telah tercatat dan menunggu konfirmasi dari panitia. Setelah disetujui, silakan login ke Portal Tenant untuk
+                                menambahkan daftar menu &amp; foto produk Anda.
                             </p>
 
                             <div class="mx-auto mt-5 max-w-md rounded-2xl bg-[#FAFBF9] p-4 text-left text-xs ring-1 ring-black/[0.05]">
@@ -551,168 +329,129 @@ const activeMobileZone = ref<string>('ALL');
                             </div>
                         </div>
 
-                        <form v-else @submit.prevent="submitRegistration" class="space-y-5">
+                        <form v-else @submit.prevent="submitRegistration" class="space-y-4">
                             <div class="flex items-center justify-between border-b border-[#F0EFEA] pb-3.5">
                                 <div>
                                     <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]"> Formulir Tenant Bazar </span>
-                                    <h3 class="mt-0.5 text-base font-extrabold text-[#14201E]">Daftarkan Usaha &amp; Pilih Nomor Booth</h3>
+                                    <h3 class="mt-0.5 text-base font-extrabold text-[#14201E]">Daftarkan Usaha &amp; Booth</h3>
                                 </div>
-                                <Store class="h-5 w-5 text-[#007B69]" />
+                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EBF6F3] text-[#007B69]">
+                                    <Store class="h-4 w-4" />
+                                </span>
                             </div>
 
-                            <!-- Preferred Booth Picker -->
-                            <div>
-                                <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Pilih Nomor Booth Kosong</label>
-                                <select
-                                    v-model="form.preferred_booth"
-                                    class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2.5 text-xs font-semibold text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white sm:text-sm"
-                                >
-                                    <option value="">Biar Panitia Menentukan Booth Kosong</option>
-                                    <option v-for="slot in emptyBooths" :key="slot.code" :value="slot.code">
-                                        Booth {{ slot.code }} — {{ slot.zone }} ({{ slot.zone_title }})
-                                    </option>
-                                </select>
-                                <p v-if="form.errors.preferred_booth" class="mt-1 text-[11px] font-semibold text-rose-600">
-                                    {{ form.errors.preferred_booth }}
-                                </p>
+                            <!-- Preferred Booth Picker + Category -->
+                            <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                                <div>
+                                    <FloatingSelect
+                                        id="tenant-preferred-booth"
+                                        v-model="form.preferred_booth"
+                                        label="Nomor Booth Kosong"
+                                        :options="boothSelectOptions"
+                                        :icon="Store"
+                                        :has-error="Boolean(form.errors.preferred_booth)"
+                                    />
+                                    <p v-if="form.errors.preferred_booth" class="mt-1 text-[11px] font-semibold text-rose-600">
+                                        {{ form.errors.preferred_booth }}
+                                    </p>
+                                </div>
+
+                                <FloatingSelect
+                                    id="tenant-category"
+                                    v-model="form.category"
+                                    label="Kategori Booth"
+                                    :options="categorySelectOptions"
+                                    :icon="Tag"
+                                />
                             </div>
 
                             <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                                 <div>
-                                    <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Nama Usaha / Booth</label>
-                                    <input
+                                    <FloatingInput
+                                        id="tenant-name"
                                         v-model="form.name"
+                                        label="Nama Usaha / Booth"
                                         type="text"
                                         required
-                                        placeholder="Contoh: Dapur Nenek SAANS"
-                                        class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2.5 text-xs text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white sm:text-sm"
+                                        :icon="Store"
+                                        :has-error="Boolean(form.errors.name)"
                                     />
                                     <p v-if="form.errors.name" class="mt-1 text-[11px] font-semibold text-rose-600">{{ form.errors.name }}</p>
                                 </div>
                                 <div>
-                                    <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Kategori Booth</label>
-                                    <select
-                                        v-model="form.category"
-                                        class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2.5 text-xs text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white sm:text-sm"
-                                    >
-                                        <option v-for="cat in categoryOptions" :key="cat" :value="cat">{{ cat }}</option>
-                                    </select>
+                                    <FloatingInput
+                                        id="tenant-desc"
+                                        v-model="form.description"
+                                        label="Deskripsi Singkat (Opsional)"
+                                        type="text"
+                                        :icon="FileText"
+                                    />
                                 </div>
                             </div>
 
-                            <div>
-                                <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Deskripsi Singkat Booth (Opsional)</label>
-                                <input
-                                    v-model="form.description"
-                                    type="text"
-                                    placeholder="Misal: Aneka minuman segar & camilan sehat anak"
-                                    class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2 text-xs text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white sm:text-sm"
-                                />
-                            </div>
-
                             <div class="border-t border-[#F0EFEA] pt-4">
-                                <div class="mb-3 text-xs font-extrabold text-[#14201E]">Data Penanggung Jawab &amp; Akun Kasir</div>
+                                <div class="mb-3.5 text-xs font-extrabold text-[#14201E]">Data Penanggung Jawab &amp; Akun Kasir</div>
                                 <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                                     <div>
-                                        <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Nama Penanggung Jawab</label>
-                                        <input
+                                        <FloatingInput
+                                            id="tenant-operator-name"
                                             v-model="form.operator_name"
+                                            label="Nama Penanggung Jawab"
                                             type="text"
                                             required
-                                            placeholder="Nama pengelola"
-                                            class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2 text-xs text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white sm:text-sm"
+                                            :icon="User"
+                                            :has-error="Boolean(form.errors.operator_name)"
                                         />
                                     </div>
                                     <div>
-                                        <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Nomor WhatsApp / HP</label>
-                                        <input
+                                        <FloatingInput
+                                            id="tenant-operator-phone"
                                             v-model="form.operator_phone"
+                                            label="Nomor WhatsApp / HP"
                                             type="tel"
+                                            inputmode="tel"
                                             required
-                                            placeholder="0812xxxxxxxx"
-                                            class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2 text-xs text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white sm:text-sm"
+                                            :icon="Phone"
+                                            :has-error="Boolean(form.errors.operator_phone)"
                                         />
                                     </div>
                                     <div>
-                                        <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Email Login Kasir</label>
-                                        <input
+                                        <FloatingInput
+                                            id="tenant-operator-email"
                                             v-model="form.operator_email"
+                                            label="Email Login Kasir"
                                             type="email"
+                                            inputmode="email"
                                             required
-                                            placeholder="kasir@usaha.com"
-                                            class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2 text-xs text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white sm:text-sm"
+                                            :icon="Mail"
+                                            :has-error="Boolean(form.errors.operator_email)"
                                         />
                                         <p v-if="form.errors.operator_email" class="mt-1 text-[11px] font-semibold text-rose-600">
                                             {{ form.errors.operator_email }}
                                         </p>
                                     </div>
                                     <div>
-                                        <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Kata Sandi Akun (Min. 6 Karakter)</label>
-                                        <input
+                                        <FloatingInput
+                                            id="tenant-operator-password"
                                             v-model="form.operator_password"
+                                            label="Kata Sandi (Min. 6 Karakter)"
                                             type="password"
                                             required
-                                            placeholder="Minimal 6 karakter"
-                                            class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2 text-xs text-[#14201E] outline-none focus:border-[#007B69] focus:bg-white sm:text-sm"
+                                            :icon="Lock"
+                                            :has-error="Boolean(form.errors.operator_password)"
                                         />
                                     </div>
                                 </div>
                             </div>
 
-                            <div class="border-t border-[#F0EFEA] pt-4">
-                                <div class="mb-3 flex items-center justify-between">
-                                    <div>
-                                        <div class="text-xs font-extrabold text-[#14201E]">Daftar Menu / Produk Utama (Maks. 5)</div>
-                                        <div class="text-[11px] text-[#6E7C79]">Dapat dilengkapi kembali setelah disetujui panitia.</div>
-                                    </div>
-                                    <button
-                                        v-if="form.menus.length < 5"
-                                        type="button"
-                                        @click="addMenuRow"
-                                        class="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#EBF6F3] px-3 py-1 text-[11px] font-bold text-[#006858] transition hover:bg-[#007B69] hover:text-white"
-                                    >
-                                        <Plus class="h-3 w-3" />
-                                        Tambah Menu
-                                    </button>
-                                </div>
-
-                                <div class="space-y-2.5">
-                                    <div
-                                        v-for="(menu, idx) in form.menus"
-                                        :key="idx"
-                                        class="grid grid-cols-1 gap-2 rounded-2xl bg-[#FAFBF9] p-3 ring-1 ring-black/[0.04] sm:grid-cols-12 sm:items-center"
-                                    >
-                                        <input
-                                            v-model="menu.name"
-                                            type="text"
-                                            required
-                                            :placeholder="`Nama menu #${idx + 1}`"
-                                            class="rounded-xl border border-[#DCE3E0] bg-white px-3 py-2 text-xs text-[#14201E] outline-none focus:border-[#007B69] sm:col-span-5"
-                                        />
-                                        <input
-                                            v-model.number="menu.price"
-                                            type="number"
-                                            min="1000"
-                                            step="500"
-                                            required
-                                            placeholder="Harga Rp"
-                                            class="rounded-xl border border-[#DCE3E0] bg-white px-3 py-2 text-xs text-[#14201E] outline-none focus:border-[#007B69] sm:col-span-3"
-                                        />
-                                        <input
-                                            v-model="menu.description"
-                                            type="text"
-                                            placeholder="Catatan singkat"
-                                            class="rounded-xl border border-[#DCE3E0] bg-white px-3 py-2 text-xs text-[#14201E] outline-none focus:border-[#007B69] sm:col-span-3"
-                                        />
-                                        <button
-                                            v-if="form.menus.length > 1"
-                                            type="button"
-                                            @click="removeMenuRow(idx)"
-                                            class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-rose-500 transition hover:bg-rose-50 sm:col-span-1 sm:justify-self-center"
-                                        >
-                                            <Trash2 class="h-3.5 w-3.5" />
-                                        </button>
-                                    </div>
+                            <div class="flex items-start gap-3 rounded-2xl border border-[#DCEAE4] bg-[#F7FAF8] p-3.5 text-xs text-[#45615B]">
+                                <UtensilsCrossed class="mt-0.5 h-4 w-4 shrink-0 text-[#007B69]" />
+                                <div>
+                                    <div class="font-extrabold text-[#14201E]">Kelola Menu Setelah Login Tenant</div>
+                                    <p class="mt-0.5 text-[11px] leading-relaxed text-[#5C6B68]">
+                                        Tambah menu tanpa batas jumlah, atur harga, stok, &amp; unggah foto produk langsung dari Portal Tenant setelah
+                                        akun disetujui panitia.
+                                    </p>
                                 </div>
                             </div>
 
@@ -727,7 +466,7 @@ const activeMobileZone = ref<string>('ALL');
                             <button
                                 type="submit"
                                 :disabled="form.processing"
-                                class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#007B69] px-6 py-3 text-xs font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] disabled:opacity-60 sm:text-sm"
+                                class="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#007B69] px-6 text-xs font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] active:scale-[0.99] disabled:opacity-60 sm:rounded-full sm:text-sm"
                             >
                                 <Sparkles class="h-4 w-4 text-[#F2C24E]" />
                                 <span>{{ form.processing ? 'Mengirim Pendaftaran...' : 'Kirim Pendaftaran Tenant' }}</span>

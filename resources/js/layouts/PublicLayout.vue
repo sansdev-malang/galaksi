@@ -484,7 +484,7 @@ const mobileHeaderMeta = computed<{ showBack: boolean; title: string; subtitle: 
         return {
             showBack: p === '/daftar-tenant',
             title: p === '/daftar-tenant' ? 'Daftar Tenant' : 'Info Booth',
-            subtitle: 'Denah & Kemitraan Bazar',
+            subtitle: 'Kemitraan & Daftar Booth',
         };
     }
     if (p === '/liputan') {

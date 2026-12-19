@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FloatingSelect from '@/components/FloatingSelect.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { playAlertChime, showBrowserNotification, subscribeToWebPush } from '@/lib/galaksiAudio';
 import { formatRupiah } from '@/lib/galaksiFormat';
@@ -134,11 +135,6 @@ const preparingOrders = computed(() => props.orders.filter((o) => o.status === '
 const dispatchOrders = computed(() =>
     props.orders.filter((o) => ['ready_for_pickup', 'claimed_by_runner', 'on_delivery', 'arrived_at_hub', 'completed'].includes(o.status)),
 );
-
-function switchTenant(event: Event) {
-    const id = (event.target as HTMLSelectElement).value;
-    router.get('/tenant', { tenant_id: id });
-}
 
 function toggleBoothOpen() {
     router.post('/tenant/toggle-open', { tenant_id: props.tenant.id }, { preserveScroll: true });
@@ -323,13 +319,14 @@ onBeforeUnmount(() => {
 
                 <!-- Admin Tenant Switcher on Mobile -->
                 <div v-if="allTenants.length > 0" class="mt-3">
-                    <select
-                        :value="tenant.id"
-                        @change="switchTenant"
-                        class="h-9 w-full rounded-2xl border border-white/20 bg-white/95 px-3 text-xs font-extrabold text-slate-900 outline-none"
-                    >
-                        <option v-for="t in allTenants" :key="`mob-sw-${t.id}`" :value="t.id">{{ t.name }} ({{ t.booth_number }})</option>
-                    </select>
+                    <FloatingSelect
+                        :model-value="tenant.id"
+                        compact
+                        theme="hero"
+                        :icon="Store"
+                        :options="allTenants.map((t) => ({ value: t.id, label: `${t.name} (${t.booth_number})` }))"
+                        @change="(val) => router.get('/tenant', { tenant_id: val }, { preserveState: false })"
+                    />
                 </div>
 
                 <!-- Compact 3-Metric Revenue Strip -->
@@ -374,14 +371,16 @@ onBeforeUnmount(() => {
                         <span>{{ wsStatus === 'connected' ? 'Reverb Live' : 'Polling' }}</span>
                     </span>
 
-                    <select
-                        v-if="allTenants.length > 0"
-                        :value="tenant.id"
-                        @change="switchTenant"
-                        class="h-9 rounded-xl border bg-background px-3 text-xs font-bold"
-                    >
-                        <option v-for="t in allTenants" :key="t.id" :value="t.id">{{ t.name }} ({{ t.booth_number }})</option>
-                    </select>
+                    <div v-if="allTenants.length > 0" class="w-52">
+                        <FloatingSelect
+                            :model-value="tenant.id"
+                            compact
+                            theme="admin"
+                            :icon="Store"
+                            :options="allTenants.map((t) => ({ value: t.id, label: `${t.name} (${t.booth_number})` }))"
+                            @change="(val) => router.get('/tenant', { tenant_id: val }, { preserveState: false })"
+                        />
+                    </div>
 
                     <button
                         type="button"

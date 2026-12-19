@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FloatingSelect from '@/components/FloatingSelect.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { playAlertChime } from '@/lib/galaksiAudio';
 import { formatRupiah } from '@/lib/galaksiFormat';
@@ -114,11 +115,6 @@ const filteredReady = computed(() => filterList(props.readyForPickup));
 const filteredIncoming = computed(() => filterList(props.incomingFromRunners));
 const filteredCompleted = computed(() => filterList(props.completedOrders));
 
-function switchHub(e: Event) {
-    const id = (e.target as HTMLSelectElement).value;
-    router.get('/hub', { hub_id: id });
-}
-
 function openHandoverModal(order: HubOrder) {
     handoverTarget.value = order;
     pinInput.value = '';
@@ -187,14 +183,14 @@ function submitHandover() {
                 </div>
 
                 <div v-if="hubs.length > 1" class="mt-3">
-                    <select
-                        :value="selectedHubId"
-                        @change="switchHub"
-                        aria-label="Pilih lokasi Hub"
-                        class="h-9 w-full rounded-xl border border-white/25 bg-black/20 px-3 text-xs font-bold text-white outline-none"
-                    >
-                        <option v-for="h in hubs" :key="h.id" :value="h.id" class="text-slate-900">{{ h.name }}</option>
-                    </select>
+                    <FloatingSelect
+                        :model-value="selectedHubId"
+                        compact
+                        theme="hero"
+                        :icon="MapPin"
+                        :options="hubs.map((h) => ({ value: h.id, label: h.name, description: h.zone_note || undefined }))"
+                        @change="(val) => router.get('/hub', { hub_id: val }, { preserveState: false })"
+                    />
                 </div>
 
                 <div class="mt-3 grid grid-cols-3 gap-2">
@@ -271,14 +267,16 @@ function submitHandover() {
                         <span>Muat Ulang</span>
                     </button>
 
-                    <select
-                        v-if="hubs.length > 1"
-                        :value="selectedHubId"
-                        @change="switchHub"
-                        class="h-9 rounded-xl border bg-background px-3 text-xs font-bold"
-                    >
-                        <option v-for="h in hubs" :key="h.id" :value="h.id">{{ h.name }}</option>
-                    </select>
+                    <div v-if="hubs.length > 1" class="w-48">
+                        <FloatingSelect
+                            :model-value="selectedHubId"
+                            compact
+                            theme="admin"
+                            :icon="MapPin"
+                            :options="hubs.map((h) => ({ value: h.id, label: h.name }))"
+                            @change="(val) => router.get('/hub', { hub_id: val }, { preserveState: false })"
+                        />
+                    </div>
                 </div>
             </div>
 

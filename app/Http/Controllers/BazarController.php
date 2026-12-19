@@ -238,13 +238,12 @@ class BazarController extends Controller
             'operator_phone' => 'required|string|min:8|max:30',
             'operator_email' => 'required|email|max:150|unique:users,email',
             'operator_password' => 'required|string|min:6',
-            'menus' => 'required|array|min:1|max:5',
-            'menus.*.name' => 'required|string|max:120',
-            'menus.*.price' => 'required|integer|min:1000',
+            'menus' => 'nullable|array',
+            'menus.*.name' => 'required_with:menus|string|max:120',
+            'menus.*.price' => 'required_with:menus|integer|min:1000',
             'menus.*.description' => 'nullable|string|max:200',
         ], [
             'operator_email.unique' => 'Email ini sudah terdaftar sebagai akun pengelola.',
-            'menus.required' => 'Tambahkan minimal 1 menu atau produk utama.',
         ]);
 
         $preferredCode = $this->extractBoothCode($validated['preferred_booth'] ?? null);
@@ -286,12 +285,17 @@ class BazarController extends Controller
                 'is_active' => false,
             ]);
 
-            foreach (array_values($validated['menus']) as $idx => $menu) {
+            $menus = is_array($validated['menus'] ?? null) ? array_values($validated['menus']) : [];
+            foreach ($menus as $idx => $menu) {
+                $menuName = trim((string) ($menu['name'] ?? ''));
+                if ($menuName === '') {
+                    continue;
+                }
                 MenuItem::create([
                     'tenant_id' => $tenant->id,
-                    'name' => trim($menu['name']),
+                    'name' => $menuName,
                     'price' => (int) $menu['price'],
-                    'description' => ! empty($menu['description']) ? trim($menu['description']) : null,
+                    'description' => ! empty($menu['description']) ? trim((string) $menu['description']) : null,
                     'is_available' => true,
                     'sort_order' => $idx + 1,
                 ]);
@@ -304,7 +308,7 @@ class BazarController extends Controller
                 'booth_number' => $boothLabel,
                 'operator_name' => $user->name,
                 'operator_email' => $user->email,
-                'menu_count' => count($validated['menus']),
+                'menu_count' => count($menus),
             ];
         });
 

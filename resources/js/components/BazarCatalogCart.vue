@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import FloatingInput from '@/components/FloatingInput.vue';
+import FloatingSelect, { type SelectOption } from '@/components/FloatingSelect.vue';
 import { calculateQrisFee, formatRupiah } from '@/lib/galaksiFormat';
 import { useForm } from '@inertiajs/vue3';
 import {
@@ -224,16 +225,21 @@ function menuPhoto(name: string, tenantName: string): string {
                     <MapPin class="h-3.5 w-3.5 shrink-0 text-[#007B69]" />
                     <span>{{ activeHub.name }}{{ activeHub.zone_note ? ` · ${activeHub.zone_note}` : '' }}</span>
                 </div>
-                <div v-else-if="hubs.length > 1" class="flex items-center gap-2">
-                    <MapPin class="h-4 w-4 shrink-0 text-[#007B69]" />
-                    <select
-                        v-model.number="selectedHubId"
-                        class="rounded-full border border-[#DCE3E0] bg-white px-4 py-1.5 text-xs font-bold text-[#005E50] outline-none focus:border-[#007B69]"
-                    >
-                        <option v-for="h in hubs" :key="h.id" :value="h.id">
-                            Ambil di: {{ h.name }}{{ h.zone_note ? ` (${h.zone_note})` : '' }}
-                        </option>
-                    </select>
+                <div v-else-if="hubs.length > 1" class="w-full max-w-xs">
+                    <FloatingSelect
+                        v-model="selectedHubId"
+                        compact
+                        :icon="MapPin"
+                        :options="
+                            hubs.map(
+                                (h): SelectOption => ({
+                                    value: h.id,
+                                    label: `Ambil di: ${h.name}`,
+                                    description: h.zone_note || undefined,
+                                }),
+                            )
+                        "
+                    />
                 </div>
                 <span class="inline-flex items-center gap-1 text-xs font-medium text-[#60706D]">
                     <Clock class="h-3.5 w-3.5 text-[#007B69]" />
