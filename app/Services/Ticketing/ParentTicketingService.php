@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Models\VvipSeat;
 use App\Services\Families\FamilyImportService;
 use App\Services\Payment\PaymentFulfillmentService;
+use App\Support\PhoneNumber;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -585,11 +586,6 @@ class ParentTicketingService
 
     private function normalizePhone(string $raw): string
     {
-        $digits = preg_replace('/\D+/', '', $raw) ?? '';
-        if (str_starts_with($digits, '62')) {
-            return '0' . substr($digits, 2);
-        }
-
-        return $digits;
+        return PhoneNumber::normalize($raw);
     }
 }

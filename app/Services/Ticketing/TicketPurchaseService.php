@@ -16,6 +16,7 @@ use App\Models\TicketTier;
 use App\Models\TicketUpgrade;
 use App\Models\VvipSeat;
 use App\Services\Payment\PaymentFulfillmentService;
+use App\Support\PhoneNumber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -685,27 +686,7 @@ class TicketPurchaseService
 
     public function buildPhoneSearchCandidates(string $raw): array
     {
-        $digits = preg_replace('/\D+/', '', $raw) ?? '';
-        if ($digits === '' || strlen($digits) < 8) {
-            return [];
-        }
-
-        $candidates = [$digits];
-
-        if (str_starts_with($digits, '62')) {
-            $local = substr($digits, 2);
-            $candidates[] = '0'.$local;
-            $candidates[] = $local;
-        } elseif (str_starts_with($digits, '0')) {
-            $local = substr($digits, 1);
-            $candidates[] = '62'.$local;
-            $candidates[] = $local;
-        } elseif (str_starts_with($digits, '8')) {
-            $candidates[] = '0'.$digits;
-            $candidates[] = '62'.$digits;
-        }
-
-        return array_values(array_unique(array_filter($candidates)));
+        return PhoneNumber::candidates($raw, 8);
     }
 
     /**
@@ -894,11 +875,6 @@ class TicketPurchaseService
 
     private function normalizePhone(string $raw): string
     {
-        $digits = preg_replace('/\D+/', '', $raw) ?? '';
-        if (str_starts_with($digits, '62')) {
-            return '0'.substr($digits, 2);
-        }
-
-        return $digits;
+        return PhoneNumber::normalize($raw);
     }
 }

@@ -33,6 +33,7 @@ use App\Services\Payment\PaymentFulfillmentService;
 use App\Services\Payment\WinpayDriver;
 use App\Services\Settings\SiteSettingService;
 use App\Services\Ticketing\TicketPurchaseService;
+use App\Support\PhoneNumber;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -1446,10 +1447,11 @@ class AdminController extends Controller
         ]);
 
         DB::transaction(function () use ($event, $validated) {
+            $normalizedPhone = PhoneNumber::normalize($validated['phone']) ?: trim($validated['phone']);
             $user = User::create([
                 'name' => $validated['name'],
                 'email' => strtolower($validated['email']),
-                'phone' => $validated['phone'],
+                'phone' => $normalizedPhone,
                 'password' => $validated['password'],
                 'role' => UserRole::RUNNER,
                 'is_active' => true,
@@ -1459,7 +1461,7 @@ class AdminController extends Controller
                 'event_id' => $event->id,
                 'user_id' => $user->id,
                 'code' => 'RNR-'.str_pad((string) (Runner::where('event_id', $event->id)->count() + 1), 2, '0', STR_PAD_LEFT),
-                'phone' => $validated['phone'],
+                'phone' => $normalizedPhone,
                 'zone_note' => $validated['zone_note'] ?? 'Semua Area',
                 'availability_status' => 'offline',
             ]);
@@ -1517,12 +1519,13 @@ class AdminController extends Controller
             ];
         }
 
+        $normalizedFamilyPhone = PhoneNumber::normalize($validated['phone'] ?? '');
         Family::updateOrCreate(
             ['event_id' => $event->id, 'kk_number' => trim($validated['kk_number'])],
             [
                 'access_code' => strtoupper(trim($validated['access_code'])),
                 'parent_name' => trim($validated['parent_name']),
-                'phone' => $validated['phone'] ?? null,
+                'phone' => $normalizedFamilyPhone !== '' ? $normalizedFamilyPhone : null,
                 'children' => $children,
                 'max_free_tickets' => $validated['max_free_tickets'],
                 'is_active' => true,
@@ -1598,10 +1601,11 @@ class AdminController extends Controller
 
         $this->assertCanManageUser($request->user(), $validated['role']);
 
+        $normalizedPhone = PhoneNumber::normalize($validated['phone'] ?? '');
         $user = User::create([
             'name' => trim($validated['name']),
             'email' => strtolower(trim($validated['email'])),
-            'phone' => trim((string) ($validated['phone'] ?? '')) ?: null,
+            'phone' => $normalizedPhone !== '' ? $normalizedPhone : null,
             'role' => $validated['role'],
             'password' => $validated['password'],
             'is_active' => (bool) ($validated['is_active'] ?? true),
@@ -1662,10 +1666,11 @@ class AdminController extends Controller
             }
         }
 
+        $normalizedPhone = PhoneNumber::normalize($validated['phone'] ?? '');
         $updates = [
             'name' => trim($validated['name']),
             'email' => strtolower(trim($validated['email'])),
-            'phone' => trim((string) ($validated['phone'] ?? '')) ?: null,
+            'phone' => $normalizedPhone !== '' ? $normalizedPhone : null,
             'role' => $validated['role'],
             'is_active' => $nextActive,
         ];

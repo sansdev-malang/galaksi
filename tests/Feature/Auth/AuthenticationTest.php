@@ -191,4 +191,47 @@ class AuthenticationTest extends TestCase
         $this->assertGuest();
         $response->assertRedirect('/');
     }
+
+    public function test_phone_number_variants_work_consistently_across_register_login_reset_and_fonnte(): void
+    {
+        $this->seed(\Database\Seeders\GalaksiSeeder::class);
+
+        // Register using +62 855-3038-777 format -> saved canonically as 08553038777
+        $this->post('/register', [
+            'name' => 'Wali Format',
+            'phone' => '+62 855-3038-777',
+            'email' => 'waliformat@example.test',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])->assertRedirect(route('dashboard', absolute: false));
+
+        $user = User::where('email', 'waliformat@example.test')->firstOrFail();
+        $this->assertSame('08553038777', $user->phone);
+        $this->post('/logout');
+
+        // Duplicate registration with 8553038777 or 628553038777 must be blocked
+        $this->post('/register', [
+            'name' => 'Wali Duplikat',
+            'phone' => '8553038777',
+            'email' => 'waliduplikat@example.test',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])->assertSessionHasErrors('phone');
+
+        // Can log in with +628..., 628..., 08..., and bare 8...
+        foreach (['+628553038777', '628553038777', '08553038777', '8553038777'] as $variant) {
+            $this->post('/login', [
+                'email' => $variant,
+                'password' => 'password123',
+            ])->assertRedirect(route('dashboard', absolute: false));
+
+            $this->assertAuthenticatedAs($user);
+            $this->post('/logout');
+        }
+
+        // Fonnte normalizes all formats cleanly into 628...
+        $this->assertSame('628553038777', \App\Support\PhoneNumber::toInternational('+62 855-3038-777'));
+        $this->assertSame('628553038777', \App\Support\PhoneNumber::toInternational('8553038777'));
+        $this->assertSame('628553038777', \App\Support\PhoneNumber::toInternational('0855-3038-777'));
+    }
 }

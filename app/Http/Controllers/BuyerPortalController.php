@@ -26,6 +26,7 @@ use App\Services\Settings\SiteSettingService;
 use App\Services\Ticketing\ParentTicketingService;
 use App\Services\Ticketing\TicketPurchaseService;
 use App\Services\Ticketing\TicketUpgradeService;
+use App\Support\PhoneNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -467,19 +468,14 @@ class BuyerPortalController extends Controller
             if ((int) $linkedFamily->buyer_id === (int) $buyer->id) {
                 return;
             }
-            $familyPhone = preg_replace('/\D+/', '', (string) $linkedFamily->phone) ?? '';
-            $buyerPhone = preg_replace('/\D+/', '', (string) $buyer->phone) ?? '';
-            if ($familyPhone !== '' && $buyerPhone !== '' && ltrim($familyPhone, '0') === ltrim($buyerPhone, '0')) {
+            if (PhoneNumber::matches($linkedFamily->phone, $buyer->phone)) {
                 return;
             }
         }
 
         if ($user) {
             $emailMatch = $user->email && $buyer->email && strcasecmp(trim($user->email), trim($buyer->email)) === 0;
-            $uPhone = preg_replace('/\D+/', '', (string) $user->phone) ?? '';
-            $bPhone = preg_replace('/\D+/', '', (string) $buyer->phone) ?? '';
-            $phoneMatch = $uPhone !== '' && $bPhone !== '' && ltrim($uPhone, '0') === ltrim($bPhone, '0');
-            if ($emailMatch || $phoneMatch) {
+            if ($emailMatch || PhoneNumber::matches($user->phone, $buyer->phone)) {
                 return;
             }
         }
@@ -644,10 +640,7 @@ class BuyerPortalController extends Controller
             ]),
         ]);
 
-        $digits = preg_replace('/\D+/', '', (string) $validated['phone']) ?? '';
-        if (str_starts_with($digits, '62')) {
-            $digits = '0'.substr($digits, 2);
-        }
+        $digits = PhoneNumber::normalize((string) $validated['phone']);
 
         if ($user) {
             $user->fill([

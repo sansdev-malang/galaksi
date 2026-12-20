@@ -557,6 +557,20 @@ const mobileHeaderMeta = computed<{ showBack: boolean; title: string; subtitle: 
             subtitle: 'Buat Akun Pengunjung',
         };
     }
+    if (p === '/forgot-password') {
+        return {
+            showBack: true,
+            title: 'Lupa Kata Sandi',
+            subtitle: 'Pemulihan via WhatsApp & Email',
+        };
+    }
+    if (p.startsWith('/reset-password')) {
+        return {
+            showBack: true,
+            title: 'Atur Ulang Sandi',
+            subtitle: 'Buat Kata Sandi Baru',
+        };
+    }
     if (p.startsWith('/payments/')) {
         return {
             showBack: true,

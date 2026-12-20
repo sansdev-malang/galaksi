@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\Fnb\FoodCheckoutService;
 use App\Services\Settings\SiteSettingService;
 use App\Services\Ticketing\TicketPurchaseService;
+use App\Support\PhoneNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -266,7 +267,7 @@ class BazarController extends Controller
             $user = User::create([
                 'name' => trim($validated['operator_name']),
                 'email' => strtolower(trim($validated['operator_email'])),
-                'phone' => trim($validated['operator_phone']),
+                'phone' => PhoneNumber::normalize($validated['operator_phone']) ?: trim($validated['operator_phone']),
                 'password' => $validated['operator_password'],
                 'role' => UserRole::TENANT,
                 'is_active' => false,
@@ -400,8 +401,8 @@ class BazarController extends Controller
 
             $ownsToken = ($user?->isAdmin() ?? false)
                 || ($sessionBuyerId > 0 && $sessionBuyerId === (int) $tokenBuyer->id)
-                || ($linkedFamily && ((int) $linkedFamily->buyer_id === (int) $tokenBuyer->id || ($linkedFamily->phone && $tokenBuyer->phone && ltrim(preg_replace('/\D+/', '', $linkedFamily->phone) ?? '', '0') === ltrim(preg_replace('/\D+/', '', $tokenBuyer->phone) ?? '', '0'))))
-                || ($user && (($user->email && $tokenBuyer->email && strcasecmp($user->email, $tokenBuyer->email) === 0) || ($user->phone && $tokenBuyer->phone && ltrim(preg_replace('/\D+/', '', $user->phone) ?? '', '0') === ltrim(preg_replace('/\D+/', '', $tokenBuyer->phone) ?? '', '0'))));
+                || ($linkedFamily && ((int) $linkedFamily->buyer_id === (int) $tokenBuyer->id || PhoneNumber::matches($linkedFamily->phone, $tokenBuyer->phone)))
+                || ($user && (($user->email && $tokenBuyer->email && strcasecmp($user->email, $tokenBuyer->email) === 0) || PhoneNumber::matches($user->phone, $tokenBuyer->phone)));
 
             abort_unless($ownsToken, 403, 'Token portal pembeli tidak cocok dengan sesi Anda.');
         } elseif (empty($validated['phone'])) {
@@ -413,13 +414,10 @@ class BazarController extends Controller
             );
 
             if (! $sessionBuyer && ($user = $request->user())) {
-                $phoneDigits = preg_replace('/\D+/', '', (string) ($user->phone ?? '')) ?? '';
-                if (str_starts_with($phoneDigits, '62')) {
-                    $phoneDigits = '0'.substr($phoneDigits, 2);
-                }
+                $phoneDigits = PhoneNumber::normalize($user->phone);
                 $email = strtolower(trim((string) $user->email));
                 $sessionBuyer = ($email !== '' ? Buyer::where('email', $email)->first() : null)
-                    ?? ($phoneDigits !== '' ? Buyer::where('phone', $phoneDigits)->first() : null);
+                    ?? ($phoneDigits !== '' ? Buyer::whereIn('phone', PhoneNumber::candidates($phoneDigits))->first() : null);
 
                 if (! $sessionBuyer) {
                     $sessionBuyer = Buyer::create([

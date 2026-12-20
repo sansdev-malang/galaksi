@@ -69,5 +69,45 @@ class PasswordResetTest extends TestCase
 
             return true;
         });
+
+        $buyer = User::factory()->create([
+            'role' => \App\Enums\UserRole::BUYER,
+            'phone' => '081244445555',
+        ]);
+
+        $this->post('/forgot-password', ['email' => $buyer->phone]);
+
+        Notification::assertSentTo($buyer, ResetPassword::class, function ($notification) use ($buyer) {
+            $this->post('/reset-password', [
+                'token' => $notification->token,
+                'email' => $buyer->email,
+                'password' => 'new-password-123',
+                'password_confirmation' => 'new-password-123',
+            ])
+                ->assertSessionHasNoErrors()
+                ->assertRedirect(route('login.roles'));
+
+            return true;
+        });
+    }
+
+    public function test_password_reset_link_can_be_requested_with_whatsapp_phone_and_sends_via_fonnte(): void
+    {
+        Notification::fake();
+
+        $user = User::factory()->create([
+            'phone' => '081255556666',
+        ]);
+
+        $this->post('/forgot-password', ['email' => '6281255556666'])
+            ->assertRedirect();
+
+        Notification::assertSentTo($user, ResetPassword::class);
+
+        $this->assertDatabaseHas('notification_logs', [
+            'channel' => 'fonnte',
+            'event_key' => 'auth.password_reset',
+            'target' => '6281255556666',
+        ]);
     }
 }

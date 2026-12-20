@@ -3,9 +3,13 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Services\Notification\FonnteWhatsappService;
+use App\Support\PhoneNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -22,20 +26,59 @@ class PasswordResetLinkController extends Controller
     }
 
     /**
-     * Handle an incoming password reset link request.
+     * Handle an incoming password reset link request via WhatsApp (Fonnte) and Email.
      *
      * @throws \Illuminate\Validation\ValidationException
      */
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, FonnteWhatsappService $fonnte): RedirectResponse
     {
         $request->validate([
-            'email' => 'required|email',
+            'email' => ['required', 'string', 'max:255'],
         ]);
 
-        Password::sendResetLink(
-            $request->only('email')
-        );
+        $identifier = trim((string) $request->input('email'));
+        $user = null;
 
-        return back()->with('status', __('A reset link will be sent if the account exists.'));
+        if (str_contains($identifier, '@')) {
+            $user = User::where('email', strtolower($identifier))->first();
+        } else {
+            $candidates = PhoneNumber::candidates($identifier);
+            if ($candidates !== []) {
+                $user = User::whereIn('phone', $candidates)->first();
+            }
+        }
+
+        if ($user && $user->is_active !== false) {
+            $throttleKey = 'pw-reset-user:'.$user->id;
+            if (! RateLimiter::tooManyAttempts($throttleKey, 3)) {
+                RateLimiter::hit($throttleKey, 300);
+
+                $token = Password::broker()->createToken($user);
+                $user->sendPasswordResetNotification($token);
+
+                if ($user->phone) {
+                    $resetUrl = route('password.reset', [
+                        'token' => $token,
+                        'email' => $user->email,
+                    ]);
+                    $msg = "Halo {$user->name},\n\n"
+                        ."Kami menerima permintaan atur ulang kata sandi akun *GALAKSI 2027* Anda.\n"
+                        ."Klik tautan berikut untuk membuat kata sandi baru (berlaku 60 menit):\n"
+                        ."{$resetUrl}\n\n"
+                        .'Abaikan pesan ini jika Anda tidak meminta perubahan sandi.';
+
+                    $fonnte->send(
+                        $user->phone,
+                        $msg,
+                        'auth.password_reset',
+                        $user,
+                        ['email' => $user->email],
+                        true
+                    );
+                }
+            }
+        }
+
+        return back()->with('status', 'Jika akun terdaftar, tautan atur ulang kata sandi telah dikirim ke WhatsApp & email Anda.');
     }
 }

@@ -4,6 +4,7 @@ namespace App\Services\Notification;
 
 use App\Jobs\SendFonnteWhatsappJob;
 use App\Models\NotificationLog;
+use App\Support\PhoneNumber;
 use Illuminate\Database\Eloquent\Model;
 
 class FonnteWhatsappService
@@ -44,14 +45,6 @@ class FonnteWhatsappService
 
     private function formatWhatsappNumber(string $raw): string
     {
-        $digits = preg_replace('/\D+/', '', $raw) ?? '';
-        if ($digits === '') {
-            return '';
-        }
-        if (str_starts_with($digits, '0')) {
-            return '62' . substr($digits, 1);
-        }
-
-        return $digits;
+        return PhoneNumber::toInternational($raw);
     }
 }

@@ -16,6 +16,7 @@ use App\Models\MenuItem;
 use App\Models\Payment;
 use App\Models\Tenant;
 use App\Services\Payment\PaymentFulfillmentService;
+use App\Support\PhoneNumber;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -397,12 +398,9 @@ class FoodCheckoutService
             }
         }
 
-        $digits = preg_replace('/\D+/', '', (string) ($data['phone'] ?? '')) ?? '';
-        if (str_starts_with($digits, '62')) {
-            $digits = '0' . substr($digits, 2);
-        }
+        $digits = PhoneNumber::normalize((string) ($data['phone'] ?? ''));
 
-        $buyer = Buyer::where('phone', $digits)->first();
+        $buyer = Buyer::whereIn('phone', PhoneNumber::candidates($digits))->first();
         if (! $buyer) {
             return Buyer::create([
                 'name' => trim((string) $data['name']),

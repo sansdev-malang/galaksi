@@ -4,6 +4,7 @@ namespace App\Services\Families;
 
 use App\Models\Event;
 use App\Models\Family;
+use App\Support\PhoneNumber;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -507,14 +508,7 @@ class FamilyImportService
 
         // Split multi-number cells like "0812xxx / 0856xxx" and take the first valid segment
         $parts = preg_split('/[\/,;|\n]+/', $cleaned) ?: [$cleaned];
-        $first = trim((string) ($parts[0] ?? ''));
-        $digits = preg_replace('/\D+/', '', $first) ?? '';
-
-        if (str_starts_with($digits, '62')) {
-            $digits = '0'.substr($digits, 2);
-        } elseif (str_starts_with($digits, '8')) {
-            $digits = '0'.$digits;
-        }
+        $digits = PhoneNumber::normalize((string) ($parts[0] ?? ''));
 
         // Handle two concatenated mobile numbers without separator (e.g. 081235752934081235541077)
         if (strlen($digits) >= 16 && preg_match('/^(08\d{8,12})(?:08|628)\d+$/', $digits, $m)) {

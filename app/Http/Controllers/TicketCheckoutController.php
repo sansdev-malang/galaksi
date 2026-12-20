@@ -21,6 +21,7 @@ use App\Services\Payment\WinpayDriver;
 use App\Services\Settings\SiteSettingService;
 use App\Services\Ticketing\TicketPurchaseService;
 use App\Services\Ticketing\TicketUpgradeService;
+use App\Support\PhoneNumber;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -328,10 +329,7 @@ class TicketCheckoutController extends Controller
 
         if ($user && $ownerBuyer) {
             $emailMatch = $user->email && $ownerBuyer->email && strcasecmp(trim($user->email), trim($ownerBuyer->email)) === 0;
-            $uPhone = preg_replace('/\D+/', '', (string) $user->phone) ?? '';
-            $bPhone = preg_replace('/\D+/', '', (string) $ownerBuyer->phone) ?? '';
-            $phoneMatch = $uPhone !== '' && $bPhone !== '' && ltrim($uPhone, '0') === ltrim($bPhone, '0');
-            if ($emailMatch || $phoneMatch) {
+            if ($emailMatch || PhoneNumber::matches($user->phone, $ownerBuyer->phone)) {
                 return;
             }
         }

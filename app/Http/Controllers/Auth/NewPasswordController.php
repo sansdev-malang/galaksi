@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -59,7 +61,10 @@ class NewPasswordController extends Controller
         // the application's home authenticated view. If there is an error we can
         // redirect them back to where they came from with their error message.
         if ($status == Password::PasswordReset) {
-            return to_route('login')->with('status', __($status));
+            $resetUser = User::where('email', strtolower((string) $request->input('email')))->first();
+            $targetRoute = ($resetUser && ! $resetUser->hasRole(UserRole::BUYER)) ? 'login' : 'login.roles';
+
+            return to_route($targetRoute)->with('status', __($status));
         }
 
         throw ValidationException::withMessages([

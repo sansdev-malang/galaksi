@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Auth;
 
 use App\Models\User;
+use App\Support\PhoneNumber;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
@@ -51,12 +52,8 @@ class LoginRequest extends FormRequest
         if (str_contains($identifier, '@')) {
             $authenticated = Auth::attempt(['email' => strtolower($identifier), 'password' => $password], $remember);
         } else {
-            $digits = preg_replace('/\D+/', '', $identifier) ?? '';
-            if (str_starts_with($digits, '62')) {
-                $digits = '0'.substr($digits, 2);
-            }
-            if ($digits !== '') {
-                $candidates = array_values(array_unique([$digits, '62'.ltrim($digits, '0'), '+62'.ltrim($digits, '0')]));
+            $candidates = PhoneNumber::candidates($identifier);
+            if ($candidates !== []) {
                 $user = User::whereIn('phone', $candidates)->first();
                 if ($user && Hash::check($password, (string) $user->password)) {
                     Auth::login($user, $remember);

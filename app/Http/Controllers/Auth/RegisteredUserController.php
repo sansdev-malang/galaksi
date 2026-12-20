@@ -9,6 +9,7 @@ use App\Models\Event;
 use App\Models\Hub;
 use App\Models\User;
 use App\Services\Ticketing\TicketPurchaseService;
+use App\Support\PhoneNumber;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -47,17 +48,15 @@ class RegisteredUserController extends Controller
             'phone.min' => 'Nomor WhatsApp minimal 9 digit angka.',
         ]);
 
-        $rawDigits = preg_replace('/\D+/', '', (string) $request->phone) ?? '';
-        if (str_starts_with($rawDigits, '62')) {
-            $rawDigits = '0'.substr($rawDigits, 2);
-        }
+        $rawDigits = PhoneNumber::normalize((string) $request->phone);
         if (strlen($rawDigits) < 9) {
             throw ValidationException::withMessages([
                 'phone' => 'Masukkan nomor WhatsApp aktif minimal 9 digit angka.',
             ]);
         }
 
-        if (User::where('phone', $rawDigits)->exists()) {
+        $phoneCandidates = PhoneNumber::candidates($rawDigits);
+        if (User::whereIn('phone', $phoneCandidates)->exists()) {
             throw ValidationException::withMessages([
                 'phone' => 'Nomor WhatsApp ini sudah terdaftar. Silakan login menggunakan nomor WA tersebut.',
             ]);
@@ -73,7 +72,7 @@ class RegisteredUserController extends Controller
             'is_active' => true,
         ]);
 
-        $buyer = Buyer::where('email', $email)->first() ?? Buyer::where('phone', $rawDigits)->first();
+        $buyer = Buyer::where('email', $email)->first() ?? Buyer::whereIn('phone', $phoneCandidates)->first();
         if (! $buyer) {
             $buyer = Buyer::create([
                 'name' => trim($request->name),
