@@ -79,8 +79,10 @@ const props = defineProps<{
         production_missing?: string[];
         whatsapp_driver: string;
         broadcast_connection: string;
-    };
+    } | null;
 }>();
+
+const isSuperAdmin = computed(() => props.role === 'super_admin');
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -235,7 +237,7 @@ function tierOccupancyPercent(t: TierSummary): number {
                     >
                         Bazar F&amp;B: {{ event?.fb_sales_open ? 'Buka' : 'Tutup' }}
                     </span>
-                    <span :class="['rounded-full px-2.5 py-0.5', activePaymentBadge.pillClass]">
+                    <span v-if="isSuperAdmin" :class="['rounded-full px-2.5 py-0.5', activePaymentBadge.pillClass]">
                         {{ activePaymentBadge.label }}
                     </span>
                 </div>
@@ -299,7 +301,9 @@ function tierOccupancyPercent(t: TierSummary): number {
             <!-- Mobile Android App Launcher Grid (< md) -->
             <div class="shadow-2xs rounded-3xl border border-slate-200/80 bg-card p-3.5 dark:border-border md:hidden">
                 <div class="mb-2.5 flex items-center justify-between px-0.5">
-                    <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-muted-foreground">Menu Utama Superadmin</span>
+                    <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-muted-foreground">
+                        {{ isSuperAdmin ? 'Menu Utama Superadmin' : 'Menu Utama Admin' }}
+                    </span>
                     <Link href="/admin?tab=finance" class="text-[11px] font-bold text-primary">Keuangan →</Link>
                 </div>
                 <div class="grid grid-cols-4 gap-2 text-center">
@@ -365,6 +369,7 @@ function tierOccupancyPercent(t: TierSummary): number {
                     </Link>
 
                     <Link
+                        v-if="isSuperAdmin"
                         href="/admin?tab=integrations"
                         class="flex flex-col items-center gap-1 rounded-2xl p-1.5 transition hover:bg-muted/60 active:scale-95"
                     >
@@ -573,10 +578,15 @@ function tierOccupancyPercent(t: TierSummary): number {
                     <div>
                         <div class="flex items-center justify-between gap-2">
                             <div>
-                                <h2 class="text-sm font-black text-foreground">Status Integrasi &amp; Operasional</h2>
-                                <p class="mt-0.5 text-[11px] text-muted-foreground">Pengaturan gateway pembayaran &amp; kesiapan layanan.</p>
+                                <h2 class="text-sm font-black text-foreground">
+                                    {{ isSuperAdmin ? 'Status Integrasi & Operasional' : 'Status Operasional & Tim' }}
+                                </h2>
+                                <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                    {{ isSuperAdmin ? 'Pengaturan gateway pembayaran & kesiapan layanan.' : 'Ringkasan kesiapan operasional & jumlah akun aktif.' }}
+                                </p>
                             </div>
                             <Link
+                                v-if="isSuperAdmin"
                                 href="/admin?tab=integrations"
                                 class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-background px-2.5 py-1 text-[11px] font-bold text-foreground transition hover:border-primary hover:text-primary dark:border-border"
                             >
@@ -586,7 +596,10 @@ function tierOccupancyPercent(t: TierSummary): number {
                         </div>
 
                         <div class="mt-4 space-y-3 text-xs">
-                            <div class="space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5 dark:border-border dark:bg-muted/20">
+                            <div
+                                v-if="isSuperAdmin"
+                                class="space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5 dark:border-border dark:bg-muted/20"
+                            >
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="font-bold text-foreground">Mode Transaksi Pembayaran</span>
                                     <span class="font-mono text-[11px] font-bold text-muted-foreground">
@@ -686,6 +699,7 @@ function tierOccupancyPercent(t: TierSummary): number {
 
                             <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                 <div
+                                    v-if="isSuperAdmin"
                                     class="flex items-center justify-between rounded-xl border border-slate-200/70 bg-slate-50/50 px-3 py-2.5 dark:border-border dark:bg-muted/20"
                                 >
                                     <div class="flex items-center gap-2 font-semibold text-muted-foreground">
@@ -698,6 +712,7 @@ function tierOccupancyPercent(t: TierSummary): number {
                                 </div>
 
                                 <div
+                                    v-if="isSuperAdmin"
                                     class="flex items-center justify-between rounded-xl border border-slate-200/70 bg-slate-50/50 px-3 py-2.5 dark:border-border dark:bg-muted/20"
                                 >
                                     <div class="flex items-center gap-2 font-semibold text-muted-foreground">
@@ -740,7 +755,7 @@ function tierOccupancyPercent(t: TierSummary): number {
                 <div class="hidden items-center justify-between px-0.5 md:flex">
                     <h2 class="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">Akses Cepat Modul</h2>
                 </div>
-                <div class="grid grid-cols-2 gap-3 sm:gap-3.5 lg:grid-cols-5">
+                <div :class="['grid grid-cols-2 gap-3 sm:gap-3.5', isSuperAdmin ? 'lg:grid-cols-5' : 'lg:grid-cols-4']">
                     <Link
                         href="/admin?tab=landing"
                         class="group flex flex-col justify-between gap-2 rounded-2xl border border-slate-200/80 bg-card p-4 shadow-sm transition hover:border-emerald-300 hover:shadow-md active:scale-[0.98] dark:border-border"
@@ -814,6 +829,7 @@ function tierOccupancyPercent(t: TierSummary): number {
                     </Link>
 
                     <Link
+                        v-if="isSuperAdmin"
                         href="/admin?tab=integrations"
                         class="group col-span-2 flex flex-col justify-between gap-2 rounded-2xl border border-slate-200/80 bg-card p-4 shadow-sm transition hover:border-amber-300 hover:shadow-md active:scale-[0.98] dark:border-border lg:col-span-1"
                     >

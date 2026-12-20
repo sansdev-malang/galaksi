@@ -86,6 +86,7 @@ const showAdminMobileMenu = ref(false);
 
 const staffUser = computed(() => page.props.auth?.user ?? null);
 const role = computed(() => staffUser.value?.role || '');
+const isSuperAdmin = computed(() => role.value === 'super_admin');
 const isAdmin = computed(() => role.value === 'super_admin' || role.value === 'admin');
 
 const currentUrl = computed(() => page.url || '');
@@ -109,10 +110,12 @@ const isBazarBottomActive = computed(() => ['bazar', 'logistics', 'finance', 'sp
 const isMoreBottomActive = computed(
     () =>
         showAdminMobileMenu.value ||
-        ['users', 'visibility', 'landing', 'info-pages', 'coverages', 'payment-tests', 'integrations'].includes(currentAdminTab.value),
+        ['users', 'visibility', 'landing', 'info-pages', 'coverages', 'payment-tests', ...(isSuperAdmin.value ? ['integrations'] : [])].includes(
+            currentAdminTab.value,
+        ),
 );
 
-const adminMenuGroups = [
+const adminMenuGroups = computed(() => [
     {
         title: 'Ringkasan & Gate',
         items: [
@@ -143,13 +146,15 @@ const adminMenuGroups = [
             { title: 'Liputan & Live', desc: 'Foto & Video', href: '/admin?tab=coverages', icon: Camera, match: 'coverages' },
             { title: 'Manajemen User', desc: 'Akun & Role', href: '/admin?tab=users', icon: UserCog, match: 'users' },
             { title: 'Uji Bayar & Reimburse', desc: 'Tes QRIS Terisolasi', href: '/admin?tab=payment-tests', icon: QrCode, match: 'payment-tests' },
-            { title: 'Integrasi & .env', desc: 'WINPAY & WA', href: '/admin?tab=integrations', icon: Sliders, match: 'integrations' },
+            ...(isSuperAdmin.value
+                ? [{ title: 'Integrasi & .env', desc: 'WINPAY & WA', href: '/admin?tab=integrations', icon: Sliders, match: 'integrations' }]
+                : []),
         ],
     },
-];
+]);
 
 const activeMobileMenuGroups = computed(() => {
-    if (isAdmin.value) return adminMenuGroups;
+    if (isAdmin.value) return adminMenuGroups.value;
 
     const r = role.value;
     const portalItems: Array<{ title: string; desc: string; href: string; icon: unknown; match: string }> = [];

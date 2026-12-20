@@ -34,6 +34,7 @@ import AppLogo from './AppLogo.vue';
 
 const page = usePage<{ auth?: { user?: { role?: string } } }>();
 const role = computed(() => page.props.auth?.user?.role || '');
+const isSuperAdmin = computed(() => role.value === 'super_admin');
 const isAdmin = computed(() => role.value === 'super_admin' || role.value === 'admin');
 
 const overviewItems: NavItem[] = [
@@ -41,7 +42,7 @@ const overviewItems: NavItem[] = [
     { title: 'Monitor Live Order', href: '/admin', icon: LayoutDashboard },
 ];
 
-const managementDropdownItems: NavItem[] = [
+const managementDropdownItems = computed<NavItem[]>(() => [
     {
         title: 'Ticketing & Gate',
         href: '/admin?tab=ticket-sales',
@@ -86,10 +87,10 @@ const managementDropdownItems: NavItem[] = [
             { title: 'Suara Notifikasi', href: '/admin?tab=notifications', icon: Volume2 },
             { title: 'Manajemen User', href: '/admin?tab=users', icon: UserCog },
             { title: 'Uji Bayar & Reimburse', href: '/admin?tab=payment-tests', icon: QrCode },
-            { title: 'Integrasi & .env', href: '/admin?tab=integrations', icon: Sliders },
+            ...(isSuperAdmin.value ? [{ title: 'Integrasi & .env', href: '/admin?tab=integrations', icon: Sliders }] : []),
         ],
     },
-];
+]);
 
 const operatorOnlyItems = computed<NavItem[]>(() => {
     if (isAdmin.value) return [];

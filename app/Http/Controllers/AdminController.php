@@ -48,12 +48,18 @@ use Inertia\Response;
 
 class AdminController extends Controller
 {
+    private function ensureSuperAdmin(Request $request): void
+    {
+        abort_unless($request->user()?->hasRole(UserRole::SUPER_ADMIN), 403, 'Menu Integrasi & .env khusus untuk Super Admin.');
+    }
+
     public function dashboard(Request $request, ?SiteSettingService $siteSettings = null): Response
     {
         $siteSettings ??= app(SiteSettingService::class);
         $event = Event::where('is_active', true)->first();
         $user = $request->user();
-        $paymentStatus = $siteSettings->getPaymentModeStatus();
+        $isSuperAdmin = (bool) $user?->hasRole(UserRole::SUPER_ADMIN);
+        $paymentStatus = $isSuperAdmin ? $siteSettings->getPaymentModeStatus() : null;
 
         if (! $event) {
             return Inertia::render('Dashboard', [
@@ -76,10 +82,12 @@ class AdminController extends Controller
                     'active_users' => User::where('is_active', true)->count(),
                 ],
                 'tiers' => [],
-                'integrations' => array_merge([
-                    'whatsapp_driver' => config('services.fonnte.driver', 'log'),
-                    'broadcast_connection' => config('broadcasting.default', 'reverb'),
-                ], $paymentStatus),
+                'integrations' => $isSuperAdmin
+                    ? array_merge([
+                        'whatsapp_driver' => config('services.fonnte.driver', 'log'),
+                        'broadcast_connection' => config('broadcasting.default', 'reverb'),
+                    ], $paymentStatus ?? [])
+                    : null,
             ]);
         }
 
@@ -164,15 +172,20 @@ class AdminController extends Controller
                 'active_users' => User::where('is_active', true)->count(),
             ],
             'tiers' => $tiers,
-            'integrations' => array_merge([
-                'whatsapp_driver' => config('services.fonnte.driver', 'log'),
-                'broadcast_connection' => config('broadcasting.default', 'reverb'),
-            ], $paymentStatus),
+            'integrations' => $isSuperAdmin
+                ? array_merge([
+                    'whatsapp_driver' => config('services.fonnte.driver', 'log'),
+                    'broadcast_connection' => config('broadcasting.default', 'reverb'),
+                ], $paymentStatus ?? [])
+                : null,
         ]);
     }
 
     public function index(Request $request, SiteSettingService $siteSettings): Response
     {
+        $isSuperAdmin = (bool) $request->user()?->hasRole(UserRole::SUPER_ADMIN);
+        abort_if(! $isSuperAdmin && $request->query('tab') === 'integrations', 403, 'Menu Integrasi & .env khusus untuk Super Admin.');
+
         $event = Event::where('is_active', true)->firstOrFail();
 
         app(TicketPurchaseService::class)->releaseExpiredTicketHolds($event->id);
@@ -917,8 +930,8 @@ class AdminController extends Controller
             'sponsorInquiries' => $sponsorInquiries,
             'coverages' => $coverages,
             'cms' => $cms,
-            'envSettings' => $siteSettings->getEnvValuesForAdmin(),
-            'loginDemoSettings' => $request->user()?->hasRole(UserRole::SUPER_ADMIN)
+            'envSettings' => $isSuperAdmin ? $siteSettings->getEnvValuesForAdmin() : null,
+            'loginDemoSettings' => $isSuperAdmin
                 ? $siteSettings->getLoginDemoSettings()
                 : null,
             'paymentMode' => $siteSettings->getPaymentModeStatus(),
@@ -2245,6 +2258,8 @@ class AdminController extends Controller
 
     public function updateEnvSettings(Request $request, SiteSettingService $siteSettings): RedirectResponse
     {
+        $this->ensureSuperAdmin($request);
+
         $validated = $request->validate([
             'app_name' => 'sometimes|required|string|max:80',
             'app_url' => 'sometimes|required|url|max:200',
@@ -2305,6 +2320,8 @@ class AdminController extends Controller
 
     public function switchPaymentMode(Request $request, SiteSettingService $siteSettings): RedirectResponse
     {
+        $this->ensureSuperAdmin($request);
+
         $validated = $request->validate([
             'mode' => 'required|string|in:manual_sim,winpay_sandbox,winpay_production',
             'sync_env_file' => 'sometimes|boolean',
@@ -2360,8 +2377,10 @@ class AdminController extends Controller
         return back()->with('success', "Mode pembayaran aktif berhasil diubah ke {$label}.");
     }
 
-    public function testWinpayConfig(WinpayDriver $winpay): RedirectResponse
+    public function testWinpayConfig(Request $request, WinpayDriver $winpay): RedirectResponse
     {
+        $this->ensureSuperAdmin($request);
+
         try {
             $result = $winpay->selfTestSignature();
             $modeLabel = strtoupper($result['mode']);
@@ -2379,6 +2398,8 @@ class AdminController extends Controller
 
     public function sendTestWhatsapp(Request $request, FonnteWhatsappService $fonnte): RedirectResponse
     {
+        $this->ensureSuperAdmin($request);
+
         $validated = $request->validate([
             'phone' => 'required|string|min:9|max:30',
             'message' => 'nullable|string|max:400',

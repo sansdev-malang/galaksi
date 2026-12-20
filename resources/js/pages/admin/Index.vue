@@ -491,7 +491,7 @@ interface Props {
         sponsor_hero_desc: string;
         sponsor_impacts: Array<{ key: string; title: string; desc: string; badgeClass: string }>;
     };
-    envSettings: Record<string, string | boolean | undefined>;
+    envSettings?: Record<string, string | boolean | undefined> | null;
     paymentMode?: {
         active_mode: 'manual_sim' | 'winpay_sandbox' | 'winpay_production';
         payment_driver: string;
@@ -578,14 +578,20 @@ const sectionDescriptions: Record<string, string> = {
     users: 'Kelola akun Super Admin, Admin Panitia, Resepsionis, Hub, Tenant, Runner & Pembeli.',
 };
 
+const isSuperAdmin = computed(() => props.currentUserRole === 'super_admin');
+
 const activeSection = computed(() => {
     const raw = props.initialSection || 'overview';
-    return sectionAliases[raw] ?? raw;
+    const resolved = sectionAliases[raw] ?? raw;
+    if (resolved === 'integrations' && !isSuperAdmin.value) {
+        return 'overview';
+    }
+    return resolved;
 });
 const activeSectionLabel = computed(() => sectionTitles[activeSection.value] || 'Monitor Live Order');
 const activeSectionDesc = computed(() => sectionDescriptions[activeSection.value] || '');
 
-const mobileAdminSections = [
+const mobileAdminSections = computed(() => [
     { id: 'overview', label: 'Live Order', href: '/admin' },
     { id: 'ticket-sales', label: 'Transaksi & Kursi', href: '/admin?tab=ticket-sales' },
     { id: 'eticket', label: 'Kelas & Kuota', href: '/admin?tab=eticket' },
@@ -602,8 +608,8 @@ const mobileAdminSections = [
     { id: 'coverages', label: 'Liputan', href: '/admin?tab=coverages' },
     { id: 'payment-tests', label: 'Uji Bayar', href: '/admin?tab=payment-tests' },
     { id: 'editions', label: 'Edisi Acara', href: '/admin?tab=editions' },
-    { id: 'integrations', label: 'Integrasi .env', href: '/admin?tab=integrations' },
-] as const;
+    ...(isSuperAdmin.value ? [{ id: 'integrations', label: 'Integrasi .env', href: '/admin?tab=integrations' }] : []),
+]);
 
 useEcho(`admin.event.${props.event.id}`, '.food-order.updated', () => {
     router.reload({ only: ['stats', 'liveFoodOrders', 'tenantSettlement', 'runnerFinance'] });
@@ -1720,57 +1726,57 @@ const WINPAY_SANDBOX_PUBLIC_KEY =
 const syncEnvFile = ref(true);
 
 const appEnvForm = useForm({
-    app_name: String(props.envSettings.app_name ?? 'GALAKSI'),
-    app_url: String(props.envSettings.app_url ?? 'https://galaksi.test'),
-    app_locale: String(props.envSettings.app_locale ?? 'id'),
-    app_debug: props.envSettings.app_debug === true || props.envSettings.app_debug === 'true',
+    app_name: String(props.envSettings?.app_name ?? 'GALAKSI'),
+    app_url: String(props.envSettings?.app_url ?? 'https://galaksi.test'),
+    app_locale: String(props.envSettings?.app_locale ?? 'id'),
+    app_debug: props.envSettings?.app_debug === true || props.envSettings?.app_debug === 'true',
     sync_env_file: true,
 });
 
 const winpayEnvForm = useForm({
-    payment_driver: String(props.envSettings.payment_driver ?? 'manual_sim'),
-    winpay_env: String(props.envSettings.winpay_env ?? 'sandbox'),
-    winpay_base_url: String(props.envSettings.winpay_base_url ?? WINPAY_SANDBOX_URL),
-    winpay_merchant_id: String(props.envSettings.winpay_merchant_id ?? ''),
-    winpay_partner_id: String(props.envSettings.winpay_partner_id ?? ''),
-    winpay_channel_id: String(props.envSettings.winpay_channel_id ?? 'WEB'),
-    winpay_terminal_id: String(props.envSettings.winpay_terminal_id ?? ''),
-    winpay_sub_merchant_id: String(props.envSettings.winpay_sub_merchant_id ?? ''),
+    payment_driver: String(props.envSettings?.payment_driver ?? 'manual_sim'),
+    winpay_env: String(props.envSettings?.winpay_env ?? 'sandbox'),
+    winpay_base_url: String(props.envSettings?.winpay_base_url ?? WINPAY_SANDBOX_URL),
+    winpay_merchant_id: String(props.envSettings?.winpay_merchant_id ?? ''),
+    winpay_partner_id: String(props.envSettings?.winpay_partner_id ?? ''),
+    winpay_channel_id: String(props.envSettings?.winpay_channel_id ?? 'WEB'),
+    winpay_terminal_id: String(props.envSettings?.winpay_terminal_id ?? ''),
+    winpay_sub_merchant_id: String(props.envSettings?.winpay_sub_merchant_id ?? ''),
     winpay_secret_key: '',
     winpay_private_key: '',
-    winpay_private_key_path: String(props.envSettings.winpay_private_key_path ?? ''),
-    winpay_public_key: String(props.envSettings.winpay_public_key ?? ''),
-    winpay_sandbox_base_url: String(props.envSettings.winpay_sandbox_base_url ?? WINPAY_SANDBOX_URL),
-    winpay_sandbox_merchant_id: String(props.envSettings.winpay_sandbox_merchant_id ?? ''),
-    winpay_sandbox_partner_id: String(props.envSettings.winpay_sandbox_partner_id ?? ''),
+    winpay_private_key_path: String(props.envSettings?.winpay_private_key_path ?? ''),
+    winpay_public_key: String(props.envSettings?.winpay_public_key ?? ''),
+    winpay_sandbox_base_url: String(props.envSettings?.winpay_sandbox_base_url ?? WINPAY_SANDBOX_URL),
+    winpay_sandbox_merchant_id: String(props.envSettings?.winpay_sandbox_merchant_id ?? ''),
+    winpay_sandbox_partner_id: String(props.envSettings?.winpay_sandbox_partner_id ?? ''),
     winpay_sandbox_private_key: '',
-    winpay_sandbox_public_key: String(props.envSettings.winpay_sandbox_public_key ?? ''),
-    winpay_production_base_url: String(props.envSettings.winpay_production_base_url ?? WINPAY_PRODUCTION_URL),
-    winpay_production_merchant_id: String(props.envSettings.winpay_production_merchant_id ?? ''),
-    winpay_production_partner_id: String(props.envSettings.winpay_production_partner_id ?? ''),
+    winpay_sandbox_public_key: String(props.envSettings?.winpay_sandbox_public_key ?? ''),
+    winpay_production_base_url: String(props.envSettings?.winpay_production_base_url ?? WINPAY_PRODUCTION_URL),
+    winpay_production_merchant_id: String(props.envSettings?.winpay_production_merchant_id ?? ''),
+    winpay_production_partner_id: String(props.envSettings?.winpay_production_partner_id ?? ''),
     winpay_production_private_key: '',
-    winpay_production_public_key: String(props.envSettings.winpay_production_public_key ?? ''),
+    winpay_production_public_key: String(props.envSettings?.winpay_production_public_key ?? ''),
     qris_fee_percent: Number(props.event.qris_fee_percent ?? 0.7),
     sync_env_file: true,
 });
 
 const waEnvForm = useForm({
-    whatsapp_driver: String(props.envSettings.whatsapp_driver ?? 'log'),
+    whatsapp_driver: String(props.envSettings?.whatsapp_driver ?? 'log'),
     fonnte_token: '',
-    fonnte_endpoint: String(props.envSettings.fonnte_endpoint ?? 'https://api.fonnte.com/send'),
+    fonnte_endpoint: String(props.envSettings?.fonnte_endpoint ?? 'https://api.fonnte.com/send'),
     sync_env_file: true,
 });
 
 const realtimeEnvForm = useForm({
-    broadcast_connection: String(props.envSettings.broadcast_connection ?? 'reverb'),
-    reverb_app_id: String(props.envSettings.reverb_app_id ?? ''),
-    reverb_app_key: String(props.envSettings.reverb_app_key ?? ''),
+    broadcast_connection: String(props.envSettings?.broadcast_connection ?? 'reverb'),
+    reverb_app_id: String(props.envSettings?.reverb_app_id ?? ''),
+    reverb_app_key: String(props.envSettings?.reverb_app_key ?? ''),
     reverb_app_secret: '',
-    reverb_host: String(props.envSettings.reverb_host ?? 'localhost'),
-    reverb_port: Number(props.envSettings.reverb_port ?? 8080),
-    reverb_scheme: String(props.envSettings.reverb_scheme ?? 'http'),
-    vapid_subject: String(props.envSettings.vapid_subject ?? 'mailto:panitia@galaksi.saans.sch.id'),
-    vapid_public_key: String(props.envSettings.vapid_public_key ?? ''),
+    reverb_host: String(props.envSettings?.reverb_host ?? 'localhost'),
+    reverb_port: Number(props.envSettings?.reverb_port ?? 8080),
+    reverb_scheme: String(props.envSettings?.reverb_scheme ?? 'http'),
+    vapid_subject: String(props.envSettings?.vapid_subject ?? 'mailto:panitia@galaksi.saans.sch.id'),
+    vapid_public_key: String(props.envSettings?.vapid_public_key ?? ''),
     vapid_private_key: '',
     sync_env_file: true,
 });
@@ -1889,8 +1895,8 @@ const activeWinpayPublicKey = computed({
 const activeWinpayPrivateKeyConfigured = computed(() =>
     Boolean(
         isWinpayProduction.value
-            ? props.envSettings.winpay_production_private_key_configured
-            : props.envSettings.winpay_sandbox_private_key_configured,
+            ? props.envSettings?.winpay_production_private_key_configured
+            : props.envSettings?.winpay_sandbox_private_key_configured,
     ),
 );
 
@@ -6491,6 +6497,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         </p>
                     </div>
                     <Link
+                        v-if="isSuperAdmin"
                         href="/admin?tab=integrations"
                         class="inline-flex shrink-0 items-center gap-1.5 rounded-xl border bg-background px-3.5 py-2 text-xs font-bold hover:bg-muted"
                     >
@@ -7256,7 +7263,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
             </div>
 
             <!-- SECTION 4C: INTEGRASI & KONFIGURASI .ENV (PER-SECTION SAVE) -->
-            <div v-else-if="activeSection === 'integrations'" class="space-y-6">
+            <div v-else-if="activeSection === 'integrations' && isSuperAdmin" class="space-y-6">
                 <div class="shadow-xs flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card px-5 py-3.5">
                     <div>
                         <div class="text-xs font-black">Mode Sinkronisasi Server</div>
@@ -7742,8 +7749,8 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         <div>
                             <label class="mb-1 block text-xs font-bold">
                                 FONNTE_TOKEN
-                                <span v-if="envSettings.fonnte_token_configured" class="text-[10px] text-emerald-600"
-                                    >(Tersimpan {{ envSettings.fonnte_token_preview }})</span
+                                <span v-if="envSettings?.fonnte_token_configured" class="text-[10px] text-emerald-600"
+                                    >(Tersimpan {{ envSettings?.fonnte_token_preview }})</span
                                 >
                             </label>
                             <input
@@ -7813,8 +7820,8 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         <div>
                             <label class="mb-1 block text-xs font-bold">
                                 REVERB_APP_SECRET
-                                <span v-if="envSettings.reverb_app_secret_configured" class="text-[10px] text-emerald-600"
-                                    >({{ envSettings.reverb_app_secret_preview }})</span
+                                <span v-if="envSettings?.reverb_app_secret_configured" class="text-[10px] text-emerald-600"
+                                    >({{ envSettings?.reverb_app_secret_preview }})</span
                                 >
                             </label>
                             <input
@@ -7871,8 +7878,8 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         <div class="md:col-span-2">
                             <label class="mb-1 block text-xs font-bold">
                                 VAPID_PRIVATE_KEY
-                                <span v-if="envSettings.vapid_private_key_configured" class="text-[10px] text-emerald-600"
-                                    >(Tersimpan {{ envSettings.vapid_private_key_preview }})</span
+                                <span v-if="envSettings?.vapid_private_key_configured" class="text-[10px] text-emerald-600"
+                                    >(Tersimpan {{ envSettings?.vapid_private_key_preview }})</span
                                 >
                             </label>
                             <input

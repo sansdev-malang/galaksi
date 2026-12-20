@@ -214,10 +214,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/coverages', [AdminController::class, 'storeCoverage'])->name('coverages.store');
             Route::post('/coverages/{coverage}/update', [AdminController::class, 'updateCoverage'])->name('coverages.update');
             Route::post('/coverages/{coverage}/delete', [AdminController::class, 'destroyCoverage'])->name('coverages.destroy');
-            Route::post('/env-settings', [AdminController::class, 'updateEnvSettings'])->name('env.update');
-            Route::post('/env-settings/payment-mode', [AdminController::class, 'switchPaymentMode'])->name('env.payment-mode');
-            Route::post('/env-settings/test-winpay', [AdminController::class, 'testWinpayConfig'])->name('env.test-winpay');
-            Route::post('/env-settings/test-wa', [AdminController::class, 'sendTestWhatsapp'])->name('env.test-wa');
+            Route::middleware(['role:super_admin'])->group(function () {
+                Route::post('/env-settings', [AdminController::class, 'updateEnvSettings'])->name('env.update');
+                Route::post('/env-settings/payment-mode', [AdminController::class, 'switchPaymentMode'])->name('env.payment-mode');
+                Route::post('/env-settings/test-winpay', [AdminController::class, 'testWinpayConfig'])->name('env.test-winpay');
+                Route::post('/env-settings/test-wa', [AdminController::class, 'sendTestWhatsapp'])->name('env.test-wa');
+            });
             Route::post('/payment-tests', [AdminController::class, 'storePaymentTest'])->name('payment-tests.store');
             Route::post('/payment-tests/{paymentTest}/check-status', [AdminController::class, 'checkPaymentTestStatus'])->name('payment-tests.check-status');
             Route::post('/payment-tests/{paymentTest}/cancel', [AdminController::class, 'cancelPaymentTest'])->name('payment-tests.cancel');

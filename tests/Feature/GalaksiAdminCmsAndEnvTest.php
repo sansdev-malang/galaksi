@@ -131,9 +131,9 @@ class GalaksiAdminCmsAndEnvTest extends TestCase
         $this->assertSame(27500, $menu->fresh()->price);
     }
 
-    public function test_admin_can_update_env_integrations_preserves_blank_secrets_and_tests_whatsapp(): void
+    public function test_super_admin_can_update_env_integrations_preserves_blank_secrets_and_tests_whatsapp(): void
     {
-        $admin = User::where('role', UserRole::ADMIN)->firstOrFail();
+        $admin = User::where('role', UserRole::SUPER_ADMIN)->firstOrFail();
 
         $this->actingAs($admin)
             ->post('/admin/env-settings', [
@@ -211,6 +211,27 @@ class GalaksiAdminCmsAndEnvTest extends TestCase
             'target' => '6281212341234',
         ]);
         $this->assertGreaterThan(0, NotificationLog::where('event_key', 'admin.test')->count());
+    }
+
+    public function test_regular_admin_cannot_access_env_integrations_or_secrets(): void
+    {
+        $admin = User::where('role', UserRole::ADMIN)->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('integrations', null));
+
+        $this->actingAs($admin)
+            ->get('/admin')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('envSettings', null));
+
+        $this->actingAs($admin)->get('/admin?tab=integrations')->assertForbidden();
+        $this->actingAs($admin)->post('/admin/env-settings', ['app_name' => 'HACKED'])->assertForbidden();
+        $this->actingAs($admin)->post('/admin/env-settings/payment-mode', ['mode' => 'manual_sim'])->assertForbidden();
+        $this->actingAs($admin)->post('/admin/env-settings/test-winpay')->assertForbidden();
+        $this->actingAs($admin)->post('/admin/env-settings/test-wa', ['phone' => '081212341234'])->assertForbidden();
     }
 
     public function test_admin_can_manage_liputan_items_and_public_page_renders_them(): void

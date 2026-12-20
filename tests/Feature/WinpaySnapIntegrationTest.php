@@ -72,7 +72,7 @@ PEM;
 
     public function test_winpay_snap_qr_generate_query_and_callback_validation(): void
     {
-        $admin = User::where('role', UserRole::ADMIN)->firstOrFail();
+        $admin = User::where('role', UserRole::SUPER_ADMIN)->firstOrFail();
 
         $this->actingAs($admin)
             ->post('/admin/env-settings', [
@@ -227,7 +227,7 @@ PEM;
 
     public function test_winpay_isolated_sandbox_production_profiles_self_test_and_subpath_notify(): void
     {
-        $admin = User::where('role', UserRole::ADMIN)->firstOrFail();
+        $admin = User::where('role', UserRole::SUPER_ADMIN)->firstOrFail();
 
         // Save isolated Sandbox + Production credentials in a single partial payment save (no app/wa fields)
         $rawPrivateBase64 = preg_replace('/-----.*?-----|\s+/', '', self::TEST_PRIVATE_KEY);
