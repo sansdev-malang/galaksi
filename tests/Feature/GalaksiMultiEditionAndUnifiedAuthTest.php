@@ -164,10 +164,13 @@ class GalaksiMultiEditionAndUnifiedAuthTest extends TestCase
             'slots' => ['FESTIVAL', 'FESTIVAL'],
         ])->assertSessionHasErrors('slots');
 
-        // Mom claims the last remaining 1 free slot cleanly
+        // Mom claims the last remaining 1 free slot cleanly — her ticket & phone must use Mom's registered WA, NOT school CSV Dad phone
         $this->post('/parent/redeem-festival', [
             'slots' => ['FESTIVAL'],
         ])->assertRedirect();
+
+        $momTicket = \App\Models\Ticket::where('buyer_id', $momBuyer->id)->latest('id')->firstOrFail();
+        $this->assertSame('081999888777', $momTicket->holder_phone);
 
         $this->assertSame(2, $family->fresh()->claimed_count);
         $this->assertSame(0, $family->fresh()->remainingQuota());

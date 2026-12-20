@@ -71,7 +71,9 @@ class ParentPortalController extends Controller
         app(TicketPurchaseService::class)->releaseExpiredTicketHolds($family->event_id);
         $family->refresh();
 
-        $buyer = $parentService->ensureFamilyBuyer($family);
+        $buyer = $request->user()
+            ? $parentService->resolveBuyerForUser($request->user())
+            : $parentService->ensureFamilyBuyer($family);
         $tiers = TicketTier::where('event_id', $family->event_id)->get()->keyBy('code');
 
         $slotOptions = collect(['FESTIVAL', 'VIP2', 'VIP1'])->map(function (string $code) use ($tiers) {
@@ -192,7 +194,8 @@ class ParentPortalController extends Controller
             'slots.*' => 'required|string|in:FESTIVAL,VIP2,VIP1',
         ]);
 
-        $result = $parentService->redeemSlots($family, $validated['slots']);
+        $actingBuyer = $request->user() ? $parentService->resolveBuyerForUser($request->user()) : null;
+        $result = $parentService->redeemSlots($family, $validated['slots'], $actingBuyer);
 
         if ($result['free']) {
             return redirect()->route('parent.dashboard')->with('success', 'Tiket KK gratis Anda berhasil diterbitkan! QR Code siap digunakan.');
@@ -271,7 +274,8 @@ class ParentPortalController extends Controller
             'donation_amount' => 'required|integer|min:0',
         ]);
 
-        $result = $parentService->holdVvipSeats($family, $validated['seat_ids'], (int) $validated['donation_amount']);
+        $actingBuyer = $request->user() ? $parentService->resolveBuyerForUser($request->user()) : null;
+        $result = $parentService->holdVvipSeats($family, $validated['seat_ids'], (int) $validated['donation_amount'], $actingBuyer);
 
         return redirect()->route('payments.show', $result['payment']->payment_code);
     }

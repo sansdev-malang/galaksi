@@ -500,10 +500,28 @@ class FamilyImportService
 
     private function cleanPhone(string $raw): string
     {
-        $cleaned = trim($raw);
-        $cleaned = ltrim($cleaned, "'");
+        $cleaned = trim(ltrim($raw, "'"));
+        if ($cleaned === '') {
+            return '';
+        }
 
-        return preg_replace('/\s+/', '', $cleaned) ?? $cleaned;
+        // Split multi-number cells like "0812xxx / 0856xxx" and take the first valid segment
+        $parts = preg_split('/[\/,;|\n]+/', $cleaned) ?: [$cleaned];
+        $first = trim((string) ($parts[0] ?? ''));
+        $digits = preg_replace('/\D+/', '', $first) ?? '';
+
+        if (str_starts_with($digits, '62')) {
+            $digits = '0'.substr($digits, 2);
+        } elseif (str_starts_with($digits, '8')) {
+            $digits = '0'.$digits;
+        }
+
+        // Handle two concatenated mobile numbers without separator (e.g. 081235752934081235541077)
+        if (strlen($digits) >= 16 && preg_match('/^(08\d{8,12})(?:08|628)\d+$/', $digits, $m)) {
+            $digits = $m[1];
+        }
+
+        return substr($digits, 0, 30);
     }
 
     public function normalizeBirthDate(string $raw): ?string

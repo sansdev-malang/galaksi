@@ -22,6 +22,43 @@ use Illuminate\Validation\ValidationException;
 
 class ParentTicketingService
 {
+    public function resolveBuyerForUser(User $user, ?int $defaultHubId = null): Buyer
+    {
+        $email = strtolower(trim((string) ($user->email ?? '')));
+        $phone = $this->normalizePhone((string) ($user->phone ?? ''));
+
+        $buyer = $email !== '' ? Buyer::where('email', $email)->first() : null;
+        if (! $buyer && $phone !== '') {
+            $buyer = Buyer::where('phone', $phone)->first();
+        }
+
+        if (! $buyer) {
+            $buyer = Buyer::create([
+                'name' => trim((string) $user->name),
+                'phone' => $phone !== '' ? $phone : ('0800' . str_pad((string) $user->id, 8, '0', STR_PAD_LEFT)),
+                'email' => $email !== '' ? $email : null,
+                'portal_token' => 'BYR-' . strtoupper(Str::random(12)),
+                'default_hub_id' => $defaultHubId,
+            ]);
+        } else {
+            $updates = [];
+            if ($phone !== '' && ($buyer->phone === '' || str_starts_with((string) $buyer->phone, '0800') || strlen((string) $buyer->phone) > 16)) {
+                $updates['phone'] = $phone;
+            }
+            if ($email !== '' && ! $buyer->email) {
+                $updates['email'] = $email;
+            }
+            if ($defaultHubId && ! $buyer->default_hub_id) {
+                $updates['default_hub_id'] = $defaultHubId;
+            }
+            if ($updates !== []) {
+                $buyer->update($updates);
+            }
+        }
+
+        return $buyer;
+    }
+
     public function ensureFamilyBuyer(Family $family, ?int $defaultHubId = null): Buyer
     {
         if ($family->buyer_id && $family->buyer) {
@@ -51,7 +88,7 @@ class ParentTicketingService
      *
      * @param  array<int, string>  $slotCodes
      */
-    public function redeemSlots(Family $family, array $slotCodes): array
+    public function redeemSlots(Family $family, array $slotCodes, ?Buyer $actingBuyer = null): array
     {
         $slotCodes = array_values(array_filter(array_map(fn ($s) => strtoupper(trim((string) $s)), $slotCodes)));
         if (empty($slotCodes)) {
@@ -60,7 +97,7 @@ class ParentTicketingService
 
         app(TicketPurchaseService::class)->releaseExpiredTicketHolds($family->event_id);
 
-        return DB::transaction(function () use ($family, $slotCodes) {
+        return DB::transaction(function () use ($family, $slotCodes, $actingBuyer) {
             /** @var Family $lockedFamily */
             $lockedFamily = Family::whereKey($family->id)->with('event')->lockForUpdate()->firstOrFail();
             $event = $lockedFamily->event;
@@ -101,7 +138,11 @@ class ParentTicketingService
                 $totalAmount += $unitPrice * $needed;
             }
 
-            $buyer = $this->ensureFamilyBuyer($lockedFamily, $tiersByCode->get('FESTIVAL')?->default_hub_id);
+            $defaultHubId = $tiersByCode->get('FESTIVAL')?->default_hub_id;
+            $buyer = $actingBuyer
+                ? tap($actingBuyer, fn (Buyer $b) => (! $b->default_hub_id && $defaultHubId) ? $b->update(['default_hub_id' => $defaultHubId]) : null)
+                : $this->ensureFamilyBuyer($lockedFamily, $defaultHubId);
+            $holderBaseName = trim((string) ($actingBuyer?->name ?: $lockedFamily->parent_name));
             $isFree = $totalAmount === 0;
             $expiresAt = $isFree ? null : now()->addMinutes($event->payment_expiry_minutes ?: 15);
             $qrisFee = $isFree ? 0 : $event->calculateQrisFee($totalAmount);
@@ -140,7 +181,7 @@ class ParentTicketingService
                     'current_tier_id' => $tier->id,
                     'ticket_code' => 'GLK-' . strtoupper(Str::random(6)),
                     'qr_token' => bin2hex(random_bytes(24)),
-                    'holder_name' => $lockedFamily->parent_name . ' (#' . ($idx + 1) . ')',
+                    'holder_name' => $holderBaseName . ' (#' . ($idx + 1) . ')',
                     'holder_phone' => $buyer->phone,
                     'channel' => 'kk_claim',
                     'initial_paid_amount' => $unitPrice,
@@ -198,7 +239,7 @@ class ParentTicketingService
      *
      * @param  array<int, int|string>  $seatIds
      */
-    public function holdVvipSeats(Family $family, array $seatIds, int $donationAmount): array
+    public function holdVvipSeats(Family $family, array $seatIds, int $donationAmount, ?Buyer $actingBuyer = null): array
     {
         $seatIds = array_values(array_unique(array_map('intval', $seatIds)));
         if (count($seatIds) !== 2) {
@@ -207,7 +248,7 @@ class ParentTicketingService
 
         $this->releaseExpiredVvipHolds($family->event_id);
 
-        return DB::transaction(function () use ($family, $seatIds, $donationAmount) {
+        return DB::transaction(function () use ($family, $seatIds, $donationAmount, $actingBuyer) {
             /** @var Family $lockedFamily */
             $lockedFamily = Family::whereKey($family->id)->with('event')->lockForUpdate()->firstOrFail();
             $event = $lockedFamily->event;
@@ -254,7 +295,10 @@ class ParentTicketingService
                 ]);
             }
 
-            $buyer = $this->ensureFamilyBuyer($lockedFamily, $vvipTier->default_hub_id);
+            $buyer = $actingBuyer
+                ? tap($actingBuyer, fn (Buyer $b) => (! $b->default_hub_id && $vvipTier->default_hub_id) ? $b->update(['default_hub_id' => $vvipTier->default_hub_id]) : null)
+                : $this->ensureFamilyBuyer($lockedFamily, $vvipTier->default_hub_id);
+            $holderBaseName = trim((string) ($actingBuyer?->name ?: $lockedFamily->parent_name));
             $holdUntil = now()->addMinutes(10);
             $qrisFee = $event->calculateQrisFee($donationAmount);
             $payableTotal = $donationAmount + $qrisFee;
@@ -293,7 +337,7 @@ class ParentTicketingService
                     'current_tier_id' => $vvipTier->id,
                     'ticket_code' => 'GLK-' . strtoupper(Str::random(6)),
                     'qr_token' => bin2hex(random_bytes(24)),
-                    'holder_name' => $lockedFamily->parent_name . " ({$seat->seat_code})",
+                    'holder_name' => $holderBaseName . " ({$seat->seat_code})",
                     'holder_phone' => $buyer->phone,
                     'seat_code' => $seat->seat_code,
                     'channel' => 'kk_vvip',
