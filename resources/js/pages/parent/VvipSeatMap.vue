@@ -163,7 +163,7 @@ function submitHold() {
                     Graha Cakrawala UM
                 </span>
                 <h1 class="text-galaksi-gold mt-0.5 truncate text-xl font-extrabold tracking-tight sm:text-2xl lg:text-3xl">
-                    Denah Kursi VVIP 3D
+                    Denah Kursi VVIP
                 </h1>
                 <p class="mt-1 max-w-2xl text-[11.5px] leading-relaxed text-[#546460] sm:text-xs">
                     Pilih <strong class="text-[#005E50]">2 kursi VVIP</strong> (paket min.
