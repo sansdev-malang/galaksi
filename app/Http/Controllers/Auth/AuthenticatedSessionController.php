@@ -26,12 +26,6 @@ class AuthenticatedSessionController extends Controller
         $demoBuyerAccounts = ($loginDemo['enabled'] ?? false)
             ? $siteSettings->getDemoAccountsForRole('buyer', 10)
             : [];
-        $demoStaffAccounts = ($loginDemo['enabled'] ?? false)
-            ? collect($siteSettings->getDemoAccountsForRole(null, 24))
-                ->where('role_key', '!=', UserRole::BUYER->value)
-                ->values()
-                ->all()
-            : [];
 
         return Inertia::render('auth/RoleSelect', [
             'event' => [
@@ -43,7 +37,6 @@ class AuthenticatedSessionController extends Controller
             'canResetPassword' => Route::has('password.request'),
             'status' => $request->session()->get('status'),
             'demoBuyerAccounts' => $demoBuyerAccounts,
-            'demoStaffAccounts' => $demoStaffAccounts,
             'demoPasswordHint' => ($loginDemo['enabled'] ?? false) ? ($loginDemo['demo_password_hint'] ?? '') : '',
         ]);
     }

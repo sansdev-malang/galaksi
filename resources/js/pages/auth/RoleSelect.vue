@@ -38,7 +38,6 @@ const props = defineProps<{
     canResetPassword?: boolean;
     status?: string;
     demoBuyerAccounts?: DemoAccount[];
-    demoStaffAccounts?: DemoAccount[];
     demoPasswordHint?: string;
 }>();
 
@@ -326,25 +325,6 @@ const operatorRoles = [
                             <ChevronRight class="h-3.5 w-3.5" />
                         </span>
                     </Link>
-                </div>
-
-                <div v-if="(demoStaffAccounts?.length || 0) > 0" class="mt-3 border-t border-[#EFECE4] pt-3">
-                    <div class="mb-2 flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase tracking-wider text-[#9A6E14]">
-                        <span>Akun Demo Staf, Tenant &amp; Panitia</span>
-                        <span v-if="demoPasswordHint" class="font-mono lowercase text-[#60706D]">pass: {{ demoPasswordHint }}</span>
-                    </div>
-                    <div class="flex flex-wrap gap-1.5">
-                        <button
-                            v-for="acc in demoStaffAccounts"
-                            :key="acc.email"
-                            type="button"
-                            @click="fillDemo(acc.email)"
-                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#FAF8F1] px-3 py-1 text-[11px] font-bold text-[#14201E] ring-1 ring-[#EAE0C8] transition hover:bg-[#064E3B] hover:text-[#F2C24E]"
-                        >
-                            <span>{{ acc.name }}</span>
-                            <span class="rounded bg-white px-1.5 py-0.5 text-[9px] font-extrabold text-[#9A6E14]">{{ acc.role }}</span>
-                        </button>
-                    </div>
                 </div>
 
                 <div v-if="showInfoBooth" class="mt-3 border-t border-[#EFECE4] pt-3 text-xs text-[#6E7C79]">

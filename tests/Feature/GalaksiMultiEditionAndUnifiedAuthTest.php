@@ -236,7 +236,6 @@ class GalaksiMultiEditionAndUnifiedAuthTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->has('demoBuyerAccounts', 0)
-                ->has('demoStaffAccounts', 0)
             );
         $this->get('/login?role=tenant')
             ->assertOk()
@@ -274,14 +273,27 @@ class GalaksiMultiEditionAndUnifiedAuthTest extends TestCase
                 ->where('demoAccounts.0.email', $regularAdmin->email)
             );
 
-        // /masuk shows selected buyer + selected staff (tenant, runner, gate, regularAdmin — without superAdmin)
+        // /login?role=tenant and /login?role=runner show only their respective role demo accounts
+        $this->get('/login?role=tenant')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('demoAccounts', 1)
+                ->where('demoAccounts.0.email', $tenant->email)
+            );
+        $this->get('/login?role=runner')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('demoAccounts', 1)
+                ->where('demoAccounts.0.email', $runner->email)
+            );
+
+        // /masuk shows ONLY selected buyer demo accounts (staff demos stay on their respective /login?role= pages)
         $this->get('/masuk')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->has('demoBuyerAccounts', 1)
                 ->where('demoBuyerAccounts.0.email', $buyer->email)
-                ->has('demoStaffAccounts', 4)
-                ->where('demoStaffAccounts', fn ($items) => ! collect($items)->pluck('email')->contains($superAdmin->email))
+                ->missing('demoStaffAccounts')
             );
     }
 
