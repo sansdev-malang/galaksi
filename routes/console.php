@@ -8,4 +8,5 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::command('galaksi:auto-complete-orders')->everyFiveMinutes();
+Schedule::command('galaksi:release-expired-holds')->everyMinute()->withoutOverlapping();
+Schedule::command('galaksi:auto-complete-orders')->everyFiveMinutes()->withoutOverlapping();

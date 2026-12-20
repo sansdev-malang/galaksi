@@ -210,6 +210,8 @@ class TicketPurchaseService
                 $buyer->update(['default_hub_id' => $defaultHubId]);
             }
 
+            $this->assertBuyerWithinActiveHoldLimit($event, $buyer);
+
             $qrisFee = $event->calculateQrisFee($totalAmount);
             $expiresAt = now()->addMinutes(5);
             $holderName = trim((string) ($holderData['name'] ?? '')) ?: $buyer->name;
@@ -452,6 +454,8 @@ class TicketPurchaseService
                 }
             }
 
+            $this->assertBuyerWithinActiveHoldLimit($event, $buyer);
+
             $qrisFee = $event->calculateQrisFee($totalAmount);
             $payableTotal = $totalAmount + $qrisFee;
 
@@ -593,6 +597,8 @@ class TicketPurchaseService
                 }
             }
 
+            $this->assertBuyerWithinActiveHoldLimit($event, $buyer);
+
             $tier->increment('reserved_count', $qty);
             $qrisFee = $event->calculateQrisFee($totalAmount);
             $payableTotal = $totalAmount + $qrisFee;
@@ -662,6 +668,21 @@ class TicketPurchaseService
     /**
      * @return array<int, string>
      */
+    private function assertBuyerWithinActiveHoldLimit(Event $event, Buyer $buyer, int $maxActiveHolds = 3): void
+    {
+        $activeCount = TicketOrder::where('event_id', $event->id)
+            ->where('buyer_id', $buyer->id)
+            ->whereIn('status', ['in_cart', 'pending_payment'])
+            ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->count();
+
+        if ($activeCount >= $maxActiveHolds) {
+            throw ValidationException::withMessages([
+                'tiers' => 'Anda masih memiliki beberapa tagihan/keranjang tiket yang belum dibayar. Selesaikan atau batalkan transaksi yang aktif terlebih dahulu.',
+            ]);
+        }
+    }
+
     public function buildPhoneSearchCandidates(string $raw): array
     {
         $digits = preg_replace('/\D+/', '', $raw) ?? '';

@@ -63,7 +63,7 @@ class BuyerPortalController extends Controller
         $validated = $request->validate([
             'query' => 'required|string|max:120',
         ], [
-            'query.required' => 'Silakan masukkan kode e-Ticket, No. HP, email, atau nama Anda.',
+            'query.required' => 'Silakan masukkan kode e-Ticket, No. HP, atau email Anda.',
         ]);
 
         $buyer = $purchaseService->resolveBuyerByLookupQuery($validated['query']);
@@ -198,7 +198,7 @@ class BuyerPortalController extends Controller
                         'benefits' => $ticket->currentTier->benefits ?? [],
                         'allow_checkin_upgrade' => $ticket->currentTier->allow_checkin_upgrade,
                     ],
-                    'upgrade_targets' => $upgradeService->availableTargets($ticket),
+                    'upgrade_targets' => $upgradeService->availableTargets($ticket, false),
                     'pending_upgrade_payment_code' => $pendingUpgrade?->payment?->payment_code,
                     'paid_upgrades' => $ticket->upgrades
                         ->where('status', 'paid')
@@ -443,9 +443,50 @@ class BuyerPortalController extends Controller
         ]);
     }
 
-    public function checkoutCart(string $token, TicketOrder $ticketOrder, TicketPurchaseService $purchaseService): RedirectResponse
+    private function assertCanAccessBuyer(Request $request, Buyer $buyer): void
+    {
+        $user = $request->user();
+        if ($user?->isAdmin()) {
+            return;
+        }
+
+        if ((int) $request->session()->get('buyer_portal_id') === (int) $buyer->id) {
+            return;
+        }
+
+        $linkedFamily = $user?->linkedFamilyForEvent()
+            ?? ($request->session()->get('parent_family_id')
+                ? Family::whereKey($request->session()->get('parent_family_id'))->where('is_active', true)->first()
+                : null);
+
+        if ($linkedFamily) {
+            if ((int) $linkedFamily->buyer_id === (int) $buyer->id) {
+                return;
+            }
+            $familyPhone = preg_replace('/\D+/', '', (string) $linkedFamily->phone) ?? '';
+            $buyerPhone = preg_replace('/\D+/', '', (string) $buyer->phone) ?? '';
+            if ($familyPhone !== '' && $buyerPhone !== '' && ltrim($familyPhone, '0') === ltrim($buyerPhone, '0')) {
+                return;
+            }
+        }
+
+        if ($user) {
+            $emailMatch = $user->email && $buyer->email && strcasecmp(trim($user->email), trim($buyer->email)) === 0;
+            $uPhone = preg_replace('/\D+/', '', (string) $user->phone) ?? '';
+            $bPhone = preg_replace('/\D+/', '', (string) $buyer->phone) ?? '';
+            $phoneMatch = $uPhone !== '' && $bPhone !== '' && ltrim($uPhone, '0') === ltrim($bPhone, '0');
+            if ($emailMatch || $phoneMatch) {
+                return;
+            }
+        }
+
+        abort(403, 'Anda tidak memiliki akses ke portal pembeli ini.');
+    }
+
+    public function checkoutCart(Request $request, string $token, TicketOrder $ticketOrder, TicketPurchaseService $purchaseService): RedirectResponse
     {
         $buyer = Buyer::where('portal_token', $token)->firstOrFail();
+        $this->assertCanAccessBuyer($request, $buyer);
         abort_unless($ticketOrder->buyer_id === $buyer->id, 403);
 
         $result = $purchaseService->checkoutCartHold($ticketOrder);
@@ -453,9 +494,10 @@ class BuyerPortalController extends Controller
         return redirect()->route('payments.show', $result['payment']->payment_code);
     }
 
-    public function cancelCart(string $token, TicketOrder $ticketOrder, TicketPurchaseService $purchaseService): RedirectResponse
+    public function cancelCart(Request $request, string $token, TicketOrder $ticketOrder, TicketPurchaseService $purchaseService): RedirectResponse
     {
         $buyer = Buyer::where('portal_token', $token)->firstOrFail();
+        $this->assertCanAccessBuyer($request, $buyer);
         abort_unless($ticketOrder->buyer_id === $buyer->id, 403);
 
         $purchaseService->cancelCartHold($ticketOrder);
@@ -467,6 +509,7 @@ class BuyerPortalController extends Controller
     public function upgrade(Request $request, string $token, Ticket $ticket, TicketUpgradeService $upgradeService): RedirectResponse
     {
         $buyer = Buyer::where('portal_token', $token)->firstOrFail();
+        $this->assertCanAccessBuyer($request, $buyer);
         $linkedFamily = $request->user()?->linkedFamilyForEvent() ?? (session('parent_family_id') ? Family::find(session('parent_family_id')) : null);
         $allowed = $ticket->buyer_id === $buyer->id || ($linkedFamily && $ticket->family_id === $linkedFamily->id);
         abort_unless($allowed, 403);
@@ -485,9 +528,10 @@ class BuyerPortalController extends Controller
         return redirect()->route('payments.show', $result['payment']->payment_code);
     }
 
-    public function completeOrder(string $token, FoodOrder $foodOrder, FoodOrderWorkflowService $workflow): RedirectResponse
+    public function completeOrder(Request $request, string $token, FoodOrder $foodOrder, FoodOrderWorkflowService $workflow): RedirectResponse
     {
         $buyer = Buyer::where('portal_token', $token)->firstOrFail();
+        $this->assertCanAccessBuyer($request, $buyer);
         abort_unless($foodOrder->buyer_id === $buyer->id, 403);
 
         $workflow->buyerComplete($foodOrder, $buyer);

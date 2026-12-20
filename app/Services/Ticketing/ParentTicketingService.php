@@ -216,6 +216,19 @@ class ParentTicketingService
                 throw ValidationException::withMessages(['seat_ids' => 'Penjualan tiket sedang ditutup.']);
             }
 
+            $activeVvipHold = TicketOrder::where('event_id', $event->id)
+                ->where('family_id', $lockedFamily->id)
+                ->where('channel', 'kk_vvip')
+                ->where('status', 'pending_payment')
+                ->where('expires_at', '>', now())
+                ->exists();
+
+            if ($activeVvipHold) {
+                throw ValidationException::withMessages([
+                    'seat_ids' => 'Keluarga Anda masih memiliki transaksi kursi VVIP yang menunggu pembayaran. Silakan selesaikan pembayaran yang ada terlebih dahulu.',
+                ]);
+            }
+
             /** @var TicketTier $vvipTier */
             $vvipTier = TicketTier::where('event_id', $event->id)
                 ->where('code', 'VVIP')
@@ -445,20 +458,26 @@ class ParentTicketingService
                 ]);
             }
 
-            $activeFamilies = Family::where('event_id', $eventId)->where('is_active', true)->get();
-            $family = $activeFamilies->first(function (Family $fam) use ($cleanIdentifier) {
-                if (strcasecmp(trim((string) $fam->kk_number), $cleanIdentifier) === 0) {
-                    return true;
-                }
-                foreach ($fam->children ?? [] as $child) {
-                    $nis = preg_replace('/\s+/', '', trim((string) ($child['nis'] ?? ''))) ?? '';
-                    if ($nis !== '' && strcasecmp($nis, $cleanIdentifier) === 0) {
-                        return true;
-                    }
-                }
+            $family = Family::where('event_id', $eventId)
+                ->where('is_active', true)
+                ->where('kk_number', $cleanIdentifier)
+                ->first();
 
-                return false;
-            });
+            if (! $family) {
+                $family = Family::where('event_id', $eventId)
+                    ->where('is_active', true)
+                    ->get(['id', 'event_id', 'buyer_id', 'parent_name', 'kk_number', 'phone', 'email', 'access_code', 'children', 'max_free_tickets', 'claimed_count', 'is_active'])
+                    ->first(function (Family $fam) use ($cleanIdentifier) {
+                        foreach ($fam->children ?? [] as $child) {
+                            $nis = preg_replace('/\s+/', '', trim((string) ($child['nis'] ?? ''))) ?? '';
+                            if ($nis !== '' && strcasecmp($nis, $cleanIdentifier) === 0) {
+                                return true;
+                            }
+                        }
+
+                        return false;
+                    });
+            }
         }
 
         if (! $family) {

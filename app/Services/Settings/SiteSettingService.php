@@ -3,13 +3,39 @@
 namespace App\Services\Settings;
 
 use App\Enums\UserRole;
+use App\Models\Event;
 use App\Models\SiteSetting;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class SiteSettingService
 {
+    /** @var array<int|string, array<string, mixed>> */
+    private static array $requestCmsMemo = [];
+
+    public static function forgetAllCaches(): void
+    {
+        self::$requestCmsMemo = [];
+
+        try {
+            Cache::forget('galaksi:runtime_env_overrides');
+            Cache::forget('galaksi:active_event_id');
+            Cache::forget('galaksi:active_event_shell');
+            Cache::forget('galaksi:cms:default');
+
+            $trackedIds = Cache::get('galaksi:cms:event_ids', []);
+            if (is_array($trackedIds)) {
+                foreach ($trackedIds as $id) {
+                    Cache::forget("galaksi:cms:{$id}");
+                }
+            }
+            Cache::forget('galaksi:cms:event_ids');
+        } catch (\Throwable) {
+            // Safe fallback if cache store is unavailable during bootstrap.
+        }
+    }
     /**
      * Secret setting keys that are masked in the Admin UI unless explicitly updated.
      */
@@ -271,24 +297,27 @@ class SiteSettingService
     public function applyRuntimeConfigOverrides(): void
     {
         try {
-            if (! Schema::hasTable('site_settings')) {
-                return;
+            $valuesByKey = Cache::get('galaksi:runtime_env_overrides');
+            if (! is_array($valuesByKey)) {
+                $valuesByKey = SiteSetting::whereIn('key', array_keys(self::ENV_CONFIG_MAP))
+                    ->pluck('value', 'key')
+                    ->all();
+                Cache::put('galaksi:runtime_env_overrides', $valuesByKey, 300);
             }
 
-            $rows = SiteSetting::whereIn('key', array_keys(self::ENV_CONFIG_MAP))->get()->keyBy('key');
-            if ($rows->isEmpty()) {
+            if ($valuesByKey === []) {
                 return;
             }
 
             foreach (self::ENV_CONFIG_MAP as $settingKey => $meta) {
-                $row = $rows->get($settingKey);
-                if (! $row || $row->value === null || $row->value === '') {
+                $rawVal = $valuesByKey[$settingKey] ?? null;
+                if ($rawVal === null || $rawVal === '') {
                     continue;
                 }
 
                 $val = ($meta['type'] ?? 'string') === 'bool'
-                    ? filter_var($row->value, FILTER_VALIDATE_BOOLEAN)
-                    : $row->value;
+                    ? filter_var($rawVal, FILTER_VALIDATE_BOOLEAN)
+                    : $rawVal;
 
                 config([$meta['config'] => $val]);
             }
@@ -311,18 +340,66 @@ class SiteSettingService
         }
     }
 
+    public function getActiveEventId(): ?int
+    {
+        return $this->resolveActiveEventId();
+    }
+
+    public function getActiveEventShell(): ?array
+    {
+        try {
+            $cached = Cache::get('galaksi:active_event_shell');
+            if (is_array($cached)) {
+                return $cached['exists'] ? $cached['data'] : null;
+            }
+
+            $event = Event::where('is_active', true)->first([
+                'id',
+                'name',
+                'edition_year',
+                'edition_label',
+                'tagline',
+                'venue_name',
+                'venue_address',
+            ]);
+
+            $payload = $event ? [
+                'exists' => true,
+                'data' => [
+                    'id' => $event->id,
+                    'name' => $event->name,
+                    'edition_year' => $event->edition_year,
+                    'edition_label' => $event->edition_label,
+                    'tagline' => $event->tagline,
+                    'venue_name' => $event->venue_name,
+                    'venue_address' => $event->venue_address,
+                ],
+            ] : ['exists' => false, 'data' => null];
+
+            Cache::put('galaksi:active_event_shell', $payload, 120);
+
+            return $payload['data'];
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     private function resolveActiveEventId(?int $eventId = null): ?int
     {
         if ($eventId) {
             return $eventId;
         }
         try {
-            if (! Schema::hasTable('events')) {
-                return null;
+            $cached = Cache::get('galaksi:active_event_id');
+            if ($cached !== null) {
+                return $cached ?: null;
             }
 
-            return \App\Models\Event::where('is_active', true)->value('id')
-                ?? \App\Models\Event::orderBy('id')->value('id');
+            $resolved = Event::where('is_active', true)->value('id')
+                ?? Event::orderBy('id')->value('id');
+            Cache::put('galaksi:active_event_id', $resolved ?? 0, 120);
+
+            return $resolved;
         } catch (\Throwable) {
             return null;
         }
@@ -330,14 +407,27 @@ class SiteSettingService
 
     public function getCmsContent(?int $eventId = null): array
     {
-        $defaults = self::defaultCms();
         $resolvedEventId = $this->resolveActiveEventId($eventId);
+        $memoKey = $resolvedEventId ? (string) $resolvedEventId : 'default';
+
+        if (isset(self::$requestCmsMemo[$memoKey])) {
+            return self::$requestCmsMemo[$memoKey];
+        }
+
+        $cacheKey = "galaksi:cms:{$memoKey}";
 
         try {
-            if (! Schema::hasTable('site_settings')) {
-                return $defaults;
+            $cached = Cache::get($cacheKey);
+            if (is_array($cached)) {
+                return self::$requestCmsMemo[$memoKey] = $cached;
             }
+        } catch (\Throwable) {
+            // Fall through to DB read.
+        }
 
+        $defaults = self::defaultCms();
+
+        try {
             $hasEventCol = Schema::hasColumn('site_settings', 'event_id');
             if ($hasEventCol) {
                 $globalRows = SiteSetting::where('group', 'cms')->whereNull('event_id')->get()->keyBy('key')->toBase();
@@ -375,7 +465,23 @@ class SiteSettingService
         $defaults['rundown_items'] = self::normalizeActiveItems($defaults['rundown_items'] ?? []);
         $defaults['venue_guides'] = self::normalizeActiveItems($defaults['venue_guides'] ?? []);
 
-        return $defaults;
+        try {
+            if ($resolvedEventId) {
+                $trackedIds = Cache::get('galaksi:cms:event_ids', []);
+                if (! is_array($trackedIds)) {
+                    $trackedIds = [];
+                }
+                if (! in_array($resolvedEventId, $trackedIds, true)) {
+                    $trackedIds[] = $resolvedEventId;
+                    Cache::put('galaksi:cms:event_ids', $trackedIds, 3600);
+                }
+            }
+            Cache::put($cacheKey, $defaults, 300);
+        } catch (\Throwable) {
+            // Non-fatal cache write failure.
+        }
+
+        return self::$requestCmsMemo[$memoKey] = $defaults;
     }
 
     /**
@@ -447,6 +553,8 @@ class SiteSettingService
                 'show_on_home' => array_key_exists('show_on_home', $rawCard) ? filter_var($rawCard['show_on_home'], FILTER_VALIDATE_BOOLEAN) : true,
             ];
         }
+
+        self::forgetAllCaches();
 
         return $normalized;
     }
@@ -662,6 +770,8 @@ class SiteSettingService
             $normalized[] = $item;
         }
 
+        self::forgetAllCaches();
+
         return $normalized;
     }
 
@@ -715,6 +825,8 @@ class SiteSettingService
                 );
             }
         }
+
+        self::forgetAllCaches();
     }
 
     public function getEnvValuesForAdmin(): array
@@ -891,6 +1003,7 @@ class SiteSettingService
             $this->syncDotEnvFile($envPairs);
         }
 
+        self::forgetAllCaches();
         $this->applyRuntimeConfigOverrides();
     }
 
@@ -1072,6 +1185,8 @@ class SiteSettingService
                 ]
             );
         }
+
+        self::forgetAllCaches();
 
         return $normalized;
     }

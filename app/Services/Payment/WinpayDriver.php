@@ -382,10 +382,14 @@ class WinpayDriver implements PaymentGatewayInterface
             'payload' => $request->all(),
         ]);
 
+        $rawCallbackAmount = data_get($request->all(), 'amount.value');
+        $callbackAmount = is_numeric($rawCallbackAmount) ? (float) $rawCallbackAmount : null;
+
         return [
             'valid' => $valid,
             'payment_code' => $request->input('originalPartnerReferenceNo') ?? $request->input('partnerReferenceNo'),
             'external_id' => $request->input('originalReferenceNo') ?? $request->input('additionalInfo.contractId') ?? $request->input('referenceNo'),
+            'callback_amount' => $callbackAmount,
             'is_paid' => in_array($statusCode, ['00', '0000', 'SUCCESS', 'SUCCESSFUL', 'PAID', 'SETTLED'], true),
             'raw_payload' => $request->all(),
         ];
@@ -394,6 +398,15 @@ class WinpayDriver implements PaymentGatewayInterface
     private function verifyCallbackSignature(Request $request, string $rawBody, string $timestamp, string $signature): bool
     {
         if ($signature === '' || $timestamp === '') {
+            return false;
+        }
+
+        try {
+            $parsedTs = \Carbon\Carbon::parse($timestamp);
+            if (abs(now()->diffInSeconds($parsedTs, false)) > 900) {
+                return false;
+            }
+        } catch (\Throwable) {
             return false;
         }
 

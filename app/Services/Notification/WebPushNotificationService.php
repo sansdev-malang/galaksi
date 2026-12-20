@@ -2,6 +2,7 @@
 
 namespace App\Services\Notification;
 
+use App\Jobs\SendWebPushJob;
 use App\Models\NotificationLog;
 use App\Models\PushSubscription;
 use Illuminate\Database\Eloquent\Model;
@@ -18,8 +19,38 @@ class WebPushNotificationService
         string $eventKey,
         array $extra = []
     ): int {
-        $subscriptions = PushSubscription::where('subscribable_type', get_class($subscribable))
+        $hasSubs = PushSubscription::where('subscribable_type', get_class($subscribable))
             ->where('subscribable_id', $subscribable->getKey())
+            ->exists();
+
+        if (! $hasSubs) {
+            return 0;
+        }
+
+        SendWebPushJob::dispatch(
+            get_class($subscribable),
+            $subscribable->getKey(),
+            $title,
+            $body,
+            $url,
+            $eventKey,
+            $extra,
+        );
+
+        return 1;
+    }
+
+    public function deliverNow(
+        string $subscribableType,
+        int|string $subscribableId,
+        string $title,
+        string $body,
+        string $url,
+        string $eventKey,
+        array $extra = []
+    ): int {
+        $subscriptions = PushSubscription::where('subscribable_type', $subscribableType)
+            ->where('subscribable_id', $subscribableId)
             ->get();
 
         if ($subscriptions->isEmpty()) {
@@ -54,8 +85,8 @@ class WebPushNotificationService
         if ($publicKey === '' || $privateKey === '' || app()->environment('testing')) {
             foreach ($subscriptions as $sub) {
                 NotificationLog::create([
-                    'recipient_type' => get_class($subscribable),
-                    'recipient_id' => $subscribable->getKey(),
+                    'recipient_type' => $subscribableType,
+                    'recipient_id' => $subscribableId,
                     'channel' => 'webpush',
                     'event_key' => $eventKey,
                     'target' => substr($sub->endpoint, 0, 120),
@@ -82,8 +113,8 @@ class WebPushNotificationService
             foreach ($subscriptions as $sub) {
                 if (! $sub->public_key || ! $sub->auth_token) {
                     NotificationLog::create([
-                        'recipient_type' => get_class($subscribable),
-                        'recipient_id' => $subscribable->getKey(),
+                        'recipient_type' => $subscribableType,
+                        'recipient_id' => $subscribableId,
                         'channel' => 'webpush',
                         'event_key' => $eventKey,
                         'target' => substr($sub->endpoint, 0, 120),
@@ -115,8 +146,8 @@ class WebPushNotificationService
                 }
 
                 NotificationLog::create([
-                    'recipient_type' => get_class($subscribable),
-                    'recipient_id' => $subscribable->getKey(),
+                    'recipient_type' => $subscribableType,
+                    'recipient_id' => $subscribableId,
                     'channel' => 'webpush',
                     'event_key' => $eventKey,
                     'target' => substr($endpoint, 0, 120),
@@ -128,8 +159,8 @@ class WebPushNotificationService
             }
         } catch (\Throwable $e) {
             NotificationLog::create([
-                'recipient_type' => get_class($subscribable),
-                'recipient_id' => $subscribable->getKey(),
+                'recipient_type' => $subscribableType,
+                'recipient_id' => $subscribableId,
                 'channel' => 'webpush',
                 'event_key' => $eventKey,
                 'target' => 'webpush_batch',

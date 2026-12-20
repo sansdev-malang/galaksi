@@ -392,7 +392,18 @@ class BazarController extends Controller
         ]);
 
         if (! empty($validated['portal_token'])) {
-            Buyer::where('portal_token', $validated['portal_token'])->firstOrFail();
+            $tokenBuyer = Buyer::where('portal_token', $validated['portal_token'])->firstOrFail();
+            $user = $request->user();
+            $sessionBuyerId = (int) $request->session()->get('buyer_portal_id');
+            $linkedFamily = $user?->linkedFamilyForEvent()
+                ?? ($request->session()->get('parent_family_id') ? Family::find($request->session()->get('parent_family_id')) : null);
+
+            $ownsToken = ($user?->isAdmin() ?? false)
+                || ($sessionBuyerId > 0 && $sessionBuyerId === (int) $tokenBuyer->id)
+                || ($linkedFamily && ((int) $linkedFamily->buyer_id === (int) $tokenBuyer->id || ($linkedFamily->phone && $tokenBuyer->phone && ltrim(preg_replace('/\D+/', '', $linkedFamily->phone) ?? '', '0') === ltrim(preg_replace('/\D+/', '', $tokenBuyer->phone) ?? '', '0'))))
+                || ($user && (($user->email && $tokenBuyer->email && strcasecmp($user->email, $tokenBuyer->email) === 0) || ($user->phone && $tokenBuyer->phone && ltrim(preg_replace('/\D+/', '', $user->phone) ?? '', '0') === ltrim(preg_replace('/\D+/', '', $tokenBuyer->phone) ?? '', '0'))));
+
+            abort_unless($ownsToken, 403, 'Token portal pembeli tidak cocok dengan sesi Anda.');
         } elseif (empty($validated['phone'])) {
             $sessionBuyer = $ticketPurchaseService->resolveVisitorBuyer(
                 $request,

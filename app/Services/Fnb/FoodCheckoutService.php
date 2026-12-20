@@ -257,6 +257,19 @@ class FoodCheckoutService
             $payableTotal = $basePayable + $qrisFee;
 
             $buyer = $this->resolveBuyer($data, $hub);
+
+            $activePendingBatches = FoodPaymentBatch::where('event_id', $event->id)
+                ->where('buyer_id', $buyer->id)
+                ->where('status', 'pending_payment')
+                ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+                ->count();
+
+            if ($activePendingBatches >= 3) {
+                throw ValidationException::withMessages([
+                    'items' => 'Anda masih memiliki 3 pesanan bazar yang menunggu pembayaran QRIS. Selesaikan pembayaran yang aktif terlebih dahulu.',
+                ]);
+            }
+
             $expiresAt = now()->addMinutes($event->payment_expiry_minutes ?: 15);
 
             $batch = FoodPaymentBatch::create([

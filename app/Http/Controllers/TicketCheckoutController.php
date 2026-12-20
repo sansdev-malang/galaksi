@@ -101,8 +101,9 @@ class TicketCheckoutController extends Controller
         }
 
         $searchQuery = trim((string) $request->query('q', ''));
+        $redactPublicSearch = ($visitorBuyer === null && $linkedFamily === null && ! ($request->user()?->isAdmin() ?? false));
         $searchedTickets = $searchQuery !== ''
-            ? $purchaseService->searchPublicTickets($searchQuery, 10)->map(fn (Ticket $t) => $this->formatDigitalTicket($t))
+            ? $purchaseService->searchPublicTickets($searchQuery, 10)->map(fn (Ticket $t) => $this->formatDigitalTicket($t, $redactPublicSearch))
             : collect();
 
         $demoBuyerAccounts = app()->environment('local', 'testing')
@@ -161,14 +162,23 @@ class TicketCheckoutController extends Controller
         ]);
     }
 
-    private function formatDigitalTicket(Ticket $t): array
+    private function formatDigitalTicket(Ticket $t, bool $redactSensitive = false): array
     {
+        $rawPhone = (string) ($t->holder_phone ?? '');
+        $maskedPhone = $rawPhone;
+        if ($redactSensitive && $rawPhone !== '') {
+            $len = strlen($rawPhone);
+            $maskedPhone = $len > 6
+                ? substr($rawPhone, 0, 4).str_repeat('*', max(2, $len - 7)).substr($rawPhone, -3)
+                : str_repeat('*', $len);
+        }
+
         return [
             'id' => $t->id,
             'code' => $t->ticket_code,
-            'qrToken' => $t->qr_token,
+            'qrToken' => $redactSensitive ? null : $t->qr_token,
             'holderName' => $t->holder_name,
-            'holderPhone' => $t->holder_phone ?? '',
+            'holderPhone' => $maskedPhone,
             'tierCode' => $t->currentTier?->code ?? 'FESTIVAL',
             'tierName' => $t->currentTier?->name ?? 'Festival',
             'wristbandColor' => $t->currentTier?->wristband_color ?? 'emerald',
@@ -179,7 +189,7 @@ class TicketCheckoutController extends Controller
             'paidAmount' => (int) $t->total_paid_amount,
             'issuedAt' => ($t->order?->paid_at ?? $t->created_at)?->timezone('Asia/Jakarta')->format('d M Y, H:i').' WIB',
             'hasVoucher' => $t->bazarVoucher !== null,
-            'voucherCode' => $t->bazarVoucher?->code,
+            'voucherCode' => $redactSensitive ? null : $t->bazarVoucher?->code,
         ];
     }
 
@@ -285,11 +295,57 @@ class TicketCheckoutController extends Controller
         return redirect()->route('payments.show', $result['payment']->payment_code);
     }
 
+    private function assertCanAccessPayment(Request $request, Payment $payment): void
+    {
+        $user = $request->user();
+        if ($user?->isAdmin()) {
+            return;
+        }
+
+        $payable = $payment->payable;
+        $ownerBuyer = match (true) {
+            $payable instanceof TicketOrder => $payable->buyer,
+            $payable instanceof TicketUpgrade => $payable->ticket?->buyer,
+            $payable instanceof FoodPaymentBatch => $payable->buyer,
+            default => null,
+        };
+        $ownerFamilyId = match (true) {
+            $payable instanceof TicketOrder => $payable->family_id,
+            $payable instanceof TicketUpgrade => $payable->ticket?->family_id,
+            default => null,
+        };
+
+        $sessionBuyerId = (int) $request->session()->get('buyer_portal_id');
+        if ($ownerBuyer && $sessionBuyerId > 0 && $sessionBuyerId === (int) $ownerBuyer->id) {
+            return;
+        }
+
+        $sessionFamilyId = (int) $request->session()->get('parent_family_id');
+        $linkedFamilyId = $user?->linkedFamilyForEvent()?->id;
+        if ($ownerFamilyId && (($sessionFamilyId > 0 && $sessionFamilyId === (int) $ownerFamilyId) || ($linkedFamilyId && (int) $linkedFamilyId === (int) $ownerFamilyId))) {
+            return;
+        }
+
+        if ($user && $ownerBuyer) {
+            $emailMatch = $user->email && $ownerBuyer->email && strcasecmp(trim($user->email), trim($ownerBuyer->email)) === 0;
+            $uPhone = preg_replace('/\D+/', '', (string) $user->phone) ?? '';
+            $bPhone = preg_replace('/\D+/', '', (string) $ownerBuyer->phone) ?? '';
+            $phoneMatch = $uPhone !== '' && $bPhone !== '' && ltrim($uPhone, '0') === ltrim($bPhone, '0');
+            if ($emailMatch || $phoneMatch) {
+                return;
+            }
+        }
+
+        abort(403, 'Anda tidak memiliki akses ke halaman pembayaran ini.');
+    }
+
     public function showPayment(Request $request, string $paymentCode): Response
     {
         $payment = Payment::where('payment_code', $paymentCode)
             ->with('payable')
             ->firstOrFail();
+
+        $this->assertCanAccessPayment($request, $payment);
 
         $portalToken = null;
         $summaryTitle = 'Pembayaran GALAKSI';
@@ -379,7 +435,8 @@ class TicketCheckoutController extends Controller
         $canSimulate = app()->environment('local', 'testing') || ($request->user()?->isAdmin() ?? false);
         abort_unless($canSimulate, 403);
 
-        $payment = Payment::where('payment_code', $paymentCode)->firstOrFail();
+        $payment = Payment::where('payment_code', $paymentCode)->with('payable')->firstOrFail();
+        $this->assertCanAccessPayment($request, $payment);
         if ($payment->gateway !== 'manual_sim') {
             abort(403, 'Simulasi hanya tersedia untuk gateway manual_sim.');
         }
@@ -407,9 +464,10 @@ class TicketCheckoutController extends Controller
         return back()->with('success', 'Pembayaran berhasil dikonfirmasi.');
     }
 
-    public function checkPaymentStatus(string $paymentCode, PaymentFulfillmentService $fulfillment): RedirectResponse
+    public function checkPaymentStatus(Request $request, string $paymentCode, PaymentFulfillmentService $fulfillment): RedirectResponse
     {
-        $payment = Payment::where('payment_code', $paymentCode)->firstOrFail();
+        $payment = Payment::where('payment_code', $paymentCode)->with('payable')->firstOrFail();
+        $this->assertCanAccessPayment($request, $payment);
 
         if ($payment->status === PaymentStatus::PENDING && $payment->gateway === 'winpay') {
             $driver = PaymentFulfillmentService::resolveGateway('winpay');
@@ -472,6 +530,13 @@ class TicketCheckoutController extends Controller
         }
 
         if ($parsed['is_paid']) {
+            if ($parsed['callback_amount'] !== null && (int) $payment->amount > 0) {
+                $minAccepted = max(1, (int) $payment->amount - max(5000, (int) $payment->qris_fee_amount));
+                if ((float) $parsed['callback_amount'] < $minAccepted) {
+                    return response()->json(['responseCode' => '4005200', 'responseMessage' => 'Amount Mismatch'], 400);
+                }
+            }
+
             $fulfillment->markPaid($payment, $parsed['raw_payload']);
         }
 

@@ -4,7 +4,7 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import { playAlertChime } from '@/lib/galaksiAudio';
 import { formatRupiah } from '@/lib/galaksiFormat';
 import { Head, router } from '@inertiajs/vue3';
-import { useConnectionStatus, useEchoPublic } from '@laravel/echo-vue';
+import { useConnectionStatus, useEcho } from '@laravel/echo-vue';
 import { CheckCircle2, Clock, MapPin, MessageCircle, PackageCheck, Phone, RefreshCw, Search, Store, Truck, X } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
@@ -56,7 +56,7 @@ const pinInput = ref('');
 const pinError = ref('');
 const submittingHandover = ref(false);
 
-useEchoPublic(`runners.event.${props.event.id}`, '.food-order.updated', (payload: { status?: string }) => {
+useEcho(`runners.event.${props.event.id}`, '.food-order.updated', (payload: { status?: string }) => {
     if (payload?.status === 'arrived_at_hub') {
         playAlertChime('hub_arrived');
     }
@@ -66,6 +66,7 @@ useEchoPublic(`runners.event.${props.event.id}`, '.food-order.updated', (payload
 let pollTimer: number | null = null;
 onMounted(() => {
     pollTimer = window.setInterval(() => {
+        if (wsStatus.value === 'connected') return;
         router.reload({ only: ['readyForPickup', 'incomingFromRunners', 'completedOrders'] });
     }, 8000);
 });

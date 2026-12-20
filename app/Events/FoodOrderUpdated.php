@@ -5,11 +5,12 @@ namespace App\Events;
 use App\Models\FoodOrder;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
-use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
+use Illuminate\Broadcasting\PrivateChannel;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-class FoodOrderUpdated implements ShouldBroadcastNow
+class FoodOrderUpdated implements ShouldBroadcast
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
@@ -21,9 +22,9 @@ class FoodOrderUpdated implements ShouldBroadcastNow
     public function broadcastOn(): array
     {
         $channels = [
-            new Channel("tenant.{$this->order->tenant_id}"),
-            new Channel("runners.event.{$this->order->event_id}"),
-            new Channel("admin.event.{$this->order->event_id}"),
+            new PrivateChannel("tenant.{$this->order->tenant_id}"),
+            new PrivateChannel("runners.event.{$this->order->event_id}"),
+            new PrivateChannel("admin.event.{$this->order->event_id}"),
         ];
 
         if ($this->order->buyer?->portal_token) {
@@ -49,7 +50,6 @@ class FoodOrderUpdated implements ShouldBroadcastNow
             'hub_name' => $this->order->hub?->name,
             'runner_id' => $this->order->runner_id,
             'runner_name' => $this->order->runner?->user?->name,
-            'pickup_pin' => $this->order->pickup_pin,
         ];
     }
 }

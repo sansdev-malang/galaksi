@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import QrCodeCanvas from '@/components/QrCodeCanvas.vue';
 import { formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
-import { Calendar, CheckCircle2, Clock, Copy, Crown, MapPin, ReceiptText, Sparkles, Ticket, UserRound } from 'lucide-vue-next';
+import { Calendar, CheckCircle2, Clock, Copy, Crown, Lock, MapPin, ReceiptText, Sparkles, Ticket, UserRound } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 
 interface Props {
     ticketCode: string;
-    qrToken: string;
+    qrToken?: string | null;
     holderName: string;
     tierCode: string;
     tierName: string;
@@ -249,15 +249,32 @@ const compactOpenGate = computed(() => props.openGateLabel.replace(/^Open Gate\s
 
                 <div class="relative mt-3">
                     <QrCodeCanvas
+                        v-if="qrToken"
                         :value="qrToken"
                         :size="184"
                         :download-file-name="`e-ticket-${ticketCode}.png`"
                         :download-label="`${ticketCode} · ${tierCode}`"
                     />
+                    <div
+                        v-else
+                        class="flex h-[184px] w-[184px] flex-col items-center justify-center rounded-2xl border border-dashed border-[#D8E2DD] bg-white px-4 text-center shadow-inner"
+                    >
+                        <div class="flex h-10 w-10 items-center justify-center rounded-full bg-[#EDF7F4] text-[#007B69]">
+                            <Lock class="h-5 w-5" />
+                        </div>
+                        <p class="mt-2.5 text-xs font-extrabold text-[#14201E]">QR Tersembunyi</p>
+                        <p class="mt-1 text-[10px] leading-relaxed text-[#6E7C79]">
+                            Masuk ke akun pemilik tiket untuk membuka QR check-in.
+                        </p>
+                    </div>
                 </div>
 
                 <p class="mt-2.5 max-w-[190px] text-[11px] leading-relaxed text-[#6E7C79]">
-                    Simpan gambar QR atau tunjukkan langsung saat check-in di gate masuk.
+                    {{
+                        qrToken
+                            ? 'Simpan gambar QR atau tunjukkan langsung saat check-in di gate masuk.'
+                            : 'Privasi QR & voucher terjaga hingga pemilik akun masuk.'
+                    }}
                 </p>
             </div>
         </div>

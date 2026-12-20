@@ -4,7 +4,7 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import { playAlertChime, showBrowserNotification, subscribeToWebPush } from '@/lib/galaksiAudio';
 import { formatRupiah } from '@/lib/galaksiFormat';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
-import { useConnectionStatus, useEchoPublic } from '@laravel/echo-vue';
+import { useConnectionStatus, useEcho } from '@laravel/echo-vue';
 import {
     Bell,
     BellRing,
@@ -114,7 +114,7 @@ onMounted(() => {
     }
 });
 
-useEchoPublic(`tenant.${props.tenant.id}`, '.food-order.updated', (payload: { status?: string; order_number?: string; hub_name?: string }) => {
+useEcho(`tenant.${props.tenant.id}`, '.food-order.updated', (payload: { status?: string; order_number?: string; hub_name?: string }) => {
     if (payload?.status === 'waiting_tenant') {
         playAlertChime('tenant_new_order');
         showBrowserNotification(
@@ -128,6 +128,7 @@ useEchoPublic(`tenant.${props.tenant.id}`, '.food-order.updated', (payload: { st
 let pollTimer: number | null = null;
 onMounted(() => {
     pollTimer = window.setInterval(() => {
+        if (wsStatus.value === 'connected') return;
         router.reload({ only: ['orders'] });
     }, 10000);
 });

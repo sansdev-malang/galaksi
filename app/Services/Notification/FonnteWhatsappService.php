@@ -2,13 +2,13 @@
 
 namespace App\Services\Notification;
 
+use App\Jobs\SendFonnteWhatsappJob;
 use App\Models\NotificationLog;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Http;
 
 class FonnteWhatsappService
 {
-    public function send(string $phone, string $message, string $eventKey, ?Model $recipient = null, array $meta = []): void
+    public function send(string $phone, string $message, string $eventKey, ?Model $recipient = null, array $meta = [], bool $sync = false): void
     {
         $target = $this->formatWhatsappNumber($phone);
         $driver = config('services.fonnte.driver', 'log');
@@ -33,25 +33,13 @@ class FonnteWhatsappService
             return;
         }
 
-        try {
-            $response = Http::withHeaders([
-                'Authorization' => $token,
-            ])->timeout(8)->post((string) config('services.fonnte.endpoint'), [
-                'target' => $target,
-                'message' => $message,
-            ]);
+        if ($sync) {
+            SendFonnteWhatsappJob::dispatchSync($log->id, $target, $message);
 
-            $log->update([
-                'status' => $response->successful() ? 'sent' : 'failed',
-                'error_message' => $response->successful() ? null : $response->body(),
-                'sent_at' => now(),
-            ]);
-        } catch (\Throwable $e) {
-            $log->update([
-                'status' => 'failed',
-                'error_message' => $e->getMessage(),
-            ]);
+            return;
         }
+
+        SendFonnteWhatsappJob::dispatch($log->id, $target, $message);
     }
 
     private function formatWhatsappNumber(string $raw): string

@@ -257,12 +257,12 @@ useEchoPublic(`buyer.${props.buyer.portal_token}`, '.ticket.upgraded', () => {
 useEchoPublic(
     `buyer.${props.buyer.portal_token}`,
     '.food-order.updated',
-    (payload: { status?: string; order_number?: string; hub_name?: string; pickup_pin?: string }) => {
+    (payload: { status?: string; order_number?: string; hub_name?: string }) => {
         if (payload?.status === 'arrived_at_hub') {
             playAlertChime('visitor_ready');
             showBrowserNotification(
                 `Pesanan ${payload.order_number} Tiba di ${payload.hub_name || 'Hub'}!`,
-                `PIN Ambil: ${payload.pickup_pin}. Silakan ambil & klik Konfirmasi Selesai.`,
+                'Buka portal untuk melihat PIN Ambil & klik Konfirmasi Selesai.',
             );
         }
         router.reload({ only: ['foodOrders'] });
@@ -279,6 +279,7 @@ const showAllTickets = ref(false);
 
 onMounted(() => {
     pollTimer = window.setInterval(() => {
+        if (wsStatus.value === 'connected') return;
         if (props.foodOrders.some((o) => !['completed', 'rejected_by_tenant', 'cancelled'].includes(o.status))) {
             router.reload({ only: ['foodOrders', 'pendingPayments', 'recentPayments'] });
         }

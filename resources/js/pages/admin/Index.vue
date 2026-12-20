@@ -16,7 +16,7 @@ import {
 } from '@/lib/galaksiAudio';
 import { formatRupiah } from '@/lib/galaksiFormat';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { useEchoPublic } from '@laravel/echo-vue';
+import { useEcho } from '@laravel/echo-vue';
 import axios from 'axios';
 import {
     AlertTriangle,
@@ -605,7 +605,7 @@ const mobileAdminSections = [
     { id: 'integrations', label: 'Integrasi .env', href: '/admin?tab=integrations' },
 ] as const;
 
-useEchoPublic(`admin.event.${props.event.id}`, '.food-order.updated', () => {
+useEcho(`admin.event.${props.event.id}`, '.food-order.updated', () => {
     router.reload({ only: ['stats', 'liveFoodOrders', 'tenantSettlement', 'runnerFinance'] });
 });
 
@@ -1004,6 +1004,7 @@ function createRunner() {
 }
 
 // Family (KK) & Multi-Child Form
+const familiesTab = ref<'list' | 'create' | 'import'>('list');
 const editingFamilyKk = ref<string | null>(null);
 const familyForm = useForm({
     kk_number: '',
@@ -1053,11 +1054,20 @@ function editFamilyRow(fam: Props['families'][number]) {
                   birth_date: c.birth_date || '',
               }))
             : [{ name: '', unit: 'PAUD', class_name: '', nis: '', birth_date: '' }];
+    familiesTab.value = 'create';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function cancelFamilyEdit() {
+    resetFamilyForm();
+    familiesTab.value = 'list';
 }
 function createFamily() {
     familyForm.post('/admin/families', {
         preserveScroll: true,
-        onSuccess: () => resetFamilyForm(),
+        onSuccess: () => {
+            resetFamilyForm();
+            familiesTab.value = 'list';
+        },
     });
 }
 function toggleFamilyStatus(id: number) {
@@ -3330,8 +3340,65 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                     </div>
                 </div>
 
+                <!-- Sub-Tabs Menu Wali Murid -->
+                <div class="shadow-2xs flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/80 bg-card p-2 dark:border-border">
+                    <button
+                        type="button"
+                        @click="familiesTab = 'list'"
+                        :class="[
+                            'inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition',
+                            familiesTab === 'list'
+                                ? 'bg-primary text-primary-foreground shadow-sm'
+                                : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                        ]"
+                    >
+                        <UserCog class="h-3.5 w-3.5" />
+                        <span>Daftar KK Wali Murid</span>
+                        <span
+                            :class="[
+                                'rounded-full px-2 py-0.5 text-[10px] font-black',
+                                familiesTab === 'list' ? 'bg-white/20 text-white' : 'bg-muted text-foreground',
+                            ]"
+                        >
+                            {{ families.length }}
+                        </span>
+                    </button>
+
+                    <button
+                        type="button"
+                        @click="familiesTab = 'create'"
+                        :class="[
+                            'inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition',
+                            familiesTab === 'create'
+                                ? 'bg-primary text-primary-foreground shadow-sm'
+                                : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                        ]"
+                    >
+                        <Plus class="h-3.5 w-3.5" />
+                        <span>{{ editingFamilyKk ? `Edit Data KK (${editingFamilyKk})` : 'Tambah Data KK' }}</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        @click="familiesTab = 'import'"
+                        :class="[
+                            'inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition',
+                            familiesTab === 'import'
+                                ? 'bg-emerald-600 text-white shadow-sm'
+                                : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
+                        ]"
+                    >
+                        <FileSpreadsheet class="h-3.5 w-3.5" />
+                        <span>Import CSV / Excel</span>
+                    </button>
+                </div>
+
                 <!-- Import CSV / Excel XLSX Card -->
-                <form @submit.prevent="submitFamilyImport" class="shadow-xs space-y-3 rounded-2xl border border-emerald-500/30 bg-card p-4 sm:p-5">
+                <form
+                    v-if="familiesTab === 'import'"
+                    @submit.prevent="submitFamilyImport"
+                    class="shadow-xs space-y-3 rounded-2xl border border-emerald-500/30 bg-card p-4 sm:p-5"
+                >
                     <div class="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                         <div>
                             <h2 class="flex items-center gap-2 text-sm font-black">
@@ -3421,7 +3488,11 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                 </form>
 
                 <!-- Tambah / Edit Manual Multi-Anak -->
-                <form @submit.prevent="createFamily" class="shadow-xs space-y-3 rounded-2xl border bg-card p-4 sm:p-5">
+                <form
+                    v-if="familiesTab === 'create'"
+                    @submit.prevent="createFamily"
+                    class="shadow-xs space-y-3 rounded-2xl border bg-card p-4 sm:p-5"
+                >
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <h2 class="flex items-center gap-2 text-sm font-black">
                             <Plus class="h-4 w-4 text-primary" />
@@ -3430,7 +3501,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         <button
                             v-if="editingFamilyKk"
                             type="button"
-                            @click="resetFamilyForm"
+                            @click="cancelFamilyEdit"
                             class="cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-bold hover:bg-muted"
                         >
                             Batal Edit
@@ -3568,7 +3639,10 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                 </form>
 
                 <!-- Daftar KK Wali Murid -->
-                <div class="shadow-2xs rounded-3xl border border-slate-200/80 bg-card p-4 dark:border-border sm:rounded-2xl sm:p-5">
+                <div
+                    v-if="familiesTab === 'list'"
+                    class="shadow-2xs rounded-3xl border border-slate-200/80 bg-card p-4 dark:border-border sm:rounded-2xl sm:p-5"
+                >
                     <div class="mb-3 flex flex-col justify-between gap-2.5 lg:flex-row lg:items-center">
                         <div>
                             <h2 class="text-sm font-black">Daftar KK Wali Murid ({{ filteredFamilies.length }} / {{ families.length }})</h2>

@@ -4,7 +4,7 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import { playAlertChime, showBrowserNotification, subscribeToWebPush } from '@/lib/galaksiAudio';
 import { formatRupiah } from '@/lib/galaksiFormat';
 import { Head, router, usePage } from '@inertiajs/vue3';
-import { useConnectionStatus, useEchoPublic } from '@laravel/echo-vue';
+import { useConnectionStatus, useEcho } from '@laravel/echo-vue';
 import {
     AlertTriangle,
     ArrowRight,
@@ -106,7 +106,7 @@ function reloadPortalData() {
     });
 }
 
-useEchoPublic(
+useEcho(
     `runners.event.${props.event.id}`,
     '.food-order.updated',
     (payload: { status?: string; order_number?: string; tenant_name?: string; hub_name?: string }) => {
@@ -129,6 +129,7 @@ onMounted(() => {
         });
     }
     pollTimer = window.setInterval(() => {
+        if (wsStatus.value === 'connected') return;
         router.reload({ only: ['availableOrders', 'myActiveOrders', 'historyOrders', 'stats'] });
     }, 8000);
 });

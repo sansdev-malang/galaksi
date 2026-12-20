@@ -55,10 +55,7 @@ class HandleInertiaRequests extends Middleware
                 ]) : null,
                 'parentFamily' => function () use ($request, $user) {
                     try {
-                        if (! Schema::hasTable('families')) {
-                            return null;
-                        }
-                        $activeEventId = Schema::hasTable('events') ? Event::where('is_active', true)->value('id') : null;
+                        $activeEventId = app(SiteSettingService::class)->getActiveEventId();
                         $family = null;
 
                         if ($user) {
@@ -90,9 +87,6 @@ class HandleInertiaRequests extends Middleware
                         return null;
                     }
                     try {
-                        if (! Schema::hasTable('buyers')) {
-                            return null;
-                        }
                         $buyer = Buyer::find($buyerId, ['id', 'name', 'phone', 'email', 'portal_token']);
 
                         return $buyer ? [
@@ -108,16 +102,17 @@ class HandleInertiaRequests extends Middleware
             ],
             'publicShell' => function () {
                 try {
-                    $event = Schema::hasTable('events') ? Event::where('is_active', true)->first(['name', 'edition_year', 'edition_label', 'tagline', 'venue_name', 'venue_address']) : null;
-                    $cms = app(SiteSettingService::class)->getCmsContent();
+                    $siteSettings = app(SiteSettingService::class);
+                    $event = $siteSettings->getActiveEventShell();
+                    $cms = $siteSettings->getCmsContent();
 
                     return [
-                        'event_name' => $event?->name ?? 'GALAKSI 2027',
-                        'edition_year' => $event?->edition_year ?? 2027,
-                        'edition_label' => $event?->edition_label ?? 'Edisi 2027',
-                        'tagline' => $event?->tagline ?? 'Gelaran Aktualisasi Talenta, Seni dan Prestasi',
-                        'venue_name' => $event?->venue_name ?? 'Graha Cakrawala, Universitas Negeri Malang',
-                        'venue_address' => $event?->venue_address ?? 'Jl. Ambarawa, Sumbersari, Kec. Lowokwaru, Kota Malang',
+                        'event_name' => $event['name'] ?? 'GALAKSI 2027',
+                        'edition_year' => $event['edition_year'] ?? 2027,
+                        'edition_label' => $event['edition_label'] ?? 'Edisi 2027',
+                        'tagline' => $event['tagline'] ?? 'Gelaran Aktualisasi Talenta, Seni dan Prestasi',
+                        'venue_name' => $event['venue_name'] ?? 'Graha Cakrawala, Universitas Negeri Malang',
+                        'venue_address' => $event['venue_address'] ?? 'Jl. Ambarawa, Sumbersari, Kec. Lowokwaru, Kota Malang',
                         'organizer_name' => $cms['organizer_name'] ?? 'Sekolah Alam Anak Saleh',
                         'social_links' => $cms['social_links'] ?? [],
                         'visibility' => $cms['public_visibility'] ?? SiteSettingService::defaultPublicVisibility(),

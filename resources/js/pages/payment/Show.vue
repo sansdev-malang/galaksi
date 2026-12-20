@@ -50,6 +50,7 @@ onMounted(() => {
 
     if (props.payment.status === 'pending') {
         pollTimer = window.setInterval(() => {
+            if (wsStatus.value === 'connected') return;
             router.reload({ only: ['payment', 'canSimulate'] });
         }, 5000);
     }

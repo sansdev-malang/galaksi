@@ -1173,6 +1173,8 @@ class AdminController extends Controller
             return $newEvent;
         });
 
+        SiteSettingService::forgetAllCaches();
+
         return back()->with('success', "Edisi {$newEvent->name} ({$newEvent->edition_label}) siap dengan 104 kursi VVIP & data KK siswa bersih siap import manual.");
     }
 
@@ -1182,6 +1184,8 @@ class AdminController extends Controller
             Event::query()->update(['is_active' => false]);
             $event->update(['is_active' => true]);
         });
+
+        SiteSettingService::forgetAllCaches();
 
         return back()->with('success', "Edisi aktif beralih ke {$event->name} ({$event->edition_label}). Data edisi lain tetap tersimpan rapi.");
     }
@@ -1943,7 +1947,7 @@ class AdminController extends Controller
     public function uploadMedia(Request $request): JsonResponse
     {
         $request->validate([
-            'file' => 'required|file|mimes:jpg,jpeg,png,webp,svg,mp4,webm,mov|max:25600',
+            'file' => 'required|file|mimes:jpg,jpeg,png,webp,mp4,webm,mov|max:25600',
             'folder' => 'nullable|string|in:cms,sponsors,menus,coverages,tenants',
         ]);
 
@@ -2229,7 +2233,7 @@ class AdminController extends Controller
         ]);
 
         $msg = trim((string) ($validated['message'] ?? '')) ?: 'Tes notifikasi WhatsApp dari Panel Admin GALAKSI 2027. Koneksi berhasil!';
-        $fonnte->send($validated['phone'], $msg, 'admin.test', $request->user());
+        $fonnte->send($validated['phone'], $msg, 'admin.test', $request->user(), [], true);
 
         $driver = config('services.fonnte.driver', 'log');
         $info = $driver === 'fonnte'

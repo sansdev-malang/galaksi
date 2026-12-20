@@ -13,6 +13,7 @@ use App\Models\TicketUpgrade;
 use App\Models\VvipSeat;
 use App\Services\Settings\SiteSettingService;
 use App\Services\Ticketing\ParentTicketingService;
+use App\Services\Ticketing\TicketPurchaseService;
 use App\Services\Ticketing\TicketUpgradeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -67,6 +68,7 @@ class ParentPortalController extends Controller
         }
 
         $parentService->releaseExpiredVvipHolds($family->event_id);
+        app(TicketPurchaseService::class)->releaseExpiredTicketHolds($family->event_id);
         $family->refresh();
 
         $buyer = $parentService->ensureFamilyBuyer($family);
@@ -120,7 +122,7 @@ class ParentPortalController extends Controller
                         'level' => $ticket->currentTier->level,
                         'wristband_color' => $ticket->currentTier->wristband_color,
                     ],
-                    'upgrade_targets' => $upgradeService->availableTargets($ticket),
+                    'upgrade_targets' => $upgradeService->availableTargets($ticket, false),
                     'pending_upgrade_payment_code' => $pendingUpgrade?->payment?->payment_code,
                     'paid_upgrades' => $ticket->upgrades
                         ->where('status', 'paid')

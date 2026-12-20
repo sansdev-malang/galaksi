@@ -26,25 +26,39 @@ Route::get('/', [LandingController::class, 'index'])->name('home');
 // Public Ticketing, e-Ticket Center, WINPAY, Bazar F&B, & Buyer Magic Portal
 Route::middleware('public.feature:eticket')->group(function () {
     Route::get('/e-ticket', [TicketCheckoutController::class, 'showETicketCenter'])->name('tickets.center');
-    Route::post('/tickets/lookup', [TicketCheckoutController::class, 'lookupPublic'])->name('tickets.lookup');
+    Route::post('/tickets/lookup', [TicketCheckoutController::class, 'lookupPublic'])
+        ->middleware('throttle:lookup')
+        ->name('tickets.lookup');
     Route::get('/tickets/public', [TicketCheckoutController::class, 'showPublic'])->name('tickets.public');
 });
 
 Route::middleware('visitor.auth')->group(function () {
     Route::middleware('public.feature:eticket')->group(function () {
-        Route::post('/tickets/public/checkout', [TicketCheckoutController::class, 'storePublic'])->name('tickets.public.checkout');
-        Route::post('/tickets/public/cart', [TicketCheckoutController::class, 'storePublicCart'])->name('tickets.public.cart');
-        Route::post('/tickets/checkout', [TicketCheckoutController::class, 'store'])->name('tickets.checkout');
+        Route::post('/tickets/public/checkout', [TicketCheckoutController::class, 'storePublic'])
+            ->middleware('throttle:checkout')
+            ->name('tickets.public.checkout');
+        Route::post('/tickets/public/cart', [TicketCheckoutController::class, 'storePublicCart'])
+            ->middleware('throttle:checkout')
+            ->name('tickets.public.cart');
+        Route::post('/tickets/checkout', [TicketCheckoutController::class, 'store'])
+            ->middleware('throttle:checkout')
+            ->name('tickets.checkout');
     });
     Route::get('/payments/{paymentCode}', [TicketCheckoutController::class, 'showPayment'])->name('payments.show');
-    Route::post('/payments/{paymentCode}/check-status', [TicketCheckoutController::class, 'checkPaymentStatus'])->name('payments.check-status');
+    Route::post('/payments/{paymentCode}/check-status', [TicketCheckoutController::class, 'checkPaymentStatus'])
+        ->middleware('throttle:checkout')
+        ->name('payments.check-status');
     Route::post('/payments/{paymentCode}/simulate-paid', [TicketCheckoutController::class, 'simulatePaid'])->name('payments.simulate-paid');
     Route::post('/bazar/checkout', [BazarController::class, 'checkout'])
-        ->middleware('public.feature:bazar')
+        ->middleware(['public.feature:bazar', 'throttle:checkout'])
         ->name('bazar.checkout');
-    Route::post('/my/{token}/cart/{ticketOrder}/checkout', [BuyerPortalController::class, 'checkoutCart'])->name('buyer.cart-checkout');
+    Route::post('/my/{token}/cart/{ticketOrder}/checkout', [BuyerPortalController::class, 'checkoutCart'])
+        ->middleware('throttle:checkout')
+        ->name('buyer.cart-checkout');
     Route::post('/my/{token}/cart/{ticketOrder}/cancel', [BuyerPortalController::class, 'cancelCart'])->name('buyer.cart-cancel');
-    Route::post('/my/{token}/tickets/{ticket}/upgrade', [BuyerPortalController::class, 'upgrade'])->name('buyer.ticket-upgrade');
+    Route::post('/my/{token}/tickets/{ticket}/upgrade', [BuyerPortalController::class, 'upgrade'])
+        ->middleware('throttle:checkout')
+        ->name('buyer.ticket-upgrade');
     Route::post('/my/{token}/orders/{foodOrder}/complete', [BuyerPortalController::class, 'completeOrder'])->name('buyer.order-complete');
     Route::get('/profil', [BuyerPortalController::class, 'showProfile'])->name('buyer.profile');
     Route::patch('/profil', [BuyerPortalController::class, 'updateProfile'])->name('buyer.profile.update');
@@ -59,12 +73,16 @@ Route::prefix('parent')
     ->middleware('public.feature:parent_portal')
     ->group(function () {
         Route::get('/login', [ParentPortalController::class, 'showLogin'])->name('login');
-        Route::post('/login', [ParentPortalController::class, 'login'])->name('login.submit');
+        Route::post('/login', [ParentPortalController::class, 'login'])
+            ->middleware('throttle:parent-verify')
+            ->name('login.submit');
         Route::post('/logout', [ParentPortalController::class, 'logout'])->name('logout');
         Route::get('/dashboard', [ParentPortalController::class, 'dashboard'])->name('dashboard');
         Route::post('/redeem-festival', [ParentPortalController::class, 'redeemFestival'])->name('redeem-festival');
         Route::get('/vvip', [ParentPortalController::class, 'vvipSeatMap'])->name('vvip');
-        Route::post('/vvip/hold', [ParentPortalController::class, 'holdVvip'])->name('vvip.hold');
+        Route::post('/vvip/hold', [ParentPortalController::class, 'holdVvip'])
+            ->middleware('throttle:checkout')
+            ->name('vvip.hold');
     });
 
 Route::get('/bazar', [BazarController::class, 'index'])
@@ -73,7 +91,9 @@ Route::get('/bazar', [BazarController::class, 'index'])
 Route::middleware('public.feature:info_booth')->group(function () {
     Route::get('/info-booth', [BazarController::class, 'infoBooth'])->name('bazar.info-booth');
     Route::get('/daftar-tenant', [BazarController::class, 'showTenantRegister'])->name('tenant.register');
-    Route::post('/daftar-tenant', [BazarController::class, 'storeTenantRegister'])->name('tenant.register.store');
+    Route::post('/daftar-tenant', [BazarController::class, 'storeTenantRegister'])
+        ->middleware('throttle:public-submit')
+        ->name('tenant.register.store');
 });
 Route::middleware('public.feature:informasi')->group(function () {
     Route::get('/informasi', [InfoController::class, 'index'])->name('info.index');
@@ -84,21 +104,29 @@ Route::get('/liputan', [CoverageController::class, 'index'])
     ->name('coverage.index');
 Route::middleware('public.feature:sponsor')->group(function () {
     Route::get('/sponsor', [SponsorController::class, 'index'])->name('sponsor.index');
-    Route::post('/sponsor/inquiries', [SponsorController::class, 'store'])->name('sponsor.inquiries.store');
+    Route::post('/sponsor/inquiries', [SponsorController::class, 'store'])
+        ->middleware('throttle:public-submit')
+        ->name('sponsor.inquiries.store');
 });
 
 Route::get('/buyer/login', [BuyerPortalController::class, 'showLogin'])->name('buyer.login');
 Route::post('/buyer/logout', [BuyerPortalController::class, 'logout'])->name('buyer.logout');
-Route::post('/portal/lookup', [BuyerPortalController::class, 'lookup'])->name('buyer.lookup');
+Route::post('/portal/lookup', [BuyerPortalController::class, 'lookup'])
+    ->middleware('throttle:lookup')
+    ->name('buyer.lookup');
 Route::get('/my/{token}', [BuyerPortalController::class, 'show'])->name('buyer.portal');
 
 Route::middleware('auth')->group(function () {
-    Route::post('/portal/link-family', [BuyerPortalController::class, 'linkFamily'])->name('buyer.family.link');
+    Route::post('/portal/link-family', [BuyerPortalController::class, 'linkFamily'])
+        ->middleware('throttle:parent-verify')
+        ->name('buyer.family.link');
     Route::post('/portal/dismiss-family-prompt', [BuyerPortalController::class, 'dismissFamilyPrompt'])->name('buyer.family.dismiss');
     Route::post('/portal/unlink-family', [BuyerPortalController::class, 'unlinkFamily'])->name('buyer.family.unlink');
 });
 
-Route::post('/push/subscribe', [PushSubscriptionController::class, 'store'])->name('push.subscribe');
+Route::post('/push/subscribe', [PushSubscriptionController::class, 'store'])
+    ->middleware('throttle:push-subscribe')
+    ->name('push.subscribe');
 
 // Authenticated Operator Portals
 Route::middleware(['auth', 'verified'])->group(function () {

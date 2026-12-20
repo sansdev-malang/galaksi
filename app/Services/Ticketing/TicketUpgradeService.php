@@ -31,10 +31,12 @@ class TicketUpgradeService
         return in_array($toCode, self::ALLOWED_UPGRADE_PATHS[$fromCode] ?? [], true);
     }
 
-    public function availableTargets(Ticket $ticket): Collection
+    public function availableTargets(Ticket $ticket, bool $releaseExpired = true): Collection
     {
         $ticket->loadMissing(['currentTier', 'event']);
-        app(TicketPurchaseService::class)->releaseExpiredTicketHolds($ticket->event_id);
+        if ($releaseExpired) {
+            app(TicketPurchaseService::class)->releaseExpiredTicketHolds($ticket->event_id);
+        }
         $current = $ticket->currentTier;
 
         if (! in_array($ticket->status, [TicketStatus::ACTIVE, TicketStatus::CHECKED_IN], true)) {

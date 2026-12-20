@@ -114,7 +114,7 @@ interface StaticTier {
 
 interface StaticDigitalTicket {
     code: string;
-    qrToken: string;
+    qrToken?: string | null;
     holderName: string;
     holderPhone: string;
     tierCode: 'FESTIVAL' | 'VIP2' | 'VIP1' | 'VVIP' | string;

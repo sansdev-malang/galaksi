@@ -187,12 +187,14 @@ class GalaksiNotificationAndRealtimeTest extends TestCase
         $this->assertGreaterThan(0, NotificationLog::where('channel', 'webpush')->where('event_key', 'food_order.arrived_at_hub')->count());
         $this->assertGreaterThan(0, NotificationLog::where('channel', 'fonnte')->where('event_key', 'food_order.arrived_at_hub')->count());
 
-        // Verify broadcast channel structure
-        $foodChannels = collect((new FoodOrderUpdated($order->fresh()))->broadcastOn())->map->name->all();
-        $this->assertContains("tenant.{$tenant->id}", $foodChannels);
-        $this->assertContains("runners.event.{$order->event_id}", $foodChannels);
-        $this->assertContains("admin.event.{$order->event_id}", $foodChannels);
+        // Verify broadcast channel structure & redaction of sensitive pickup_pin
+        $foodEvent = new FoodOrderUpdated($order->fresh());
+        $foodChannels = collect($foodEvent->broadcastOn())->map->name->all();
+        $this->assertContains("private-tenant.{$tenant->id}", $foodChannels);
+        $this->assertContains("private-runners.event.{$order->event_id}", $foodChannels);
+        $this->assertContains("private-admin.event.{$order->event_id}", $foodChannels);
         $this->assertContains("buyer.{$buyer->portal_token}", $foodChannels);
+        $this->assertArrayNotHasKey('pickup_pin', $foodEvent->broadcastWith());
 
         $paymentChannels = collect((new PaymentConfirmed($ticketPayment))->broadcastOn())->map->name->all();
         $this->assertSame(["payment.{$ticketPayment->payment_code}"], $paymentChannels);
