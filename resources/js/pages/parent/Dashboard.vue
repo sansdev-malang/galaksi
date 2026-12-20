@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import CheckInPassModal from '@/components/CheckInPassModal.vue';
 import DigitalTicketPass from '@/components/DigitalTicketPass.vue';
 import PwaInstallCard from '@/components/PwaInstallCard.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { calculateQrisFee, formatRupiah } from '@/lib/galaksiFormat';
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ArrowUpCircle, Check, CheckCircle2, CreditCard, Crown, KeyRound, Sparkles, Ticket, Wallet, X } from 'lucide-vue-next';
+import { ArrowUpCircle, Check, CheckCircle2, CreditCard, Crown, GraduationCap, KeyRound, QrCode, Sparkles, Ticket, UtensilsCrossed, Wallet, X } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 
 defineOptions({ layout: PublicLayout });
@@ -127,6 +128,18 @@ const activeMobileSection = ref<'claim' | 'tickets' | 'vvip'>(
 
 const selectedTicketId = ref<number | null>(props.tickets[0]?.id ?? null);
 const showAllTickets = ref(false);
+const showCheckinModal = ref(false);
+const checkinInitialTicketId = ref<number | null>(null);
+const checkinInitialShowGuide = ref(false);
+const pendingCheckinCount = computed(
+    () => props.tickets.filter((t) => t.status !== 'checked_in' || t.paid_upgrades.some((u) => !u.fulfilled_at)).length,
+);
+
+function openCheckinModal(ticketId: number | null = null, withGuide = false) {
+    checkinInitialTicketId.value = ticketId;
+    checkinInitialShowGuide.value = withGuide;
+    showCheckinModal.value = true;
+}
 const visibleTickets = computed(() => {
     if (showAllTickets.value || props.tickets.length <= 1) return props.tickets;
     const found = props.tickets.find((t) => t.id === selectedTicketId.value) ?? props.tickets[0];
@@ -150,6 +163,18 @@ function gateLabelForTier(code: string): string {
     if (code === 'VIP1' || code === 'VIP2') return 'Gate VIP Selatan · 07.30 WIB';
     return 'Gate Utama Timur · 07.30 WIB';
 }
+
+function formatChildDisplayName(name: string): string {
+    return (name || '')
+        .trim()
+        .toLowerCase()
+        .replace(/(^|\s)\S/g, (char) => char.toUpperCase());
+}
+
+function scrollToTicketsSection() {
+    if (typeof document === 'undefined') return;
+    document.getElementById('family-tickets-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 </script>
 
 <template>
@@ -162,35 +187,62 @@ function gateLabelForTier(code: string): string {
         >
             <div class="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/10" />
             <div class="relative">
-                <span
-                    class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#F2C24E]"
-                >
-                    KK {{ family.kk_number }} · {{ family.access_code }}
-                </span>
-                <h1 class="mt-2 truncate text-lg font-extrabold text-white">{{ family.parent_name }}</h1>
-                <div class="mt-2 flex flex-wrap gap-1.5">
+                <div class="flex items-center justify-between gap-2">
                     <span
-                        v-for="(child, idx) in family.children"
-                        :key="`mob-child-${idx}`"
-                        class="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold text-white"
+                        class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#F2C24E]"
                     >
-                        <span>{{ child.name }}</span>
-                        <span class="text-[#F2C24E]">· {{ child.unit }}</span>
+                        <GraduationCap class="h-3 w-3" />
+                        <span>Wali Murid · KK {{ family.kk_number }}</span>
+                    </span>
+                    <span class="shrink-0 rounded-full bg-black/20 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-100">
+                        {{ family.access_code }}
                     </span>
                 </div>
 
-                <div class="mt-4 grid grid-cols-3 gap-2 border-t border-white/15 pt-3 text-center">
-                    <div class="rounded-2xl bg-white/10 py-2">
+                <h1 class="mt-2.5 truncate text-[15.5px] font-extrabold leading-tight tracking-tight text-white">
+                    {{ family.parent_name }}
+                </h1>
+
+                <div
+                    v-if="family.children && family.children.length > 0"
+                    class="mt-3 divide-y divide-white/10 rounded-2xl bg-black/15 px-3 py-1 ring-1 ring-white/10"
+                >
+                    <div
+                        v-for="(child, idx) in family.children"
+                        :key="`mob-child-${idx}`"
+                        class="flex items-center gap-2.5 py-2"
+                    >
+                        <span
+                            class="inline-flex w-11 shrink-0 items-center justify-center rounded-lg bg-white/15 py-0.5 text-[9.5px] font-extrabold tracking-wide text-[#F2C24E]"
+                        >
+                            {{ child.unit }}
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <div class="truncate text-xs font-bold leading-snug text-white">
+                                {{ formatChildDisplayName(child.name) }}
+                            </div>
+                            <div
+                                v-if="child.class_name && child.class_name !== '-'"
+                                class="truncate text-[10px] font-medium text-emerald-100/80"
+                            >
+                                Kelas {{ child.class_name }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-3.5 grid grid-cols-3 gap-2">
+                    <div class="rounded-2xl bg-white/10 py-2 text-center ring-1 ring-white/10">
                         <div class="text-[10px] font-semibold text-emerald-100/85">Jatah Gratis</div>
                         <div class="mt-0.5 text-base font-extrabold tabular-nums text-white">
                             {{ family.remaining_quota }}<span class="text-xs font-semibold text-emerald-100/80">/{{ family.max_free_tickets }}</span>
                         </div>
                     </div>
-                    <div class="rounded-2xl bg-white/10 py-2">
+                    <div class="rounded-2xl bg-white/10 py-2 text-center ring-1 ring-white/10">
                         <div class="text-[10px] font-semibold text-emerald-100/85">e-Ticket</div>
                         <div class="mt-0.5 text-base font-extrabold tabular-nums text-white">{{ tickets.length }}</div>
                     </div>
-                    <div class="rounded-2xl bg-white/10 py-2">
+                    <div class="rounded-2xl bg-white/10 py-2 text-center ring-1 ring-white/10">
                         <div class="text-[10px] font-semibold text-emerald-100/85">Kursi VVIP</div>
                         <div class="mt-0.5 text-base font-extrabold tabular-nums text-[#F2C24E]">{{ vvipSummary.available_seats }}</div>
                     </div>
@@ -200,6 +252,7 @@ function gateLabelForTier(code: string): string {
                     :href="`/my/${family.portal_token}`"
                     class="mt-3 flex h-9 w-full items-center justify-center gap-1.5 rounded-2xl bg-white/15 text-xs font-extrabold text-white ring-1 ring-white/20 transition active:scale-[0.98]"
                 >
+                    <UtensilsCrossed class="h-3.5 w-3.5 text-[#F2C24E]" />
                     <span>Kelola Pesanan Bazar &amp; Voucher →</span>
                 </Link>
             </div>
@@ -262,11 +315,13 @@ function gateLabelForTier(code: string): string {
                     <span
                         v-for="(child, idx) in family.children"
                         :key="idx"
-                        class="inline-flex items-center gap-1.5 rounded-full bg-[#EBF6F3] px-3.5 py-1 text-xs font-bold text-[#005E50]"
+                        class="inline-flex items-center gap-1.5 rounded-full bg-[#EBF6F3] py-1 pl-1.5 pr-3 text-xs font-bold text-[#005E50] ring-1 ring-[#007B69]/15"
                     >
-                        <span>{{ child.name }}</span>
-                        <span class="text-[#007B69]">· {{ child.unit }}</span>
-                        <span v-if="child.class_name" class="font-medium text-[#546460]">({{ child.class_name }})</span>
+                        <strong class="rounded-full bg-white px-2 py-0.5 text-[10px] font-extrabold text-[#007B69]">{{ child.unit }}</strong>
+                        <span>{{ formatChildDisplayName(child.name) }}</span>
+                        <span v-if="child.class_name && child.class_name !== '-'" class="font-medium text-[#546460]">
+                            ({{ child.class_name }})
+                        </span>
                     </span>
                 </div>
             </div>
@@ -314,44 +369,89 @@ function gateLabelForTier(code: string): string {
         <!-- 2 Main Actions: Klaim Hak Keluarga & War Ticket VVIP -->
         <div
             :class="[
-                'items-start gap-5 lg:grid lg:grid-cols-12 lg:gap-6',
+                'min-w-0 items-start gap-5 lg:grid lg:grid-cols-12 lg:gap-6',
                 activeMobileSection === 'claim' || activeMobileSection === 'vvip' ? 'grid' : 'hidden lg:grid',
             ]"
         >
             <!-- 1. Klaim 2 Tiket Festival / Pilih VIP -->
             <div
                 :class="[
-                    'shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-7 lg:col-span-7 lg:border-0 lg:shadow-[0_14px_40px_rgba(16,42,35,0.05)] lg:ring-1 lg:ring-black/[0.06]',
+                    'shadow-2xs min-w-0 w-full rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-6 lg:col-span-7 lg:border-0 lg:shadow-[0_14px_40px_rgba(16,42,35,0.05)] lg:ring-1 lg:ring-black/[0.06]',
                     activeMobileSection === 'claim' ? 'block' : 'hidden lg:block',
                 ]"
             >
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <span class="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#007B69]">Hak Wali Murid SAANS</span>
-                        <h2 class="mt-0.5 text-lg font-extrabold text-[#14201E] sm:text-xl">Klaim Tiket Festival Gratis atau Pilih VIP</h2>
+                <div class="flex items-start justify-between gap-3 border-b border-[#F0EFEA] pb-3.5">
+                    <div class="min-w-0">
+                        <span class="text-[10.5px] font-extrabold uppercase tracking-[0.16em] text-[#007B69]">Hak Wali Murid SAANS</span>
+                        <h2 class="mt-0.5 text-[16px] font-extrabold leading-snug text-[#14201E] sm:text-xl">
+                            Klaim Tiket Gratis / Pilih VIP
+                        </h2>
                     </div>
-                    <span class="rounded-full bg-[#EBF6F3] px-3 py-1 text-[11px] font-extrabold text-[#005E50]">
-                        Jatah {{ family.max_free_tickets }} Tiket/KK
+                    <span
+                        :class="[
+                            'shrink-0 rounded-full px-3 py-1 text-[11px] font-extrabold',
+                            family.remaining_quota > 0
+                                ? 'bg-[#EBF6F3] text-[#005E50] ring-1 ring-[#007B69]/20'
+                                : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200',
+                        ]"
+                    >
+                        {{ family.remaining_quota > 0 ? `Sisa ${family.remaining_quota}/${family.max_free_tickets} Tiket` : `${family.max_free_tickets}/${family.max_free_tickets} Terklaim` }}
                     </span>
                 </div>
-                <p class="mt-1.5 text-xs leading-relaxed text-[#546460]">
-                    Setiap keluarga mendapat 2 tiket Festival gratis (Rp 0), atau bisa langsung memilih kelas VIP 2 / VIP 1 dengan tarif khusus wali
-                    murid.
+
+                <p class="mt-3 text-xs leading-relaxed text-[#546460]">
+                    Setiap KK mendapat jatah <strong>{{ family.max_free_tickets }} tiket Festival gratis (Rp 0)</strong>, atau dapat langsung
+                    memilih kelas <strong>VIP 2 / VIP 1</strong> dengan tarif subsidi khusus wali murid.
                 </p>
 
                 <div
                     v-if="family.remaining_quota === 0"
-                    class="mt-4 flex flex-col justify-between gap-3 rounded-2xl bg-[#EBF6F3] p-4 text-xs font-bold text-[#005E50] ring-1 ring-[#007B69]/15 sm:flex-row sm:items-center"
+                    class="mt-4 rounded-2xl border border-[#007B69]/20 bg-gradient-to-br from-[#F2FAF7] to-[#FAFDFC] p-4"
                 >
-                    <span>Seluruh hak {{ family.max_free_tickets }} tiket keluarga Anda sudah diklaim.</span>
-                    <button
-                        v-if="tickets.length > 0"
-                        type="button"
-                        @click="activeMobileSection = 'tickets'"
-                        class="w-fit shrink-0 cursor-pointer rounded-xl bg-[#007B69] px-3.5 py-2 text-[11px] font-extrabold text-white lg:hidden"
-                    >
-                        Lihat e-Ticket Saya →
-                    </button>
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#007B69] text-white">
+                            <CheckCircle2 class="h-5 w-5" />
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-xs font-extrabold text-[#005E50] sm:text-sm">
+                                Seluruh Hak {{ family.max_free_tickets }} Tiket Keluarga Sudah Diklaim
+                            </div>
+                            <p class="mt-0.5 text-[11px] leading-relaxed text-[#4D5E5A]">
+                                e-Ticket &amp; QR Gate Pass Anda sudah aktif. Anda tetap bisa memilih kursi VVIP baris depan atau membeli tiket
+                                tambahan kapan saja.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="mt-3.5 grid gap-2 sm:grid-cols-2">
+                        <button
+                            v-if="tickets.length > 0"
+                            type="button"
+                            @click="
+                                activeMobileSection = 'tickets';
+                                scrollToTicketsSection();
+                            "
+                            class="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#007B69] px-4 text-xs font-extrabold text-white transition hover:bg-[#006153] active:scale-[0.98]"
+                        >
+                            <Ticket class="h-3.5 w-3.5 text-[#F2C24E]" />
+                            <span>Lihat e-Ticket ({{ tickets.length }}) →</span>
+                        </button>
+                        <button
+                            type="button"
+                            @click="activeMobileSection = 'vvip'"
+                            class="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#064E3B] px-4 text-xs font-extrabold text-[#F2C24E] transition hover:brightness-110 active:scale-[0.98] lg:hidden"
+                        >
+                            <Crown class="h-3.5 w-3.5" />
+                            <span>Pilih Kursi VVIP →</span>
+                        </button>
+                        <Link
+                            href="/parent/vvip"
+                            class="hidden h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[#064E3B] px-4 text-xs font-extrabold text-[#F2C24E] transition hover:brightness-110 lg:inline-flex"
+                        >
+                            <Crown class="h-3.5 w-3.5" />
+                            <span>Pilih Kursi VVIP →</span>
+                        </Link>
+                    </div>
                 </div>
 
                 <form v-else @submit.prevent="submitRedeem" class="mt-5 space-y-5">
@@ -437,7 +537,7 @@ function gateLabelForTier(code: string): string {
             </div>
 
             <!-- 2. Jalur Suporter VVIP + Dompet Voucher -->
-            <div :class="['space-y-4 lg:col-span-5 lg:space-y-5', activeMobileSection === 'vvip' ? 'block' : 'hidden lg:block']">
+            <div :class="['min-w-0 w-full space-y-4 lg:col-span-5 lg:space-y-5', activeMobileSection === 'vvip' ? 'block' : 'hidden lg:block']">
                 <div
                     class="shadow-2xs rounded-3xl border border-[#EAE0C8] bg-white p-5 sm:p-7 lg:border-0 lg:shadow-[0_14px_40px_rgba(16,42,35,0.05)] lg:ring-1 lg:ring-[#EAE0C8]"
                 >
@@ -523,32 +623,54 @@ function gateLabelForTier(code: string): string {
 
         <!-- Riwayat Tiket & QR Gelang -->
         <div
+            id="family-tickets-section"
             :class="[
-                'shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-7 lg:border-0 lg:shadow-[0_14px_40px_rgba(16,42,35,0.05)] lg:ring-1 lg:ring-black/[0.06]',
+                'shadow-2xs min-w-0 w-full rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-7 lg:border-0 lg:shadow-[0_14px_40px_rgba(16,42,35,0.05)] lg:ring-1 lg:ring-black/[0.06]',
                 activeMobileSection === 'tickets' ? 'block' : 'hidden lg:block',
             ]"
         >
-            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <div>
+            <div class="mb-3.5 flex flex-wrap items-center justify-between gap-2.5">
+                <div class="min-w-0">
                     <h3 class="text-base font-extrabold text-[#14201E] sm:text-lg">e-Ticket &amp; QR Gelang Keluarga</h3>
                     <p class="mt-0.5 text-xs text-[#60706D]">Tunjukkan QR Gate Pass di bawah saat check-in acara GALAKSI 2027.</p>
                 </div>
-                <Link
-                    :href="`/my/${family.portal_token}`"
-                    class="hidden items-center gap-1.5 rounded-full bg-[#EBF6F3] px-4 py-2 text-xs font-extrabold text-[#005E50] transition hover:bg-[#D9EFE8] lg:inline-flex"
-                >
-                    <KeyRound class="h-3.5 w-3.5" />
-                    <span>Kelola di Portal Pembeli →</span>
-                </Link>
+                <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                    <button
+                        v-if="tickets.length > 0"
+                        type="button"
+                        @click="openCheckinModal(null, true)"
+                        class="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[#007B69]/25 bg-white px-3 py-2 text-[11px] font-bold text-[#006153] transition hover:bg-[#EBF6F3] active:scale-95 sm:rounded-full"
+                    >
+                        <span>Cara Check-in</span>
+                    </button>
+                    <button
+                        v-if="tickets.length > 0"
+                        type="button"
+                        @click="openCheckinModal(null, false)"
+                        class="shadow-xs inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#064E3B] px-4 py-2 text-xs font-extrabold text-[#F2C24E] transition hover:brightness-110 active:scale-95 sm:flex-initial sm:rounded-full"
+                    >
+                        <QrCode class="h-3.5 w-3.5" />
+                        <span>{{
+                            pendingCheckinCount > 0 ? `Buka QR Gate (${tickets.length})` : `Semua Check-in ✓ (${tickets.length})`
+                        }}</span>
+                    </button>
+                    <Link
+                        :href="`/my/${family.portal_token}`"
+                        class="hidden items-center gap-1.5 rounded-full bg-[#EBF6F3] px-4 py-2 text-xs font-extrabold text-[#005E50] transition hover:bg-[#D9EFE8] lg:inline-flex"
+                    >
+                        <KeyRound class="h-3.5 w-3.5" />
+                        <span>Kelola di Portal Pembeli →</span>
+                    </Link>
+                </div>
             </div>
 
             <!-- Multi-ticket switcher -->
             <div
                 v-if="tickets.length > 1"
-                class="mb-4 flex flex-col gap-2 rounded-2xl bg-[#F8FAF9] px-3.5 py-2.5 ring-1 ring-slate-200/70 sm:flex-row sm:items-center sm:justify-between"
+                class="mb-3.5 flex w-full min-w-0 items-center justify-between gap-2 rounded-2xl bg-[#F8FAF9] px-3 py-2 ring-1 ring-slate-200/70"
             >
-                <div class="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:pb-0">
-                    <span class="mr-1 shrink-0 text-[11px] font-bold text-slate-500">Tiket ({{ tickets.length }}):</span>
+                <div class="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto">
+                    <span class="shrink-0 text-[11px] font-bold text-slate-500">Tiket:</span>
                     <button
                         v-for="(t, idx) in tickets"
                         :key="`sw-${t.id}`"
@@ -558,21 +680,21 @@ function gateLabelForTier(code: string): string {
                             showAllTickets = false;
                         "
                         :class="[
-                            'shrink-0 cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold transition active:scale-95',
+                            'shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-[10.5px] font-bold transition active:scale-95',
                             !showAllTickets && visibleTickets[0]?.id === t.id
                                 ? 'bg-[#064E3B] text-[#F2C24E]'
                                 : 'bg-white text-slate-700 ring-1 ring-slate-200/80',
                         ]"
                     >
-                        #{{ idx + 1 }} · {{ t.current_tier.code }} ({{ t.ticket_code }})
+                        #{{ idx + 1 }} · {{ t.ticket_code }}
                     </button>
                 </div>
                 <button
                     type="button"
                     @click="showAllTickets = !showAllTickets"
-                    class="w-fit shrink-0 cursor-pointer rounded-full bg-[#EBF6F3] px-3 py-1 text-[11px] font-extrabold text-[#006153]"
+                    class="shrink-0 cursor-pointer rounded-full bg-[#EBF6F3] px-2.5 py-1 text-[10.5px] font-extrabold text-[#006153]"
                 >
-                    {{ showAllTickets ? 'Satu per Satu' : `Tampilkan Semua (${tickets.length})` }}
+                    {{ showAllTickets ? 'Satu-satu' : `Semua (${tickets.length})` }}
                 </button>
             </div>
 
@@ -607,6 +729,8 @@ function gateLabelForTier(code: string): string {
                     :checked-in-at="t.checked_in_at"
                     :paid-amount="t.total_paid_amount"
                     :purchased-at="t.purchased_at"
+                    show-checkin-button
+                    @open-checkin="openCheckinModal(t.id)"
                 >
                     <template #callout>
                         <div
@@ -740,5 +864,13 @@ function gateLabelForTier(code: string): string {
                 </div>
             </div>
         </Teleport>
+        <CheckInPassModal
+            :open="showCheckinModal"
+            :tickets="tickets"
+            :initial-ticket-id="checkinInitialTicketId"
+            :initial-show-guide="checkinInitialShowGuide"
+            is-parent-family
+            @close="showCheckinModal = false"
+        />
     </main>
 </template>

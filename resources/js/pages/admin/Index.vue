@@ -1007,6 +1007,7 @@ function createRunner() {
 const familiesTab = ref<'list' | 'create' | 'import'>('list');
 const editingFamilyKk = ref<string | null>(null);
 const familyForm = useForm({
+    family_id: null as number | null,
     kk_number: '',
     access_code: 'SALEH26',
     parent_name: '',
@@ -1033,12 +1034,16 @@ function removeChildRow(idx: number) {
 function resetFamilyForm() {
     editingFamilyKk.value = null;
     familyForm.reset();
+    familyForm.clearErrors();
+    familyForm.family_id = null;
     familyForm.access_code = 'SALEH26';
     familyForm.max_free_tickets = 2;
     familyForm.children = [{ name: '', unit: 'PAUD', class_name: '', nis: '', birth_date: '' }];
 }
 function editFamilyRow(fam: Props['families'][number]) {
+    familyForm.clearErrors();
     editingFamilyKk.value = fam.kk_number;
+    familyForm.family_id = fam.id;
     familyForm.kk_number = fam.kk_number;
     familyForm.access_code = fam.access_code;
     familyForm.parent_name = fam.parent_name;
@@ -3623,6 +3628,18 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                 <Trash2 class="h-3.5 w-3.5" />
                             </button>
                         </div>
+                    </div>
+
+                    <div v-if="editingFamilyKk" class="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] font-medium text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
+                        Jika <strong>Nomor KK</strong> diubah menjadi nomor KK yang sudah terdaftar di edisi ini, sistem akan otomatis
+                        menggabungkan daftar siswa &amp; akun tertaut ke KK tujuan tersebut.
+                    </div>
+
+                    <div
+                        v-if="Object.keys(familyForm.errors).length > 0"
+                        class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-bold text-rose-700"
+                    >
+                        {{ Object.values(familyForm.errors)[0] }}
                     </div>
 
                     <div class="flex justify-end">

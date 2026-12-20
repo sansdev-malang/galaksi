@@ -1475,6 +1475,7 @@ class AdminController extends Controller
         $event = Event::where('is_active', true)->firstOrFail();
 
         $validated = $request->validate([
+            'family_id' => 'nullable|integer|exists:families,id',
             'kk_number' => 'required|string|max:32',
             'access_code' => 'required|string|max:32',
             'parent_name' => 'required|string|max:120',
@@ -1519,20 +1520,166 @@ class AdminController extends Controller
             ];
         }
 
+        $kkNumber = trim((string) $validated['kk_number']);
+        $accessCode = strtoupper(trim((string) $validated['access_code']));
+        $parentName = trim((string) $validated['parent_name']);
         $normalizedFamilyPhone = PhoneNumber::normalize($validated['phone'] ?? '');
-        Family::updateOrCreate(
-            ['event_id' => $event->id, 'kk_number' => trim($validated['kk_number'])],
-            [
-                'access_code' => strtoupper(trim($validated['access_code'])),
-                'parent_name' => trim($validated['parent_name']),
-                'phone' => $normalizedFamilyPhone !== '' ? $normalizedFamilyPhone : null,
+        $phoneValue = $normalizedFamilyPhone !== '' ? $normalizedFamilyPhone : null;
+        $maxFree = (int) $validated['max_free_tickets'];
+
+        $editingFamily = ! empty($validated['family_id'])
+            ? Family::where('event_id', $event->id)->find((int) $validated['family_id'])
+            : null;
+
+        if ($editingFamily) {
+            $targetByKk = Family::where('event_id', $event->id)
+                ->where('kk_number', $kkNumber)
+                ->where('id', '!=', $editingFamily->id)
+                ->first();
+
+            // Admin changed KK to match an existing family in the same edition -> smart-merge into target KK
+            if ($targetByKk) {
+                $mergedCount = DB::transaction(function () use ($editingFamily, $targetByKk, $children, $parentName, $phoneValue, $maxFree, $accessCode): int {
+                    $mergedChildren = $this->mergeFamilyChildren($targetByKk->children ?? [], $children);
+
+                    $editingFamily->ticketOrders()->update(['family_id' => $targetByKk->id]);
+                    $editingFamily->tickets()->update(['family_id' => $targetByKk->id]);
+
+                    $existingUserIds = DB::table('family_user')
+                        ->where('family_id', $targetByKk->id)
+                        ->pluck('user_id')
+                        ->all();
+                    $sourceLinks = DB::table('family_user')->where('family_id', $editingFamily->id)->get();
+                    foreach ($sourceLinks as $link) {
+                        if (! in_array($link->user_id, $existingUserIds, true)) {
+                            DB::table('family_user')->insert([
+                                'family_id' => $targetByKk->id,
+                                'user_id' => $link->user_id,
+                                'relationship_label' => $link->relationship_label,
+                                'linked_at' => $link->linked_at,
+                                'created_at' => now(),
+                                'updated_at' => now(),
+                            ]);
+                        }
+                    }
+
+                    $targetUpdates = [
+                        'parent_name' => $parentName !== '' ? $parentName : $targetByKk->parent_name,
+                        'phone' => $targetByKk->phone ?: $phoneValue,
+                        'buyer_id' => $targetByKk->buyer_id ?: $editingFamily->buyer_id,
+                        'children' => $mergedChildren,
+                        'max_free_tickets' => max((int) $targetByKk->max_free_tickets, $maxFree),
+                        'claimed_count' => (int) $targetByKk->claimed_count + (int) $editingFamily->claimed_count,
+                        'is_active' => true,
+                    ];
+
+                    // Allow access code update only if it doesn't belong to a third family row
+                    $accessCodeConflict = Family::where('event_id', $targetByKk->event_id)
+                        ->where('access_code', $accessCode)
+                        ->whereNotIn('id', [$targetByKk->id, $editingFamily->id])
+                        ->exists();
+
+                    $editingFamily->delete();
+
+                    if (! $accessCodeConflict && $accessCode !== '' && $accessCode !== $editingFamily->access_code) {
+                        $targetUpdates['access_code'] = $accessCode;
+                    }
+
+                    $targetByKk->update($targetUpdates);
+
+                    return count($mergedChildren);
+                });
+
+                return back()->with('success', "Data KK {$kkNumber} berhasil digabung ke KK yang sudah terdaftar ({$mergedCount} siswa).");
+            }
+
+            $accessCodeInUse = Family::where('event_id', $event->id)
+                ->where('access_code', $accessCode)
+                ->where('id', '!=', $editingFamily->id)
+                ->exists();
+
+            if ($accessCodeInUse) {
+                throw ValidationException::withMessages([
+                    'access_code' => "Kode akses {$accessCode} sudah digunakan oleh data KK lain.",
+                ]);
+            }
+
+            $editingFamily->update([
+                'kk_number' => $kkNumber,
+                'access_code' => $accessCode,
+                'parent_name' => $parentName,
+                'phone' => $phoneValue,
                 'children' => $children,
-                'max_free_tickets' => $validated['max_free_tickets'],
+                'max_free_tickets' => $maxFree,
+                'is_active' => true,
+            ]);
+
+            return back()->with('success', "Data KK {$parentName} diperbarui (".count($children).' siswa).');
+        }
+
+        $existingByKk = Family::where('event_id', $event->id)->where('kk_number', $kkNumber)->first();
+        $accessCodeConflict = Family::where('event_id', $event->id)
+            ->where('access_code', $accessCode)
+            ->when($existingByKk, fn ($q) => $q->where('id', '!=', $existingByKk->id))
+            ->exists();
+
+        if ($accessCodeConflict) {
+            throw ValidationException::withMessages([
+                'access_code' => "Kode akses {$accessCode} sudah digunakan oleh data KK lain.",
+            ]);
+        }
+
+        Family::updateOrCreate(
+            ['event_id' => $event->id, 'kk_number' => $kkNumber],
+            [
+                'access_code' => $accessCode,
+                'parent_name' => $parentName,
+                'phone' => $phoneValue,
+                'children' => $children,
+                'max_free_tickets' => $maxFree,
                 'is_active' => true,
             ]
         );
 
-        return back()->with('success', "Data KK {$validated['parent_name']} tersimpan (".count($children).' siswa).');
+        return back()->with('success', "Data KK {$parentName} tersimpan (".count($children).' siswa).');
+    }
+
+    /**
+     * Merge existing and incoming family children without duplicates across PAUD/SD/SMP.
+     *
+     * @param  array<int, array<string, mixed>>  $existing
+     * @param  array<int, array<string, mixed>>  $incoming
+     * @return array<int, array<string, mixed>>
+     */
+    private function mergeFamilyChildren(array $existing, array $incoming): array
+    {
+        $byKey = [];
+
+        foreach (array_merge($existing, $incoming) as $child) {
+            $name = trim((string) ($child['name'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            $unit = strtoupper(trim((string) ($child['unit'] ?? 'PAUD')));
+            $key = $unit.'|'.mb_strtolower($name);
+
+            if (! isset($byKey[$key])) {
+                $byKey[$key] = $child;
+                continue;
+            }
+
+            if (! empty($child['class_name']) && $child['class_name'] !== '-') {
+                $byKey[$key]['class_name'] = $child['class_name'];
+            }
+            if (! empty($child['nis'])) {
+                $byKey[$key]['nis'] = $child['nis'];
+            }
+            if (! empty($child['birth_date'])) {
+                $byKey[$key]['birth_date'] = $child['birth_date'];
+            }
+        }
+
+        return array_values($byKey);
     }
 
     public function importFamilies(Request $request, FamilyImportService $importer): RedirectResponse

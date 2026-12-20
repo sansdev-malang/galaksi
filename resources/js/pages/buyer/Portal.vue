@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { BazarVoucherOption, HubOption, TenantCatalogItem } from '@/components/BazarCatalogCart.vue';
+import CheckInPassModal from '@/components/CheckInPassModal.vue';
 import DigitalTicketPass from '@/components/DigitalTicketPass.vue';
 import FloatingInput from '@/components/FloatingInput.vue';
 import FloatingSelect from '@/components/FloatingSelect.vue';
@@ -477,6 +478,19 @@ function confirmFoodReceived(orderId: number) {
 
 const activeOrderCount = computed(() => props.foodOrders.filter((o) => !['completed', 'rejected_by_tenant', 'cancelled'].includes(o.status)).length);
 
+const showCheckinModal = ref(false);
+const checkinInitialTicketId = ref<number | null>(null);
+const checkinInitialShowGuide = ref(false);
+const pendingCheckinCount = computed(
+    () => props.tickets.filter((t) => t.status !== 'checked_in' || t.paid_upgrades.some((u) => !u.fulfilled_at)).length,
+);
+
+function openCheckinModal(ticketId: number | null = null, withGuide = false) {
+    checkinInitialTicketId.value = ticketId;
+    checkinInitialShowGuide.value = withGuide;
+    showCheckinModal.value = true;
+}
+
 function stepReached(status: string, stepIndex: number): boolean {
     const rank: Record<string, number> = {
         pending_payment: 0,
@@ -502,27 +516,30 @@ function stepReached(status: string, stepIndex: number): boolean {
                 class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#064E3B] via-[#006858] to-teal-700 p-5 text-white shadow-lg shadow-[#007B69]/20"
             >
                 <div class="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/10" />
-                <div class="relative flex items-start justify-between gap-3">
-                    <div class="min-w-0">
-                        <span
-                            class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#F2C24E]"
-                        >
-                            {{ linkedFamily ? `Wali Murid · KK ${linkedFamily.kk_number}` : 'Akun Pengunjung GALAKSI' }}
-                        </span>
-                        <h1 class="mt-2 truncate text-lg font-extrabold leading-tight text-white">{{ buyer.name }}</h1>
-                        <p class="mt-0.5 truncate text-[11px] font-medium text-emerald-100/90">
-                            <template v-if="linkedFamily">
-                                Kuota gratis tersisa: {{ linkedFamily.remaining_quota }}/{{ linkedFamily.max_free_tickets }} tiket · {{ buyer.phone }}
-                            </template>
-                            <template v-else>{{ buyer.phone }}</template>
-                        </p>
-                    </div>
+                <div class="relative flex items-center justify-between gap-2">
+                    <span
+                        class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#F2C24E]"
+                    >
+                        {{ linkedFamily ? 'Wali Murid SAANS' : 'Akun Pengunjung GALAKSI' }}
+                    </span>
                     <span
                         class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-extrabold text-white ring-1 ring-white/15"
                     >
                         <span :class="['h-1.5 w-1.5 rounded-full', wsStatus === 'connected' ? 'bg-[#9FE870]' : 'bg-[#F2C24E]']" />
                         <span>{{ wsStatus === 'connected' ? 'Live' : 'Sync' }}</span>
                     </span>
+                </div>
+                <div class="relative mt-2.5 min-w-0">
+                    <h1 class="truncate text-[15.5px] font-extrabold leading-tight tracking-tight text-white">{{ buyer.name }}</h1>
+                    <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-medium text-emerald-100/90">
+                        <span>{{ buyer.phone }}</span>
+                        <template v-if="linkedFamily">
+                            <span class="text-white/40">•</span>
+                            <span class="font-bold text-[#F2C24E]">
+                                Kuota Gratis {{ linkedFamily.remaining_quota }}/{{ linkedFamily.max_free_tickets }} Tiket
+                            </span>
+                        </template>
+                    </div>
                 </div>
 
                 <div class="relative mt-4 grid grid-cols-3 gap-2 border-t border-white/15 pt-3 text-center">
@@ -541,7 +558,17 @@ function stepReached(status: string, stepIndex: number): boolean {
                 </div>
 
                 <div v-if="linkedFamily" class="relative mt-3.5 grid grid-cols-2 gap-2">
+                    <button
+                        v-if="tickets.length > 0 && linkedFamily.remaining_quota === 0"
+                        type="button"
+                        @click="openCheckinModal()"
+                        class="flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-[#F2C24E] text-xs font-extrabold text-[#052920] active:scale-[0.98]"
+                    >
+                        <QrCode class="h-3.5 w-3.5" />
+                        <span>QR Check-in ({{ tickets.length }})</span>
+                    </button>
                     <Link
+                        v-else
                         :href="claimPortalHref"
                         class="flex h-9 items-center justify-center gap-1.5 rounded-2xl bg-[#F2C24E] text-xs font-extrabold text-[#052920] active:scale-[0.98]"
                     >
@@ -557,7 +584,17 @@ function stepReached(status: string, stepIndex: number): boolean {
                     </Link>
                 </div>
                 <div v-else class="relative mt-3.5 grid grid-cols-2 gap-2">
+                    <button
+                        v-if="tickets.length > 0"
+                        type="button"
+                        @click="openCheckinModal()"
+                        class="flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-[#F2C24E] text-xs font-extrabold text-[#052920] active:scale-[0.98]"
+                    >
+                        <QrCode class="h-3.5 w-3.5" />
+                        <span>QR Check-in ({{ tickets.length }})</span>
+                    </button>
                     <Link
+                        v-else
                         href="/e-ticket"
                         class="flex h-9 items-center justify-center gap-1.5 rounded-2xl bg-[#F2C24E] text-xs font-extrabold text-[#052920] active:scale-[0.98]"
                     >
@@ -577,38 +614,56 @@ function stepReached(status: string, stepIndex: number): boolean {
             <!-- Compact PWA Install Prompt (Auto-hides if already installed) -->
             <PwaInstallCard :app-name="event?.name || 'GALAKSI 2027'" compact />
 
-            <!-- Mobile Linked Family Children Card / Prompt to Link Wali Murid -->
-            <div v-if="linkedFamily" class="shadow-2xs rounded-3xl border border-[#007B69]/25 bg-white p-4">
-                <div class="flex items-start justify-between gap-2">
-                    <div>
-                        <div class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#007B69]">
-                            <GraduationCap class="h-3.5 w-3.5" />
-                            <span>Data Keluarga Wali Murid SAANS</span>
+            <!-- Mobile Linked Family Children Card -->
+            <div v-if="linkedFamily" class="shadow-2xs rounded-3xl border border-[#007B69]/20 bg-white p-4">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="flex min-w-0 items-center gap-2.5">
+                        <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#EBF6F3] text-[#007B69]">
+                            <GraduationCap class="h-4 w-4" />
                         </div>
-                        <div class="mt-0.5 text-xs font-extrabold text-[#14201E]">
-                            {{ linkedFamily.parent_name }} · Kuota KK bersama {{ linkedFamily.remaining_quota }}/{{ linkedFamily.max_free_tickets }}
-                            tiket
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 text-xs font-extrabold text-[#14201E]">
+                                <span class="truncate">Data Siswa Terhubung</span>
+                                <span
+                                    v-if="linkedFamily.children && linkedFamily.children.length > 0"
+                                    class="shrink-0 rounded-full bg-[#EBF6F3] px-1.5 py-0.5 text-[10px] font-extrabold text-[#007B69]"
+                                >
+                                    {{ linkedFamily.children.length }} Anak
+                                </span>
+                            </div>
+                            <div class="truncate text-[11px] font-medium text-[#546460]">
+                                KK <span class="font-mono font-semibold">{{ linkedFamily.kk_number }}</span>
+                            </div>
                         </div>
                     </div>
                     <button
                         v-if="!linkedFamily.is_parent_session || (linkedFamily.children && linkedFamily.children.length > 0)"
                         type="button"
                         @click="unlinkFamilyAccount"
-                        class="shrink-0 cursor-pointer rounded-full px-2 py-0.5 text-[10px] font-bold text-slate-400 hover:bg-slate-100 hover:text-rose-600"
+                        class="shrink-0 cursor-pointer rounded-full border border-rose-200 bg-rose-50/70 px-2.5 py-1 text-[11px] font-bold text-rose-700 transition hover:bg-rose-100 active:scale-95"
                     >
                         Lepas
                     </button>
                 </div>
-                <div v-if="linkedFamily.children && linkedFamily.children.length > 0" class="mt-2.5 flex flex-wrap gap-1.5">
-                    <span
+
+                <div v-if="linkedFamily.children && linkedFamily.children.length > 0" class="mt-3 grid gap-2">
+                    <div
                         v-for="(c, idx) in linkedFamily.children"
                         :key="`mob-child-${idx}`"
-                        class="inline-flex items-center gap-1 rounded-full bg-[#EBF6F3] px-2.5 py-1 text-[10px] font-bold text-[#005E50]"
+                        class="flex items-center gap-2.5 rounded-2xl bg-[#F4F8F6] px-3 py-2 ring-1 ring-[#007B69]/10"
                     >
-                        <strong class="rounded bg-white px-1 py-0.5 text-[9px] text-[#007B69]">{{ c.unit }}</strong>
-                        <span>{{ c.name }}</span>
-                        <span v-if="c.class_name && c.class_name !== '-'" class="font-medium text-[#546460]">({{ c.class_name }})</span>
-                    </span>
+                        <span
+                            class="shrink-0 rounded-lg bg-white px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-[#007B69] ring-1 ring-[#007B69]/20"
+                        >
+                            {{ c.unit }}
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-xs font-extrabold leading-snug text-[#14201E]">{{ c.name }}</div>
+                            <div v-if="c.class_name && c.class_name !== '-'" class="text-[11px] font-medium text-[#546460]">
+                                Kelas {{ c.class_name }}
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -1089,9 +1144,9 @@ function stepReached(status: string, stepIndex: number): boolean {
         </section>
 
         <!-- Main 2-Column Content Area -->
-        <div class="mt-3.5 grid items-start gap-5 lg:mt-8 lg:grid-cols-12 lg:gap-7">
+        <div class="mt-3.5 grid min-w-0 items-start gap-5 lg:mt-8 lg:grid-cols-12 lg:gap-7">
             <!-- Left Main Column: Tickets & Orders -->
-            <div :class="['space-y-4 lg:col-span-7 lg:space-y-5 xl:col-span-8', activeTab === 'info' ? 'hidden lg:block' : 'block']">
+            <div :class="['min-w-0 w-full space-y-4 lg:col-span-7 lg:space-y-5 xl:col-span-8', activeTab === 'info' ? 'hidden lg:block' : 'block']">
                 <!-- TAB 1: TIKET SAYA -->
                 <template v-if="activeTab !== 'orders'">
                     <div
@@ -1100,24 +1155,32 @@ function stepReached(status: string, stepIndex: number): boolean {
                     >
                         <template v-if="linkedFamily">
                             <div class="text-center">
-                                <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EBF6F3] text-[#007B69]">
-                                    <KeyRound class="h-6 w-6" />
+                                <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EBF6F3] text-[#007B69]">
+                                    <KeyRound class="h-5 w-5" />
                                 </div>
-                                <div class="mt-3 text-base font-extrabold text-[#14201E]">Hak Tiket Wali Murid SAANS</div>
-                                <p class="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#546460]">
-                                    Sebagai Wali Murid (<strong>{{ linkedFamily.parent_name }}</strong
-                                    >), Anda memiliki jatah
-                                    <strong>{{ linkedFamily.remaining_quota }}/{{ linkedFamily.max_free_tickets }} tiket Festival gratis</strong>
-                                    serta akses pemesanan Kursi VVIP.
+                                <div class="mt-2.5 text-base font-extrabold text-[#14201E]">
+                                    {{ linkedFamily.remaining_quota > 0 ? 'Tiket Gratis Belum Diklaim' : 'Belum Ada e-Ticket di Akun Ini' }}
+                                </div>
+                                <p class="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[#546460]">
+                                    <template v-if="linkedFamily.remaining_quota > 0">
+                                        Anda memiliki kuota bersama
+                                        <strong>{{ linkedFamily.remaining_quota }}/{{ linkedFamily.max_free_tickets }} tiket Festival gratis</strong>
+                                        serta akses pemesanan Kursi VVIP.
+                                    </template>
+                                    <template v-else>
+                                        Kuota tiket Festival gratis keluarga Anda sudah terpakai
+                                        ({{ linkedFamily.claimed_count }}/{{ linkedFamily.max_free_tickets }}). Anda tetap dapat memesan
+                                        tiket tambahan atau Kursi VVIP.
+                                    </template>
                                 </p>
                                 <Link
                                     :href="claimPortalHref"
-                                    class="mt-5 inline-flex items-center gap-2 rounded-full bg-[#064E3B] px-6 py-3 text-xs font-extrabold text-[#F2C24E] shadow-sm transition hover:brightness-110"
+                                    class="mt-4 inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#064E3B] px-5 text-xs font-extrabold text-[#F2C24E] shadow-sm transition hover:brightness-110 active:scale-[0.98]"
                                 >
                                     <KeyRound class="h-4 w-4" />
                                     <span>{{
                                         linkedFamily.is_parent_session
-                                            ? 'Klaim Tiket Gratis & Kursi VVIP →'
+                                            ? 'Klaim Tiket & Kursi VVIP →'
                                             : 'Masuk Dashboard Wali Murid untuk Klaim →'
                                     }}</span>
                                 </Link>
@@ -1179,13 +1242,57 @@ function stepReached(status: string, stepIndex: number): boolean {
                         </template>
                     </div>
 
+                    <!-- Gate Check-in Quick Launch Bar (Opens Modal) -->
+                    <div
+                        v-if="tickets.length > 0"
+                        class="shadow-2xs w-full min-w-0 overflow-hidden rounded-2xl border border-[#007B69]/20 bg-[#F2FAF7] p-3.5"
+                    >
+                        <div class="flex min-w-0 items-start gap-2.5">
+                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#064E3B] text-[#F2C24E]">
+                                <QrCode class="h-4 w-4" />
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <div class="text-xs font-extrabold leading-snug text-[#005E50]">
+                                    {{
+                                        pendingCheckinCount > 0
+                                            ? `${pendingCheckinCount} dari ${tickets.length} Tiket Siap Check-in Gate`
+                                            : `Semua ${tickets.length} Tiket Sudah Check-in ✓`
+                                    }}
+                                </div>
+                                <p class="mt-0.5 text-[11px] leading-snug text-[#4D5E5A]">
+                                    {{
+                                        tickets.length > 1
+                                            ? 'Tampilkan QR beruntun dalam 1 modal agar petugas mudah scan.'
+                                            : 'Buka QR check-in di modal agar cepat discan petugas gate.'
+                                    }}
+                                </p>
+                            </div>
+                        </div>
+                        <div class="mt-2.5 flex items-center gap-2">
+                            <button
+                                type="button"
+                                @click="openCheckinModal(null, true)"
+                                class="cursor-pointer rounded-xl border border-[#007B69]/25 bg-white px-3 py-2 text-[11px] font-bold text-[#006153] transition hover:bg-[#EBF6F3] active:scale-95"
+                            >
+                                Cara Check-in
+                            </button>
+                            <button
+                                type="button"
+                                @click="openCheckinModal(null, false)"
+                                class="flex-1 cursor-pointer rounded-xl bg-[#064E3B] px-3.5 py-2 text-center text-[11px] font-extrabold text-[#F2C24E] transition hover:brightness-110 active:scale-95"
+                            >
+                                Buka QR Gate →
+                            </button>
+                        </div>
+                    </div>
+
                     <!-- Multi-ticket switcher when buyer owns > 1 ticket (up to 5+) -->
                     <div
                         v-if="tickets.length > 1"
-                        class="shadow-2xs flex flex-col gap-2 rounded-2xl bg-white px-4 py-3 ring-1 ring-black/[0.05] sm:flex-row sm:items-center sm:justify-between"
+                        class="shadow-2xs flex w-full min-w-0 items-center justify-between gap-2 rounded-2xl bg-white px-3 py-2 ring-1 ring-black/[0.05]"
                     >
-                        <div class="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:pb-0">
-                            <span class="mr-1 shrink-0 text-[11px] font-bold text-[#60706D]">Tiket ({{ tickets.length }}):</span>
+                        <div class="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto">
+                            <span class="shrink-0 text-[11px] font-bold text-[#60706D]">Tiket:</span>
                             <button
                                 v-for="(t, idx) in tickets"
                                 :key="t.id"
@@ -1195,7 +1302,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                                     showAllTickets = false;
                                 "
                                 :class="[
-                                    'shrink-0 cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold transition active:scale-95',
+                                    'shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-[10.5px] font-bold transition active:scale-95',
                                     !showAllTickets && visibleTickets[0]?.id === t.id
                                         ? 'bg-[#064E3B] text-[#F2C24E]'
                                         : 'bg-[#F3F5F4] text-[#3F514E] hover:bg-[#E7ECEA]',
@@ -1207,9 +1314,9 @@ function stepReached(status: string, stepIndex: number): boolean {
                         <button
                             type="button"
                             @click="showAllTickets = !showAllTickets"
-                            class="w-fit shrink-0 cursor-pointer rounded-full bg-[#EBF6F3] px-3 py-1 text-[11px] font-extrabold text-[#006153] transition hover:bg-[#D9EFE8]"
+                            class="shrink-0 cursor-pointer rounded-full bg-[#EBF6F3] px-2.5 py-1 text-[10.5px] font-extrabold text-[#006153] transition hover:bg-[#D9EFE8]"
                         >
-                            {{ showAllTickets ? 'Tampilkan Satu per Satu' : `Lihat Semua (${tickets.length})` }}
+                            {{ showAllTickets ? 'Satu-satu' : `Semua (${tickets.length})` }}
                         </button>
                     </div>
 
@@ -1232,6 +1339,8 @@ function stepReached(status: string, stepIndex: number): boolean {
                         :event-date-label="event?.event_date_label || 'Sabtu, 16 Januari 2027'"
                         :open-gate-label="event?.open_gate_label || '07.30 WIB'"
                         :venue-name="event?.venue_name || 'Graha Cakrawala, Universitas Negeri Malang'"
+                        show-checkin-button
+                        @open-checkin="openCheckinModal(t.id)"
                     >
                         <template #callout>
                             <div
@@ -1501,7 +1610,7 @@ function stepReached(status: string, stepIndex: number): boolean {
             </div>
 
             <!-- Right Companion Column: Vouchers, Rundown, Venue/Hub, Recent Transactions -->
-            <aside :class="['space-y-4 lg:col-span-5 lg:space-y-5 xl:col-span-4', activeTab === 'info' ? 'block' : 'hidden lg:block']">
+            <aside :class="['min-w-0 w-full space-y-4 lg:col-span-5 lg:space-y-5 xl:col-span-4', activeTab === 'info' ? 'block' : 'hidden lg:block']">
                 <!-- 1. Dompet Voucher Bazar -->
                 <div
                     class="p-4.5 shadow-2xs rounded-3xl border border-slate-200/80 bg-white sm:p-6 lg:border-0 lg:shadow-[0_12px_32px_rgba(16,42,35,0.04)] lg:ring-1 lg:ring-black/[0.06]"
@@ -1767,17 +1876,14 @@ function stepReached(status: string, stepIndex: number): boolean {
                 >
                     <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-[#DCE3E0] sm:hidden" />
 
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="flex items-start gap-3">
-                            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#E3F4F0] text-[#007B69]">
+                    <div class="flex items-center justify-between gap-2.5">
+                        <div class="flex min-w-0 items-center gap-2.5">
+                            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#E3F4F0] text-[#007B69]">
                                 <GraduationCap class="h-5 w-5" />
                             </div>
-                            <div>
-                                <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]"> Deteksi Wali Murid SAANS </span>
-                                <h3 class="mt-0.5 text-lg font-extrabold leading-tight text-[#14201E]">
-                                    {{ familyPromptStep === 'ask' ? 'Apakah Anda Wali Murid SAANS?' : 'Verifikasi Data Siswa SAANS' }}
-                                </h3>
-                            </div>
+                            <h3 class="truncate text-[15px] font-extrabold leading-tight text-[#14201E] sm:text-lg">
+                                {{ familyPromptStep === 'ask' ? 'Apakah Anda Wali Murid SAANS?' : 'Verifikasi Data Siswa SAANS' }}
+                            </h3>
                         </div>
                         <button
                             type="button"
@@ -1905,7 +2011,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                             <button
                                 type="submit"
                                 :disabled="linkFamilyForm.processing"
-                                class="flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#007B69] px-4 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#006153] active:scale-[0.99] disabled:opacity-60"
+                                class="flex h-11 w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#007B69] px-4 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#006153] active:scale-[0.99] disabled:opacity-60 sm:w-auto sm:flex-1"
                             >
                                 <LoaderCircle v-if="linkFamilyForm.processing" class="h-4 w-4 animate-spin" />
                                 <span>Verifikasi &amp; Hubungkan Data Siswa</span>
@@ -1913,7 +2019,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                             <button
                                 type="button"
                                 @click="dismissFamilyPromptModal('later')"
-                                class="flex h-11 cursor-pointer items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 text-xs font-bold text-[#60706D] hover:bg-slate-50"
+                                class="flex h-11 w-full shrink-0 cursor-pointer items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 text-xs font-bold text-[#60706D] hover:bg-slate-50 sm:w-auto"
                             >
                                 Lewati Dulu
                             </button>
@@ -1922,5 +2028,15 @@ function stepReached(status: string, stepIndex: number): boolean {
                 </div>
             </div>
         </Teleport>
+        <CheckInPassModal
+            :open="showCheckinModal"
+            :tickets="tickets"
+            :initial-ticket-id="checkinInitialTicketId"
+            :initial-show-guide="checkinInitialShowGuide"
+            :event-name="event?.name || 'GALAKSI 2027'"
+            :venue-name="event?.venue_name || 'Graha Cakrawala, Universitas Negeri Malang'"
+            :is-parent-family="Boolean(linkedFamily)"
+            @close="showCheckinModal = false"
+        />
     </main>
 </template>

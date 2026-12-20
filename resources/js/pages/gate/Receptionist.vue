@@ -134,7 +134,20 @@ const candidates = ref<
         status: string;
     }>
 >([]);
-const actionFeedback = ref<{ ok: boolean; text: string } | null>(null);
+const actionFeedback = ref<{ ok: boolean; text: string; detail?: string } | null>(null);
+let feedbackTimer: number | null = null;
+
+function pushFeedbackToast(ok: boolean, text: string, detail?: string) {
+    actionFeedback.value = { ok, text, detail };
+    if (feedbackTimer !== null && typeof window !== 'undefined') {
+        window.clearTimeout(feedbackTimer);
+    }
+    if (typeof window !== 'undefined') {
+        feedbackTimer = window.setTimeout(() => {
+            actionFeedback.value = null;
+        }, 4200);
+    }
+}
 
 // Camera QR Scanner state
 const cameraActive = ref(false);
@@ -200,7 +213,6 @@ async function performLookup(rawQuery?: string) {
     if (!q) return;
 
     isSearching.value = true;
-    actionFeedback.value = null;
 
     try {
         const { data } = await axios.post('/gate/lookup', {
@@ -225,12 +237,12 @@ async function performLookup(rawQuery?: string) {
             candidates.value = data.candidates || [];
             if (candidates.value.length === 0) {
                 playTone('error');
-                actionFeedback.value = { ok: false, text: `Tiket dengan kata kunci "${q}" tidak ditemukan.` };
+                pushFeedbackToast(false, `Tiket "${q}" tidak ditemukan.`);
             }
         }
     } catch {
         playTone('error');
-        actionFeedback.value = { ok: false, text: 'Gagal mencari tiket. Cek koneksi jaringan.' };
+        pushFeedbackToast(false, 'Gagal mencari tiket. Cek koneksi jaringan.');
     } finally {
         isSearching.value = false;
     }
@@ -241,27 +253,36 @@ async function confirmVerification() {
         return;
     }
 
+    const activeTicket = inspectedTicket.value;
     isConfirming.value = true;
     try {
         const { data } = await axios.post('/gate/verify', {
-            ticket_id: inspectedTicket.value.id,
-            action: inspectedTicket.value.verification.action_type,
+            ticket_id: activeTicket.id,
+            action: activeTicket.verification.action_type,
             gate_label: gateLabel.value,
         });
 
-        actionFeedback.value = { ok: data.ok, text: data.message };
+        if (data.ok) {
+            playTone(activeTicket.tier.level >= 3 ? 'vip' : 'ok');
+            pushFeedbackToast(true, data.message, `${activeTicket.ticket_code} · ${activeTicket.holder_name}`);
+            inspectedTicket.value = null;
+            candidates.value = [];
+            searchQuery.value = '';
+            router.reload({ only: ['tiers', 'readyTickets', 'recentLogs'] });
+            searchInputRef.value?.focus();
+            return;
+        }
+
         if (data.ticket) {
             inspectedTicket.value = data.ticket;
         }
-        playTone(data.ok ? (inspectedTicket.value && inspectedTicket.value.tier.level >= 3 ? 'vip' : 'ok') : 'error');
-        router.reload({ only: ['tiers', 'readyTickets', 'recentLogs'] });
-        searchQuery.value = '';
-        searchInputRef.value?.focus();
+        playTone('error');
+        pushFeedbackToast(false, data.message);
     } catch (err: unknown) {
         const resp = (err as { response?: { data?: { message?: string; ticket?: LookupTicket } } })?.response?.data;
-        actionFeedback.value = { ok: false, text: resp?.message || 'Verifikasi gagal.' };
         if (resp?.ticket) inspectedTicket.value = resp.ticket;
         playTone('error');
+        pushFeedbackToast(false, resp?.message || 'Verifikasi gagal.');
     } finally {
         isConfirming.value = false;
     }
@@ -309,6 +330,9 @@ async function stopCamera() {
 
 onBeforeUnmount(() => {
     stopCamera();
+    if (feedbackTimer !== null && typeof window !== 'undefined') {
+        window.clearTimeout(feedbackTimer);
+    }
 });
 
 const totalSold = computed(() => props.tiers.reduce((acc, t) => acc + t.sold_count, 0));
@@ -721,24 +745,6 @@ function actionLabel(action: string): string {
                             {{ cameraError }}
                         </p>
 
-                        <!-- Action Feedback on Mobile Scan Screen -->
-                        <div
-                            v-if="actionFeedback && !inspectedTicket"
-                            :class="[
-                                'flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs font-bold lg:hidden',
-                                actionFeedback.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-rose-300 bg-rose-50 text-rose-800',
-                            ]"
-                        >
-                            <div class="flex items-center gap-2">
-                                <CheckCircle2 v-if="actionFeedback.ok" class="h-4 w-4 shrink-0" />
-                                <AlertTriangle v-else class="h-4 w-4 shrink-0" />
-                                <span>{{ actionFeedback.text }}</span>
-                            </div>
-                            <button type="button" @click="actionFeedback = null" class="cursor-pointer opacity-70 hover:opacity-100">
-                                <X class="h-3.5 w-3.5" />
-                            </button>
-                        </div>
-
                         <form @submit.prevent="performLookup()" class="flex gap-2">
                             <div class="relative flex-1">
                                 <Search class="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-muted-foreground lg:left-3 lg:top-2.5" />
@@ -880,23 +886,6 @@ function actionLabel(action: string): string {
 
                 <!-- Right: Big Verification Card (Desktop >= lg) -->
                 <div class="shadow-2xs hidden rounded-2xl border bg-card p-5 lg:col-span-7 lg:block">
-                    <div
-                        v-if="actionFeedback"
-                        :class="[
-                            'mb-4 flex items-center justify-between gap-2 rounded-xl border px-4 py-3 text-xs font-bold',
-                            actionFeedback.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-rose-300 bg-rose-50 text-rose-800',
-                        ]"
-                    >
-                        <div class="flex items-center gap-2">
-                            <CheckCircle2 v-if="actionFeedback.ok" class="h-4 w-4 shrink-0" />
-                            <AlertTriangle v-else class="h-4 w-4 shrink-0" />
-                            <span>{{ actionFeedback.text }}</span>
-                        </div>
-                        <button type="button" @click="actionFeedback = null" class="cursor-pointer opacity-70 hover:opacity-100">
-                            <X class="h-3.5 w-3.5" />
-                        </button>
-                    </div>
-
                     <div
                         v-if="!inspectedTicket"
                         class="flex min-h-[340px] flex-col items-center justify-center rounded-2xl border border-dashed bg-muted/15 p-6 text-center"
@@ -1147,23 +1136,6 @@ function actionLabel(action: string): string {
                 >
                     <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/25" />
 
-                    <div
-                        v-if="actionFeedback"
-                        :class="[
-                            'mb-3 flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs font-bold',
-                            actionFeedback.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-rose-300 bg-rose-50 text-rose-800',
-                        ]"
-                    >
-                        <div class="flex items-center gap-2">
-                            <CheckCircle2 v-if="actionFeedback.ok" class="h-4 w-4 shrink-0" />
-                            <AlertTriangle v-else class="h-4 w-4 shrink-0" />
-                            <span>{{ actionFeedback.text }}</span>
-                        </div>
-                        <button type="button" @click="actionFeedback = null" class="cursor-pointer opacity-70">
-                            <X class="h-3.5 w-3.5" />
-                        </button>
-                    </div>
-
                     <div class="space-y-3.5">
                         <div
                             :class="[
@@ -1283,6 +1255,37 @@ function actionLabel(action: string): string {
                         </div>
                     </div>
                 </div>
+            </div>
+        </Teleport>
+
+        <!-- Floating Toast Feedback (Non-blocking, auto-dismiss) -->
+        <Teleport to="body">
+            <div
+                v-if="actionFeedback"
+                role="status"
+                :class="[
+                    'fixed inset-x-4 top-16 z-[95] flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs shadow-xl backdrop-blur-md transition sm:inset-x-auto sm:right-5 sm:top-5 sm:w-full sm:max-w-sm',
+                    actionFeedback.ok
+                        ? 'border-emerald-300/80 bg-[#EBF6F3]/95 text-[#005E50]'
+                        : 'border-rose-300/80 bg-rose-50/95 text-rose-800',
+                ]"
+            >
+                <CheckCircle2 v-if="actionFeedback.ok" class="mt-0.5 h-4 w-4 shrink-0 text-[#007B69]" />
+                <AlertTriangle v-else class="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                <div class="min-w-0 flex-1">
+                    <div class="font-extrabold leading-snug">{{ actionFeedback.text }}</div>
+                    <div v-if="actionFeedback.detail" class="mt-0.5 truncate text-[11px] font-semibold opacity-85">
+                        {{ actionFeedback.detail }}
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    @click="actionFeedback = null"
+                    aria-label="Tutup notifikasi"
+                    class="cursor-pointer rounded-full p-0.5 opacity-70 transition hover:opacity-100"
+                >
+                    <X class="h-3.5 w-3.5" />
+                </button>
             </div>
         </Teleport>
 

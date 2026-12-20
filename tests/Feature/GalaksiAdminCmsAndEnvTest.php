@@ -389,6 +389,76 @@ class GalaksiAdminCmsAndEnvTest extends TestCase
         $this->assertDatabaseMissing('families', ['id' => $imported->id]);
     }
 
+    public function test_admin_editing_family_kk_merges_existing_family_without_duplicate_access_code_error(): void
+    {
+        $admin = User::where('role', UserRole::ADMIN)->firstOrFail();
+
+        $this->actingAs($admin)->post('/admin/families', [
+            'kk_number' => '3276050602140018',
+            'access_code' => 'KK-A4RZUF',
+            'parent_name' => "Ahmad Rifa'i Arifin, St., Mm",
+            'phone' => '081381477942',
+            'max_free_tickets' => 2,
+            'children' => [
+                ['name' => 'Sulthon Zayn Ahmad Arifin', 'unit' => 'PAUD', 'class_name' => 'TPA 1', 'nis' => '26873005', 'birth_date' => '2025-04-08'],
+                ['name' => 'ADREENA SHAKILA MAULIDINA ARIFIN', 'unit' => 'SD', 'class_name' => '3B - Aquamarine', 'nis' => '1966', 'birth_date' => '2017-12-04'],
+            ],
+        ])->assertRedirect();
+
+        $this->actingAs($admin)->post('/admin/families', [
+            'kk_number' => '3376050602140018',
+            'access_code' => 'KK-WPS9M5',
+            'parent_name' => "Ahmad Rifa'i Arifin, S.T., M.M.",
+            'phone' => '081381477942',
+            'max_free_tickets' => 2,
+            'children' => [
+                ['name' => 'MUHAMMAD ADZKA HABIBI ARIFIN', 'unit' => 'SMP', 'class_name' => '7 - Samudra Pasai', 'nis' => '26875009', 'birth_date' => '2014-05-19'],
+            ],
+        ])->assertRedirect();
+
+        $paudSd = Family::where('kk_number', '3276050602140018')->firstOrFail();
+        $smp = Family::where('kk_number', '3376050602140018')->firstOrFail();
+
+        $parentAccount = User::factory()->create(['role' => UserRole::BUYER, 'phone' => '081288168774']);
+        $smp->users()->attach($parentAccount->id, ['relationship_label' => 'Ayah / Ibu', 'linked_at' => now()]);
+
+        // Changing typo KK on SMP row to match PAUD+SD KK must merge all 3 children cleanly
+        $this->actingAs($admin)
+            ->post('/admin/families', [
+                'family_id' => $smp->id,
+                'kk_number' => '3276050602140018',
+                'access_code' => 'KK-WPS9M5',
+                'parent_name' => "Ahmad Rifa'i Arifin, S.T., M.M.",
+                'phone' => '081381477942',
+                'max_free_tickets' => 2,
+                'children' => [
+                    ['name' => 'MUHAMMAD ADZKA HABIBI ARIFIN', 'unit' => 'SMP', 'class_name' => '7 - Samudra Pasai', 'nis' => '26875009', 'birth_date' => '2014-05-19'],
+                ],
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseMissing('families', ['id' => $smp->id]);
+        $merged = $paudSd->fresh();
+        $this->assertCount(3, $merged->children);
+        $this->assertSame(['PAUD', 'SD', 'SMP'], array_column($merged->children, 'unit'));
+        $this->assertTrue($merged->users()->where('users.id', $parentAccount->id)->exists());
+
+        // Attempting to change access code to one already held by another family returns validation error (not 500)
+        $other = Family::where('kk_number', '3573011205120001')->firstOrFail();
+        $this->actingAs($admin)
+            ->post('/admin/families', [
+                'family_id' => $merged->id,
+                'kk_number' => '3276050602140018',
+                'access_code' => $other->access_code,
+                'parent_name' => $merged->parent_name,
+                'phone' => $merged->phone,
+                'max_free_tickets' => 2,
+                'children' => $merged->children,
+            ])
+            ->assertSessionHasErrors('access_code');
+    }
+
     public function test_admin_can_manage_dedicated_info_pages_and_public_routes_render(): void
     {
         $admin = User::where('role', UserRole::ADMIN)->firstOrFail();

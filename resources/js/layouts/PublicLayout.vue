@@ -15,6 +15,8 @@ import {
     Download,
     ExternalLink,
     Home,
+    Info,
+    KeyRound,
     LayoutDashboard,
     LayoutGrid,
     LogOut,
@@ -183,6 +185,9 @@ function handleDocumentClick(e: MouseEvent) {
     if (accountMenuRef.value && !accountMenuRef.value.contains(e.target as Node)) {
         showAccountMenu.value = false;
     }
+    if (moreMenuRef.value && !moreMenuRef.value.contains(e.target as Node)) {
+        showMoreMenu.value = false;
+    }
 }
 
 onMounted(() => {
@@ -200,6 +205,7 @@ onMounted(() => {
     cleanups.push(
         router.on('navigate', () => {
             showAccountMenu.value = false;
+            showMoreMenu.value = false;
             showMobileSheet.value = false;
             stopNavigating();
         }),
@@ -217,8 +223,10 @@ onBeforeUnmount(() => {
 });
 
 const showAccountMenu = ref(false);
+const showMoreMenu = ref(false);
 const showMobileSheet = ref(false);
 const accountMenuRef = ref<HTMLElement | null>(null);
+const moreMenuRef = ref<HTMLElement | null>(null);
 
 const activePath = computed(() => {
     if (isNavigating.value) return targetPath.value;
@@ -252,6 +260,8 @@ const authSession = computed(() => {
     if (staffUser && staffUser.role !== 'buyer') {
         return {
             loggedIn: true,
+            isParent: false,
+            isStaff: true,
             name: staffUser.name,
             roleLabel: staffUser.role_label || 'Panitia / Operator',
             portalHref: '/dashboard',
@@ -263,6 +273,8 @@ const authSession = computed(() => {
     if (staffUser?.role === 'buyer') {
         return {
             loggedIn: true,
+            isParent: Boolean(parentFamily),
+            isStaff: false,
             name: staffUser.name || buyer?.name || 'Pengunjung',
             roleLabel: parentFamily ? `Wali Murid · KK ${parentFamily.kk_number}` : 'Pengunjung & Akun Umum',
             portalHref: buyer?.portal_token ? `/my/${buyer.portal_token}` : parentFamily ? '/parent/dashboard' : '/dashboard',
@@ -274,6 +286,8 @@ const authSession = computed(() => {
     if (parentFamily) {
         return {
             loggedIn: true,
+            isParent: true,
+            isStaff: false,
             name: parentFamily.parent_name,
             roleLabel: `Wali Murid · KK ${parentFamily.kk_number}`,
             portalHref: '/parent/dashboard',
@@ -285,6 +299,8 @@ const authSession = computed(() => {
     if (buyer) {
         return {
             loggedIn: true,
+            isParent: false,
+            isStaff: false,
             name: buyer.name || 'Pengunjung',
             roleLabel: 'Pembeli Tiket / Akun Umum',
             portalHref: buyer.portal_token ? `/my/${buyer.portal_token}` : '/dashboard',
@@ -295,6 +311,8 @@ const authSession = computed(() => {
 
     return {
         loggedIn: false,
+        isParent: false,
+        isStaff: false,
         name: '',
         roleLabel: '',
         portalHref: '/masuk',
@@ -392,12 +410,27 @@ const publicVisibility = computed(() => {
     };
 });
 
-const homeHref = computed(() => '/');
+const homeHref = computed(() => (authSession.value.loggedIn ? authSession.value.portalHref : '/'));
 
 const navItems = computed(() => {
     const pages = publicVisibility.value.pages;
+
+    if (authSession.value.loggedIn) {
+        return [
+            { label: 'Home Portal', href: homeHref.value, visible: true },
+            { label: 'e-Ticket', href: '/e-ticket', visible: pages.eticket },
+            {
+                label: 'Klaim & VVIP',
+                href: '/parent/dashboard',
+                visible: authSession.value.isParent && pages.parent_portal && homeHref.value !== '/parent/dashboard',
+            },
+            { label: 'Bazar F&B', href: '/bazar', visible: pages.bazar },
+            { label: 'Info Acara', href: '/informasi', visible: pages.informasi },
+        ].filter((item) => item.visible);
+    }
+
     return [
-        { label: 'Home', href: homeHref.value, visible: true },
+        { label: 'Home', href: '/', visible: true },
         { label: 'e-Ticket', href: '/e-ticket', visible: pages.eticket },
         { label: 'Bazar F&B', href: '/bazar', visible: pages.bazar },
         { label: 'Info Booth', href: '/info-booth', visible: pages.info_booth },
@@ -406,9 +439,30 @@ const navItems = computed(() => {
     ].filter((item) => item.visible);
 });
 
+const secondaryPublicLinks = computed(() => {
+    const pages = publicVisibility.value.pages;
+    return [
+        { label: 'Beranda Publik', href: '/', visible: true },
+        { label: 'Info Booth & Tenant', href: '/info-booth', visible: pages.info_booth },
+        { label: 'Sponsor & Mitra', href: '/sponsor', visible: pages.sponsor },
+        { label: 'Liputan & Live', href: '/liputan', visible: pages.liputan },
+    ].filter((item) => item.visible);
+});
+
+const loggedInMobileFourthTab = computed<'parent' | 'info' | 'profile' | 'none'>(() => {
+    if (!authSession.value.loggedIn) return 'none';
+    const pages = publicVisibility.value.pages;
+    if (authSession.value.isParent && pages.parent_portal && homeHref.value !== '/parent/dashboard') {
+        return 'parent';
+    }
+    if (pages.informasi) return 'info';
+    return 'profile';
+});
+
 const bottomNavGridClass = computed(() => {
     const pages = publicVisibility.value.pages;
-    const count = 2 + (pages.eticket ? 1 : 0) + (pages.bazar ? 1 : 0) + (pages.info_booth ? 1 : 0);
+    const fourthVisible = authSession.value.loggedIn ? loggedInMobileFourthTab.value !== 'none' : pages.info_booth;
+    const count = 2 + (pages.eticket ? 1 : 0) + (pages.bazar ? 1 : 0) + (fourthVisible ? 1 : 0);
 
     switch (count) {
         case 2:
@@ -423,9 +477,17 @@ const bottomNavGridClass = computed(() => {
 });
 
 function isNavActive(href: string): boolean {
-    if (href === homeHref.value) return activePath.value === normalizePath(homeHref.value);
+    if (href === homeHref.value && authSession.value.loggedIn) {
+        const portalPath = normalizePath(homeHref.value);
+        if (portalPath === '/parent/dashboard') {
+            return activePath.value === '/parent/dashboard';
+        }
+        return activePath.value === portalPath || activePath.value.startsWith('/my/');
+    }
     if (href === '/') return activePath.value === '/';
     if (href === '/e-ticket') return activePath.value === '/e-ticket' || activePath.value === '/tickets/public';
+    if (href === '/parent/dashboard') return activePath.value === '/parent/dashboard' || activePath.value === '/parent/vvip';
+    if (href === '/informasi') return activePath.value === '/informasi' || activePath.value.startsWith('/informasi/');
     if (href === '/info-booth') return activePath.value === '/info-booth' || activePath.value === '/daftar-tenant';
     return activePath.value === href;
 }
@@ -462,7 +524,7 @@ const mobileHeaderMeta = computed<{ showBack: boolean; title: string; subtitle: 
     if (p.startsWith('/my/')) {
         return {
             showBack: false,
-            title: 'Portal Pengunjung',
+            title: authSession.value.isParent ? 'Portal Wali Murid' : 'Portal Pengunjung',
             subtitle: authSession.value.name || 'e-Ticket & Pesanan',
         };
     }
@@ -738,7 +800,7 @@ function goMobileBack() {
                     </div>
                 </Link>
 
-                <nav class="flex items-center gap-8 text-[13px] font-semibold text-[#3F514E]">
+                <nav class="flex items-center gap-7 text-[13px] font-semibold text-[#3F514E]">
                     <Link
                         v-for="item in navItems"
                         :key="item.href"
@@ -753,6 +815,41 @@ function goMobileBack() {
                     >
                         {{ item.label }}
                     </Link>
+
+                    <div v-if="authSession.loggedIn" ref="moreMenuRef" class="relative">
+                        <button
+                            type="button"
+                            @click.stop="showMoreMenu = !showMoreMenu"
+                            :class="[
+                                'relative flex cursor-pointer items-center gap-1 py-1 transition-colors',
+                                secondaryPublicLinks.some((s) => isNavActive(s.href))
+                                    ? 'text-[#007B69]'
+                                    : 'text-[#3F514E] hover:text-[#006858]',
+                            ]"
+                        >
+                            <span>Publik &amp; Info</span>
+                            <ChevronDown class="h-3.5 w-3.5 opacity-75" />
+                        </button>
+                        <div
+                            v-if="showMoreMenu"
+                            class="absolute left-0 mt-2 w-48 origin-top-left rounded-2xl bg-white p-1.5 shadow-[0_18px_48px_rgba(16,42,35,0.14)] ring-1 ring-black/[0.08]"
+                        >
+                            <Link
+                                v-for="sec in secondaryPublicLinks"
+                                :key="sec.href"
+                                :href="sec.href"
+                                @click="showMoreMenu = false"
+                                :class="[
+                                    'flex items-center justify-between rounded-xl px-3 py-2 text-xs font-bold transition',
+                                    isNavActive(sec.href)
+                                        ? 'bg-[#EBF6F3] text-[#005E50]'
+                                        : 'text-[#14201E] hover:bg-[#FAFBF9] hover:text-[#005E50]',
+                                ]"
+                            >
+                                <span>{{ sec.label }}</span>
+                            </Link>
+                        </div>
+                    </div>
                 </nav>
 
                 <div class="flex shrink-0 items-center gap-2">
@@ -1215,8 +1312,46 @@ function goMobileBack() {
 
                     <!-- Explore Menus Grid -->
                     <div class="mt-4">
-                        <div class="mb-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#7D8A87]">Semua Menu Acara</div>
+                        <div class="mb-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#7D8A87]">
+                            {{ authSession.loggedIn ? 'Halaman Acara & Informasi' : 'Semua Menu Acara' }}
+                        </div>
                         <div class="grid grid-cols-2 gap-2.5">
+                            <Link
+                                v-if="authSession.loggedIn"
+                                href="/"
+                                @click="showMobileSheet = false"
+                                :class="[
+                                    'flex items-center gap-3 rounded-2xl p-3.5 ring-1 transition active:scale-95',
+                                    activePath === '/' ? 'bg-[#EBF6F3] ring-[#007B69]/35' : 'bg-[#FAFBF9] ring-black/[0.06]',
+                                ]"
+                            >
+                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EBF6F3] text-[#007B69]">
+                                    <Home class="h-4 w-4" />
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="truncate text-xs font-extrabold text-[#14201E]">Beranda Publik</div>
+                                    <div class="truncate text-[10px] text-[#60706D]">Rundown &amp; Acara</div>
+                                </div>
+                            </Link>
+
+                            <Link
+                                v-if="authSession.loggedIn && authSession.isParent && publicVisibility.pages.parent_portal && homeHref !== '/parent/dashboard'"
+                                href="/parent/dashboard"
+                                @click="showMobileSheet = false"
+                                :class="[
+                                    'flex items-center gap-3 rounded-2xl p-3.5 ring-1 transition active:scale-95',
+                                    isNavActive('/parent/dashboard') ? 'bg-[#EBF6F3] ring-[#007B69]/35' : 'bg-[#FAFBF9] ring-black/[0.06]',
+                                ]"
+                            >
+                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FAF3DF] text-[#9A6E14]">
+                                    <KeyRound class="h-4 w-4" />
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="truncate text-xs font-extrabold text-[#14201E]">Klaim &amp; VVIP</div>
+                                    <div class="truncate text-[10px] text-[#60706D]">Gratis &amp; Kursi</div>
+                                </div>
+                            </Link>
+
                             <Link
                                 v-if="publicVisibility.pages.informasi"
                                 href="/informasi"
@@ -1272,7 +1407,24 @@ function goMobileBack() {
                             </Link>
 
                             <Link
-                                v-if="publicVisibility.pages.info_booth"
+                                v-if="authSession.loggedIn && publicVisibility.pages.info_booth"
+                                href="/info-booth"
+                                @click="showMobileSheet = false"
+                                :class="[
+                                    'flex items-center gap-3 rounded-2xl p-3.5 ring-1 transition active:scale-95',
+                                    isNavActive('/info-booth') ? 'bg-[#EBF6F3] ring-[#007B69]/35' : 'bg-[#FAFBF9] ring-black/[0.06]',
+                                ]"
+                            >
+                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E8F3FC] text-[#155E95]">
+                                    <Store class="h-4 w-4" />
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="truncate text-xs font-extrabold text-[#14201E]">Info Booth</div>
+                                    <div class="truncate text-[10px] text-[#60706D]">Tenan &amp; Daftar</div>
+                                </div>
+                            </Link>
+                            <Link
+                                v-else-if="publicVisibility.pages.info_booth"
                                 href="/info-booth#form-daftar-tenant"
                                 @click="showMobileSheet = false"
                                 class="flex items-center gap-3 rounded-2xl bg-[#FAFBF9] p-3.5 ring-1 ring-black/[0.06] transition active:scale-95"
@@ -1486,7 +1638,79 @@ function goMobileBack() {
                 </Link>
 
                 <Link
-                    v-if="publicVisibility.pages.info_booth"
+                    v-if="authSession.loggedIn && loggedInMobileFourthTab === 'parent'"
+                    href="/parent/dashboard"
+                    prefetch
+                    class="flex flex-col items-center justify-center rounded-2xl py-1 transition-all active:scale-95"
+                >
+                    <span
+                        :class="[
+                            'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
+                            isNavActive('/parent/dashboard') ? 'bg-[#007B69]/15 text-[#007B69]' : 'text-slate-500',
+                        ]"
+                    >
+                        <KeyRound :class="['h-[19px] w-[19px]', isNavActive('/parent/dashboard') ? 'stroke-[2.4]' : 'stroke-[1.9]']" />
+                    </span>
+                    <span
+                        :class="[
+                            'mt-0.5 text-[10px] leading-none',
+                            isNavActive('/parent/dashboard') ? 'font-extrabold text-[#007B69]' : 'font-semibold text-slate-500',
+                        ]"
+                    >
+                        Klaim/VVIP
+                    </span>
+                </Link>
+
+                <Link
+                    v-else-if="authSession.loggedIn && loggedInMobileFourthTab === 'info'"
+                    href="/informasi"
+                    prefetch
+                    class="flex flex-col items-center justify-center rounded-2xl py-1 transition-all active:scale-95"
+                >
+                    <span
+                        :class="[
+                            'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
+                            isNavActive('/informasi') ? 'bg-[#007B69]/15 text-[#007B69]' : 'text-slate-500',
+                        ]"
+                    >
+                        <Info :class="['h-[19px] w-[19px]', isNavActive('/informasi') ? 'stroke-[2.4]' : 'stroke-[1.9]']" />
+                    </span>
+                    <span
+                        :class="[
+                            'mt-0.5 text-[10px] leading-none',
+                            isNavActive('/informasi') ? 'font-extrabold text-[#007B69]' : 'font-semibold text-slate-500',
+                        ]"
+                    >
+                        Info Acara
+                    </span>
+                </Link>
+
+                <Link
+                    v-else-if="authSession.loggedIn && loggedInMobileFourthTab === 'profile'"
+                    :href="authSession.profileHref"
+                    prefetch
+                    class="flex flex-col items-center justify-center rounded-2xl py-1 transition-all active:scale-95"
+                >
+                    <span
+                        :class="[
+                            'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
+                            isNavActive(authSession.profileHref) ? 'bg-[#007B69]/15 text-[#007B69]' : 'text-slate-500',
+                        ]"
+                    >
+                        <UserRound :class="['h-[19px] w-[19px]', isNavActive(authSession.profileHref) ? 'stroke-[2.4]' : 'stroke-[1.9]']" />
+                    </span>
+                    <span
+                        :class="[
+                            'mt-0.5 text-[10px] leading-none',
+                            isNavActive(authSession.profileHref) ? 'font-extrabold text-[#007B69]' : 'font-semibold text-slate-500',
+                        ]"
+                    >
+                        Profil
+                    </span>
+                </Link>
+
+                <Link
+                    v-else-if="!authSession.loggedIn && publicVisibility.pages.info_booth"
                     href="/info-booth"
                     prefetch
                     class="flex flex-col items-center justify-center rounded-2xl py-1 transition-all active:scale-95"
