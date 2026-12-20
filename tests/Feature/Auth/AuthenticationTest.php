@@ -77,12 +77,17 @@ class AuthenticationTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $this->post('/login', [
+        $res = $this->from('/masuk')->post('/login', [
             'email' => $user->email,
             'password' => 'wrong-password',
         ]);
 
         $this->assertGuest();
+        $res->assertSessionHasErrors('email');
+        $this->assertSame(
+            'Email, nomor WhatsApp, atau kata sandi yang Anda masukkan salah.',
+            session('errors')->first('email')
+        );
     }
 
     public function test_buyer_login_portal_lookup_and_public_registration_flow()

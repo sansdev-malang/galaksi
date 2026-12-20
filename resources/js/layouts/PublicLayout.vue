@@ -229,6 +229,13 @@ const isLoginPage = computed(
     () =>
         activePath.value === '/masuk' || activePath.value === '/login' || activePath.value === '/parent/login' || activePath.value === '/buyer/login',
 );
+const isAuthFocusedPage = computed(
+    () =>
+        isLoginPage.value ||
+        activePath.value === '/register' ||
+        activePath.value === '/forgot-password' ||
+        activePath.value.startsWith('/reset-password'),
+);
 
 const authSession = computed(() => {
     const props = page.props as {
@@ -577,7 +584,10 @@ function goMobileBack() {
 <template>
     <PwaInstallManager :app-name="eventMeta.name" />
     <div
-        class="galaksi-public-shell relative min-h-screen w-full overflow-x-clip bg-[#f3f6f4] text-[#14201E] selection:bg-[#007B69]/15 selection:text-[#005E50] lg:bg-white"
+        :class="[
+            'galaksi-public-shell relative w-full overflow-x-clip bg-[#f3f6f4] text-[#14201E] selection:bg-[#007B69]/15 selection:text-[#005E50] lg:bg-white',
+            isAuthFocusedPage ? 'flex min-h-dvh flex-col' : 'min-h-screen',
+        ]"
     >
         <!-- Continuous Soft Atmospheric Top Glow (Desktop Editorial Canvas Only) -->
         <div
@@ -860,7 +870,12 @@ function goMobileBack() {
         </Teleport>
 
         <!-- Content Area Only: Shows Tailored Skeleton During Navigation -->
-        <div class="relative z-10 min-h-[calc(100vh-140px)] w-full">
+        <div
+            :class="[
+                'relative z-10 w-full',
+                isAuthFocusedPage ? 'flex flex-1 flex-col justify-center' : 'min-h-[calc(100vh-140px)]',
+            ]"
+        >
             <!-- Mobile Play-Store Style Skeleton (< 1024px) -->
             <main
                 v-if="isNavigating"
@@ -1045,13 +1060,18 @@ function goMobileBack() {
                 </template>
             </main>
 
-            <div v-else class="galaksi-app-enter">
+            <div v-else :class="['galaksi-app-enter', isAuthFocusedPage ? 'flex flex-1 flex-col justify-center' : '']">
                 <slot />
             </div>
         </div>
 
         <!-- Seamless Footer (Desktop Web Only — Mobile uses App Menu Sheet) -->
-        <footer class="relative z-10 hidden w-full border-t border-[#F0EFEA] px-14 pb-10 pt-8 text-center text-xs text-[#6E7C79] lg:block">
+        <footer
+            :class="[
+                'relative z-10 hidden w-full border-t border-[#F0EFEA] px-14 text-center text-xs text-[#6E7C79] lg:block',
+                isAuthFocusedPage ? 'py-4' : 'pb-10 pt-8',
+            ]"
+        >
             <div class="mx-auto flex w-full max-w-[1520px] flex-col items-center justify-between gap-4 sm:flex-row">
                 <img src="/images/logo-saans-hijau.png" alt="SAANS — Sekolah Alam Anak Saleh" class="h-8 object-contain sm:h-9" />
                 <div v-if="eventMeta.socialLinks.length > 0" class="flex flex-wrap items-center justify-center gap-3 text-[11px] font-semibold">

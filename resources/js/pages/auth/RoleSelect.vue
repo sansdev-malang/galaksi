@@ -140,50 +140,54 @@ const operatorRoles = [
 <template>
     <Head :title="`Masuk — ${props.event?.name || 'GALAKSI 2027'}`" />
 
-    <main class="relative z-10 mx-auto w-full max-w-xl px-4 pb-28 pt-3 sm:pt-6 lg:max-w-lg lg:pb-16 lg:pt-10">
+    <main class="relative z-10 mx-auto w-full max-w-xl px-4 pb-20 pt-2.5 sm:pt-4 lg:max-w-[460px] lg:py-3">
         <!-- Active Session Shortcut -->
         <div
             v-if="activePortal"
-            class="mb-4 flex flex-col items-center justify-between gap-3 rounded-2xl bg-[#EBF6F3] px-4 py-3 text-xs ring-1 ring-[#007B69]/20 sm:flex-row sm:px-5"
+            class="mb-2.5 flex flex-col items-center justify-between gap-2 rounded-2xl bg-[#EBF6F3] px-4 py-2 text-xs ring-1 ring-[#007B69]/20 sm:flex-row"
         >
             <div class="text-center sm:text-left">
-                <span class="text-[#546460]">Anda sedang masuk sebagai </span>
+                <span class="text-[#546460]">Masuk sebagai </span>
                 <strong class="text-[#005E50]">{{ activePortal.name }}</strong>
             </div>
             <Link
                 :href="activePortal.href"
-                class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#007B69] px-4 py-1.5 text-xs font-extrabold text-white transition hover:bg-[#006153]"
+                class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#007B69] px-3.5 py-1 text-[11px] font-extrabold text-white transition hover:bg-[#006153]"
             >
-                <span>Buka Portal Saya</span>
-                <ArrowRight class="h-3.5 w-3.5" />
+                <span>Buka Portal</span>
+                <ArrowRight class="h-3 w-3" />
             </Link>
         </div>
 
         <!-- Unified Single Login Card (Pengunjung Umum & Wali Murid SAANS) -->
         <div
-            class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-8 lg:border-0 lg:shadow-[0_24px_64px_rgba(16,42,35,0.09)] lg:ring-1 lg:ring-black/[0.06]"
+            class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-6 lg:border-0 lg:shadow-[0_20px_54px_rgba(16,42,35,0.09)] lg:ring-1 lg:ring-black/[0.06]"
         >
-            <div class="text-center">
-                <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E3F4F0] text-[#007B69]">
-                    <Users class="h-6 w-6" />
+            <div class="flex items-center gap-3 text-left lg:block lg:text-center">
+                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#E3F4F0] text-[#007B69] lg:mx-auto lg:mb-2">
+                    <Users class="h-5 w-5" />
                 </div>
-                <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">
-                    {{ props.event?.name || 'GALAKSI 2027' }}
-                </span>
-                <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl">Masuk Akun GALAKSI</h1>
-                <p class="mt-1.5 text-xs leading-relaxed text-[#546460]">
-                    Satu pintu login untuk <strong>Pengunjung Umum</strong> maupun <strong>Wali Murid SAANS</strong>.
-                </p>
+                <div class="min-w-0">
+                    <span class="hidden text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14] lg:block">
+                        {{ props.event?.name || 'GALAKSI 2027' }}
+                    </span>
+                    <h1 class="text-galaksi-gold text-xl font-extrabold tracking-tight lg:mt-0.5 lg:inline-block lg:text-2xl">
+                        Masuk Akun GALAKSI
+                    </h1>
+                    <p class="mt-0.5 text-[11px] leading-snug text-[#546460]">
+                        Satu pintu login untuk <strong>Pengunjung Umum</strong> maupun <strong>Wali Murid SAANS</strong>.
+                    </p>
+                </div>
             </div>
 
             <div
                 v-if="status"
-                class="mt-4 rounded-2xl bg-[#EBF6F3] px-4 py-2.5 text-center text-xs font-bold text-[#005E50] ring-1 ring-[#007B69]/20"
+                class="mt-3 rounded-xl bg-[#EBF6F3] px-3.5 py-2 text-center text-xs font-bold text-[#005E50] ring-1 ring-[#007B69]/20"
             >
                 {{ status }}
             </div>
 
-            <form @submit.prevent="submitLogin" class="mt-6 space-y-4">
+            <form @submit.prevent="submitLogin" class="mt-4 space-y-3">
                 <div>
                     <FloatingInput
                         id="unified-login-email"
@@ -197,7 +201,7 @@ const operatorRoles = [
                         :icon="Mail"
                         :has-error="Boolean(form.errors.email)"
                     />
-                    <InputError class="mt-1.5" :message="form.errors.email" />
+                    <InputError class="mt-1 px-1" :message="form.errors.email" />
                 </div>
 
                 <div>
@@ -211,7 +215,7 @@ const operatorRoles = [
                         :icon="Lock"
                         :has-error="Boolean(form.errors.password)"
                     />
-                    <InputError class="mt-1.5" :message="form.errors.password" />
+                    <InputError class="mt-1 px-1" :message="form.errors.password" />
                 </div>
 
                 <div class="flex items-center justify-between text-xs">
@@ -231,7 +235,7 @@ const operatorRoles = [
                 <button
                     type="submit"
                     :disabled="form.processing"
-                    class="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#007B69] text-sm font-extrabold text-white shadow-sm transition hover:bg-[#006153] active:scale-[0.99] disabled:opacity-60"
+                    class="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#007B69] text-sm font-extrabold text-white shadow-sm transition hover:bg-[#006153] active:scale-[0.99] disabled:opacity-60"
                 >
                     <LoaderCircle v-if="form.processing" class="h-4 w-4 animate-spin" />
                     <span>Masuk Sekarang</span>
@@ -241,7 +245,7 @@ const operatorRoles = [
 
             <!-- Register CTA -->
             <div
-                class="mt-5 flex flex-col items-center justify-between gap-2 rounded-2xl border border-[#DCEAE4] bg-[#F7FAF8] px-4 py-3 text-xs sm:flex-row"
+                class="mt-3.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#DCEAE4] bg-[#F7FAF8] px-3.5 py-2.5 text-xs"
             >
                 <span class="text-[#5C6B68]">Belum punya akun pengunjung / wali murid?</span>
                 <Link href="/register" class="inline-flex items-center gap-1 font-extrabold text-[#007B69] hover:underline">
@@ -251,18 +255,18 @@ const operatorRoles = [
             </div>
 
             <!-- Demo Quick-Fill (Pengunjung & Wali Murid) -->
-            <div v-if="(demoBuyerAccounts?.length || 0) > 0" class="mt-4 rounded-2xl border border-dashed border-[#007B69]/25 bg-[#F4FAF8] p-3">
-                <div class="mb-2 flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase tracking-wider text-[#006858]">
+            <div v-if="(demoBuyerAccounts?.length || 0) > 0" class="mt-3 rounded-2xl border border-dashed border-[#007B69]/25 bg-[#F4FAF8] p-2.5">
+                <div class="mb-1.5 flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase tracking-wider text-[#006858]">
                     <span>Akun Demo Pengunjung &amp; Wali Murid</span>
                     <span v-if="demoPasswordHint" class="font-mono lowercase text-[#60706D]">pass: {{ demoPasswordHint }}</span>
                 </div>
-                <div class="flex flex-wrap gap-1.5">
+                <div class="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
                     <button
                         v-for="acc in demoBuyerAccounts"
                         :key="acc.email"
                         type="button"
                         @click="fillDemo(acc.phone || acc.email)"
-                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[11px] font-bold text-[#005E50] ring-1 ring-[#007B69]/20 transition hover:bg-[#007B69] hover:text-white"
+                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#005E50] ring-1 ring-[#007B69]/20 transition hover:bg-[#007B69] hover:text-white"
                     >
                         <span>{{ acc.name }}</span>
                         <span class="rounded bg-[#EBF6F3] px-1.5 py-0.5 text-[9px] font-extrabold text-[#007B69]">{{ acc.role }}</span>
@@ -272,17 +276,17 @@ const operatorRoles = [
         </div>
 
         <!-- Collapsible Staff, Tenant & Panitia Portal -->
-        <div class="mt-5 border-t border-[#E5EAE8] pt-4">
+        <div class="mt-3">
             <button
                 type="button"
                 @click="showStaffSection = !showStaffSection"
-                class="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white/85 px-4 py-3 text-left transition hover:bg-white"
+                class="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white/85 px-4 py-2.5 text-left transition hover:bg-white"
             >
                 <div class="flex min-w-0 items-center gap-2.5">
                     <KeyRound class="h-4 w-4 shrink-0 text-[#9A6E14]" />
                     <div class="min-w-0">
                         <div class="text-xs font-extrabold text-[#2E3C39]">Portal Tim Pelaksana, Tenant &amp; Panitia</div>
-                        <div class="text-[11px] text-[#6E7C79]">Khusus petugas operasional, tenant booth bazar, runner, dan admin</div>
+                        <div class="truncate text-[10px] text-[#6E7C79]">Khusus petugas operasional, tenant booth, runner, &amp; admin</div>
                     </div>
                 </div>
                 <ChevronDown
