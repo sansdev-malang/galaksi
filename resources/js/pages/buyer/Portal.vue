@@ -248,6 +248,13 @@ function useVoucherInBazar(code: string) {
     router.visit(`/bazar?voucher=${encodeURIComponent(code)}`);
 }
 
+function formatChildDisplayName(name: string): string {
+    return (name || '')
+        .trim()
+        .toLowerCase()
+        .replace(/(^|\s)\S/g, (char) => char.toUpperCase());
+}
+
 const activeTab = ref<'tickets' | 'orders' | 'info'>(props.initialTab === 'orders' ? 'orders' : 'tickets');
 const wsStatus = useConnectionStatus();
 
@@ -646,20 +653,25 @@ function stepReached(status: string, stepIndex: number): boolean {
                     </button>
                 </div>
 
-                <div v-if="linkedFamily.children && linkedFamily.children.length > 0" class="mt-3 grid gap-2">
+                <div
+                    v-if="linkedFamily.children && linkedFamily.children.length > 0"
+                    class="mt-3 divide-y divide-[#E4EFEA] overflow-hidden rounded-2xl bg-[#F5F9F7] ring-1 ring-[#007B69]/10"
+                >
                     <div
                         v-for="(c, idx) in linkedFamily.children"
                         :key="`mob-child-${idx}`"
-                        class="flex items-center gap-2.5 rounded-2xl bg-[#F4F8F6] px-3 py-2 ring-1 ring-[#007B69]/10"
+                        class="flex items-center gap-2.5 px-3 py-2.5"
                     >
                         <span
-                            class="shrink-0 rounded-lg bg-white px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-[#007B69] ring-1 ring-[#007B69]/20"
+                            class="inline-flex w-11 shrink-0 items-center justify-center rounded-lg bg-white py-0.5 text-[10px] font-extrabold tracking-wide text-[#007B69] ring-1 ring-[#007B69]/20"
                         >
                             {{ c.unit }}
                         </span>
                         <div class="min-w-0 flex-1">
-                            <div class="text-xs font-extrabold leading-snug text-[#14201E]">{{ c.name }}</div>
-                            <div v-if="c.class_name && c.class_name !== '-'" class="text-[11px] font-medium text-[#546460]">
+                            <div class="truncate text-xs font-extrabold leading-snug text-[#14201E]">
+                                {{ formatChildDisplayName(c.name) }}
+                            </div>
+                            <div v-if="c.class_name && c.class_name !== '-'" class="truncate text-[10.5px] font-medium text-[#546460]">
                                 Kelas {{ c.class_name }}
                             </div>
                         </div>
@@ -874,10 +886,10 @@ function stepReached(status: string, stepIndex: number): boolean {
                         <span
                             v-for="(c, idx) in linkedFamily.children"
                             :key="`desk-child-${idx}`"
-                            class="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#14201E] ring-1 ring-black/[0.06]"
+                            class="inline-flex items-center gap-1.5 rounded-full bg-white py-0.5 pl-1.5 pr-2.5 text-[11px] font-bold text-[#14201E] ring-1 ring-black/[0.06]"
                         >
-                            <strong class="text-[#007B69]">{{ c.unit }}</strong>
-                            <span>{{ c.name }}</span>
+                            <strong class="rounded-full bg-[#EBF6F3] px-1.5 py-0.5 text-[10px] text-[#007B69]">{{ c.unit }}</strong>
+                            <span>{{ formatChildDisplayName(c.name) }}</span>
                             <span v-if="c.class_name && c.class_name !== '-'" class="font-medium text-[#60706D]">({{ c.class_name }})</span>
                         </span>
                     </div>
@@ -1610,32 +1622,34 @@ function stepReached(status: string, stepIndex: number): boolean {
             </div>
 
             <!-- Right Companion Column: Vouchers, Rundown, Venue/Hub, Recent Transactions -->
-            <aside :class="['min-w-0 w-full space-y-4 lg:col-span-5 lg:space-y-5 xl:col-span-4', activeTab === 'info' ? 'block' : 'hidden lg:block']">
+            <aside :class="['w-full min-w-0 space-y-3.5 lg:col-span-5 lg:space-y-5 xl:col-span-4', activeTab === 'info' ? 'block' : 'hidden lg:block']">
                 <!-- 1. Dompet Voucher Bazar -->
                 <div
-                    class="p-4.5 shadow-2xs rounded-3xl border border-slate-200/80 bg-white sm:p-6 lg:border-0 lg:shadow-[0_12px_32px_rgba(16,42,35,0.04)] lg:ring-1 lg:ring-black/[0.06]"
+                    class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-6 lg:border-0 lg:shadow-[0_12px_32px_rgba(16,42,35,0.04)] lg:ring-1 lg:ring-black/[0.06]"
                 >
-                    <div class="flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2">
-                            <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-[#FAF3DF] text-[#9A6E14]">
+                    <div class="flex items-center justify-between gap-2 border-b border-[#F0EFEA] pb-3">
+                        <div class="flex min-w-0 items-center gap-2.5">
+                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#FAF3DF] text-[#9A6E14]">
                                 <Wallet class="h-4 w-4" />
                             </span>
-                            <div>
-                                <div class="text-xs font-extrabold text-[#14201E]">Dompet Voucher Bazar</div>
+                            <div class="min-w-0">
+                                <div class="truncate text-xs font-extrabold text-[#14201E]">Dompet Voucher Bazar</div>
                                 <div class="text-[11px] text-[#60706D]">{{ availableVouchers.length }} voucher aktif</div>
                             </div>
                         </div>
-                        <span class="text-sm font-extrabold tabular-nums text-[#9A6E14]">{{ formatRupiah(availableVoucherTotal) }}</span>
+                        <span class="shrink-0 rounded-full bg-[#FAF3DF] px-2.5 py-1 text-xs font-extrabold tabular-nums text-[#9A6E14]">
+                            {{ formatRupiah(availableVoucherTotal) }}
+                        </span>
                     </div>
 
-                    <div v-if="(vouchers || []).length > 0" class="mt-4 space-y-2.5">
+                    <div v-if="(vouchers || []).length > 0" class="mt-3.5 space-y-2">
                         <div
                             v-for="v in vouchers"
                             :key="v.id"
                             class="flex items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-xs ring-1"
                             :class="v.status === 'available' ? 'bg-[#FDF9EE] ring-[#EFE2BD]' : 'bg-[#FAFBF9] opacity-70 ring-black/[0.05]'"
                         >
-                            <div>
+                            <div class="min-w-0">
                                 <div class="font-mono font-extrabold text-[#14201E]">{{ v.code }}</div>
                                 <div class="text-[11px] text-[#546460]">
                                     Senilai <strong class="text-[#9A6E14]">{{ formatRupiah(v.amount) }}</strong>
@@ -1646,41 +1660,46 @@ function stepReached(status: string, stepIndex: number): boolean {
                                 v-if="v.status === 'available'"
                                 type="button"
                                 @click="useVoucherInBazar(v.code)"
-                                class="cursor-pointer rounded-full bg-[#064E3B] px-3 py-1.5 text-[11px] font-extrabold text-[#F2C24E] transition hover:brightness-110"
+                                class="shrink-0 cursor-pointer rounded-full bg-[#064E3B] px-3 py-1.5 text-[11px] font-extrabold text-[#F2C24E] transition hover:brightness-110"
                             >
                                 Pakai
                             </button>
-                            <span v-else class="rounded-full bg-[#E6ECEA] px-2.5 py-1 text-[10px] font-bold text-[#60706D]"> Terpakai </span>
+                            <span v-else class="shrink-0 rounded-full bg-[#E6ECEA] px-2.5 py-1 text-[10px] font-bold text-[#60706D]"> Terpakai </span>
                         </div>
                     </div>
-                    <p v-else class="mt-3 text-xs leading-relaxed text-[#546460]">
-                        Belum ada voucher bazar. Pemilik tiket <strong>VVIP</strong> otomatis menerima voucher kuliner senilai Rp25.000/tiket yang
-                        bisa dipakai langsung saat checkout bazar.
-                    </p>
+                    <div
+                        v-else
+                        class="mt-3.5 rounded-2xl border border-dashed border-[#E8E2D0] bg-[#FAF8F2] px-3.5 py-3 text-[11.5px] leading-relaxed text-[#546460]"
+                    >
+                        Belum ada voucher bazar. Pemilik tiket <strong>VVIP</strong> otomatis menerima voucher kuliner senilai
+                        <strong class="text-[#9A6E14]">Rp 25.000/tiket</strong> yang dapat langsung dipakai saat checkout bazar.
+                    </div>
                 </div>
 
                 <!-- 2. Rangkaian Acara / Rundown Hari-H -->
                 <div
                     v-if="rundown.length > 0"
-                    class="p-4.5 shadow-2xs rounded-3xl border border-slate-200/80 bg-white sm:p-6 lg:border-0 lg:shadow-[0_12px_32px_rgba(16,42,35,0.04)] lg:ring-1 lg:ring-black/[0.06]"
+                    class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-6 lg:border-0 lg:shadow-[0_12px_32px_rgba(16,42,35,0.04)] lg:ring-1 lg:ring-black/[0.06]"
                 >
-                    <div class="flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2">
-                            <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-[#EBF6F3] text-[#007B69]">
-                                <Sparkles class="h-4 w-4" />
-                            </span>
-                            <div>
-                                <div class="text-xs font-extrabold text-[#14201E]">Rangkaian Acara</div>
-                                <div class="text-[11px] text-[#60706D]">{{ event?.event_date_label || 'Sabtu, 16 Januari 2027' }}</div>
-                            </div>
+                    <div class="flex items-center gap-2.5 border-b border-[#F0EFEA] pb-3">
+                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#EBF6F3] text-[#007B69]">
+                            <Sparkles class="h-4 w-4" />
+                        </span>
+                        <div class="min-w-0">
+                            <div class="truncate text-xs font-extrabold text-[#14201E]">Rangkaian Acara</div>
+                            <div class="truncate text-[11px] text-[#60706D]">{{ event?.event_date_label || 'Sabtu, 16 Januari 2027' }}</div>
                         </div>
                     </div>
 
-                    <div class="mt-4 space-y-3">
-                        <div v-for="(item, idx) in rundown" :key="idx" class="flex gap-3 border-l-2 border-[#E3EDE9] pl-3">
-                            <div class="min-w-0">
-                                <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#007B69]">{{ item.time }}</div>
-                                <div class="mt-0.5 text-xs font-extrabold text-[#14201E]">{{ item.title }}</div>
+                    <div class="mt-3.5 divide-y divide-[#F1F3F2]">
+                        <div v-for="(item, idx) in rundown" :key="idx" class="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0">
+                            <span
+                                class="mt-0.5 shrink-0 rounded-lg bg-[#EBF6F3] px-2 py-1 font-mono text-[10px] font-extrabold text-[#006858]"
+                            >
+                                {{ item.time }}
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <div class="text-xs font-extrabold leading-snug text-[#14201E]">{{ item.title }}</div>
                                 <p class="mt-0.5 text-[11px] leading-relaxed text-[#546460]">{{ item.desc }}</p>
                             </div>
                         </div>
@@ -1688,26 +1707,32 @@ function stepReached(status: string, stepIndex: number): boolean {
                 </div>
 
                 <!-- 3. Hub Bazar & Panduan Check-in -->
-                <div class="rounded-3xl bg-white p-5 shadow-[0_12px_32px_rgba(16,42,35,0.04)] ring-1 ring-black/[0.06] sm:p-6">
-                    <div class="flex items-center gap-2">
-                        <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-[#E8F3FC] text-[#155E95]">
+                <div
+                    class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-6 lg:border-0 lg:shadow-[0_12px_32px_rgba(16,42,35,0.04)] lg:ring-1 lg:ring-black/[0.06]"
+                >
+                    <div class="flex items-center gap-2.5 border-b border-[#F0EFEA] pb-3">
+                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#E8F3FC] text-[#155E95]">
                             <QrCode class="h-4 w-4" />
                         </span>
-                        <div>
-                            <div class="text-xs font-extrabold text-[#14201E]">Titik Hub &amp; Panduan Gate</div>
-                            <div class="text-[11px] text-[#60706D]">{{ event?.venue_name || 'Graha Cakrawala UM' }}</div>
+                        <div class="min-w-0">
+                            <div class="truncate text-xs font-extrabold text-[#14201E]">Titik Hub &amp; Panduan Gate</div>
+                            <div class="truncate text-[11px] text-[#60706D]">{{ event?.venue_name || 'Graha Cakrawala UM' }}</div>
                         </div>
                     </div>
 
-                    <div v-if="hubs.length > 0" class="mt-4 space-y-2">
-                        <div v-for="hub in hubs" :key="hub.id" class="rounded-2xl bg-[#EBF6F3] px-3.5 py-2.5 text-xs">
+                    <div v-if="hubs.length > 0" class="mt-3.5 space-y-2">
+                        <div
+                            v-for="hub in hubs"
+                            :key="hub.id"
+                            class="rounded-2xl border border-[#007B69]/15 bg-[#F2FAF7] px-3.5 py-2.5 text-xs"
+                        >
                             <div class="font-extrabold text-[#005E50]">{{ hub.name }}</div>
                             <div v-if="hub.zone_note" class="mt-0.5 text-[11px] text-[#45615B]">{{ hub.zone_note }}</div>
                         </div>
                     </div>
 
-                    <div v-if="venueGuides.length > 0" class="mt-3 space-y-2.5 border-t border-[#F0EFEA] pt-3">
-                        <div v-for="guide in venueGuides" :key="guide.key" class="text-[11px]">
+                    <div v-if="venueGuides.length > 0" class="mt-3.5 space-y-2 border-t border-[#F0EFEA] pt-3">
+                        <div v-for="guide in venueGuides" :key="guide.key" class="rounded-xl bg-[#FAFBF9] px-3 py-2 text-[11px] ring-1 ring-black/[0.04]">
                             <div class="font-extrabold text-[#14201E]">{{ guide.title }}</div>
                             <p class="mt-0.5 leading-relaxed text-[#546460]">{{ guide.desc }}</p>
                         </div>
@@ -1717,19 +1742,19 @@ function stepReached(status: string, stepIndex: number): boolean {
                 <!-- 4. Riwayat Transaksi Terakhir -->
                 <div
                     v-if="recentPayments.length > 0"
-                    class="rounded-3xl bg-white p-5 shadow-[0_12px_32px_rgba(16,42,35,0.04)] ring-1 ring-black/[0.06] sm:p-6"
+                    class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-6 lg:border-0 lg:shadow-[0_12px_32px_rgba(16,42,35,0.04)] lg:ring-1 lg:ring-black/[0.06]"
                 >
-                    <div class="flex items-center gap-2">
-                        <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-[#F3F5F4] text-[#2E3C39]">
+                    <div class="flex items-center gap-2.5 border-b border-[#F0EFEA] pb-3">
+                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#F3F5F4] text-[#2E3C39]">
                             <ReceiptText class="h-4 w-4" />
                         </span>
-                        <div>
-                            <div class="text-xs font-extrabold text-[#14201E]">Riwayat Transaksi QRIS</div>
+                        <div class="min-w-0">
+                            <div class="truncate text-xs font-extrabold text-[#14201E]">Riwayat Transaksi QRIS</div>
                             <div class="text-[11px] text-[#60706D]">5 transaksi terbaru akun Anda</div>
                         </div>
                     </div>
 
-                    <div class="mt-4 space-y-2.5">
+                    <div class="mt-3.5 space-y-2">
                         <div
                             v-for="p in recentPayments"
                             :key="p.id"

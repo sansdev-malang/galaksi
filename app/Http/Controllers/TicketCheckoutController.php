@@ -351,8 +351,6 @@ class TicketCheckoutController extends Controller
         $backToParent = false;
 
         $payable = $payment->payable;
-        $event = Event::where('is_active', true)->first();
-        $qrisPctLabel = rtrim(rtrim(number_format((float) ($event?->qris_fee_percent ?? 0.7), 2, ',', '.'), '0'), ',').'%';
         $qrisFeeFormatted = $payment->qris_fee_amount > 0
             ? 'Rp '.number_format((int) $payment->qris_fee_amount, 0, ',', '.')
             : null;
@@ -372,7 +370,7 @@ class TicketCheckoutController extends Controller
                 'Jumlah Tiket' => $payable->tickets->count().' tiket',
                 'Kursi VVIP' => $seatList ?: null,
                 'Harga Tiket' => $qrisFeeFormatted ? 'Rp '.number_format((int) $payable->total_amount, 0, ',', '.') : null,
-                "Biaya Layanan QRIS ({$qrisPctLabel})" => $qrisFeeFormatted,
+                'Biaya Layanan' => $qrisFeeFormatted,
             ]);
         } elseif ($payable instanceof TicketUpgrade) {
             $payable->load(['ticket.buyer', 'fromTier', 'toTier']);
@@ -383,7 +381,7 @@ class TicketCheckoutController extends Controller
                 'Dari Kelas' => $payable->fromTier?->name,
                 'Ke Kelas' => $payable->toTier?->name,
                 'Nominal Upgrade' => $qrisFeeFormatted ? 'Rp '.number_format((int) $payable->total_amount, 0, ',', '.') : null,
-                "Biaya Layanan QRIS ({$qrisPctLabel})" => $qrisFeeFormatted,
+                'Biaya Layanan' => $qrisFeeFormatted,
             ]);
         } elseif ($payable instanceof FoodPaymentBatch) {
             $payable->load(['buyer', 'hub', 'foodOrders.tenant', 'voucher']);
@@ -397,7 +395,7 @@ class TicketCheckoutController extends Controller
                 'Subtotal Menu' => 'Rp '.number_format((int) $payable->gross_amount, 0, ',', '.'),
                 'Biaya Runner Bazar' => $payable->runner_fee_amount > 0 ? 'Rp '.number_format((int) $payable->runner_fee_amount, 0, ',', '.') : null,
                 'Voucher Bazar VVIP' => $payable->voucher_discount_amount > 0 ? '-Rp '.number_format((int) $payable->voucher_discount_amount, 0, ',', '.').($payable->voucher ? " ({$payable->voucher->code})" : '') : null,
-                "Biaya Layanan QRIS ({$qrisPctLabel})" => $qrisFeeFormatted,
+                'Biaya Layanan' => $qrisFeeFormatted,
             ]);
         }
 

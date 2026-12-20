@@ -10,6 +10,9 @@ interface Props {
     zoomable?: boolean;
     downloadFileName?: string;
     downloadLabel?: string;
+    zoomEyebrow?: string;
+    zoomTitle?: string;
+    zoomHint?: string;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -18,6 +21,9 @@ const props = withDefaults(defineProps<Props>(), {
     zoomable: true,
     downloadFileName: '',
     downloadLabel: '',
+    zoomEyebrow: 'Mode Scan Gate',
+    zoomTitle: '',
+    zoomHint: 'Naikkan kecerahan layar HP Anda agar pemindaian di gerbang masuk berjalan cepat.',
 });
 
 const dataUrl = ref<string>('');
@@ -210,9 +216,9 @@ watch(() => [props.value, props.withLogo, props.downloadLabel], renderQr);
                         <X class="h-4 w-4" />
                     </button>
 
-                    <div class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">Mode Scan Gate</div>
+                    <div class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">{{ zoomEyebrow }}</div>
                     <h4 class="mt-0.5 text-base font-extrabold text-[#14201E]">
-                        {{ downloadLabel || 'Arahkan ke Scanner' }}
+                        {{ zoomTitle || downloadLabel || 'Arahkan ke Scanner' }}
                     </h4>
 
                     <div class="mt-4 flex justify-center">
@@ -220,7 +226,7 @@ watch(() => [props.value, props.withLogo, props.downloadLabel], renderQr);
                     </div>
 
                     <p class="mt-3 text-xs leading-relaxed text-[#60706D]">
-                        Naikkan kecerahan layar HP Anda agar pemindaian di gerbang masuk berjalan cepat.
+                        {{ zoomHint }}
                     </p>
 
                     <div class="mt-4 flex items-center justify-center gap-2.5">

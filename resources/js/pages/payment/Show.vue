@@ -164,17 +164,14 @@ function checkWinpayStatus() {
             <!-- Invoice & QRIS Pass Card -->
             <div class="overflow-hidden rounded-3xl bg-white shadow-[0_24px_64px_rgba(16,42,35,0.10)] ring-1 ring-black/[0.06]">
                 <!-- Emerald Header -->
-                <div class="bg-gradient-to-r from-[#045245] to-[#007B69] px-6 py-5 text-white">
-                    <div class="flex items-start justify-between gap-3">
-                        <div>
-                            <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#F2C24E]">Pembayaran QRIS WINPAY</div>
-                            <h1 class="mt-0.5 text-lg font-extrabold leading-snug sm:text-xl">
-                                {{ summary.title }}
-                            </h1>
-                        </div>
+                <div class="bg-gradient-to-r from-[#045245] to-[#007B69] px-5 py-4 text-white sm:px-6 sm:py-5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="truncate text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#F2C24E]">
+                            Pembayaran QRIS WINPAY
+                        </span>
                         <span
                             :class="[
-                                'shrink-0 rounded-full px-3 py-1 text-[11px] font-extrabold uppercase',
+                                'shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide',
                                 payment.status === 'paid'
                                     ? 'bg-white text-[#006858]'
                                     : isCancelled || isExpired
@@ -185,6 +182,9 @@ function checkWinpayStatus() {
                             {{ payment.status === 'paid' ? 'Lunas' : isCancelled ? 'Dibatalkan' : isExpired ? 'Kedaluwarsa' : 'Menunggu' }}
                         </span>
                     </div>
+                    <h1 class="mt-1.5 truncate text-base font-extrabold leading-tight tracking-tight text-white sm:text-xl">
+                        {{ summary.title }}
+                    </h1>
                 </div>
 
                 <!-- QRIS or Paid State -->
@@ -245,7 +245,17 @@ function checkWinpayStatus() {
                             >
                         </div>
 
-                        <QrCodeCanvas v-if="payment.qr_string" :value="payment.qr_string" :size="205" :with-logo="false" />
+                        <QrCodeCanvas
+                            v-if="payment.qr_string"
+                            :value="payment.qr_string"
+                            :size="205"
+                            :with-logo="false"
+                            :download-file-name="`qris-${payment.payment_code}.png`"
+                            :download-label="`${payment.payment_code} · Pembayaran QRIS`"
+                            zoom-eyebrow="Pembayaran QRIS WINPAY"
+                            :zoom-title="summary.title"
+                            zoom-hint="Pindai QRIS atau unduh gambar ini untuk membayar lewat fitur Upload QR di aplikasi mobile banking atau e-Wallet Anda."
+                        />
                         <div
                             v-else-if="payment.payment_url && !qrImageFailed"
                             class="inline-flex items-center justify-center rounded-2xl bg-white p-3 shadow-[0_8px_24px_rgba(16,42,35,0.08)] ring-1 ring-[#E6EAE7]"

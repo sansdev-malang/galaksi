@@ -366,6 +366,7 @@ class GalaksiSeeder extends Seeder
                 'name' => 'Kopi & Matcha Bintang',
                 'category' => 'Minuman & Snack',
                 'booth_number' => 'Booth A-01',
+                'logo_path' => '/images/galaksi/tenant-kopi.jpg',
                 'description' => 'Kopi susu gula aren, matcha latte, dan pastry hangat.',
                 'is_open' => true,
                 'is_active' => true,
@@ -374,11 +375,23 @@ class GalaksiSeeder extends Seeder
 
         MenuItem::updateOrCreate(
             ['tenant_id' => $tenant1->id, 'name' => 'Es Kopi Susu Galaksi'],
-            ['price' => 22000, 'description' => 'Espresso arabika dengan susu segar & gula aren.', 'is_available' => true, 'sort_order' => 1]
+            [
+                'price' => 22000,
+                'image_path' => '/images/galaksi/menu-kopi-susu.jpg',
+                'description' => 'Espresso arabika dengan susu segar & gula aren.',
+                'is_available' => true,
+                'sort_order' => 1,
+            ]
         );
         MenuItem::updateOrCreate(
             ['tenant_id' => $tenant1->id, 'name' => 'Croissant Cokelat'],
-            ['price' => 25000, 'description' => 'Croissant renyah isi cokelat lumer.', 'is_available' => true, 'sort_order' => 2]
+            [
+                'price' => 25000,
+                'image_path' => '/images/galaksi/menu-croissant.jpg',
+                'description' => 'Croissant renyah isi cokelat lumer.',
+                'is_available' => true,
+                'sort_order' => 2,
+            ]
         );
 
         $tenantUser2 = User::updateOrCreate(
@@ -399,6 +412,7 @@ class GalaksiSeeder extends Seeder
                 'name' => 'Dapur Bakmie Nusantara',
                 'category' => 'Makanan Berat',
                 'booth_number' => 'Booth B-04',
+                'logo_path' => '/images/galaksi/tenant-bakmie.jpg',
                 'description' => 'Aneka rice bowl, bakmie ayam jamur, dan dimsum.',
                 'is_open' => true,
                 'is_active' => true,
@@ -407,11 +421,23 @@ class GalaksiSeeder extends Seeder
 
         MenuItem::updateOrCreate(
             ['tenant_id' => $tenant2->id, 'name' => 'Rice Bowl Chicken Teriyaki'],
-            ['price' => 35000, 'description' => 'Nasi hangat, ayam teriyaki crispy, dan salad.', 'is_available' => true, 'sort_order' => 1]
+            [
+                'price' => 35000,
+                'image_path' => '/images/galaksi/menu-ricebowl.jpg',
+                'description' => 'Nasi hangat, ayam teriyaki crispy, dan salad.',
+                'is_available' => true,
+                'sort_order' => 1,
+            ]
         );
         MenuItem::updateOrCreate(
             ['tenant_id' => $tenant2->id, 'name' => 'Dimsum Ayam Udang (4 pcs)'],
-            ['price' => 28000, 'description' => 'Disajikan hangat dengan saus chili oil.', 'is_available' => true, 'sort_order' => 2]
+            [
+                'price' => 28000,
+                'image_path' => '/images/galaksi/menu-dimsum.jpg',
+                'description' => 'Disajikan hangat dengan saus chili oil.',
+                'is_available' => true,
+                'sort_order' => 2,
+            ]
         );
 
         $runnerUser1 = User::updateOrCreate(

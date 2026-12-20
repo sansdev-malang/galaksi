@@ -3103,7 +3103,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             </label>
                         </div>
                         <div>
-                            <label class="mb-1 block text-xs font-bold">Batas Bayar QRIS Tiket (Menit)</label>
+                            <label class="mb-1 block text-xs font-bold">Batas Bayar QRIS (Menit)</label>
                             <input
                                 v-model.number="eventForm.payment_expiry_minutes"
                                 type="number"
@@ -3111,6 +3111,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                 max="120"
                                 class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
                             />
+                            <p class="mt-1 text-[10px] text-muted-foreground">
+                                Standar bawaan WINPAY: 15 menit (berlaku untuk Tiket, Upgrade, VVIP, &amp; Bazar · 5–120 mnt).
+                            </p>
                         </div>
                         <div class="flex items-center gap-2 rounded-xl border bg-muted/30 px-4 py-2.5 text-xs font-bold">
                             <Crown class="h-4 w-4 text-amber-500" />
@@ -4149,8 +4152,14 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                     v-if="m.image_path"
                                     :src="m.image_path"
                                     :alt="m.name"
-                                    class="h-8 w-8 rounded-lg object-cover ring-1 ring-black/10"
+                                    class="h-8 w-8 shrink-0 rounded-lg object-cover ring-1 ring-black/10"
                                 />
+                                <span
+                                    v-else
+                                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border bg-muted/40 text-muted-foreground"
+                                >
+                                    <UtensilsCrossed class="h-3.5 w-3.5" />
+                                </span>
                                 <input
                                     v-model="m.name"
                                     type="text"
