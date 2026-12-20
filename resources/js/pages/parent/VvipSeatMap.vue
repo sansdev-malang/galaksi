@@ -27,7 +27,21 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const wingFilter = ref<'ALL' | 'LEFT' | 'RIGHT'>('ALL');
+const mobileSeatRange = ref<'1-9' | '10-18' | '19-26' | 'ALL'>('1-9');
 const showMobileCheckoutSheet = ref(false);
+
+const mobileRangeOptions: Array<{ id: '1-9' | '10-18' | '19-26' | 'ALL'; label: string }> = [
+    { id: '1-9', label: '01–09' },
+    { id: '10-18', label: '10–18' },
+    { id: '19-26', label: '19–26' },
+    { id: 'ALL', label: 'Semua' },
+];
+
+function visibleSeatsForDevice(seats: SeatItem[], isDesktop = false): SeatItem[] {
+    if (isDesktop || mobileSeatRange.value === 'ALL') return seats;
+    const [min, max] = mobileSeatRange.value === '1-9' ? [1, 9] : mobileSeatRange.value === '10-18' ? [10, 18] : [19, 26];
+    return seats.filter((s) => s.seat_number >= min && s.seat_number <= max);
+}
 
 const qrisFeePercent = computed(() => Number(props.feeSettings?.qris_fee_percent ?? 0.7));
 const qrisFeeAmount = computed(() => calculateQrisFee(Number(form.donation_amount || 0), qrisFeePercent.value));
@@ -64,15 +78,15 @@ function removeSelectedSeat(seatId: number) {
 
 function seatButtonClass(seat: SeatItem): string {
     if (isSelected(seat.id)) {
-        return 'border-[#B57710] bg-gradient-to-b from-[#F2C24E] to-[#D4A024] text-[#14201E] -translate-y-0.5 shadow-md ring-2 ring-[#F2C24E]/60 cursor-pointer';
+        return 'vvip-seat-3d vvip-seat-selected border-[#9A6E14] bg-gradient-to-b from-[#FFE07D] via-[#F2C24E] to-[#D4A024] text-[#14201E] -translate-y-1 shadow-[0_6px_0_#9A6E14,0_10px_18px_rgba(212,160,36,0.45)] ring-2 ring-[#F2C24E]/70 cursor-pointer';
     }
     if (seat.status === 'AVAILABLE') {
-        return 'border-[#CBE5DC] bg-white text-[#005E50] hover:border-[#D4A024] hover:bg-[#FCF6E4] hover:-translate-y-0.5 cursor-pointer shadow-2xs';
+        return 'vvip-seat-3d border-[#94CFC0] bg-gradient-to-b from-white via-[#F6FBF9] to-[#E3F3ED] text-[#005E50] shadow-[0_4px_0_#9AC7BA,0_6px_12px_rgba(6,78,59,0.08)] hover:border-[#D4A024] hover:from-[#FFFDF5] hover:to-[#FCF1D2] hover:-translate-y-0.5 hover:shadow-[0_5px_0_#C4962C] active:translate-y-0.5 active:shadow-[0_1px_0_#9AC7BA] cursor-pointer';
     }
     if (seat.status === 'HELD') {
-        return 'border-[#F3D8A4] bg-[#FEF3C7] text-[#92400E] cursor-not-allowed opacity-85';
+        return 'vvip-seat-3d border-[#E8C27A] bg-gradient-to-b from-[#FEF8E2] to-[#FBE7B2] text-[#92400E] shadow-[0_3px_0_#D8AE5E] cursor-not-allowed opacity-90';
     }
-    return 'border-[#E2E7E5] bg-[#F1F3F2] text-[#A2ADA9] cursor-not-allowed opacity-70';
+    return 'vvip-seat-3d border-[#D4DCD9] bg-gradient-to-b from-[#ECEFED] to-[#DCE2DF] text-[#95A19D] shadow-[0_2px_0_#BFC9C5] cursor-not-allowed opacity-70';
 }
 
 const totalSeatsCount = computed(() => {
@@ -116,9 +130,9 @@ function submitHold() {
 <template>
     <Head title="Cinema Seat Map Kursi VVIP — GALAKSI 2027" />
 
-    <main class="relative z-10 mx-auto w-full max-w-xl space-y-4 px-4 pb-36 pt-4 lg:max-w-[1520px] lg:space-y-6 lg:px-14 lg:pb-16 lg:pt-8">
-        <!-- Back & Availability Pill Bar (Desktop / Quick Pill on Mobile) -->
-        <div class="flex flex-wrap items-center justify-between gap-2.5">
+    <main class="relative z-10 mx-auto w-full max-w-xl space-y-3.5 px-4 pb-36 pt-3.5 lg:max-w-[1520px] lg:space-y-6 lg:px-14 lg:pb-16 lg:pt-8">
+        <!-- Back & Availability Pill Bar -->
+        <div class="flex items-center justify-between gap-2.5">
             <Link
                 href="/parent/dashboard"
                 class="shadow-2xs hidden items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#2E3C39] ring-1 ring-black/[0.06] transition hover:text-[#007B69] lg:inline-flex"
@@ -128,55 +142,65 @@ function submitHold() {
             </Link>
 
             <div
-                class="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#FAF6EC] px-4 py-2 text-xs font-extrabold text-[#9A6E14] ring-1 ring-[#EAE0C8] lg:w-auto lg:rounded-full"
+                class="inline-flex w-full items-center justify-between gap-2 rounded-2xl bg-[#FAF6EC] px-4 py-2 text-xs font-extrabold text-[#9A6E14] ring-1 ring-[#EAE0C8] lg:w-auto lg:justify-center lg:rounded-full"
             >
-                <Crown class="h-3.5 w-3.5 text-[#D4A024]" />
-                <span>{{ totalSeatsCount.available }} / {{ totalSeatsCount.total }} Kursi VVIP Tersedia</span>
+                <span class="inline-flex items-center gap-1.5">
+                    <Crown class="h-3.5 w-3.5 text-[#D4A024]" />
+                    <span>{{ totalSeatsCount.available }} / {{ totalSeatsCount.total }} Kursi VVIP Tersedia</span>
+                </span>
+                <span class="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-bold text-[#005E50] ring-1 ring-[#EAE0C8] lg:hidden">
+                    Hold 10m
+                </span>
             </div>
         </div>
 
-        <!-- Editorial Heading & Legend Card -->
+        <!-- Compact Heading, Legend & Wing Filter Card -->
         <div
-            class="flex flex-col justify-between gap-5 rounded-3xl bg-white p-6 shadow-[0_14px_40px_rgba(16,42,35,0.05)] ring-1 ring-black/[0.06] sm:p-7 lg:flex-row lg:items-center"
+            class="flex flex-col justify-between gap-4 rounded-3xl bg-white p-4 shadow-[0_14px_40px_rgba(16,42,35,0.05)] ring-1 ring-black/[0.06] sm:p-6 lg:flex-row lg:items-center"
         >
-            <div>
-                <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">
-                    Pemilihan Kursi VVIP · Graha Cakrawala UM
+            <div class="min-w-0">
+                <span class="block truncate text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">
+                    Graha Cakrawala UM
                 </span>
-                <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl">Cinema Seat Map Kursi VVIP</h1>
-                <p class="mt-1.5 max-w-2xl text-xs leading-relaxed text-[#546460] sm:text-sm">
-                    Sekali transaksi langsung mendapat <strong class="text-[#005E50]">2 tiket (2 kursi VVIP)</strong> untuk
-                    <strong class="text-[#14201E]">{{ family.parent_name }}</strong> dengan nominal total minimal
-                    <strong class="text-[#9A6E14]">{{ formatRupiah(vvipTier.min_price) }}</strong> (sudah termasuk 2× Voucher Bazar Rp 25.000). Kursi
-                    terkunci 10 menit saat proses pembayaran QRIS.
+                <h1 class="text-galaksi-gold mt-0.5 truncate text-xl font-extrabold tracking-tight sm:text-2xl lg:text-3xl">
+                    Denah Kursi VVIP 3D
+                </h1>
+                <p class="mt-1 max-w-2xl text-[11.5px] leading-relaxed text-[#546460] sm:text-xs">
+                    Pilih <strong class="text-[#005E50]">2 kursi VVIP</strong> (paket min.
+                    <strong class="text-[#9A6E14]">{{ formatRupiah(vvipTier.min_price) }}</strong> · bonus 2× Voucher Bazar Rp 25rb). Kursi ditahan
+                    10 menit saat checkout QRIS.
                 </p>
             </div>
 
             <!-- Legend + Wing Filter -->
-            <div class="flex flex-col items-start gap-3 lg:items-end">
-                <div class="flex flex-wrap items-center gap-3 text-[11px] font-bold text-[#3F514E]">
-                    <span class="inline-flex items-center gap-1.5"
-                        ><span class="shadow-2xs h-4 w-4 rounded-md border border-[#CBE5DC] bg-white" /> Tersedia</span
-                    >
-                    <span class="inline-flex items-center gap-1.5"
-                        ><span class="h-4 w-4 rounded-md border border-[#B57710] bg-[#D4A024]" /> Dipilih (2)</span
-                    >
-                    <span class="inline-flex items-center gap-1.5"
-                        ><span class="h-4 w-4 rounded-md border border-[#F3D8A4] bg-[#FEF3C7]" /> Dikunci 10m</span
-                    >
-                    <span class="inline-flex items-center gap-1.5"
-                        ><span class="h-4 w-4 rounded-md border border-[#E2E7E5] bg-[#F1F3F2]" /> Terjual</span
-                    >
+            <div class="flex shrink-0 flex-col items-stretch gap-2.5 lg:items-end">
+                <div class="grid grid-cols-4 gap-1.5 rounded-2xl bg-[#FAFBF9] px-2.5 py-2 text-[10px] font-bold text-[#3F514E] ring-1 ring-black/[0.05] sm:text-[11px] lg:flex lg:items-center lg:gap-3.5 lg:bg-transparent lg:p-0 lg:ring-0">
+                    <span class="inline-flex items-center justify-center gap-1 lg:justify-start">
+                        <span class="h-3.5 w-3.5 shrink-0 rounded-t-md border border-[#94CFC0] bg-[#E3F3ED] shadow-[0_2px_0_#9AC7BA]" />
+                        <span>Kosong</span>
+                    </span>
+                    <span class="inline-flex items-center justify-center gap-1 lg:justify-start">
+                        <span class="h-3.5 w-3.5 shrink-0 rounded-t-md border border-[#9A6E14] bg-[#F2C24E] shadow-[0_2px_0_#9A6E14]" />
+                        <span>Dipilih</span>
+                    </span>
+                    <span class="inline-flex items-center justify-center gap-1 lg:justify-start">
+                        <span class="h-3.5 w-3.5 shrink-0 rounded-t-md border border-[#E8C27A] bg-[#FBE7B2] shadow-[0_2px_0_#D8AE5E]" />
+                        <span>Hold</span>
+                    </span>
+                    <span class="inline-flex items-center justify-center gap-1 lg:justify-start">
+                        <span class="h-3.5 w-3.5 shrink-0 rounded-t-md border border-[#D4DCD9] bg-[#DCE2DF] shadow-[0_2px_0_#BFC9C5]" />
+                        <span>Terjual</span>
+                    </span>
                 </div>
 
                 <div
-                    class="grid w-full grid-cols-3 rounded-2xl bg-slate-200/70 p-1 text-xs font-extrabold lg:inline-flex lg:w-auto lg:rounded-full lg:bg-[#F2F5F4] lg:font-bold lg:ring-1 lg:ring-black/[0.04]"
+                    class="grid w-full grid-cols-3 gap-1 rounded-2xl bg-slate-200/70 p-1 text-[11px] font-extrabold lg:inline-flex lg:w-auto lg:rounded-full lg:bg-[#F2F5F4] lg:text-xs lg:font-bold lg:ring-1 lg:ring-black/[0.04]"
                 >
                     <button
                         type="button"
                         @click="wingFilter = 'ALL'"
                         :class="[
-                            'h-9 shrink-0 cursor-pointer rounded-xl px-3 transition lg:h-auto lg:rounded-full lg:px-3.5 lg:py-1.5',
+                            'h-9 cursor-pointer whitespace-nowrap rounded-xl px-2 transition lg:h-auto lg:rounded-full lg:px-3.5 lg:py-1.5',
                             wingFilter === 'ALL' ? 'shadow-2xs bg-white text-[#005E50]' : 'text-[#5C6B68]',
                         ]"
                     >
@@ -186,21 +210,21 @@ function submitHold() {
                         type="button"
                         @click="wingFilter = 'LEFT'"
                         :class="[
-                            'h-9 shrink-0 cursor-pointer rounded-xl px-3 transition lg:h-auto lg:rounded-full lg:px-3.5 lg:py-1.5',
+                            'h-9 cursor-pointer whitespace-nowrap rounded-xl px-2 transition lg:h-auto lg:rounded-full lg:px-3.5 lg:py-1.5',
                             wingFilter === 'LEFT' ? 'shadow-2xs bg-white text-[#005E50]' : 'text-[#5C6B68]',
                         ]"
                     >
-                        Sayap Kiri ({{ wingSeatCounts.leftAvailable }})
+                        Kiri ({{ wingSeatCounts.leftAvailable }})
                     </button>
                     <button
                         type="button"
                         @click="wingFilter = 'RIGHT'"
                         :class="[
-                            'h-9 shrink-0 cursor-pointer rounded-xl px-3 transition lg:h-auto lg:rounded-full lg:px-3.5 lg:py-1.5',
+                            'h-9 cursor-pointer whitespace-nowrap rounded-xl px-2 transition lg:h-auto lg:rounded-full lg:px-3.5 lg:py-1.5',
                             wingFilter === 'RIGHT' ? 'shadow-2xs bg-white text-[#005E50]' : 'text-[#5C6B68]',
                         ]"
                     >
-                        Sayap Kanan ({{ wingSeatCounts.rightAvailable }})
+                        Kanan ({{ wingSeatCounts.rightAvailable }})
                     </button>
                 </div>
             </div>
@@ -208,7 +232,7 @@ function submitHold() {
 
         <div
             v-if="pendingPaymentCode"
-            class="shadow-xs flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-[#FFFBF0] p-5 text-xs ring-1 ring-[#EAD8A6]"
+            class="shadow-xs flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-[#FFFBF0] p-4 text-xs ring-1 ring-[#EAD8A6] sm:p-5"
         >
             <span class="font-bold text-[#9A6E14]">Anda sudah memiliki 2 kursi VVIP yang sedang dikunci menunggu pembayaran QRIS.</span>
             <Link :href="`/payments/${pendingPaymentCode}`" class="rounded-full bg-[#064E3B] px-5 py-2.5 font-extrabold text-[#F2C24E]">
@@ -216,126 +240,330 @@ function submitHold() {
             </Link>
         </div>
 
-        <!-- Stage Arc Banner -->
-        <div class="mx-auto max-w-3xl text-center">
+        <!-- 3D Auditorium Perspective Stage & Deck Container -->
+        <section
+            class="relative overflow-hidden rounded-3xl border border-[#064E3B]/15 bg-gradient-to-b from-[#072B22] via-[#0C3F32] to-[#F3F6F4] p-4 shadow-[0_24px_60px_rgba(6,78,59,0.14)] sm:p-6"
+        >
+            <!-- Ambient Stage Spotlight Glow -->
             <div
-                class="rounded-b-[2rem] bg-gradient-to-b from-[#064E3B] to-[#007B69] px-6 py-3.5 text-xs font-extrabold uppercase tracking-[0.28em] text-[#F2C24E] shadow-md"
-            >
-                PANGGUNG UTAMA TEATER MUSIKAL GALAKSI 2027
-            </div>
-            <div class="mt-2 text-[11px] font-semibold text-[#7D8A87]">
-                Baris A paling dekat dengan panggung utama · Klik 2 kursi untuk memilih pasangan kursi VVIP Anda
-            </div>
-        </div>
+                class="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(ellipse_at_top,rgba(242,194,78,0.28),transparent_72%)]"
+            />
+            <div
+                class="pointer-events-none absolute left-1/2 top-12 h-32 w-[85%] -translate-x-1/2 bg-[radial-gradient(ellipse_at_top,rgba(0,180,145,0.20),transparent_75%)]"
+            />
 
-        <!-- Left Wing Auditorium Section (Seats 1 - 26 per row, crisp non-squished cinema chairs) -->
-        <section
-            v-if="wingFilter === 'ALL' || wingFilter === 'LEFT'"
-            class="rounded-3xl bg-white p-5 shadow-[0_14px_40px_rgba(16,42,35,0.05)] ring-1 ring-black/[0.06] sm:p-6"
-        >
-            <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#F0EFEA] pb-3">
-                <div class="flex items-center gap-2">
-                    <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#EBF6F3] text-[#007B69]">
-                        <Armchair class="h-4 w-4" />
-                    </span>
-                    <div>
-                        <h2 class="text-sm font-extrabold text-[#14201E]">Sektor Sayap Kiri (Kursi 01 – 26)</h2>
-                        <p class="text-[11px] text-[#60706D]">Menghadap panggung sisi kiri · Dekat lorong tengah di sebelah kanan</p>
+            <!-- 3D Theater Stage -->
+            <div class="relative mx-auto max-w-3xl [perspective:900px]">
+                <div
+                    class="mx-auto rounded-2xl border border-[#F2C24E]/35 bg-gradient-to-b from-[#064E3B] via-[#033A2C] to-[#02241B] px-4 py-3 text-center shadow-[0_14px_30px_rgba(0,0,0,0.45)] [transform:rotateX(24deg)] sm:px-8 sm:py-4"
+                >
+                    <div class="text-[9.5px] font-extrabold uppercase tracking-[0.28em] text-[#F2C24E]/80">Area Penampil</div>
+                    <div class="mt-0.5 text-xs font-extrabold uppercase tracking-[0.22em] text-[#F2C24E] sm:text-sm">
+                        PANGGUNG UTAMA GALAKSI 2027
                     </div>
                 </div>
-                <span class="rounded-full bg-[#F3F5F4] px-3 py-1 text-[11px] font-bold text-[#546460]">Kode Kursi: A-L01 s/d B-L26</span>
+                <div class="mx-auto h-2 w-[86%] rounded-b-xl bg-gradient-to-r from-transparent via-[#D4A024]/70 to-transparent blur-[1px]" />
+                <p class="mt-2 text-center text-[11px] font-semibold text-emerald-100/90">
+                    Baris A terdepan menghadap panggung · Ketuk 2 kursi VVIP pilihan Anda
+                </p>
             </div>
 
-            <div class="mb-2 flex items-center justify-between text-[11px] font-bold text-[#007B69] lg:hidden">
-                <span>← Geser peta ke samping untuk melihat seluruh kursi (01–26) →</span>
+            <!-- Mobile Seat Block Zoom Switcher (< lg) -->
+            <div class="mt-3.5 flex items-center justify-between gap-2 rounded-2xl bg-white/95 p-1.5 shadow-sm ring-1 ring-black/[0.06] lg:hidden">
+                <span class="pl-2 text-[10.5px] font-extrabold uppercase tracking-wider text-[#005E50]">Nomor:</span>
+                <div class="grid flex-1 grid-cols-4 gap-1">
+                    <button
+                        v-for="opt in mobileRangeOptions"
+                        :key="opt.id"
+                        type="button"
+                        @click="mobileSeatRange = opt.id"
+                        :class="[
+                            'h-7 cursor-pointer rounded-xl text-[10.5px] font-extrabold transition',
+                            mobileSeatRange === opt.id ? 'bg-[#064E3B] text-[#F2C24E]' : 'bg-slate-100 text-slate-600',
+                        ]"
+                    >
+                        {{ opt.label }}
+                    </button>
+                </div>
             </div>
 
-            <div class="overflow-x-auto pb-1">
-                <div class="min-w-[820px] space-y-3">
-                    <div v-for="(sides, rowLabel) in rows" :key="`L-${rowLabel}`" class="flex items-center gap-3">
-                        <div
-                            class="sticky left-0 z-10 w-16 shrink-0 rounded-xl bg-[#FAF6EC] py-2 text-center text-xs font-extrabold uppercase tracking-wider text-[#9A6E14] shadow-[4px_0_10px_rgba(255,255,255,0.9)] ring-1 ring-[#EAE0C8] lg:static lg:shadow-none"
-                        >
-                            Baris {{ rowLabel }}
+            <!-- Desktop 3D Symmetric Auditorium View (>= lg) -->
+            <div class="relative mt-5 hidden [perspective:1200px] lg:block">
+                <!-- Unified Left + Center Aisle + Right when ALL -->
+                <div
+                    v-if="wingFilter === 'ALL'"
+                    class="rounded-3xl bg-white/95 p-6 shadow-[0_20px_50px_rgba(6,78,59,0.12)] ring-1 ring-black/[0.06] [transform:rotateX(7deg)]"
+                >
+                    <div class="mb-4 flex items-center justify-between border-b border-[#EEF1EF] pb-3 text-xs">
+                        <div class="flex items-center gap-2 font-extrabold text-[#14201E]">
+                            <Armchair class="h-4 w-4 text-[#007B69]" />
+                            <span>Sektor Sayap Kiri (L01 – L26)</span>
                         </div>
+                        <span class="rounded-full bg-[#FAF6EC] px-3 py-1 text-[10.5px] font-extrabold uppercase tracking-wider text-[#9A6E14]">
+                            Lorong Tengah VVIP
+                        </span>
+                        <div class="flex items-center gap-2 font-extrabold text-[#14201E]">
+                            <span>Sektor Sayap Kanan (R01 – R26)</span>
+                            <Armchair class="h-4 w-4 text-[#007B69]" />
+                        </div>
+                    </div>
 
-                        <div class="flex flex-1 items-center justify-between gap-1">
-                            <button
-                                v-for="seat in sides.LEFT"
-                                :key="seat.id"
-                                type="button"
-                                :disabled="seat.status !== 'AVAILABLE' || Boolean(pendingPaymentCode)"
-                                :title="`${seat.seat_code} (${seat.status === 'AVAILABLE' ? 'Tersedia' : seat.status === 'HELD' ? 'Dikunci' : 'Terjual'})`"
-                                @click="toggleSeat(seat)"
+                    <div class="space-y-4">
+                        <div
+                            v-for="(sides, rowLabel) in rows"
+                            :key="`DESK-ALL-${rowLabel}`"
+                            :class="[
+                                'rounded-2xl p-3 transition',
+                                rowLabel === 'B'
+                                    ? 'bg-[#F4F8F6] ring-1 ring-[#007B69]/15 shadow-inner'
+                                    : 'bg-[#FAFBF9] ring-1 ring-black/[0.05]',
+                            ]"
+                        >
+                            <div class="mb-2 flex items-center justify-between px-1 text-[10.5px] font-extrabold uppercase tracking-wider text-[#9A6E14]">
+                                <span>Baris {{ rowLabel }} · Kiri</span>
+                                <span class="text-[#006858]">{{ rowLabel === 'A' ? 'Terdepan (Paling Dekat Panggung)' : 'Teras Elevated Baris B' }}</span>
+                                <span>Baris {{ rowLabel }} · Kanan</span>
+                            </div>
+
+                            <div class="grid grid-cols-12 items-center gap-2">
+                                <!-- Left 26 seats in crisp 13x2 staggered sub-rows -->
+                                <div class="col-span-5 grid grid-cols-[repeat(13,minmax(0,1fr))] gap-1">
+                                    <button
+                                        v-for="seat in sides.LEFT"
+                                        :key="seat.id"
+                                        type="button"
+                                        :disabled="seat.status !== 'AVAILABLE' || Boolean(pendingPaymentCode)"
+                                        :aria-label="seat.seat_code"
+                                        @click="toggleSeat(seat)"
+                                        :class="[
+                                            'relative flex h-8 flex-col items-center justify-center rounded-b-md rounded-t-lg border text-[10px] font-extrabold tabular-nums transition-all',
+                                            seatButtonClass(seat),
+                                        ]"
+                                    >
+                                        <span class="pointer-events-none h-1 w-3/5 rounded-full bg-current opacity-20" />
+                                        <span class="leading-none">{{ seat.seat_number }}</span>
+                                    </button>
+                                </div>
+
+                                <!-- Center 3D Gold Carpet Aisle -->
+                                <div class="col-span-2 flex flex-col items-center justify-center py-1">
+                                    <div class="flex h-14 w-10 items-center justify-center rounded-xl border border-[#EAD8A6] bg-gradient-to-b from-[#FAF3DF] to-[#F3E5BE] shadow-inner">
+                                        <span class="text-[9px] font-extrabold uppercase tracking-widest text-[#9A6E14] [writing-mode:vertical-rl]">
+                                            LORONG
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <!-- Right 26 seats -->
+                                <div class="col-span-5 grid grid-cols-[repeat(13,minmax(0,1fr))] gap-1">
+                                    <button
+                                        v-for="seat in sides.RIGHT"
+                                        :key="seat.id"
+                                        type="button"
+                                        :disabled="seat.status !== 'AVAILABLE' || Boolean(pendingPaymentCode)"
+                                        :aria-label="seat.seat_code"
+                                        @click="toggleSeat(seat)"
+                                        :class="[
+                                            'relative flex h-8 flex-col items-center justify-center rounded-b-md rounded-t-lg border text-[10px] font-extrabold tabular-nums transition-all',
+                                            seatButtonClass(seat),
+                                        ]"
+                                    >
+                                        <span class="pointer-events-none h-1 w-3/5 rounded-full bg-current opacity-20" />
+                                        <span class="leading-none">{{ seat.seat_number }}</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Single Wing Full Zoom on Desktop (LEFT or RIGHT) -->
+                <div
+                    v-else
+                    class="rounded-3xl bg-white/95 p-6 shadow-[0_20px_50px_rgba(6,78,59,0.12)] ring-1 ring-black/[0.06] [transform:rotateX(6deg)]"
+                >
+                    <div class="mb-4 flex items-center justify-between border-b border-[#EEF1EF] pb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-[#EBF6F3] text-[#007B69]">
+                                <Armchair class="h-4 w-4" />
+                            </span>
+                            <div>
+                                <h2 class="text-sm font-extrabold text-[#14201E]">
+                                    {{ wingFilter === 'LEFT' ? 'Sektor Sayap Kiri (A-L01 – B-L26)' : 'Sektor Sayap Kanan (A-R01 – B-R26)' }}
+                                </h2>
+                                <p class="text-[11px] text-[#60706D]">
+                                    {{
+                                        wingFilter === 'LEFT'
+                                            ? 'Menghadap panggung sisi kiri · Dekat lorong tengah di sebelah kanan'
+                                            : 'Menghadap panggung sisi kanan · Dekat lorong tengah di sebelah kiri'
+                                    }}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div
+                            v-for="(sides, rowLabel) in rows"
+                            :key="`DESK-ONE-${rowLabel}`"
+                            :class="[
+                                'flex items-center gap-3 rounded-2xl p-3',
+                                rowLabel === 'B' ? 'bg-[#F4F8F6] ring-1 ring-[#007B69]/15' : 'bg-[#FAFBF9] ring-1 ring-black/[0.05]',
+                            ]"
+                        >
+                            <div class="w-16 shrink-0 rounded-xl bg-[#FAF6EC] py-2 text-center text-xs font-extrabold uppercase text-[#9A6E14] ring-1 ring-[#EAE0C8]">
+                                Baris {{ rowLabel }}
+                            </div>
+                            <div class="grid flex-1 grid-cols-[repeat(26,minmax(0,1fr))] gap-1">
+                                <button
+                                    v-for="seat in wingFilter === 'LEFT' ? sides.LEFT : sides.RIGHT"
+                                    :key="seat.id"
+                                    type="button"
+                                    :disabled="seat.status !== 'AVAILABLE' || Boolean(pendingPaymentCode)"
+                                    :aria-label="seat.seat_code"
+                                    @click="toggleSeat(seat)"
+                                    :class="[
+                                        'relative flex h-10 flex-col items-center justify-center rounded-b-md rounded-t-xl border text-[11px] font-extrabold tabular-nums transition-all',
+                                        seatButtonClass(seat),
+                                    ]"
+                                >
+                                    <span class="pointer-events-none h-1 w-3/5 rounded-full bg-current opacity-20" />
+                                    <span class="mt-0.5 leading-none">{{ seat.seat_number }}</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mobile 3D Ergonomic Wing Decks (< lg) -->
+            <div class="relative mt-3.5 space-y-3.5 lg:hidden">
+                <!-- Left Wing Card -->
+                <div
+                    v-if="wingFilter === 'ALL' || wingFilter === 'LEFT'"
+                    class="rounded-3xl bg-white/95 p-4 shadow-md ring-1 ring-black/[0.06]"
+                >
+                    <div class="mb-3 flex items-center justify-between gap-2 border-b border-[#F0EFEA] pb-2.5">
+                        <div class="flex min-w-0 items-center gap-2">
+                            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#EBF6F3] text-[#007B69]">
+                                <Armchair class="h-4 w-4" />
+                            </span>
+                            <div class="min-w-0">
+                                <h2 class="truncate text-xs font-extrabold text-[#14201E]">Sayap Kiri (L01 – L26)</h2>
+                                <p class="truncate text-[10.5px] text-[#60706D]">
+                                    {{ mobileSeatRange === 'ALL' ? 'Geser ke samping untuk kursi 01–26' : `Menampilkan kursi ${mobileSeatRange}` }}
+                                </p>
+                            </div>
+                        </div>
+                        <span class="shrink-0 rounded-full bg-[#FAF6EC] px-2.5 py-0.5 text-[10px] font-extrabold text-[#9A6E14]">
+                            {{ wingSeatCounts.leftAvailable }} kosong
+                        </span>
+                    </div>
+
+                    <div :class="mobileSeatRange === 'ALL' ? 'overflow-x-auto pb-1.5' : ''">
+                        <div :class="mobileSeatRange === 'ALL' ? 'min-w-[780px] space-y-3' : 'space-y-3'">
+                            <div
+                                v-for="(sides, rowLabel) in rows"
+                                :key="`MOB-L-${rowLabel}`"
                                 :class="[
-                                    'relative flex h-9 flex-1 items-center justify-center rounded-b-md rounded-t-xl border text-[11px] font-extrabold tabular-nums transition',
-                                    seatButtonClass(seat),
+                                    'rounded-2xl p-2.5',
+                                    rowLabel === 'B' ? 'bg-[#F2F7F5] ring-1 ring-[#007B69]/15' : 'bg-[#FAFBF9] ring-1 ring-black/[0.05]',
                                 ]"
                             >
-                                <span>{{ seat.seat_number }}</span>
-                                <span class="pointer-events-none absolute inset-x-1.5 bottom-0.5 h-0.5 rounded-full bg-current opacity-25" />
-                            </button>
-                        </div>
+                                <div class="mb-2 flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider">
+                                    <span class="rounded-lg bg-[#FAF6EC] px-2 py-0.5 text-[#9A6E14] ring-1 ring-[#EAE0C8]">Baris {{ rowLabel }}</span>
+                                    <span class="text-[#60706D]">{{ rowLabel === 'A' ? 'Dekat Panggung' : 'Belakang A' }}</span>
+                                </div>
 
-                        <div class="w-16 shrink-0 text-right text-[10px] font-extrabold uppercase tracking-wider text-[#7D8A87]">Lorong →</div>
+                                <div
+                                    :class="
+                                        mobileSeatRange === 'ALL'
+                                            ? 'grid grid-cols-[repeat(26,minmax(0,1fr))] gap-1'
+                                            : 'grid grid-cols-9 gap-1.5'
+                                    "
+                                >
+                                    <button
+                                        v-for="seat in visibleSeatsForDevice(sides.LEFT, false)"
+                                        :key="seat.id"
+                                        type="button"
+                                        :disabled="seat.status !== 'AVAILABLE' || Boolean(pendingPaymentCode)"
+                                        :aria-label="seat.seat_code"
+                                        @click="toggleSeat(seat)"
+                                        :class="[
+                                            'relative flex h-10 flex-col items-center justify-center rounded-b-md rounded-t-xl border text-[11px] font-extrabold tabular-nums transition-all',
+                                            seatButtonClass(seat),
+                                        ]"
+                                    >
+                                        <span class="pointer-events-none h-1 w-3/5 rounded-full bg-current opacity-20" />
+                                        <span class="mt-0.5 leading-none">{{ seat.seat_number }}</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
-            </div>
-        </section>
 
-        <!-- Right Wing Auditorium Section (Seats 1 - 26 per row) -->
-        <section
-            v-if="wingFilter === 'ALL' || wingFilter === 'RIGHT'"
-            class="rounded-3xl bg-white p-5 shadow-[0_14px_40px_rgba(16,42,35,0.05)] ring-1 ring-black/[0.06] sm:p-6"
-        >
-            <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#F0EFEA] pb-3">
-                <div class="flex items-center gap-2">
-                    <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#EBF6F3] text-[#007B69]">
-                        <Armchair class="h-4 w-4" />
-                    </span>
-                    <div>
-                        <h2 class="text-sm font-extrabold text-[#14201E]">Sektor Sayap Kanan (Kursi 01 – 26)</h2>
-                        <p class="text-[11px] text-[#60706D]">Menghadap panggung sisi kanan · Dekat lorong tengah di sebelah kiri</p>
-                    </div>
-                </div>
-                <span class="rounded-full bg-[#F3F5F4] px-3 py-1 text-[11px] font-bold text-[#546460]">Kode Kursi: A-R01 s/d B-R26</span>
-            </div>
-
-            <div class="mb-2 flex items-center justify-between text-[11px] font-bold text-[#007B69] lg:hidden">
-                <span>← Geser peta ke samping untuk melihat seluruh kursi (01–26) →</span>
-            </div>
-
-            <div class="overflow-x-auto pb-1">
-                <div class="min-w-[820px] space-y-3">
-                    <div v-for="(sides, rowLabel) in rows" :key="`R-${rowLabel}`" class="flex items-center gap-3">
-                        <div
-                            class="sticky left-0 z-10 w-16 shrink-0 rounded-xl bg-[#F3F5F4] py-2 text-center text-[10px] font-extrabold uppercase tracking-wider text-[#7D8A87] shadow-[4px_0_10px_rgba(255,255,255,0.9)] lg:static lg:bg-transparent lg:text-left lg:shadow-none"
-                        >
-                            ← Lorong
+                <!-- Right Wing Card -->
+                <div
+                    v-if="wingFilter === 'ALL' || wingFilter === 'RIGHT'"
+                    class="rounded-3xl bg-white/95 p-4 shadow-md ring-1 ring-black/[0.06]"
+                >
+                    <div class="mb-3 flex items-center justify-between gap-2 border-b border-[#F0EFEA] pb-2.5">
+                        <div class="flex min-w-0 items-center gap-2">
+                            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#EBF6F3] text-[#007B69]">
+                                <Armchair class="h-4 w-4" />
+                            </span>
+                            <div class="min-w-0">
+                                <h2 class="truncate text-xs font-extrabold text-[#14201E]">Sayap Kanan (R01 – R26)</h2>
+                                <p class="truncate text-[10.5px] text-[#60706D]">
+                                    {{ mobileSeatRange === 'ALL' ? 'Geser ke samping untuk kursi 01–26' : `Menampilkan kursi ${mobileSeatRange}` }}
+                                </p>
+                            </div>
                         </div>
+                        <span class="shrink-0 rounded-full bg-[#FAF6EC] px-2.5 py-0.5 text-[10px] font-extrabold text-[#9A6E14]">
+                            {{ wingSeatCounts.rightAvailable }} kosong
+                        </span>
+                    </div>
 
-                        <div class="flex flex-1 items-center justify-between gap-1">
-                            <button
-                                v-for="seat in sides.RIGHT"
-                                :key="seat.id"
-                                type="button"
-                                :disabled="seat.status !== 'AVAILABLE' || Boolean(pendingPaymentCode)"
-                                :title="`${seat.seat_code} (${seat.status === 'AVAILABLE' ? 'Tersedia' : seat.status === 'HELD' ? 'Dikunci' : 'Terjual'})`"
-                                @click="toggleSeat(seat)"
+                    <div :class="mobileSeatRange === 'ALL' ? 'overflow-x-auto pb-1.5' : ''">
+                        <div :class="mobileSeatRange === 'ALL' ? 'min-w-[780px] space-y-3' : 'space-y-3'">
+                            <div
+                                v-for="(sides, rowLabel) in rows"
+                                :key="`MOB-R-${rowLabel}`"
                                 :class="[
-                                    'relative flex h-9 flex-1 items-center justify-center rounded-b-md rounded-t-xl border text-[11px] font-extrabold tabular-nums transition',
-                                    seatButtonClass(seat),
+                                    'rounded-2xl p-2.5',
+                                    rowLabel === 'B' ? 'bg-[#F2F7F5] ring-1 ring-[#007B69]/15' : 'bg-[#FAFBF9] ring-1 ring-black/[0.05]',
                                 ]"
                             >
-                                <span>{{ seat.seat_number }}</span>
-                                <span class="pointer-events-none absolute inset-x-1.5 bottom-0.5 h-0.5 rounded-full bg-current opacity-25" />
-                            </button>
-                        </div>
+                                <div class="mb-2 flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider">
+                                    <span class="rounded-lg bg-[#FAF6EC] px-2 py-0.5 text-[#9A6E14] ring-1 ring-[#EAE0C8]">Baris {{ rowLabel }}</span>
+                                    <span class="text-[#60706D]">{{ rowLabel === 'A' ? 'Dekat Panggung' : 'Belakang A' }}</span>
+                                </div>
 
-                        <div
-                            class="w-16 shrink-0 rounded-xl bg-[#FAF6EC] py-2 text-center text-xs font-extrabold uppercase tracking-wider text-[#9A6E14] ring-1 ring-[#EAE0C8]"
-                        >
-                            Baris {{ rowLabel }}
+                                <div
+                                    :class="
+                                        mobileSeatRange === 'ALL'
+                                            ? 'grid grid-cols-[repeat(26,minmax(0,1fr))] gap-1'
+                                            : 'grid grid-cols-9 gap-1.5'
+                                    "
+                                >
+                                    <button
+                                        v-for="seat in visibleSeatsForDevice(sides.RIGHT, false)"
+                                        :key="seat.id"
+                                        type="button"
+                                        :disabled="seat.status !== 'AVAILABLE' || Boolean(pendingPaymentCode)"
+                                        :aria-label="seat.seat_code"
+                                        @click="toggleSeat(seat)"
+                                        :class="[
+                                            'relative flex h-10 flex-col items-center justify-center rounded-b-md rounded-t-xl border text-[11px] font-extrabold tabular-nums transition-all',
+                                            seatButtonClass(seat),
+                                        ]"
+                                    >
+                                        <span class="pointer-events-none h-1 w-3/5 rounded-full bg-current opacity-20" />
+                                        <span class="mt-0.5 leading-none">{{ seat.seat_number }}</span>
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
