@@ -284,4 +284,51 @@ class GalaksiMultiEditionAndUnifiedAuthTest extends TestCase
                 ->where('demoStaffAccounts', fn ($items) => ! collect($items)->pluck('email')->contains($superAdmin->email))
             );
     }
+
+    public function test_account_type_popup_reprompts_until_general_or_parent_choice_is_selected(): void
+    {
+        $this->post('/register', [
+            'name' => 'Demo Pimpinan',
+            'phone' => '081277776666',
+            'email' => 'demo.pimpinan@example.test',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])->assertRedirect(route('dashboard', absolute: false));
+
+        $buyer = Buyer::where('email', 'demo.pimpinan@example.test')->firstOrFail();
+
+        // 1. After register, popup appears
+        $this->get(route('buyer.portal', $buyer->portal_token))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('showParentPrompt', true));
+
+        // 2. Clicking close (X) / "Lewati Dulu" hides it ONLY for current session
+        $this->post('/portal/dismiss-family-prompt', ['choice' => 'later'])->assertRedirect();
+        $this->get(route('buyer.portal', $buyer->portal_token))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('showParentPrompt', false));
+
+        // 3. After logout + login again (still hasn't chosen general or parent), popup reappears!
+        $this->post('/logout');
+        $this->post('/login', [
+            'email' => '081277776666',
+            'password' => 'password123',
+        ])->assertRedirect(route('dashboard', absolute: false));
+
+        $this->get(route('buyer.portal', $buyer->portal_token))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('showParentPrompt', true));
+
+        // 4. Choosing "Bukan, Lanjutkan Sebagai Pengunjung Umum" persists choice across logins
+        $this->post('/portal/dismiss-family-prompt', ['choice' => 'general'])->assertRedirect();
+        $this->post('/logout');
+        $this->post('/login', [
+            'email' => '081277776666',
+            'password' => 'password123',
+        ])->assertRedirect(route('dashboard', absolute: false));
+
+        $this->get(route('buyer.portal', $buyer->portal_token))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('showParentPrompt', false));
+    }
 }

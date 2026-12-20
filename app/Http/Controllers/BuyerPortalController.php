@@ -143,9 +143,13 @@ class BuyerPortalController extends Controller
 
         $justRegisteredPrompt = (bool) ($request->session()->pull('show_family_welcome_prompt') || $request->boolean('welcome'));
         $explicitLinkRequest = (bool) ($user && ! $linkedFamily && $request->boolean('link_family'));
+        $needsAccountChoice = (bool) ($user?->hasRole(UserRole::BUYER)
+            && ! $linkedFamily
+            && $user->buyer_account_type === null
+            && ! $request->session()->get('family_prompt_dismissed', false));
         $showParentPrompt = (bool) ($user?->hasRole(UserRole::BUYER)
             && ! $linkedFamily
-            && ($explicitLinkRequest || $justRegisteredPrompt || (! empty($matchingFamilies) && ! $request->session()->get('family_prompt_dismissed', false))));
+            && ($explicitLinkRequest || $justRegisteredPrompt || $needsAccountChoice));
 
         $tickets = Ticket::where(function ($q) use ($buyer, $linkedFamily) {
             $q->where('buyer_id', $buyer->id);
@@ -554,6 +558,7 @@ class BuyerPortalController extends Controller
         ]);
 
         $family = $parentService->verifyAndLinkFamily($user, null, $validated);
+        $user->update(['buyer_account_type' => 'parent']);
         $request->session()->put('parent_family_id', $family->id);
         $request->session()->forget(['family_prompt_dismissed', 'show_family_welcome_prompt']);
 
@@ -564,6 +569,11 @@ class BuyerPortalController extends Controller
 
     public function dismissFamilyPrompt(Request $request): RedirectResponse
     {
+        $choice = $request->input('choice');
+        if ($choice === 'general' && ($user = $request->user())) {
+            $user->update(['buyer_account_type' => 'general']);
+        }
+
         $request->session()->put('family_prompt_dismissed', true);
         $request->session()->forget('show_family_welcome_prompt');
 
@@ -581,6 +591,7 @@ class BuyerPortalController extends Controller
                     $user->families()->detach($ids);
                 }
             }
+            $user->update(['buyer_account_type' => null]);
         }
         $request->session()->forget('parent_family_id');
 

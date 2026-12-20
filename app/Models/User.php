@@ -22,6 +22,7 @@ class User extends Authenticatable
         'password',
         'role',
         'is_active',
+        'buyer_account_type',
     ];
 
     protected $hidden = [

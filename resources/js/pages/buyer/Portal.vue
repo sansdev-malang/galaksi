@@ -415,9 +415,9 @@ function chooseManualKkEntry() {
     familyPromptStep.value = 'verify';
 }
 
-function dismissFamilyPromptModal() {
+function dismissFamilyPromptModal(choice: 'later' | 'general' = 'later') {
     isFamilyPromptOpen.value = false;
-    router.post('/portal/dismiss-family-prompt', {}, { preserveScroll: true });
+    router.post('/portal/dismiss-family-prompt', { choice }, { preserveScroll: true });
 }
 
 function submitLinkFamily() {
@@ -1760,7 +1760,7 @@ function stepReached(status: string, stepIndex: number): boolean {
             <div
                 v-if="isFamilyPromptOpen"
                 class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-0 sm:items-center sm:p-4"
-                @click.self="dismissFamilyPromptModal"
+                @click.self="dismissFamilyPromptModal('later')"
             >
                 <div
                     class="galaksi-sheet-enter max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#14201E] shadow-2xl sm:max-w-lg sm:rounded-3xl sm:border-t-0 sm:p-6"
@@ -1781,7 +1781,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                         </div>
                         <button
                             type="button"
-                            @click="dismissFamilyPromptModal"
+                            @click="dismissFamilyPromptModal('later')"
                             aria-label="Tutup popup"
                             class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-[#6E7C79] hover:bg-slate-200"
                         >
@@ -1809,7 +1809,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                             </button>
                             <button
                                 type="button"
-                                @click="dismissFamilyPromptModal"
+                                @click="dismissFamilyPromptModal('general')"
                                 class="flex w-full cursor-pointer items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-extrabold text-[#4D5E5A] transition hover:bg-slate-50 active:scale-[0.99]"
                             >
                                 Bukan, Lanjutkan Sebagai Pengunjung Umum
@@ -1912,7 +1912,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                             </button>
                             <button
                                 type="button"
-                                @click="dismissFamilyPromptModal"
+                                @click="dismissFamilyPromptModal('later')"
                                 class="flex h-11 cursor-pointer items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 text-xs font-bold text-[#60706D] hover:bg-slate-50"
                             >
                                 Lewati Dulu
