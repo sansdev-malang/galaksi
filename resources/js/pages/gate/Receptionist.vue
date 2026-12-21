@@ -1043,15 +1043,18 @@ function actionLabel(action: string): string {
                 </div>
 
                 <!-- Mobile Android Activity Cards (< lg) -->
-                <div class="space-y-2.5 lg:hidden">
+                <div class="max-h-[55vh] space-y-2.5 overflow-y-auto pr-1 lg:hidden">
                     <div
-                        v-for="log in recentLogs"
+                        v-for="(log, idx) in recentLogs"
                         :key="`mob-log-${log.id}`"
                         class="space-y-1.5 rounded-2xl border border-slate-200/80 bg-muted/20 p-3.5 text-xs dark:border-border"
                     >
                         <div class="flex items-start justify-between gap-2">
                             <div>
-                                <div class="font-bold text-foreground">{{ log.holder_name || 'Pengunjung' }}</div>
+                                <div class="flex items-center gap-1.5 font-bold text-foreground">
+                                    <span class="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">#{{ idx + 1 }}</span>
+                                    <span>{{ log.holder_name || 'Pengunjung' }}</span>
+                                </div>
                                 <div class="font-mono text-[11px] font-semibold text-primary">{{ log.ticket_code }} · {{ log.scanned_at }}</div>
                             </div>
                             <span
@@ -1077,20 +1080,22 @@ function actionLabel(action: string): string {
                     </div>
                 </div>
 
-                <div class="hidden overflow-x-auto lg:block">
+                <div class="hidden max-h-[55vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border lg:block">
                     <table class="w-full text-left text-xs">
-                        <thead>
-                            <tr class="border-b text-[11px] uppercase tracking-wider text-muted-foreground">
-                                <th class="pb-2.5 pr-4">Jam</th>
-                                <th class="pb-2.5 pr-4">Kode Tiket</th>
-                                <th class="pb-2.5 pr-4">Pengunjung</th>
-                                <th class="pb-2.5 pr-4">Kelas</th>
-                                <th class="pb-2.5 pr-4">Aksi</th>
-                                <th class="pb-2.5">Meja / Petugas</th>
+                        <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                            <tr class="text-[11px] uppercase tracking-wider text-muted-foreground">
+                                <th class="w-12 py-2.5 pl-3 pr-2">No</th>
+                                <th class="py-2.5 pr-4">Jam</th>
+                                <th class="py-2.5 pr-4">Kode Tiket</th>
+                                <th class="py-2.5 pr-4">Pengunjung</th>
+                                <th class="py-2.5 pr-4">Kelas</th>
+                                <th class="py-2.5 pr-4">Aksi</th>
+                                <th class="py-2.5 pr-3">Meja / Petugas</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y">
-                            <tr v-for="log in recentLogs" :key="log.id" class="hover:bg-muted/20">
+                            <tr v-for="(log, idx) in recentLogs" :key="log.id" class="hover:bg-muted/20">
+                                <td class="py-2.5 pl-3 pr-2 font-mono text-[11px] tabular-nums text-muted-foreground">{{ idx + 1 }}</td>
                                 <td class="py-2.5 pr-4 font-mono text-muted-foreground">{{ log.scanned_at }}</td>
                                 <td class="py-2.5 pr-4 font-mono font-bold text-foreground">{{ log.ticket_code }}</td>
                                 <td class="py-2.5 pr-4 font-semibold text-foreground">{{ log.holder_name }}</td>
@@ -1113,7 +1118,7 @@ function actionLabel(action: string): string {
                                 <td class="py-2.5 text-muted-foreground">{{ log.gate_label }} · {{ log.scanned_by }}</td>
                             </tr>
                             <tr v-if="recentLogs.length === 0">
-                                <td colspan="6" class="py-8 text-center text-muted-foreground">
+                                <td colspan="7" class="py-8 text-center text-muted-foreground">
                                     <Ticket class="mx-auto mb-1.5 h-6 w-6 opacity-40" />
                                     Belum ada aktivitas scan check-in.
                                 </td>

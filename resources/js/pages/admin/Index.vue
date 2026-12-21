@@ -2677,21 +2677,23 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                     </div>
 
                     <!-- Desktop Table (>= md) -->
-                    <div class="hidden overflow-x-auto md:block">
+                    <div class="hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
                         <table class="w-full text-left text-xs">
-                            <thead>
-                                <tr class="border-b text-[11px] uppercase text-muted-foreground">
-                                    <th class="pb-2 pr-3">Order</th>
-                                    <th class="pb-2 pr-3">Tenant</th>
-                                    <th class="pb-2 pr-3">Hub Tujuan</th>
-                                    <th class="pb-2 pr-3">Pemesan</th>
-                                    <th class="pb-2 pr-3">Runner</th>
-                                    <th class="pb-2 pr-3">Nominal</th>
-                                    <th class="pb-2">Status</th>
+                            <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                                <tr class="text-[11px] uppercase text-muted-foreground">
+                                    <th class="w-12 py-2.5 pl-3 pr-2">No</th>
+                                    <th class="py-2.5 pr-3">Order</th>
+                                    <th class="py-2.5 pr-3">Tenant</th>
+                                    <th class="py-2.5 pr-3">Hub Tujuan</th>
+                                    <th class="py-2.5 pr-3">Pemesan</th>
+                                    <th class="py-2.5 pr-3">Runner</th>
+                                    <th class="py-2.5 pr-3">Nominal</th>
+                                    <th class="py-2.5 pr-3">Status</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y">
-                                <tr v-for="o in liveFoodOrders" :key="o.id">
+                                <tr v-for="(o, idx) in liveFoodOrders" :key="o.id" class="hover:bg-muted/25">
+                                    <td class="py-2.5 pl-3 pr-2 font-mono text-[11px] tabular-nums text-muted-foreground">{{ idx + 1 }}</td>
                                     <td class="py-2.5 pr-3 font-mono font-bold">
                                         {{ o.order_number }}
                                         <span class="block text-[10px] font-normal text-muted-foreground"
@@ -2716,7 +2718,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                     </td>
                                 </tr>
                                 <tr v-if="liveFoodOrders.length === 0">
-                                    <td colspan="7" class="py-6 text-center text-muted-foreground">Belum ada transaksi F&amp;B masuk.</td>
+                                    <td colspan="8" class="py-6 text-center text-muted-foreground">Belum ada transaksi F&amp;B masuk.</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -2885,21 +2887,23 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             </div>
                         </div>
 
-                        <div class="hidden overflow-x-auto md:block">
+                        <div class="hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
                             <table class="w-full text-left text-xs">
-                                <thead>
-                                    <tr class="border-b text-[11px] uppercase text-muted-foreground">
-                                        <th class="pb-2 pr-3">Order &amp; Waktu</th>
-                                        <th class="pb-2 pr-3">Pembeli</th>
-                                        <th class="pb-2 pr-3">Jalur</th>
-                                        <th class="pb-2 pr-3">Kelas &amp; Kursi</th>
-                                        <th class="pb-2 pr-3">Nominal</th>
-                                        <th class="pb-2 pr-3">Pembayaran</th>
-                                        <th class="pb-2">Status</th>
+                                <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                                    <tr class="text-[11px] uppercase text-muted-foreground">
+                                        <th class="w-12 py-2.5 pl-3 pr-2">No</th>
+                                        <th class="py-2.5 pr-3">Order &amp; Waktu</th>
+                                        <th class="py-2.5 pr-3">Pembeli</th>
+                                        <th class="py-2.5 pr-3">Jalur</th>
+                                        <th class="py-2.5 pr-3">Kelas &amp; Kursi</th>
+                                        <th class="py-2.5 pr-3">Nominal</th>
+                                        <th class="py-2.5 pr-3">Pembayaran</th>
+                                        <th class="py-2.5 pr-3">Status</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y">
-                                    <tr v-for="o in filteredTicketOrders" :key="o.id">
+                                    <tr v-for="(o, idx) in filteredTicketOrders" :key="o.id" class="hover:bg-muted/25">
+                                        <td class="py-2.5 pl-3 pr-2 font-mono text-[11px] tabular-nums text-muted-foreground">{{ idx + 1 }}</td>
                                         <td class="py-2.5 pr-3">
                                             <div class="font-mono font-bold">{{ o.order_number }}</div>
                                             <div class="text-[10px] text-muted-foreground">{{ o.created_at }}</div>
@@ -2947,7 +2951,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                         </td>
                                     </tr>
                                     <tr v-if="filteredTicketOrders.length === 0">
-                                        <td colspan="7" class="py-8 text-center text-muted-foreground">Belum ada transaksi pembelian/klaim tiket.</td>
+                                        <td colspan="8" class="py-8 text-center text-muted-foreground">Belum ada transaksi pembelian/klaim tiket.</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -3003,20 +3007,22 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             </div>
                         </div>
 
-                        <div class="hidden overflow-x-auto md:block">
+                        <div class="hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
                             <table class="w-full text-left text-xs">
-                                <thead>
-                                    <tr class="border-b text-[11px] uppercase text-muted-foreground">
-                                        <th class="pb-2 pr-3">Kode e-Ticket</th>
-                                        <th class="pb-2 pr-3">Pemegang</th>
-                                        <th class="pb-2 pr-3">Kelas Aktif</th>
-                                        <th class="pb-2 pr-3">Kursi</th>
-                                        <th class="pb-2 pr-3">Nilai Total</th>
-                                        <th class="pb-2">Status Check-in</th>
+                                <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                                    <tr class="text-[11px] uppercase text-muted-foreground">
+                                        <th class="w-12 py-2.5 pl-3 pr-2">No</th>
+                                        <th class="py-2.5 pr-3">Kode e-Ticket</th>
+                                        <th class="py-2.5 pr-3">Pemegang</th>
+                                        <th class="py-2.5 pr-3">Kelas Aktif</th>
+                                        <th class="py-2.5 pr-3">Kursi</th>
+                                        <th class="py-2.5 pr-3">Nilai Total</th>
+                                        <th class="py-2.5 pr-3">Status Check-in</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y">
-                                    <tr v-for="tk in filteredIssuedTickets" :key="tk.id">
+                                    <tr v-for="(tk, idx) in filteredIssuedTickets" :key="tk.id" class="hover:bg-muted/25">
+                                        <td class="py-2.5 pl-3 pr-2 font-mono text-[11px] tabular-nums text-muted-foreground">{{ idx + 1 }}</td>
                                         <td class="py-2.5 pr-3">
                                             <div class="font-mono font-bold text-primary">{{ tk.ticket_code }}</div>
                                             <div class="text-[10px] text-muted-foreground">{{ tk.created_at }}</div>
@@ -3060,7 +3066,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                         </td>
                                     </tr>
                                     <tr v-if="filteredIssuedTickets.length === 0">
-                                        <td colspan="6" class="py-8 text-center text-muted-foreground">Belum ada e-Ticket yang diterbitkan.</td>
+                                        <td colspan="7" class="py-8 text-center text-muted-foreground">Belum ada e-Ticket yang diterbitkan.</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -3102,20 +3108,22 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             </div>
                         </div>
 
-                        <div class="hidden overflow-x-auto md:block">
+                        <div class="hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
                             <table class="w-full text-left text-xs">
-                                <thead>
-                                    <tr class="border-b text-[11px] uppercase text-muted-foreground">
-                                        <th class="pb-2 pr-3">No. Upgrade</th>
-                                        <th class="pb-2 pr-3">Tiket &amp; Pemegang</th>
-                                        <th class="pb-2 pr-3">Perubahan Kelas</th>
-                                        <th class="pb-2 pr-3">Tambahan Biaya</th>
-                                        <th class="pb-2 pr-3">Status</th>
-                                        <th class="pb-2">Tukar Gelang</th>
+                                <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                                    <tr class="text-[11px] uppercase text-muted-foreground">
+                                        <th class="w-12 py-2.5 pl-3 pr-2">No</th>
+                                        <th class="py-2.5 pr-3">No. Upgrade</th>
+                                        <th class="py-2.5 pr-3">Tiket &amp; Pemegang</th>
+                                        <th class="py-2.5 pr-3">Perubahan Kelas</th>
+                                        <th class="py-2.5 pr-3">Tambahan Biaya</th>
+                                        <th class="py-2.5 pr-3">Status</th>
+                                        <th class="py-2.5 pr-3">Tukar Gelang</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y">
-                                    <tr v-for="u in filteredTicketUpgrades" :key="u.id">
+                                    <tr v-for="(u, idx) in filteredTicketUpgrades" :key="u.id" class="hover:bg-muted/25">
+                                        <td class="py-2.5 pl-3 pr-2 font-mono text-[11px] tabular-nums text-muted-foreground">{{ idx + 1 }}</td>
                                         <td class="py-2.5 pr-3 font-mono font-bold">{{ u.upgrade_number }}</td>
                                         <td class="py-2.5 pr-3">
                                             <div class="font-mono font-bold text-primary">{{ u.ticket_code }}</div>
@@ -3138,7 +3146,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                         </td>
                                     </tr>
                                     <tr v-if="filteredTicketUpgrades.length === 0">
-                                        <td colspan="6" class="py-8 text-center text-muted-foreground">Belum ada transaksi upgrade kelas.</td>
+                                        <td colspan="7" class="py-8 text-center text-muted-foreground">Belum ada transaksi upgrade kelas.</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -6574,20 +6582,22 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         </div>
                     </div>
 
-                    <div class="hidden overflow-x-auto md:block">
+                    <div class="hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
                         <table class="w-full text-left text-xs">
-                            <thead>
-                                <tr class="border-b text-[11px] uppercase text-muted-foreground">
-                                    <th class="pb-2 pr-3">Tanggal</th>
-                                    <th class="pb-2 pr-3">Brand / Instansi</th>
-                                    <th class="pb-2 pr-3">PIC &amp; Kontak</th>
-                                    <th class="pb-2 pr-3">Kategori</th>
-                                    <th class="pb-2 pr-3">Catatan</th>
-                                    <th class="pb-2">Status</th>
+                            <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                                <tr class="text-[11px] uppercase text-muted-foreground">
+                                    <th class="w-12 py-2.5 pl-3 pr-2">No</th>
+                                    <th class="py-2.5 pr-3">Tanggal</th>
+                                    <th class="py-2.5 pr-3">Brand / Instansi</th>
+                                    <th class="py-2.5 pr-3">PIC &amp; Kontak</th>
+                                    <th class="py-2.5 pr-3">Kategori</th>
+                                    <th class="py-2.5 pr-3">Catatan</th>
+                                    <th class="py-2.5 pr-3">Status</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y">
-                                <tr v-for="s in sponsorInquiries" :key="s.id">
+                                <tr v-for="(s, idx) in sponsorInquiries" :key="s.id" class="hover:bg-muted/25">
+                                    <td class="py-2.5 pl-3 pr-2 font-mono text-[11px] tabular-nums text-muted-foreground">{{ idx + 1 }}</td>
                                     <td class="py-2.5 pr-3 text-muted-foreground">{{ s.created_at }}</td>
                                     <td class="py-2.5 pr-3 font-bold">{{ s.brand_name }}</td>
                                     <td class="py-2.5 pr-3">
@@ -6613,7 +6623,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                     </td>
                                 </tr>
                                 <tr v-if="sponsorInquiries.length === 0">
-                                    <td colspan="6" class="py-6 text-center text-muted-foreground">
+                                    <td colspan="7" class="py-6 text-center text-muted-foreground">
                                         Belum ada pengajuan sponsor masuk dari halaman publik.
                                     </td>
                                 </tr>
@@ -7030,10 +7040,11 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                     <div v-if="(paymentTests || []).length === 0" class="p-8 text-center text-xs text-muted-foreground">
                         Belum ada riwayat uji pembayaran terisolasi.
                     </div>
-                    <div v-else class="overflow-x-auto">
+                    <div v-else class="max-h-[62vh] overflow-auto">
                         <table class="w-full text-left text-xs">
-                            <thead class="border-b bg-muted/40 text-[10px] font-bold uppercase text-muted-foreground">
+                            <thead class="sticky top-0 z-10 border-b bg-slate-50/95 text-[10px] font-bold uppercase text-muted-foreground backdrop-blur dark:bg-muted/95">
                                 <tr>
+                                    <th class="w-12 py-2.5 pl-4 pr-2">No</th>
                                     <th class="px-4 py-2.5">Kode &amp; Catatan</th>
                                     <th class="px-4 py-2.5">Tester &amp; Mode</th>
                                     <th class="px-4 py-2.5">Nominal</th>
@@ -7043,7 +7054,8 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                 </tr>
                             </thead>
                             <tbody class="divide-y">
-                                <tr v-for="pt in paymentTests" :key="pt.id" class="hover:bg-muted/20">
+                                <tr v-for="(pt, idx) in paymentTests" :key="pt.id" class="hover:bg-muted/20">
+                                    <td class="py-3 pl-4 pr-2 font-mono text-[11px] tabular-nums text-muted-foreground">{{ idx + 1 }}</td>
                                     <td class="px-4 py-3">
                                         <div class="font-mono font-black">{{ pt.test_code }}</div>
                                         <div class="text-[11px] text-muted-foreground">{{ pt.notes || '-' }}</div>
@@ -7230,22 +7242,24 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                     </div>
 
                     <!-- Desktop Table -->
-                    <div class="hidden overflow-x-auto md:block">
+                    <div class="hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
                         <table class="w-full text-left text-xs">
-                            <thead>
-                                <tr class="border-b text-[11px] uppercase text-muted-foreground">
-                                    <th class="pb-2 pr-3">Tahun / Label</th>
-                                    <th class="pb-2 pr-3">Nama Acara</th>
-                                    <th class="pb-2 pr-3">Tanggal</th>
-                                    <th class="pb-2 pr-3">Data KK</th>
-                                    <th class="pb-2 pr-3">Tiket</th>
-                                    <th class="pb-2 pr-3">Bazar</th>
-                                    <th class="pb-2 pr-3">Status</th>
-                                    <th class="pb-2 text-right">Aksi</th>
+                            <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                                <tr class="text-[11px] uppercase text-muted-foreground">
+                                    <th class="w-12 py-2.5 pl-3 pr-2">No</th>
+                                    <th class="py-2.5 pr-3">Tahun / Label</th>
+                                    <th class="py-2.5 pr-3">Nama Acara</th>
+                                    <th class="py-2.5 pr-3">Tanggal</th>
+                                    <th class="py-2.5 pr-3">Data KK</th>
+                                    <th class="py-2.5 pr-3">Tiket</th>
+                                    <th class="py-2.5 pr-3">Bazar</th>
+                                    <th class="py-2.5 pr-3">Status</th>
+                                    <th class="py-2.5 pl-2 pr-3 text-right">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y">
-                                <tr v-for="ed in props.editions || []" :key="`ed-${ed.id}`">
+                                <tr v-for="(ed, idx) in props.editions || []" :key="`ed-${ed.id}`" class="hover:bg-muted/25">
+                                    <td class="py-2.5 pl-3 pr-2 font-mono text-[11px] tabular-nums text-muted-foreground">{{ idx + 1 }}</td>
                                     <td class="py-2.5 pr-3 font-mono font-bold">{{ ed.edition_year }} · {{ ed.edition_label }}</td>
                                     <td class="py-2.5 pr-3 font-semibold">{{ ed.name }}</td>
                                     <td class="py-2.5 pr-3 text-muted-foreground">{{ ed.start_at_label || '-' }}</td>
@@ -8623,25 +8637,27 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             </div>
 
                             <!-- Desktop Accordion Table -->
-                            <div class="hidden overflow-x-auto md:block">
+                            <div class="hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
                                 <table class="w-full text-left text-xs">
-                                    <thead>
-                                        <tr class="border-b text-[11px] uppercase text-muted-foreground">
-                                            <th class="w-8 pb-2 pr-2" />
-                                            <th class="pb-2 pr-3">Tenant / Usaha</th>
-                                            <th class="pb-2 pr-3">Booth</th>
-                                            <th class="pb-2 pr-3">Order</th>
-                                            <th class="pb-2 pr-3">Omzet Kotor</th>
-                                            <th class="pb-2 pr-3">Komisi Panitia</th>
-                                            <th class="pb-2 text-right">Hak Bersih Tenant</th>
+                                    <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                                        <tr class="text-[11px] uppercase text-muted-foreground">
+                                            <th class="w-10 py-2.5 pl-3 pr-1">No</th>
+                                            <th class="w-8 py-2.5 pr-2" />
+                                            <th class="py-2.5 pr-3">Tenant / Usaha</th>
+                                            <th class="py-2.5 pr-3">Booth</th>
+                                            <th class="py-2.5 pr-3">Order</th>
+                                            <th class="py-2.5 pr-3">Omzet Kotor</th>
+                                            <th class="py-2.5 pr-3">Komisi Panitia</th>
+                                            <th class="py-2.5 pl-2 pr-3 text-right">Hak Bersih Tenant</th>
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y">
-                                        <template v-for="row in tenantSettlement" :key="row.tenant_id">
+                                        <template v-for="(row, rowIdx) in tenantSettlement" :key="row.tenant_id">
                                             <tr
                                                 @click="expandedTenantId = expandedTenantId === row.tenant_id ? null : row.tenant_id"
                                                 class="cursor-pointer transition hover:bg-muted/40"
                                             >
+                                                <td class="py-3 pl-3 pr-1 font-mono text-[11px] tabular-nums text-muted-foreground">{{ rowIdx + 1 }}</td>
                                                 <td class="py-3 pr-2 text-muted-foreground">
                                                     <ChevronRight
                                                         :class="[
@@ -8660,70 +8676,74 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                                 <td class="py-3 pr-3 font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
                                                     {{ formatRupiah(row.commission) }}
                                                 </td>
-                                                <td class="py-3 text-right font-black tabular-nums text-primary">
+                                                <td class="py-3 pl-2 pr-3 text-right font-black tabular-nums text-primary">
                                                     {{ formatRupiah(row.net_payout) }}
                                                 </td>
                                             </tr>
                                             <tr v-if="expandedTenantId === row.tenant_id" class="bg-muted/20">
-                                                <td colspan="7" class="p-3.5">
+                                                <td colspan="8" class="p-3.5">
                                                     <div class="rounded-xl border bg-background p-3">
                                                         <div class="mb-2 flex items-center justify-between text-[11px] font-black text-foreground">
                                                             <span>Detail Transaksi {{ row.tenant_name }} ({{ row.orders?.length ?? 0 }} Order)</span>
                                                             <span class="text-muted-foreground">Klik baris lagi untuk menutup</span>
                                                         </div>
-                                                        <table class="w-full text-left text-[11px]">
-                                                            <thead>
-                                                                <tr class="border-b text-[10px] uppercase text-muted-foreground">
-                                                                    <th class="pb-1.5 pr-3">No. Order &amp; Waktu</th>
-                                                                    <th class="pb-1.5 pr-3">Pemesan &amp; Hub</th>
-                                                                    <th class="pb-1.5 pr-3">Rincian Item Menu</th>
-                                                                    <th class="pb-1.5 pr-3">Status</th>
-                                                                    <th class="pb-1.5 pr-3 text-right">Omzet</th>
-                                                                    <th class="pb-1.5 pr-3 text-right">Komisi</th>
-                                                                    <th class="pb-1.5 text-right">Hak Bersih</th>
-                                                                </tr>
-                                                            </thead>
-                                                            <tbody class="divide-y">
-                                                                <tr v-for="o in row.orders || []" :key="`dsk-ord-${o.id}`">
-                                                                    <td class="py-2 pr-3">
-                                                                        <div class="font-mono font-bold">{{ o.order_number }}</div>
-                                                                        <div class="text-[10px] text-muted-foreground">{{ o.paid_at || '-' }}</div>
-                                                                    </td>
-                                                                    <td class="py-2 pr-3">
-                                                                        <div class="font-semibold">{{ o.buyer_name }}</div>
-                                                                        <div class="text-[10px] text-muted-foreground">
-                                                                            {{ o.hub_name
-                                                                            }}<span v-if="o.runner_name"> · Runner: {{ o.runner_name }}</span>
-                                                                        </div>
-                                                                    </td>
-                                                                    <td class="py-2 pr-3">
-                                                                        <span v-for="(it, idx) in o.items" :key="idx">
-                                                                            {{ idx > 0 ? ', ' : '' }}{{ it.qty }}× {{ it.name }}
-                                                                        </span>
-                                                                    </td>
-                                                                    <td class="py-2 pr-3">
-                                                                        <span class="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold">
-                                                                            {{ o.status_label }}
-                                                                        </span>
-                                                                    </td>
-                                                                    <td class="py-2 pr-3 text-right tabular-nums">
-                                                                        {{ formatRupiah(o.subtotal_amount) }}
-                                                                    </td>
-                                                                    <td class="py-2 pr-3 text-right tabular-nums text-emerald-600">
-                                                                        {{ formatRupiah(o.commission_amount) }}
-                                                                    </td>
-                                                                    <td class="py-2 text-right font-black tabular-nums text-primary">
-                                                                        {{ formatRupiah(o.tenant_net_amount) }}
-                                                                    </td>
-                                                                </tr>
-                                                            </tbody>
-                                                        </table>
+                                                        <div class="max-h-72 overflow-auto rounded-lg border">
+                                                            <table class="w-full text-left text-[11px]">
+                                                                <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                                                                    <tr class="text-[10px] uppercase text-muted-foreground">
+                                                                        <th class="w-10 py-2 pl-2.5 pr-2">No</th>
+                                                                        <th class="py-2 pr-3">No. Order &amp; Waktu</th>
+                                                                        <th class="py-2 pr-3">Pemesan &amp; Hub</th>
+                                                                        <th class="py-2 pr-3">Rincian Item Menu</th>
+                                                                        <th class="py-2 pr-3">Status</th>
+                                                                        <th class="py-2 pr-3 text-right">Omzet</th>
+                                                                        <th class="py-2 pr-3 text-right">Komisi</th>
+                                                                        <th class="py-2 pl-2 pr-2.5 text-right">Hak Bersih</th>
+                                                                    </tr>
+                                                                </thead>
+                                                                <tbody class="divide-y">
+                                                                    <tr v-for="(o, oIdx) in row.orders || []" :key="`dsk-ord-${o.id}`">
+                                                                        <td class="py-2 pl-2.5 pr-2 font-mono text-[10px] tabular-nums text-muted-foreground">{{ oIdx + 1 }}</td>
+                                                                        <td class="py-2 pr-3">
+                                                                            <div class="font-mono font-bold">{{ o.order_number }}</div>
+                                                                            <div class="text-[10px] text-muted-foreground">{{ o.paid_at || '-' }}</div>
+                                                                        </td>
+                                                                        <td class="py-2 pr-3">
+                                                                            <div class="font-semibold">{{ o.buyer_name }}</div>
+                                                                            <div class="text-[10px] text-muted-foreground">
+                                                                                {{ o.hub_name
+                                                                                }}<span v-if="o.runner_name"> · Runner: {{ o.runner_name }}</span>
+                                                                            </div>
+                                                                        </td>
+                                                                        <td class="py-2 pr-3">
+                                                                            <span v-for="(it, idx) in o.items" :key="idx">
+                                                                                {{ idx > 0 ? ', ' : '' }}{{ it.qty }}× {{ it.name }}
+                                                                            </span>
+                                                                        </td>
+                                                                        <td class="py-2 pr-3">
+                                                                            <span class="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold">
+                                                                                {{ o.status_label }}
+                                                                            </span>
+                                                                        </td>
+                                                                        <td class="py-2 pr-3 text-right tabular-nums">
+                                                                            {{ formatRupiah(o.subtotal_amount) }}
+                                                                        </td>
+                                                                        <td class="py-2 pr-3 text-right tabular-nums text-emerald-600">
+                                                                            {{ formatRupiah(o.commission_amount) }}
+                                                                        </td>
+                                                                        <td class="py-2 pl-2 pr-2.5 text-right font-black tabular-nums text-primary">
+                                                                            {{ formatRupiah(o.tenant_net_amount) }}
+                                                                        </td>
+                                                                    </tr>
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
                                                     </div>
                                                 </td>
                                             </tr>
                                         </template>
                                         <tr v-if="tenantSettlement.length === 0">
-                                            <td colspan="7" class="py-6 text-center text-muted-foreground">Belum ada transaksi F&amp;B terbayar.</td>
+                                            <td colspan="8" class="py-6 text-center text-muted-foreground">Belum ada transaksi F&amp;B terbayar.</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -8831,25 +8851,27 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             </div>
 
                             <!-- Desktop Accordion Table -->
-                            <div class="hidden overflow-x-auto md:block">
+                            <div class="hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
                                 <table class="w-full text-left text-xs">
-                                    <thead>
-                                        <tr class="border-b text-[11px] uppercase text-muted-foreground">
-                                            <th class="w-8 pb-2 pr-2" />
-                                            <th class="pb-2 pr-3">Runner</th>
-                                            <th class="pb-2 pr-3">Area / Status</th>
-                                            <th class="pb-2 pr-3">Order Selesai</th>
-                                            <th class="pb-2 pr-3">Batch Unik</th>
-                                            <th class="pb-2 pr-3">Sedang Jalan</th>
-                                            <th class="pb-2 text-right">Total Jasa Runner</th>
+                                    <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                                        <tr class="text-[11px] uppercase text-muted-foreground">
+                                            <th class="w-10 py-2.5 pl-3 pr-1">No</th>
+                                            <th class="w-8 py-2.5 pr-2" />
+                                            <th class="py-2.5 pr-3">Runner</th>
+                                            <th class="py-2.5 pr-3">Area / Status</th>
+                                            <th class="py-2.5 pr-3">Order Selesai</th>
+                                            <th class="py-2.5 pr-3">Batch Unik</th>
+                                            <th class="py-2.5 pr-3">Sedang Jalan</th>
+                                            <th class="py-2.5 pl-2 pr-3 text-right">Total Jasa Runner</th>
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y">
-                                        <template v-for="r in runnerFinance?.by_runner || []" :key="r.runner_id">
+                                        <template v-for="(r, rIdx) in runnerFinance?.by_runner || []" :key="r.runner_id">
                                             <tr
                                                 @click="expandedRunnerId = expandedRunnerId === r.runner_id ? null : r.runner_id"
                                                 class="cursor-pointer transition hover:bg-muted/40"
                                             >
+                                                <td class="py-3 pl-3 pr-1 font-mono text-[11px] tabular-nums text-muted-foreground">{{ rIdx + 1 }}</td>
                                                 <td class="py-3 pr-2 text-muted-foreground">
                                                     <ChevronRight
                                                         :class="[
@@ -8871,12 +8893,12 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                                 <td class="py-3 pr-3 font-bold tabular-nums">{{ r.deliveries_count }}</td>
                                                 <td class="py-3 pr-3 tabular-nums">{{ r.batches_count }}</td>
                                                 <td class="py-3 pr-3 tabular-nums">{{ r.active_count }}</td>
-                                                <td class="py-3 text-right font-black tabular-nums text-amber-600">
+                                                <td class="py-3 pl-2 pr-3 text-right font-black tabular-nums text-amber-600">
                                                     {{ formatRupiah(r.total_earnings) }}
                                                 </td>
                                             </tr>
                                             <tr v-if="expandedRunnerId === r.runner_id" class="bg-muted/20">
-                                                <td colspan="7" class="p-3.5">
+                                                <td colspan="8" class="p-3.5">
                                                     <div class="rounded-xl border bg-background p-3">
                                                         <div class="mb-2 flex items-center justify-between text-[11px] font-black">
                                                             <span>Detail Pengantaran {{ r.name }} ({{ r.deliveries.length }} Order)</span>
@@ -8888,45 +8910,49 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                                         >
                                                             Belum ada pengantaran yang tiba di Hub oleh runner ini.
                                                         </div>
-                                                        <table v-else class="w-full text-left text-[11px]">
-                                                            <thead>
-                                                                <tr class="border-b text-[10px] uppercase text-muted-foreground">
-                                                                    <th class="pb-1.5 pr-3">No. Order &amp; Batch</th>
-                                                                    <th class="pb-1.5 pr-3">Rute (Booth → Hub)</th>
-                                                                    <th class="pb-1.5 pr-3">Pembeli &amp; Menu</th>
-                                                                    <th class="pb-1.5 pr-3">Waktu Tiba</th>
-                                                                    <th class="pb-1.5 text-right">Jasa Runner</th>
-                                                                </tr>
-                                                            </thead>
-                                                            <tbody class="divide-y">
-                                                                <tr v-for="d in r.deliveries" :key="`dsk-del-${d.id}`">
-                                                                    <td class="py-2 pr-3">
-                                                                        <div class="font-mono font-bold">{{ d.order_number }}</div>
-                                                                        <div class="font-mono text-[10px] text-muted-foreground">
-                                                                            {{ d.batch_number }}
-                                                                        </div>
-                                                                    </td>
-                                                                    <td class="py-2 pr-3">
-                                                                        <div class="font-semibold">{{ d.booth_number }} {{ d.tenant_name }}</div>
-                                                                        <div class="text-[10px] text-muted-foreground">→ {{ d.hub_name }}</div>
-                                                                    </td>
-                                                                    <td class="py-2 pr-3">
-                                                                        <div class="font-semibold">{{ d.buyer_name }}</div>
-                                                                        <div class="text-[10px] text-muted-foreground">{{ d.items_summary }}</div>
-                                                                    </td>
-                                                                    <td class="py-2 pr-3 text-muted-foreground">{{ d.arrived_at || '-' }}</td>
-                                                                    <td class="py-2 text-right font-black tabular-nums text-amber-600">
-                                                                        {{ d.fee_counted > 0 ? formatRupiah(d.fee_counted) : 'Gabung 1 Batch' }}
-                                                                    </td>
-                                                                </tr>
-                                                            </tbody>
-                                                        </table>
+                                                        <div v-else class="max-h-72 overflow-auto rounded-lg border">
+                                                            <table class="w-full text-left text-[11px]">
+                                                                <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                                                                    <tr class="text-[10px] uppercase text-muted-foreground">
+                                                                        <th class="w-10 py-2 pl-2.5 pr-2">No</th>
+                                                                        <th class="py-2 pr-3">No. Order &amp; Batch</th>
+                                                                        <th class="py-2 pr-3">Rute (Booth → Hub)</th>
+                                                                        <th class="py-2 pr-3">Pembeli &amp; Menu</th>
+                                                                        <th class="py-2 pr-3">Waktu Tiba</th>
+                                                                        <th class="py-2 pl-2 pr-2.5 text-right">Jasa Runner</th>
+                                                                    </tr>
+                                                                </thead>
+                                                                <tbody class="divide-y">
+                                                                    <tr v-for="(d, dIdx) in r.deliveries" :key="`dsk-del-${d.id}`">
+                                                                        <td class="py-2 pl-2.5 pr-2 font-mono text-[10px] tabular-nums text-muted-foreground">{{ dIdx + 1 }}</td>
+                                                                        <td class="py-2 pr-3">
+                                                                            <div class="font-mono font-bold">{{ d.order_number }}</div>
+                                                                            <div class="font-mono text-[10px] text-muted-foreground">
+                                                                                {{ d.batch_number }}
+                                                                            </div>
+                                                                        </td>
+                                                                        <td class="py-2 pr-3">
+                                                                            <div class="font-semibold">{{ d.booth_number }} {{ d.tenant_name }}</div>
+                                                                            <div class="text-[10px] text-muted-foreground">→ {{ d.hub_name }}</div>
+                                                                        </td>
+                                                                        <td class="py-2 pr-3">
+                                                                            <div class="font-semibold">{{ d.buyer_name }}</div>
+                                                                            <div class="text-[10px] text-muted-foreground">{{ d.items_summary }}</div>
+                                                                        </td>
+                                                                        <td class="py-2 pr-3 text-muted-foreground">{{ d.arrived_at || '-' }}</td>
+                                                                        <td class="py-2 pl-2 pr-2.5 text-right font-black tabular-nums text-amber-600">
+                                                                            {{ d.fee_counted > 0 ? formatRupiah(d.fee_counted) : 'Gabung 1 Batch' }}
+                                                                        </td>
+                                                                    </tr>
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
                                                     </div>
                                                 </td>
                                             </tr>
                                         </template>
                                         <tr v-if="(runnerFinance?.by_runner.length ?? 0) === 0">
-                                            <td colspan="7" class="py-6 text-center text-muted-foreground">Belum ada runner terdaftar.</td>
+                                            <td colspan="8" class="py-6 text-center text-muted-foreground">Belum ada runner terdaftar.</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -9058,25 +9084,27 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         </div>
 
                         <!-- Desktop Table -->
-                        <div class="hidden overflow-x-auto md:block">
+                        <div class="hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
                             <table class="w-full text-left text-xs">
-                                <thead>
-                                    <tr class="border-b text-[11px] uppercase text-muted-foreground">
-                                        <th class="w-8 pb-2 pr-2" />
-                                        <th class="pb-2 pr-3">Kelas Tiket</th>
-                                        <th class="pb-2 pr-3">Kuota / Terisi / Ditahan</th>
-                                        <th class="pb-2 pr-3">Gratis KK</th>
-                                        <th class="pb-2 pr-3 text-right">Order Awal</th>
-                                        <th class="pb-2 pr-3 text-right">Upgrade Masuk</th>
-                                        <th class="pb-2 text-right">Total Pemasukan</th>
+                                <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                                    <tr class="text-[11px] uppercase text-muted-foreground">
+                                        <th class="w-10 py-2.5 pl-3 pr-1">No</th>
+                                        <th class="w-8 py-2.5 pr-2" />
+                                        <th class="py-2.5 pr-3">Kelas Tiket</th>
+                                        <th class="py-2.5 pr-3">Kuota / Terisi / Ditahan</th>
+                                        <th class="py-2.5 pr-3">Gratis KK</th>
+                                        <th class="py-2.5 pr-3 text-right">Order Awal</th>
+                                        <th class="py-2.5 pr-3 text-right">Upgrade Masuk</th>
+                                        <th class="py-2.5 pl-2 pr-3 text-right">Total Pemasukan</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y">
-                                    <template v-for="tr in ticketFinance?.by_tier || []" :key="tr.tier_id">
+                                    <template v-for="(tr, trIdx) in ticketFinance?.by_tier || []" :key="tr.tier_id">
                                         <tr
                                             @click="expandedTierId = expandedTierId === tr.tier_id ? null : tr.tier_id"
                                             class="cursor-pointer transition hover:bg-muted/40"
                                         >
+                                            <td class="py-3 pl-3 pr-1 font-mono text-[11px] tabular-nums text-muted-foreground">{{ trIdx + 1 }}</td>
                                             <td class="py-3 pr-2 text-muted-foreground">
                                                 <ChevronRight
                                                     :class="[
@@ -9107,10 +9135,10 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                                     ({{ tr.upgrade_in_count }}×)
                                                 </span>
                                             </td>
-                                            <td class="py-3 text-right font-black tabular-nums text-primary">{{ formatRupiah(tr.total_revenue) }}</td>
+                                            <td class="py-3 pl-2 pr-3 text-right font-black tabular-nums text-primary">{{ formatRupiah(tr.total_revenue) }}</td>
                                         </tr>
                                         <tr v-if="expandedTierId === tr.tier_id" class="bg-muted/20">
-                                            <td colspan="7" class="p-3.5">
+                                            <td colspan="8" class="p-3.5">
                                                 <div class="rounded-xl border bg-background p-3">
                                                     <div class="mb-2 flex items-center justify-between text-[11px] font-black">
                                                         <span>Detail Transaksi {{ tr.name }} ({{ tr.transactions.length }} Catatan)</span>
@@ -9122,37 +9150,41 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                                     >
                                                         Belum ada transaksi lunas pada kelas ini.
                                                     </div>
-                                                    <table v-else class="w-full text-left text-[11px]">
-                                                        <thead>
-                                                            <tr class="border-b text-[10px] uppercase text-muted-foreground">
-                                                                <th class="pb-1.5 pr-3">No. Ref &amp; Waktu</th>
-                                                                <th class="pb-1.5 pr-3">Jenis Transaksi</th>
-                                                                <th class="pb-1.5 pr-3">Pembeli / Wali</th>
-                                                                <th class="pb-1.5 pr-3">Qty / Kursi</th>
-                                                                <th class="pb-1.5 pr-3 text-right">Biaya QRIS</th>
-                                                                <th class="pb-1.5 text-right">Nominal Tiket</th>
-                                                            </tr>
-                                                        </thead>
-                                                        <tbody class="divide-y">
-                                                            <tr v-for="tx in tr.transactions" :key="`dsk-tx-${tx.id}`">
-                                                                <td class="py-2 pr-3">
-                                                                    <div class="font-mono font-bold">{{ tx.ref_number }}</div>
-                                                                    <div class="text-[10px] text-muted-foreground">{{ tx.paid_at || '-' }}</div>
-                                                                </td>
-                                                                <td class="py-2 pr-3 font-semibold">{{ tx.type }}</td>
-                                                                <td class="py-2 pr-3">{{ tx.buyer_name }}</td>
-                                                                <td class="py-2 pr-3">
-                                                                    {{ tx.qty }} tiket<span v-if="tx.seat_codes"> ({{ tx.seat_codes }})</span>
-                                                                </td>
-                                                                <td class="py-2 pr-3 text-right tabular-nums text-muted-foreground">
-                                                                    {{ formatRupiah(tx.qris_fee_amount) }}
-                                                                </td>
-                                                                <td class="py-2 text-right font-black tabular-nums text-primary">
-                                                                    {{ formatRupiah(tx.amount) }}
-                                                                </td>
-                                                            </tr>
-                                                        </tbody>
-                                                    </table>
+                                                    <div v-else class="max-h-72 overflow-auto rounded-lg border">
+                                                        <table class="w-full text-left text-[11px]">
+                                                            <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                                                                <tr class="text-[10px] uppercase text-muted-foreground">
+                                                                    <th class="w-10 py-2 pl-2.5 pr-2">No</th>
+                                                                    <th class="py-2 pr-3">No. Ref &amp; Waktu</th>
+                                                                    <th class="py-2 pr-3">Jenis Transaksi</th>
+                                                                    <th class="py-2 pr-3">Pembeli / Wali</th>
+                                                                    <th class="py-2 pr-3">Qty / Kursi</th>
+                                                                    <th class="py-2 pr-3 text-right">Biaya QRIS</th>
+                                                                    <th class="py-2 pl-2 pr-2.5 text-right">Nominal Tiket</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody class="divide-y">
+                                                                <tr v-for="(tx, txIdx) in tr.transactions" :key="`dsk-tx-${tx.id}`">
+                                                                    <td class="py-2 pl-2.5 pr-2 font-mono text-[10px] tabular-nums text-muted-foreground">{{ txIdx + 1 }}</td>
+                                                                    <td class="py-2 pr-3">
+                                                                        <div class="font-mono font-bold">{{ tx.ref_number }}</div>
+                                                                        <div class="text-[10px] text-muted-foreground">{{ tx.paid_at || '-' }}</div>
+                                                                    </td>
+                                                                    <td class="py-2 pr-3 font-semibold">{{ tx.type }}</td>
+                                                                    <td class="py-2 pr-3">{{ tx.buyer_name }}</td>
+                                                                    <td class="py-2 pr-3">
+                                                                        {{ tx.qty }} tiket<span v-if="tx.seat_codes"> ({{ tx.seat_codes }})</span>
+                                                                    </td>
+                                                                    <td class="py-2 pr-3 text-right tabular-nums text-muted-foreground">
+                                                                        {{ formatRupiah(tx.qris_fee_amount) }}
+                                                                    </td>
+                                                                    <td class="py-2 pl-2 pr-2.5 text-right font-black tabular-nums text-primary">
+                                                                        {{ formatRupiah(tx.amount) }}
+                                                                    </td>
+                                                                </tr>
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
                                                 </div>
                                             </td>
                                         </tr>
@@ -9168,20 +9200,22 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         class="shadow-2xs rounded-3xl border border-slate-200/80 bg-card p-4 dark:border-border sm:rounded-2xl sm:p-5"
                     >
                         <h2 class="mb-3 text-sm font-black">Rincian Pemasukan Upgrade Kelas Tiket</h2>
-                        <div class="overflow-x-auto">
+                        <div class="max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border">
                             <table class="w-full text-left text-xs">
-                                <thead>
-                                    <tr class="border-b text-[11px] uppercase text-muted-foreground">
-                                        <th class="pb-2 pr-3">Jalur Upgrade</th>
-                                        <th class="pb-2 pr-3">Jumlah</th>
-                                        <th class="pb-2 pr-3 text-right">Selisih Harga</th>
-                                        <th class="pb-2 pr-3 text-right">Biaya Upgrade</th>
-                                        <th class="pb-2 pr-3 text-right">Donasi Tambahan</th>
-                                        <th class="pb-2 text-right">Total Pemasukan Upgrade</th>
+                                <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                                    <tr class="text-[11px] uppercase text-muted-foreground">
+                                        <th class="w-12 py-2.5 pl-3 pr-2">No</th>
+                                        <th class="py-2.5 pr-3">Jalur Upgrade</th>
+                                        <th class="py-2.5 pr-3">Jumlah</th>
+                                        <th class="py-2.5 pr-3 text-right">Selisih Harga</th>
+                                        <th class="py-2.5 pr-3 text-right">Biaya Upgrade</th>
+                                        <th class="py-2.5 pr-3 text-right">Donasi Tambahan</th>
+                                        <th class="py-2.5 pl-2 pr-3 text-right">Total Pemasukan Upgrade</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y">
-                                    <tr v-for="up in ticketFinance?.upgrades_by_path || []" :key="up.path">
+                                    <tr v-for="(up, upIdx) in ticketFinance?.upgrades_by_path || []" :key="up.path" class="hover:bg-muted/25">
+                                        <td class="py-2.5 pl-3 pr-2 font-mono text-[11px] tabular-nums text-muted-foreground">{{ upIdx + 1 }}</td>
                                         <td class="py-2.5 pr-3 font-bold">{{ up.path }}</td>
                                         <td class="py-2.5 pr-3 tabular-nums">{{ up.count }}×</td>
                                         <td class="py-2.5 pr-3 text-right tabular-nums">{{ formatRupiah(up.base_diff_total) }}</td>
@@ -9189,7 +9223,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                         <td class="py-2.5 pr-3 text-right tabular-nums text-amber-600">
                                             {{ formatRupiah(up.extra_donation_total) }}
                                         </td>
-                                        <td class="py-2.5 text-right font-black tabular-nums text-emerald-600">
+                                        <td class="py-2.5 pl-2 pr-3 text-right font-black tabular-nums text-emerald-600">
                                             {{ formatRupiah(up.total_amount) }}
                                         </td>
                                     </tr>
@@ -9608,20 +9642,22 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         </div>
 
                         <!-- Desktop User Table -->
-                        <div class="hidden overflow-x-auto md:block">
+                        <div class="hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
                             <table class="w-full text-left text-xs">
-                                <thead>
-                                    <tr class="border-b text-[11px] uppercase text-muted-foreground">
-                                        <th class="pb-2 pr-3">Nama</th>
-                                        <th class="pb-2 pr-3">Email</th>
-                                        <th class="pb-2 pr-3">No. WA</th>
-                                        <th class="pb-2 pr-3">Role</th>
-                                        <th class="pb-2 pr-3">Status</th>
-                                        <th class="pb-2 text-right">Aksi</th>
+                                <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                                    <tr class="text-[11px] uppercase text-muted-foreground">
+                                        <th class="w-12 py-2.5 pl-3 pr-2">No</th>
+                                        <th class="py-2.5 pr-3">Nama</th>
+                                        <th class="py-2.5 pr-3">Email</th>
+                                        <th class="py-2.5 pr-3">No. WA</th>
+                                        <th class="py-2.5 pr-3">Role</th>
+                                        <th class="py-2.5 pr-3">Status</th>
+                                        <th class="py-2.5 pl-2 pr-3 text-right">Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y">
-                                    <tr v-for="u in filteredUsers" :key="u.id" :class="{ 'opacity-60': !u.is_active }">
+                                    <tr v-for="(u, uIdx) in filteredUsers" :key="u.id" :class="['hover:bg-muted/25', { 'opacity-60': !u.is_active }]">
+                                        <td class="py-2.5 pl-3 pr-2 font-mono text-[11px] tabular-nums text-muted-foreground">{{ uIdx + 1 }}</td>
                                         <td class="py-2.5 pr-3 font-bold">
                                             {{ u.name }}
                                             <span
@@ -9671,7 +9707,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                                 {{ u.is_active ? 'Aktif' : 'Nonaktif' }}
                                             </span>
                                         </td>
-                                        <td class="py-2.5 text-right">
+                                        <td class="py-2.5 pl-2 pr-3 text-right">
                                             <div v-if="canManageUserRow(u)" class="inline-flex items-center gap-1.5">
                                                 <button
                                                     type="button"
@@ -9701,7 +9737,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                         </td>
                                     </tr>
                                     <tr v-if="filteredUsers.length === 0">
-                                        <td colspan="6" class="py-6 text-center text-muted-foreground">
+                                        <td colspan="7" class="py-6 text-center text-muted-foreground">
                                             Tidak ada akun yang cocok dengan pencarian.
                                         </td>
                                     </tr>
