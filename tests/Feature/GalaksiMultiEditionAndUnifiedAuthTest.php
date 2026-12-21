@@ -331,7 +331,19 @@ class GalaksiMultiEditionAndUnifiedAuthTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('showParentPrompt', true));
 
-        // 4. Choosing "Bukan, Lanjutkan Sebagai Pengunjung Umum" persists choice across logins
+        // 4. Unlinked buyer whose account type was left as 'parent' (e.g. after family wipe) still sees the popup
+        User::where('email', 'demo.pimpinan@example.test')->firstOrFail()->forceFill(['buyer_account_type' => 'parent'])->save();
+        $this->post('/logout');
+        $this->post('/login', [
+            'email' => '081277776666',
+            'password' => 'password123',
+        ])->assertRedirect(route('dashboard', absolute: false));
+
+        $this->get(route('buyer.portal', $buyer->portal_token))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('showParentPrompt', true));
+
+        // 5. Choosing "Bukan, Lanjutkan Sebagai Pengunjung Umum" persists choice across logins
         $this->post('/portal/dismiss-family-prompt', ['choice' => 'general'])->assertRedirect();
         $this->post('/logout');
         $this->post('/login', [

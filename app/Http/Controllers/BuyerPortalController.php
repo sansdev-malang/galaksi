@@ -146,7 +146,7 @@ class BuyerPortalController extends Controller
         $explicitLinkRequest = (bool) ($user && ! $linkedFamily && $request->boolean('link_family'));
         $needsAccountChoice = (bool) ($user?->hasRole(UserRole::BUYER)
             && ! $linkedFamily
-            && $user->buyer_account_type === null
+            && $user->buyer_account_type !== 'general'
             && ! $request->session()->get('family_prompt_dismissed', false));
         $showParentPrompt = (bool) ($user?->hasRole(UserRole::BUYER)
             && ! $linkedFamily

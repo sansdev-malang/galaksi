@@ -771,22 +771,22 @@ function stepReached(status: string, stepIndex: number): boolean {
         </div>
 
         <!-- Desktop Editorial Hero Intro (>= 1024px) -->
-        <div class="hidden flex-row items-end justify-between gap-6 border-b border-[#EFECE4] pb-6 lg:flex">
+        <div class="hidden flex-row items-end justify-between gap-6 border-b border-[#EFECE4] pb-5 lg:flex">
             <div>
                 <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">
-                    {{ linkedFamily ? `Portal Wali Murid SAANS · KK ${linkedFamily.kk_number}` : 'Portal Pembeli & Pengunjung GALAKSI' }}
+                    {{ linkedFamily ? `Portal Wali Murid SAANS · KK ${linkedFamily.kk_number}` : 'Portal Pengunjung GALAKSI' }}
                 </span>
                 <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">
                     {{ buyer.name }}
                 </h1>
                 <p class="mt-1.5 text-xs leading-relaxed text-[#546460] sm:text-sm">
                     <template v-if="linkedFamily">
-                        Terhubung dengan akun keluarga SAANS · Sisa kuota gratis:
-                        <strong class="text-[#005E50]">{{ linkedFamily.remaining_quota }}/{{ linkedFamily.max_free_tickets }} tiket</strong> · No. HP:
+                        Kuota gratis: <strong class="text-[#005E50]">{{ linkedFamily.remaining_quota }}/{{ linkedFamily.max_free_tickets }} tiket</strong> ·
                         {{ buyer.phone }}
                     </template>
                     <template v-else>
-                        Kelola e-Ticket QR aktif, voucher bazar, pemesanan kuliner ke Hub, dan lacak pesanan real-time · {{ buyer.phone }}
+                        {{ buyer.phone }} · {{ event?.event_date_label || 'Sabtu, 16 Januari 2027' }} ·
+                        {{ event?.venue_name || 'Graha Cakrawala UM' }}
                     </template>
                 </p>
 
@@ -811,7 +811,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                                 activeTab === 'orders' ? 'shadow-xs bg-white text-[#005E50]' : 'text-[#5C6B68] hover:text-[#14201E]',
                             ]"
                         >
-                            <span>Pesanan</span>
+                            <span>Pesanan ({{ foodOrders.length }})</span>
                             <span
                                 v-if="activeOrderCount > 0"
                                 class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#007B69] px-1 text-[10px] font-extrabold text-white"
@@ -852,15 +852,14 @@ function stepReached(status: string, stepIndex: number): boolean {
                     <KeyRound class="h-3.5 w-3.5" />
                     <span>Klaim Tiket Wali Murid</span>
                 </Link>
-                <button
-                    v-else-if="canLinkFamily"
-                    type="button"
-                    @click="openFamilyLinkModal(true)"
-                    class="shadow-xs inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#FAF6EC] px-4 py-1.5 text-xs font-extrabold text-[#9A6E14] ring-1 ring-[#EAE0C8] transition hover:bg-[#F5EBD2]"
+                <Link
+                    v-else
+                    href="/e-ticket"
+                    class="shadow-xs inline-flex items-center gap-1.5 rounded-full bg-[#007B69] px-4 py-1.5 text-xs font-extrabold text-white transition hover:bg-[#006153]"
                 >
-                    <GraduationCap class="h-3.5 w-3.5" />
-                    <span>Hubungkan Wali Murid SAANS</span>
-                </button>
+                    <Ticket class="h-3.5 w-3.5 text-[#F2C24E]" />
+                    <span>Beli e-Ticket</span>
+                </Link>
             </div>
         </div>
 
@@ -914,23 +913,22 @@ function stepReached(status: string, stepIndex: number): boolean {
 
         <div
             v-else-if="canLinkFamily"
-            class="mt-5 hidden items-center justify-between gap-4 rounded-3xl border border-[#EAD8A6] bg-[#FFFBF0] px-5 py-3.5 lg:flex"
+            class="mt-4 hidden items-center justify-between gap-4 rounded-2xl border border-[#EAD8A6] bg-[#FFFBF0] px-5 py-3 lg:flex"
         >
             <div class="flex items-center gap-3">
-                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#FBF0D1] text-[#9A6E14]">
-                    <GraduationCap class="h-5 w-5" />
+                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FBF0D1] text-[#9A6E14]">
+                    <GraduationCap class="h-4.5 w-4.5" />
                 </div>
                 <div>
-                    <div class="text-xs font-extrabold text-[#14201E]">Apakah Anda Wali Murid Sekolah Alam Anak Saleh (SAANS)?</div>
+                    <div class="text-xs font-extrabold text-[#14201E]">Wali Murid SAANS?</div>
                     <p class="mt-0.5 text-[11px] text-[#546460]">
                         <template v-if="matchingFamilies.length > 0">
-                            Terdeteksi data siswa atas nama <strong>{{ matchingFamilies[0].parent_name }}</strong> ({{
+                            Terdeteksi keluarga <strong>{{ matchingFamilies[0].parent_name }}</strong> ({{
                                 matchingFamilies[0].units.join(' · ')
-                            }}) sesuai nomor WA Anda. Verifikasi tanggal lahir anak untuk klaim 2 tiket Festival gratis &amp; kursi VVIP.
+                            }}) sesuai nomor WA Anda. Verifikasi untuk klaim 2 tiket Festival gratis &amp; kursi VVIP.
                         </template>
                         <template v-else>
-                            Hubungkan akun ini dengan Nomor KK atau NIS Anak &amp; Tanggal Lahir Anak (Ayah &amp; Ibu dapat menghubungkan akun
-                            masing-masing ke kuota KK yang sama).
+                            Tautkan akun dengan Nomor KK atau NIS &amp; Tanggal Lahir Anak untuk klaim kuota tiket wali murid.
                         </template>
                     </p>
                 </div>
@@ -1061,102 +1059,8 @@ function stepReached(status: string, stepIndex: number): boolean {
             </div>
         </section>
 
-        <!-- Summary KPI Strip (Desktop Only — Mobile uses Hero Summary Strip) -->
-        <section class="mt-6 hidden gap-4 lg:grid lg:grid-cols-4">
-            <button
-                type="button"
-                @click="activeTab = 'tickets'"
-                class="group flex cursor-pointer flex-col justify-between rounded-3xl bg-white p-5 text-left shadow-[0_12px_32px_rgba(16,42,35,0.04)] ring-1 ring-black/[0.06] transition hover:-translate-y-0.5 hover:ring-[#007B69]/30"
-            >
-                <div class="flex items-center justify-between">
-                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#60706D]">e-Ticket Aktif</span>
-                    <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-[#EBF6F3] text-[#007B69]">
-                        <Ticket class="h-4 w-4" />
-                    </span>
-                </div>
-                <div class="mt-3 flex items-baseline gap-2">
-                    <span class="text-2xl font-extrabold tabular-nums text-[#14201E]">{{ tickets.length }}</span>
-                    <span class="text-xs font-semibold text-[#546460]">tiket</span>
-                </div>
-                <div class="mt-1.5 flex items-center justify-between text-[11px] font-bold text-[#007B69]">
-                    <span class="truncate">{{ highestTicketLabel }}</span>
-                    <span class="transition group-hover:translate-x-0.5">Lihat →</span>
-                </div>
-            </button>
-
-            <div class="flex flex-col justify-between rounded-3xl bg-white p-5 shadow-[0_12px_32px_rgba(16,42,35,0.04)] ring-1 ring-black/[0.06]">
-                <div class="flex items-center justify-between">
-                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#60706D]">Voucher Bazar</span>
-                    <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-[#FAF3DF] text-[#9A6E14]">
-                        <Wallet class="h-4 w-4" />
-                    </span>
-                </div>
-                <div class="mt-3 flex items-baseline gap-2">
-                    <span class="text-2xl font-extrabold tabular-nums text-[#9A6E14]">{{ formatRupiah(availableVoucherTotal) }}</span>
-                </div>
-                <div class="mt-1.5 flex items-center justify-between text-[11px]">
-                    <span class="font-semibold text-[#546460]">
-                        {{ availableVouchers.length > 0 ? `${availableVouchers.length} voucher siap dipakai` : 'Bonus kursi VVIP Rp25rb/tiket' }}
-                    </span>
-                    <button
-                        v-if="availableVouchers.length > 0"
-                        type="button"
-                        @click="useVoucherInBazar(availableVouchers[0].code)"
-                        class="cursor-pointer font-extrabold text-[#007B69] hover:underline"
-                    >
-                        Pakai →
-                    </button>
-                </div>
-            </div>
-
-            <button
-                type="button"
-                @click="activeTab = 'orders'"
-                class="group flex cursor-pointer flex-col justify-between rounded-3xl bg-white p-5 text-left shadow-[0_12px_32px_rgba(16,42,35,0.04)] ring-1 ring-black/[0.06] transition hover:-translate-y-0.5 hover:ring-[#007B69]/30"
-            >
-                <div class="flex items-center justify-between">
-                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#60706D]">Pesanan F&amp;B</span>
-                    <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-[#EBF6F3] text-[#007B69]">
-                        <UtensilsCrossed class="h-4 w-4" />
-                    </span>
-                </div>
-                <div class="mt-3 flex items-baseline gap-2">
-                    <span class="text-2xl font-extrabold tabular-nums text-[#14201E]">{{ activeOrderCount }}</span>
-                    <span class="text-xs font-semibold text-[#546460]">berjalan · {{ foodOrders.length }} total</span>
-                </div>
-                <div class="mt-1.5 flex items-center justify-between text-[11px]">
-                    <span v-if="arrivedHubOrder" class="font-extrabold text-[#007B69]"> Siap di Hub · PIN {{ arrivedHubOrder.pickup_pin }} </span>
-                    <span v-else class="font-semibold text-[#546460]">Pesan tanpa antre ke Hub</span>
-                    <span class="font-bold text-[#007B69] transition group-hover:translate-x-0.5">Lacak →</span>
-                </div>
-            </button>
-
-            <a
-                :href="event?.venue_maps_url || '#'"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="group flex flex-col justify-between rounded-3xl bg-white p-5 shadow-[0_12px_32px_rgba(16,42,35,0.04)] ring-1 ring-black/[0.06] transition hover:-translate-y-0.5 hover:ring-[#007B69]/30"
-            >
-                <div class="flex items-center justify-between">
-                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#60706D]">Lokasi &amp; Open Gate</span>
-                    <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-[#E8F3FC] text-[#155E95]">
-                        <MapPin class="h-4 w-4" />
-                    </span>
-                </div>
-                <div class="mt-3 text-sm font-extrabold leading-snug text-[#14201E]">
-                    {{ event?.event_date_label || 'Sabtu, 16 Januari 2027' }}
-                </div>
-                <div class="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
-                    <span class="truncate font-semibold text-[#546460]">{{ event?.open_gate_label || 'Open Gate 07.30 WIB' }}</span>
-                    <span class="inline-flex shrink-0 items-center gap-0.5 font-extrabold text-[#007B69]">
-                        Maps <ExternalLink class="h-3 w-3" />
-                    </span>
-                </div>
-            </a>
-        </section>
-
         <!-- Main 2-Column Content Area -->
-        <div class="mt-3.5 grid min-w-0 items-start gap-5 lg:mt-8 lg:grid-cols-12 lg:gap-7">
+        <div class="mt-3.5 grid min-w-0 items-start gap-5 lg:mt-6 lg:grid-cols-12 lg:gap-7">
             <!-- Left Main Column: Tickets & Orders -->
             <div :class="['min-w-0 w-full space-y-4 lg:col-span-7 lg:space-y-5 xl:col-span-8', activeTab === 'info' ? 'hidden lg:block' : 'block']">
                 <!-- TAB 1: TIKET SAYA -->
@@ -1199,57 +1103,21 @@ function stepReached(status: string, stepIndex: number): boolean {
                             </div>
                         </template>
                         <template v-else>
-                            <div class="flex flex-col justify-between gap-4 border-b border-[#F0EFEA] pb-5 sm:flex-row sm:items-center">
-                                <div>
-                                    <span class="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#007B69]">Panduan Pengunjung</span>
-                                    <h2 class="mt-1 text-lg font-extrabold text-[#14201E]">Belum Ada e-Ticket Aktif</h2>
-                                    <p class="mt-1 text-xs leading-relaxed text-[#546460]">
-                                        Ikuti 3 langkah praktis berikut untuk menikmati seluruh rangkaian GALAKSI 2027 di Graha Cakrawala UM.
-                                    </p>
+                            <div class="py-2 text-center">
+                                <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EBF6F3] text-[#007B69]">
+                                    <Ticket class="h-5 w-5" />
                                 </div>
+                                <h2 class="mt-2.5 text-base font-extrabold text-[#14201E]">Belum Ada e-Ticket Aktif</h2>
+                                <p class="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[#546460]">
+                                    Pesan tiket Festival, VIP 2, atau VIP 1 via QRIS. QR e-Ticket &amp; panduan masuk gate langsung tersedia di sini.
+                                </p>
                                 <Link
                                     href="/e-ticket"
-                                    class="shadow-xs inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#007B69] px-5 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#006153]"
+                                    class="shadow-xs mt-4 inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#007B69] px-5 text-xs font-extrabold text-white transition hover:bg-[#006153] active:scale-[0.98]"
                                 >
-                                    <Ticket class="h-3.5 w-3.5 text-[#F2C24E]" />
+                                    <Ticket class="h-4 w-4 text-[#F2C24E]" />
                                     <span>Beli e-Ticket GALAKSI</span>
                                 </Link>
-                            </div>
-
-                            <div class="mt-5 grid gap-3.5 sm:grid-cols-3">
-                                <div class="rounded-2xl bg-[#FAFBF9] p-4 ring-1 ring-black/[0.04]">
-                                    <div
-                                        class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#EBF6F3] text-xs font-extrabold text-[#007B69]"
-                                    >
-                                        1
-                                    </div>
-                                    <div class="mt-2.5 text-xs font-extrabold text-[#14201E]">Pilih Kelas Tiket</div>
-                                    <p class="mt-1 text-[11px] leading-relaxed text-[#546460]">
-                                        Tersedia kelas Festival, VIP 2, dan VIP 1. Bayar praktis lewat QRIS instan.
-                                    </p>
-                                </div>
-                                <div class="rounded-2xl bg-[#FAFBF9] p-4 ring-1 ring-black/[0.04]">
-                                    <div
-                                        class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#FAF3DF] text-xs font-extrabold text-[#9A6E14]"
-                                    >
-                                        2
-                                    </div>
-                                    <div class="mt-2.5 text-xs font-extrabold text-[#14201E]">Scan QR di Gate</div>
-                                    <p class="mt-1 text-[11px] leading-relaxed text-[#546460]">
-                                        QR e-Ticket muncul otomatis di portal ini & siap dipindai saat Open Gate.
-                                    </p>
-                                </div>
-                                <div class="rounded-2xl bg-[#FAFBF9] p-4 ring-1 ring-black/[0.04]">
-                                    <div
-                                        class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#E8F3FC] text-xs font-extrabold text-[#155E95]"
-                                    >
-                                        3
-                                    </div>
-                                    <div class="mt-2.5 text-xs font-extrabold text-[#14201E]">Pesan F&amp;B ke Hub</div>
-                                    <p class="mt-1 text-[11px] leading-relaxed text-[#546460]">
-                                        Pesan kuliner bazar dari kursi Anda lalu ambil di Hub pakai PIN 4 digit.
-                                    </p>
-                                </div>
                             </div>
                         </template>
                     </div>
@@ -1621,11 +1489,12 @@ function stepReached(status: string, stepIndex: number): boolean {
                 </template>
             </div>
 
-            <!-- Right Companion Column: Vouchers, Rundown, Venue/Hub, Recent Transactions -->
-            <aside :class="['w-full min-w-0 space-y-3.5 lg:col-span-5 lg:space-y-5 xl:col-span-4', activeTab === 'info' ? 'block' : 'hidden lg:block']">
-                <!-- 1. Dompet Voucher Bazar -->
+            <!-- Right Companion Column: Vouchers, Info Acara & Hub, Recent Transactions -->
+            <aside :class="['w-full min-w-0 space-y-3.5 lg:col-span-5 lg:space-y-4 xl:col-span-4', activeTab === 'info' ? 'block' : 'hidden lg:block']">
+                <!-- 1. Dompet Voucher Bazar (Ditampilkan hanya jika ada voucher) -->
                 <div
-                    class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-6 lg:border-0 lg:shadow-[0_12px_32px_rgba(16,42,35,0.04)] lg:ring-1 lg:ring-black/[0.06]"
+                    v-if="(vouchers || []).length > 0"
+                    class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 lg:border-0 lg:shadow-[0_12px_32px_rgba(16,42,35,0.04)] lg:ring-1 lg:ring-black/[0.06]"
                 >
                     <div class="flex items-center justify-between gap-2 border-b border-[#F0EFEA] pb-3">
                         <div class="flex min-w-0 items-center gap-2.5">
@@ -1642,7 +1511,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                         </span>
                     </div>
 
-                    <div v-if="(vouchers || []).length > 0" class="mt-3.5 space-y-2">
+                    <div class="mt-3 space-y-2">
                         <div
                             v-for="v in vouchers"
                             :key="v.id"
@@ -1667,74 +1536,62 @@ function stepReached(status: string, stepIndex: number): boolean {
                             <span v-else class="shrink-0 rounded-full bg-[#E6ECEA] px-2.5 py-1 text-[10px] font-bold text-[#60706D]"> Terpakai </span>
                         </div>
                     </div>
-                    <div
-                        v-else
-                        class="mt-3.5 rounded-2xl border border-dashed border-[#E8E2D0] bg-[#FAF8F2] px-3.5 py-3 text-[11.5px] leading-relaxed text-[#546460]"
-                    >
-                        Belum ada voucher bazar. Pemilik tiket <strong>VVIP</strong> otomatis menerima voucher kuliner senilai
-                        <strong class="text-[#9A6E14]">Rp 25.000/tiket</strong> yang dapat langsung dipakai saat checkout bazar.
-                    </div>
                 </div>
 
-                <!-- 2. Rangkaian Acara / Rundown Hari-H -->
+                <!-- 2. Info Acara, Rundown & Titik Hub (Ringkas Terpadu) -->
                 <div
-                    v-if="rundown.length > 0"
-                    class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-6 lg:border-0 lg:shadow-[0_12px_32px_rgba(16,42,35,0.04)] lg:ring-1 lg:ring-black/[0.06]"
+                    class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 lg:border-0 lg:shadow-[0_12px_32px_rgba(16,42,35,0.04)] lg:ring-1 lg:ring-black/[0.06]"
                 >
-                    <div class="flex items-center gap-2.5 border-b border-[#F0EFEA] pb-3">
-                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#EBF6F3] text-[#007B69]">
-                            <Sparkles class="h-4 w-4" />
-                        </span>
-                        <div class="min-w-0">
-                            <div class="truncate text-xs font-extrabold text-[#14201E]">Rangkaian Acara</div>
-                            <div class="truncate text-[11px] text-[#60706D]">{{ event?.event_date_label || 'Sabtu, 16 Januari 2027' }}</div>
+                    <div class="flex items-center justify-between gap-2 border-b border-[#F0EFEA] pb-3">
+                        <div class="flex min-w-0 items-center gap-2.5">
+                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#EBF6F3] text-[#007B69]">
+                                <Sparkles class="h-4 w-4" />
+                            </span>
+                            <div class="min-w-0">
+                                <div class="truncate text-xs font-extrabold text-[#14201E]">Info Acara &amp; Lokasi</div>
+                                <div class="truncate text-[11px] text-[#60706D]">
+                                    {{ event?.event_date_label || 'Sabtu, 16 Januari 2027' }} · {{ event?.open_gate_label || 'Open Gate 07.30 WIB' }}
+                                </div>
+                            </div>
                         </div>
+                        <a
+                            v-if="event?.venue_maps_url"
+                            :href="event.venue_maps_url"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#EBF6F3] px-2.5 py-1 text-[11px] font-extrabold text-[#007B69] transition hover:bg-[#D7EEE8]"
+                        >
+                            <MapPin class="h-3 w-3" />
+                            <span>Maps</span>
+                            <ExternalLink class="h-2.5 w-2.5" />
+                        </a>
                     </div>
 
-                    <div class="mt-3.5 divide-y divide-[#F1F3F2]">
-                        <div v-for="(item, idx) in rundown" :key="idx" class="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0">
-                            <span
-                                class="mt-0.5 shrink-0 rounded-lg bg-[#EBF6F3] px-2 py-1 font-mono text-[10px] font-extrabold text-[#006858]"
-                            >
+                    <div v-if="rundown.length > 0" class="mt-3 divide-y divide-[#F1F3F2]">
+                        <div v-for="(item, idx) in rundown" :key="idx" class="flex items-start gap-2.5 py-2 first:pt-0 last:pb-0">
+                            <span class="mt-0.5 shrink-0 rounded-md bg-[#EBF6F3] px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-[#006858]">
                                 {{ item.time }}
                             </span>
                             <div class="min-w-0 flex-1">
-                                <div class="text-xs font-extrabold leading-snug text-[#14201E]">{{ item.title }}</div>
-                                <p class="mt-0.5 text-[11px] leading-relaxed text-[#546460]">{{ item.desc }}</p>
+                                <div class="text-xs font-bold leading-snug text-[#14201E]">{{ item.title }}</div>
+                                <p v-if="item.desc" class="mt-0.5 text-[11px] leading-snug text-[#60706D]">{{ item.desc }}</p>
                             </div>
                         </div>
                     </div>
-                </div>
 
-                <!-- 3. Hub Bazar & Panduan Check-in -->
-                <div
-                    class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-6 lg:border-0 lg:shadow-[0_12px_32px_rgba(16,42,35,0.04)] lg:ring-1 lg:ring-black/[0.06]"
-                >
-                    <div class="flex items-center gap-2.5 border-b border-[#F0EFEA] pb-3">
-                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#E8F3FC] text-[#155E95]">
-                            <QrCode class="h-4 w-4" />
-                        </span>
-                        <div class="min-w-0">
-                            <div class="truncate text-xs font-extrabold text-[#14201E]">Titik Hub &amp; Panduan Gate</div>
-                            <div class="truncate text-[11px] text-[#60706D]">{{ event?.venue_name || 'Graha Cakrawala UM' }}</div>
+                    <div v-if="hubs.length > 0" class="mt-3 border-t border-[#F0EFEA] pt-3">
+                        <div class="mb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#60706D]">Titik Hub Pengambilan Bazar</div>
+                        <div class="space-y-1.5">
+                            <div v-for="hub in hubs" :key="hub.id" class="rounded-xl bg-[#F4FAF8] px-3 py-2 text-xs">
+                                <div class="font-bold text-[#005E50]">{{ hub.name }}</div>
+                                <div v-if="hub.zone_note" class="text-[11px] text-[#546460]">{{ hub.zone_note }}</div>
+                            </div>
                         </div>
                     </div>
 
-                    <div v-if="hubs.length > 0" class="mt-3.5 space-y-2">
-                        <div
-                            v-for="hub in hubs"
-                            :key="hub.id"
-                            class="rounded-2xl border border-[#007B69]/15 bg-[#F2FAF7] px-3.5 py-2.5 text-xs"
-                        >
-                            <div class="font-extrabold text-[#005E50]">{{ hub.name }}</div>
-                            <div v-if="hub.zone_note" class="mt-0.5 text-[11px] text-[#45615B]">{{ hub.zone_note }}</div>
-                        </div>
-                    </div>
-
-                    <div v-if="venueGuides.length > 0" class="mt-3.5 space-y-2 border-t border-[#F0EFEA] pt-3">
-                        <div v-for="guide in venueGuides" :key="guide.key" class="rounded-xl bg-[#FAFBF9] px-3 py-2 text-[11px] ring-1 ring-black/[0.04]">
-                            <div class="font-extrabold text-[#14201E]">{{ guide.title }}</div>
-                            <p class="mt-0.5 leading-relaxed text-[#546460]">{{ guide.desc }}</p>
+                    <div v-if="venueGuides.length > 0" class="mt-3 space-y-1.5 border-t border-[#F0EFEA] pt-3">
+                        <div v-for="guide in venueGuides" :key="guide.key" class="text-[11px] text-[#546460]">
+                            <strong class="text-[#14201E]">{{ guide.title }}:</strong> {{ guide.desc }}
                         </div>
                     </div>
                 </div>
@@ -1897,16 +1754,16 @@ function stepReached(status: string, stepIndex: number): boolean {
                 @click.self="dismissFamilyPromptModal('later')"
             >
                 <div
-                    class="galaksi-sheet-enter max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#14201E] shadow-2xl sm:max-w-lg sm:rounded-3xl sm:border-t-0 sm:p-6"
+                    class="galaksi-sheet-enter max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#14201E] shadow-2xl sm:max-w-md sm:rounded-3xl sm:border-t-0 sm:p-6"
                 >
                     <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-[#DCE3E0] sm:hidden" />
 
                     <div class="flex items-center justify-between gap-2.5">
                         <div class="flex min-w-0 items-center gap-2.5">
-                            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#E3F4F0] text-[#007B69]">
-                                <GraduationCap class="h-5 w-5" />
+                            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E3F4F0] text-[#007B69]">
+                                <GraduationCap class="h-4.5 w-4.5" />
                             </div>
-                            <h3 class="truncate text-[15px] font-extrabold leading-tight text-[#14201E] sm:text-lg">
+                            <h3 class="truncate text-[15px] font-extrabold leading-tight text-[#14201E] sm:text-base">
                                 {{ familyPromptStep === 'ask' ? 'Apakah Anda Wali Murid SAANS?' : 'Verifikasi Data Siswa SAANS' }}
                             </h3>
                         </div>
@@ -1921,15 +1778,12 @@ function stepReached(status: string, stepIndex: number): boolean {
                     </div>
 
                     <!-- Step 1: Post-Register Confirmation Question -->
-                    <div v-if="familyPromptStep === 'ask'" class="mt-4 space-y-4">
+                    <div v-if="familyPromptStep === 'ask'" class="mt-3.5 space-y-4">
                         <p class="text-xs leading-relaxed text-[#546460]">
-                            Akun Anda sudah aktif sebagai Pengunjung Umum. Jika Anda memiliki putra/putri di
-                            <strong>PAUD, SD, atau SMP Sekolah Alam Anak Saleh</strong>, hubungkan data keluarga Anda untuk mendapatkan
-                            <strong>2 tiket Festival gratis per KK</strong> (dapat diakses bersama oleh Ayah &amp; Ibu) serta akses pemilihan Kursi
-                            VVIP.
+                            Tautkan data keluarga Anda untuk mendapatkan <strong>2 tiket Festival gratis</strong> per keluarga dan akses kursi <strong>VVIP</strong>.
                         </p>
 
-                        <div class="space-y-2.5">
+                        <div class="space-y-2">
                             <button
                                 type="button"
                                 @click="familyPromptStep = 'verify'"
@@ -1943,18 +1797,18 @@ function stepReached(status: string, stepIndex: number): boolean {
                                 @click="dismissFamilyPromptModal('general')"
                                 class="flex w-full cursor-pointer items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-extrabold text-[#4D5E5A] transition hover:bg-slate-50 active:scale-[0.99]"
                             >
-                                Bukan, Lanjutkan Sebagai Pengunjung Umum
+                                Bukan, Saya Pengunjung Umum
                             </button>
                         </div>
                     </div>
 
                     <!-- Step 2: Verify Auto-Detected Family OR Manual KK / NIS + Child DOB -->
-                    <form v-else @submit.prevent="submitLinkFamily" class="mt-4 space-y-4">
+                    <form v-else @submit.prevent="submitLinkFamily" class="mt-3.5 space-y-3.5">
                         <!-- Auto-Detected Family Box (Matching Phone/Email) -->
                         <div v-if="selectedMatchingHint" class="rounded-2xl border border-[#007B69]/25 bg-[#EBF6F3] p-3.5 text-xs">
                             <div class="flex items-center justify-between gap-2">
                                 <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#007B69]">
-                                    Data Keluarga Terdeteksi Otomatis
+                                    Keluarga Terdeteksi
                                 </span>
                                 <span class="rounded-full bg-white px-2 py-0.5 text-[10px] font-extrabold text-[#005E50]">
                                     {{ selectedMatchingHint.units.join(' · ') }}
@@ -1963,22 +1817,21 @@ function stepReached(status: string, stepIndex: number): boolean {
                             <div class="mt-1 font-extrabold text-[#14201E]">{{ selectedMatchingHint.parent_name }}</div>
                             <div class="text-[11px] text-[#45615B]">
                                 KK <span class="font-mono font-bold">{{ selectedMatchingHint.masked_kk }}</span> ·
-                                {{ selectedMatchingHint.children_count }} anak terdaftar · Sisa kuota
+                                {{ selectedMatchingHint.children_count }} anak · Sisa kuota
                                 <strong>{{ selectedMatchingHint.remaining_quota }} tiket</strong>
                             </div>
                             <button
                                 type="button"
                                 @click="chooseManualKkEntry"
-                                class="mt-2 cursor-pointer text-[11px] font-bold text-[#007B69] underline"
+                                class="mt-1.5 cursor-pointer text-[11px] font-bold text-[#007B69] underline"
                             >
-                                Bukan keluarga ini / input No. KK atau NIS manual →
+                                Input No. KK / NIS manual →
                             </button>
                         </div>
 
                         <div v-else class="space-y-3">
                             <p class="text-xs leading-relaxed text-[#546460]">
-                                Masukkan <strong>Nomor KK atau NIS salah satu anak</strong> beserta <strong>Tanggal Lahir Anak</strong> untuk
-                                menautkan seluruh anak lintas PAUD, SD, dan SMP ke akun Anda (mendukung kuota bersama Ayah &amp; Ibu).
+                                Masukkan <strong>Nomor KK atau NIS anak</strong> beserta <strong>Tanggal Lahir</strong> untuk verifikasi.
                             </p>
                             <div>
                                 <FloatingInput
@@ -2022,7 +1875,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                         <FloatingSelect
                             id="link-family-relationship"
                             v-model="linkFamilyForm.relationship_label"
-                            label="Status Wali di Akun Ini (Opsional)"
+                            label="Status Wali (Opsional)"
                             :icon="Users"
                             :options="[
                                 { value: 'Ayah', label: 'Ayah' },
@@ -2039,14 +1892,14 @@ function stepReached(status: string, stepIndex: number): boolean {
                                 class="flex h-11 w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#007B69] px-4 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#006153] active:scale-[0.99] disabled:opacity-60 sm:w-auto sm:flex-1"
                             >
                                 <LoaderCircle v-if="linkFamilyForm.processing" class="h-4 w-4 animate-spin" />
-                                <span>Verifikasi &amp; Hubungkan Data Siswa</span>
+                                <span>Verifikasi &amp; Hubungkan</span>
                             </button>
                             <button
                                 type="button"
                                 @click="dismissFamilyPromptModal('later')"
                                 class="flex h-11 w-full shrink-0 cursor-pointer items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 text-xs font-bold text-[#60706D] hover:bg-slate-50 sm:w-auto"
                             >
-                                Lewati Dulu
+                                Lewati
                             </button>
                         </div>
                     </form>

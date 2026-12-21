@@ -382,6 +382,13 @@ class DataResetService
                         $messages[] = "Data siswa wali murid unit {$unitLabel} dihapus ({$removedChildren} siswa dihapus, {$deletedFamilies} KK dihapus utuh, {$updatedFamilies} KK lintas unit dipertahankan dengan sisa anaknya)";
                     }
                 }
+
+                if (isset($targetSet['family_links']) || isset($targetSet['family_records'])) {
+                    User::where('role', UserRole::BUYER)
+                        ->where('buyer_account_type', 'parent')
+                        ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('family_user')->whereColumn('family_user.user_id', 'users.id'))
+                        ->update(['buyer_account_type' => null]);
+                }
             }
 
             // 3. BAZAR F&B, TENANT, RUNNER & VOUCHER
