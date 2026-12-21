@@ -60,53 +60,82 @@ html {
     scrollbar-width: none;
 }
 
-/* Thin sidebar scrollbar that only appears cleanly on hover */
-.sidebar-scrollbar {
-    scrollbar-width: thin;
-    scrollbar-color: transparent transparent;
+/* Thin sidebar & table scrollbar that only appears cleanly on hover.
+   Firefox rules are isolated with @supports so Chrome 121+ keeps ::-webkit-scrollbar active. */
+@supports (-moz-appearance: none) {
+    .sidebar-scrollbar,
+    .table-scrollbar {
+        scrollbar-width: thin;
+        scrollbar-color: transparent transparent;
+    }
+
+    .sidebar-scrollbar:hover,
+    .table-scrollbar:hover,
+    [data-sidebar='sidebar']:hover .sidebar-scrollbar {
+        scrollbar-color: rgba(100, 116, 139, 0.35) transparent;
+    }
+
+    .dark .sidebar-scrollbar:hover,
+    .dark .table-scrollbar:hover,
+    .dark [data-sidebar='sidebar']:hover .sidebar-scrollbar {
+        scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
+    }
 }
 
-.sidebar-scrollbar:hover,
-[data-sidebar='sidebar']:hover .sidebar-scrollbar {
-    scrollbar-color: rgba(100, 116, 139, 0.3) transparent;
-}
-
-.sidebar-scrollbar::-webkit-scrollbar {
+.sidebar-scrollbar::-webkit-scrollbar,
+.table-scrollbar::-webkit-scrollbar {
     width: 4px;
     height: 4px;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-button,
+.table-scrollbar::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
 }
 
 .sidebar-scrollbar::-webkit-scrollbar-track {
     background: transparent;
 }
 
-.sidebar-scrollbar::-webkit-scrollbar-thumb {
+.table-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+    margin-top: 38px;
+    margin-bottom: 6px;
+}
+
+.table-scrollbar.max-h-72::-webkit-scrollbar-track {
+    margin-top: 31px;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-thumb,
+.table-scrollbar::-webkit-scrollbar-thumb {
     background-color: transparent;
     border-radius: 9999px;
     transition: background-color 150ms ease;
 }
 
 .sidebar-scrollbar:hover::-webkit-scrollbar-thumb,
+.table-scrollbar:hover::-webkit-scrollbar-thumb,
 [data-sidebar='sidebar']:hover .sidebar-scrollbar::-webkit-scrollbar-thumb {
-    background-color: rgba(100, 116, 139, 0.28);
+    background-color: rgba(100, 116, 139, 0.32);
 }
 
-.sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(100, 116, 139, 0.5);
-}
-
-.dark .sidebar-scrollbar:hover,
-.dark [data-sidebar='sidebar']:hover .sidebar-scrollbar {
-    scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
+.sidebar-scrollbar::-webkit-scrollbar-thumb:hover,
+.table-scrollbar::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(100, 116, 139, 0.55);
 }
 
 .dark .sidebar-scrollbar:hover::-webkit-scrollbar-thumb,
+.dark .table-scrollbar:hover::-webkit-scrollbar-thumb,
 .dark [data-sidebar='sidebar']:hover .sidebar-scrollbar::-webkit-scrollbar-thumb {
-    background-color: rgba(148, 163, 184, 0.28);
+    background-color: rgba(148, 163, 184, 0.3);
 }
 
-.dark .sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(148, 163, 184, 0.45);
+.dark .sidebar-scrollbar::-webkit-scrollbar-thumb:hover,
+.dark .table-scrollbar::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(148, 163, 184, 0.5);
 }
 
 @keyframes galaksiSlideUp {

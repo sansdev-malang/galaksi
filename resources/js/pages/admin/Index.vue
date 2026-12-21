@@ -2677,9 +2677,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                     </div>
 
                     <!-- Desktop Table (>= md) -->
-                    <div class="hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
+                    <div class="table-scrollbar hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
                         <table class="w-full text-left text-xs">
-                            <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                            <thead class="sticky top-0 z-10 border-b bg-slate-50 dark:bg-slate-900">
                                 <tr class="text-[11px] uppercase text-muted-foreground">
                                     <th class="w-12 py-2.5 pl-3 pr-2">No</th>
                                     <th class="py-2.5 pr-3">Order</th>
@@ -2887,9 +2887,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             </div>
                         </div>
 
-                        <div class="hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
+                        <div class="table-scrollbar hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
                             <table class="w-full text-left text-xs">
-                                <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                                <thead class="sticky top-0 z-10 border-b bg-slate-50 dark:bg-slate-900">
                                     <tr class="text-[11px] uppercase text-muted-foreground">
                                         <th class="w-12 py-2.5 pl-3 pr-2">No</th>
                                         <th class="py-2.5 pr-3">Order &amp; Waktu</th>
@@ -3007,9 +3007,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             </div>
                         </div>
 
-                        <div class="hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
+                        <div class="table-scrollbar hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
                             <table class="w-full text-left text-xs">
-                                <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                                <thead class="sticky top-0 z-10 border-b bg-slate-50 dark:bg-slate-900">
                                     <tr class="text-[11px] uppercase text-muted-foreground">
                                         <th class="w-12 py-2.5 pl-3 pr-2">No</th>
                                         <th class="py-2.5 pr-3">Kode e-Ticket</th>
@@ -3108,9 +3108,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             </div>
                         </div>
 
-                        <div class="hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
+                        <div class="table-scrollbar hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
                             <table class="w-full text-left text-xs">
-                                <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                                <thead class="sticky top-0 z-10 border-b bg-slate-50 dark:bg-slate-900">
                                     <tr class="text-[11px] uppercase text-muted-foreground">
                                         <th class="w-12 py-2.5 pl-3 pr-2">No</th>
                                         <th class="py-2.5 pr-3">No. Upgrade</th>
@@ -3867,7 +3867,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         </div>
                     </div>
 
-                    <div class="max-h-[62vh] space-y-2.5 overflow-y-auto pr-1 md:hidden">
+                    <div class="table-scrollbar max-h-[62vh] space-y-2.5 overflow-y-auto pr-1 md:hidden">
                         <div
                             v-for="(fam, idx) in filteredFamilies"
                             :key="`mob-fam-${fam.id}`"
@@ -3941,9 +3941,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         </div>
                     </div>
 
-                    <div class="hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
+                    <div class="table-scrollbar hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
                         <table class="w-full text-left text-xs">
-                            <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                            <thead class="sticky top-0 z-10 border-b bg-slate-50 dark:bg-slate-900">
                                 <tr class="text-[11px] uppercase text-muted-foreground">
                                     <th class="w-12 py-2.5 pl-3 pr-2">No</th>
                                     <th class="py-2.5 pr-3">Nomor KK</th>
@@ -6582,9 +6582,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         </div>
                     </div>
 
-                    <div class="hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
+                    <div class="table-scrollbar hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
                         <table class="w-full text-left text-xs">
-                            <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                            <thead class="sticky top-0 z-10 border-b bg-slate-50 dark:bg-slate-900">
                                 <tr class="text-[11px] uppercase text-muted-foreground">
                                     <th class="w-12 py-2.5 pl-3 pr-2">No</th>
                                     <th class="py-2.5 pr-3">Tanggal</th>
@@ -7040,9 +7040,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                     <div v-if="(paymentTests || []).length === 0" class="p-8 text-center text-xs text-muted-foreground">
                         Belum ada riwayat uji pembayaran terisolasi.
                     </div>
-                    <div v-else class="max-h-[62vh] overflow-auto">
+                    <div v-else class="table-scrollbar max-h-[62vh] overflow-auto">
                         <table class="w-full text-left text-xs">
-                            <thead class="sticky top-0 z-10 border-b bg-slate-50/95 text-[10px] font-bold uppercase text-muted-foreground backdrop-blur dark:bg-muted/95">
+                            <thead class="sticky top-0 z-10 border-b bg-slate-50 text-[10px] font-bold uppercase text-muted-foreground dark:bg-slate-900">
                                 <tr>
                                     <th class="w-12 py-2.5 pl-4 pr-2">No</th>
                                     <th class="px-4 py-2.5">Kode &amp; Catatan</th>
@@ -7242,9 +7242,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                     </div>
 
                     <!-- Desktop Table -->
-                    <div class="hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
+                    <div class="table-scrollbar hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
                         <table class="w-full text-left text-xs">
-                            <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                            <thead class="sticky top-0 z-10 border-b bg-slate-50 dark:bg-slate-900">
                                 <tr class="text-[11px] uppercase text-muted-foreground">
                                     <th class="w-12 py-2.5 pl-3 pr-2">No</th>
                                     <th class="py-2.5 pr-3">Tahun / Label</th>
@@ -8637,9 +8637,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             </div>
 
                             <!-- Desktop Accordion Table -->
-                            <div class="hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
+                            <div class="table-scrollbar hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
                                 <table class="w-full text-left text-xs">
-                                    <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                                    <thead class="sticky top-0 z-10 border-b bg-slate-50 dark:bg-slate-900">
                                         <tr class="text-[11px] uppercase text-muted-foreground">
                                             <th class="w-10 py-2.5 pl-3 pr-1">No</th>
                                             <th class="w-8 py-2.5 pr-2" />
@@ -8687,9 +8687,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                                             <span>Detail Transaksi {{ row.tenant_name }} ({{ row.orders?.length ?? 0 }} Order)</span>
                                                             <span class="text-muted-foreground">Klik baris lagi untuk menutup</span>
                                                         </div>
-                                                        <div class="max-h-72 overflow-auto rounded-lg border">
+                                                        <div class="table-scrollbar max-h-72 overflow-auto rounded-lg border">
                                                             <table class="w-full text-left text-[11px]">
-                                                                <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                                                                <thead class="sticky top-0 z-10 border-b bg-slate-50 dark:bg-slate-900">
                                                                     <tr class="text-[10px] uppercase text-muted-foreground">
                                                                         <th class="w-10 py-2 pl-2.5 pr-2">No</th>
                                                                         <th class="py-2 pr-3">No. Order &amp; Waktu</th>
@@ -8851,9 +8851,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             </div>
 
                             <!-- Desktop Accordion Table -->
-                            <div class="hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
+                            <div class="table-scrollbar hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
                                 <table class="w-full text-left text-xs">
-                                    <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                                    <thead class="sticky top-0 z-10 border-b bg-slate-50 dark:bg-slate-900">
                                         <tr class="text-[11px] uppercase text-muted-foreground">
                                             <th class="w-10 py-2.5 pl-3 pr-1">No</th>
                                             <th class="w-8 py-2.5 pr-2" />
@@ -8910,9 +8910,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                                         >
                                                             Belum ada pengantaran yang tiba di Hub oleh runner ini.
                                                         </div>
-                                                        <div v-else class="max-h-72 overflow-auto rounded-lg border">
+                                                        <div v-else class="table-scrollbar max-h-72 overflow-auto rounded-lg border">
                                                             <table class="w-full text-left text-[11px]">
-                                                                <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                                                                <thead class="sticky top-0 z-10 border-b bg-slate-50 dark:bg-slate-900">
                                                                     <tr class="text-[10px] uppercase text-muted-foreground">
                                                                         <th class="w-10 py-2 pl-2.5 pr-2">No</th>
                                                                         <th class="py-2 pr-3">No. Order &amp; Batch</th>
@@ -9084,9 +9084,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         </div>
 
                         <!-- Desktop Table -->
-                        <div class="hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
+                        <div class="table-scrollbar hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
                             <table class="w-full text-left text-xs">
-                                <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                                <thead class="sticky top-0 z-10 border-b bg-slate-50 dark:bg-slate-900">
                                     <tr class="text-[11px] uppercase text-muted-foreground">
                                         <th class="w-10 py-2.5 pl-3 pr-1">No</th>
                                         <th class="w-8 py-2.5 pr-2" />
@@ -9150,9 +9150,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                                     >
                                                         Belum ada transaksi lunas pada kelas ini.
                                                     </div>
-                                                    <div v-else class="max-h-72 overflow-auto rounded-lg border">
+                                                    <div v-else class="table-scrollbar max-h-72 overflow-auto rounded-lg border">
                                                         <table class="w-full text-left text-[11px]">
-                                                            <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                                                            <thead class="sticky top-0 z-10 border-b bg-slate-50 dark:bg-slate-900">
                                                                 <tr class="text-[10px] uppercase text-muted-foreground">
                                                                     <th class="w-10 py-2 pl-2.5 pr-2">No</th>
                                                                     <th class="py-2 pr-3">No. Ref &amp; Waktu</th>
@@ -9200,9 +9200,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         class="shadow-2xs rounded-3xl border border-slate-200/80 bg-card p-4 dark:border-border sm:rounded-2xl sm:p-5"
                     >
                         <h2 class="mb-3 text-sm font-black">Rincian Pemasukan Upgrade Kelas Tiket</h2>
-                        <div class="max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border">
+                        <div class="table-scrollbar max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border">
                             <table class="w-full text-left text-xs">
-                                <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                                <thead class="sticky top-0 z-10 border-b bg-slate-50 dark:bg-slate-900">
                                     <tr class="text-[11px] uppercase text-muted-foreground">
                                         <th class="w-12 py-2.5 pl-3 pr-2">No</th>
                                         <th class="py-2.5 pr-3">Jalur Upgrade</th>
@@ -9642,9 +9642,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         </div>
 
                         <!-- Desktop User Table -->
-                        <div class="hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
+                        <div class="table-scrollbar hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
                             <table class="w-full text-left text-xs">
-                                <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                                <thead class="sticky top-0 z-10 border-b bg-slate-50 dark:bg-slate-900">
                                     <tr class="text-[11px] uppercase text-muted-foreground">
                                         <th class="w-12 py-2.5 pl-3 pr-2">No</th>
                                         <th class="py-2.5 pr-3">Nama</th>

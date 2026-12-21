@@ -1043,7 +1043,7 @@ function actionLabel(action: string): string {
                 </div>
 
                 <!-- Mobile Android Activity Cards (< lg) -->
-                <div class="max-h-[55vh] space-y-2.5 overflow-y-auto pr-1 lg:hidden">
+                <div class="table-scrollbar max-h-[55vh] space-y-2.5 overflow-y-auto pr-1 lg:hidden">
                     <div
                         v-for="(log, idx) in recentLogs"
                         :key="`mob-log-${log.id}`"
@@ -1080,9 +1080,9 @@ function actionLabel(action: string): string {
                     </div>
                 </div>
 
-                <div class="hidden max-h-[55vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border lg:block">
+                <div class="table-scrollbar hidden max-h-[55vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border lg:block">
                     <table class="w-full text-left text-xs">
-                        <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                        <thead class="sticky top-0 z-10 border-b bg-slate-50 dark:bg-slate-900">
                             <tr class="text-[11px] uppercase tracking-wider text-muted-foreground">
                                 <th class="w-12 py-2.5 pl-3 pr-2">No</th>
                                 <th class="py-2.5 pr-4">Jam</th>
