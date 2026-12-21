@@ -233,6 +233,22 @@ const activePath = computed(() => {
     return normalizePath(page.url || '/');
 });
 
+const isHomePage = computed(() => activePath.value === '/');
+const isTicketDetailPage = computed(() => activePath.value === '/e-ticket' || activePath.value === '/tickets/public');
+
+function syncThemeColor() {
+    if (typeof document === 'undefined' || !document.head) return;
+    if (document.getElementById('galaksi-splash')) return;
+    const target = isHomePage.value ? '#FBF0CE' : isTicketDetailPage.value ? '#83C2E8' : '#ffffff';
+    document.querySelectorAll('meta[name="theme-color"]').forEach((node) => node.remove());
+    const meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    meta.content = target;
+    document.head.appendChild(meta);
+}
+
+watch([isHomePage, isTicketDetailPage], syncThemeColor);
+onMounted(syncThemeColor);
 const isLoginPage = computed(
     () =>
         activePath.value === '/masuk' || activePath.value === '/login' || activePath.value === '/parent/login' || activePath.value === '/buyer/login',
@@ -449,30 +465,17 @@ const secondaryPublicLinks = computed(() => {
     ].filter((item) => item.visible);
 });
 
-const loggedInMobileFourthTab = computed<'parent' | 'info' | 'profile' | 'none'>(() => {
-    if (!authSession.value.loggedIn) return 'none';
-    const pages = publicVisibility.value.pages;
-    if (authSession.value.isParent && pages.parent_portal && homeHref.value !== '/parent/dashboard') {
-        return 'parent';
-    }
-    if (pages.informasi) return 'info';
-    return 'profile';
-});
-
 const bottomNavGridClass = computed(() => {
     const pages = publicVisibility.value.pages;
-    const fourthVisible = authSession.value.loggedIn ? loggedInMobileFourthTab.value !== 'none' : pages.info_booth;
-    const count = 2 + (pages.eticket ? 1 : 0) + (pages.bazar ? 1 : 0) + (fourthVisible ? 1 : 0);
+    const count = 2 + (pages.eticket ? 1 : 0) + (pages.bazar ? 1 : 0);
 
     switch (count) {
         case 2:
             return 'grid-cols-2';
         case 3:
             return 'grid-cols-3';
-        case 4:
-            return 'grid-cols-4';
         default:
-            return 'grid-cols-5';
+            return 'grid-cols-4';
     }
 });
 
@@ -661,23 +664,27 @@ function goMobileBack() {
     <PwaInstallManager :app-name="eventMeta.name" />
     <div
         :class="[
-            'galaksi-public-shell relative w-full overflow-x-clip bg-[#f3f6f4] text-[#14201E] selection:bg-[#007B69]/15 selection:text-[#005E50] lg:bg-white',
+            'galaksi-public-shell relative w-full overflow-x-clip text-[#1E242B] selection:bg-[#FFEFE4] selection:text-[#C85A17]',
+            isHomePage ? 'bg-[#F8F9FB] lg:bg-white' : isTicketDetailPage ? 'bg-white' : 'bg-[#f3f6f4] lg:bg-white',
             isAuthFocusedPage ? 'flex min-h-dvh flex-col' : 'min-h-screen',
         ]"
     >
-        <!-- Continuous Soft Atmospheric Top Glow (Desktop Editorial Canvas Only) -->
-        <div
-            class="pointer-events-none absolute inset-x-0 top-0 hidden h-[680px] bg-gradient-to-b from-[#EAF5F2] via-[#FBF7EE]/85 to-white lg:block"
-        />
-        <div
-            class="pointer-events-none absolute -top-24 left-1/4 hidden h-[360px] w-[500px] rounded-full bg-[radial-gradient(closest-side,rgba(212,160,36,0.15),transparent_75%)] lg:block"
-        />
-        <div
-            class="pointer-events-none absolute right-[-6%] top-0 hidden h-[400px] w-[440px] rounded-full bg-[radial-gradient(closest-side,rgba(0,123,105,0.09),transparent_75%)] lg:block"
-        />
+        <!-- Continuous Soft Atmospheric Top Glow (Subpages on Desktop Only) -->
+        <template v-if="!isHomePage && !isTicketDetailPage">
+            <div
+                class="pointer-events-none absolute inset-x-0 top-0 hidden h-[680px] bg-gradient-to-b from-[#EAF5F2] via-[#FBF7EE]/85 to-white lg:block"
+            />
+            <div
+                class="pointer-events-none absolute -top-24 left-1/4 hidden h-[360px] w-[500px] rounded-full bg-[radial-gradient(closest-side,rgba(212,160,36,0.15),transparent_75%)] lg:block"
+            />
+            <div
+                class="pointer-events-none absolute right-[-6%] top-0 hidden h-[400px] w-[440px] rounded-full bg-[radial-gradient(closest-side,rgba(0,123,105,0.09),transparent_75%)] lg:block"
+            />
+        </template>
 
-        <!-- NATIVE TOP APP BAR (Mobile & Tablet < 1024px) -->
+        <!-- NATIVE TOP APP BAR (Mobile & Tablet Subpages Only — Home & e-Ticket use full-bleed hero) -->
         <header
+            v-if="!isHomePage && !isTicketDetailPage"
             class="sticky top-0 z-40 flex h-14 w-full items-center justify-between gap-3 border-b border-slate-200/70 bg-white/95 px-4 backdrop-blur-md lg:hidden"
         >
             <div class="flex min-w-0 items-center gap-2.5">
@@ -1565,197 +1572,103 @@ function goMobileBack() {
             </div>
         </Teleport>
 
-        <!-- Mobile & Tablet App-Style Material You 5-Tab Bottom Navigation Bar -->
-        <nav
-            class="safe-pb-nav fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-white/95 shadow-[0_-4px_20px_rgba(0,0,0,0.04)] backdrop-blur-lg lg:hidden"
+        <!-- Mobile & Tablet Floating Pill Bottom Navigation Bar (hidden on focused ticket detail screen) -->
+        <div
+            v-if="!isTicketDetailPage"
+            class="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden"
         >
-            <div :class="['mx-auto grid max-w-xl gap-1 px-2 pb-1 pt-1.5', bottomNavGridClass]">
-                <Link :href="homeHref" prefetch class="flex flex-col items-center justify-center rounded-2xl py-1 transition-all active:scale-95">
-                    <span
+            <nav
+                aria-label="Navigasi utama"
+                class="pointer-events-auto mx-auto max-w-[396px] rounded-full bg-white/95 p-1.5 shadow-[0_10px_34px_rgba(15,23,42,0.12)] ring-1 ring-black/[0.04] backdrop-blur-xl"
+            >
+                <div :class="['grid items-center gap-1', bottomNavGridClass]">
+                    <Link
+                        :href="homeHref"
+                        prefetch
                         :class="[
-                            'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
-                            isNavActive(homeHref) ? 'bg-[#007B69]/15 text-[#007B69]' : 'text-slate-500',
+                            'flex flex-col items-center justify-center rounded-full py-2.5 transition-all active:scale-95',
+                            isNavActive(homeHref) ? 'bg-[#FFEFE4] text-[#D96B27]' : 'text-[#5F6B7A]',
                         ]"
                     >
-                        <Home :class="['h-[19px] w-[19px]', isNavActive(homeHref) ? 'stroke-[2.4]' : 'stroke-[1.9]']" />
-                    </span>
-                    <span
-                        :class="[
-                            'mt-0.5 text-[10px] leading-none',
-                            isNavActive(homeHref) ? 'font-extrabold text-[#007B69]' : 'font-semibold text-slate-500',
-                        ]"
-                    >
-                        Home
-                    </span>
-                </Link>
+                        <Home :class="['h-[21px] w-[21px]', isNavActive(homeHref) ? 'fill-[#F59256]/25 stroke-[2.2]' : 'stroke-[1.8]']" />
+                        <span
+                            :class="[
+                                'mt-1 text-[12px] leading-none',
+                                isNavActive(homeHref) ? 'font-bold text-[#1E242B]' : 'font-medium text-[#5F6B7A]',
+                            ]"
+                        >
+                            Home
+                        </span>
+                    </Link>
 
-                <Link
-                    v-if="publicVisibility.pages.eticket"
-                    href="/e-ticket"
-                    prefetch
-                    class="flex flex-col items-center justify-center rounded-2xl py-1 transition-all active:scale-95"
-                >
-                    <span
+                    <Link
+                        v-if="publicVisibility.pages.eticket"
+                        href="/e-ticket"
+                        prefetch
                         :class="[
-                            'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
-                            isNavActive('/e-ticket') ? 'bg-[#007B69]/15 text-[#007B69]' : 'text-slate-500',
+                            'flex flex-col items-center justify-center rounded-full py-2.5 transition-all active:scale-95',
+                            isNavActive('/e-ticket') ? 'bg-[#FFEFE4] text-[#D96B27]' : 'text-[#5F6B7A]',
                         ]"
                     >
-                        <ReceiptText :class="['h-[19px] w-[19px]', isNavActive('/e-ticket') ? 'stroke-[2.4]' : 'stroke-[1.9]']" />
-                    </span>
-                    <span
-                        :class="[
-                            'mt-0.5 text-[10px] leading-none',
-                            isNavActive('/e-ticket') ? 'font-extrabold text-[#007B69]' : 'font-semibold text-slate-500',
-                        ]"
-                    >
-                        e-Ticket
-                    </span>
-                </Link>
+                        <ReceiptText
+                            :class="['h-[21px] w-[21px]', isNavActive('/e-ticket') ? 'fill-[#F59256]/25 stroke-[2.2]' : 'stroke-[1.8]']"
+                        />
+                        <span
+                            :class="[
+                                'mt-1 text-[12px] leading-none',
+                                isNavActive('/e-ticket') ? 'font-bold text-[#1E242B]' : 'font-medium text-[#5F6B7A]',
+                            ]"
+                        >
+                            Tiket
+                        </span>
+                    </Link>
 
-                <Link
-                    v-if="publicVisibility.pages.bazar"
-                    href="/bazar"
-                    prefetch
-                    class="flex flex-col items-center justify-center rounded-2xl py-1 transition-all active:scale-95"
-                >
-                    <span
+                    <Link
+                        v-if="publicVisibility.pages.bazar"
+                        href="/bazar"
+                        prefetch
                         :class="[
-                            'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
-                            isNavActive('/bazar') ? 'bg-[#007B69]/15 text-[#007B69]' : 'text-slate-500',
+                            'flex flex-col items-center justify-center rounded-full py-2.5 transition-all active:scale-95',
+                            isNavActive('/bazar') ? 'bg-[#FFEFE4] text-[#D96B27]' : 'text-[#5F6B7A]',
                         ]"
                     >
-                        <UtensilsCrossed :class="['h-[19px] w-[19px]', isNavActive('/bazar') ? 'stroke-[2.4]' : 'stroke-[1.9]']" />
-                    </span>
-                    <span
-                        :class="[
-                            'mt-0.5 text-[10px] leading-none',
-                            isNavActive('/bazar') ? 'font-extrabold text-[#007B69]' : 'font-semibold text-slate-500',
-                        ]"
-                    >
-                        Bazar
-                    </span>
-                </Link>
+                        <UtensilsCrossed
+                            :class="['h-[21px] w-[21px]', isNavActive('/bazar') ? 'fill-[#F59256]/25 stroke-[2.2]' : 'stroke-[1.8]']"
+                        />
+                        <span
+                            :class="[
+                                'mt-1 text-[12px] leading-none',
+                                isNavActive('/bazar') ? 'font-bold text-[#1E242B]' : 'font-medium text-[#5F6B7A]',
+                            ]"
+                        >
+                            Bazar
+                        </span>
+                    </Link>
 
-                <Link
-                    v-if="authSession.loggedIn && loggedInMobileFourthTab === 'parent'"
-                    href="/parent/dashboard"
-                    prefetch
-                    class="flex flex-col items-center justify-center rounded-2xl py-1 transition-all active:scale-95"
-                >
-                    <span
+                    <button
+                        type="button"
+                        @click="showMobileSheet = true"
                         :class="[
-                            'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
-                            isNavActive('/parent/dashboard') ? 'bg-[#007B69]/15 text-[#007B69]' : 'text-slate-500',
+                            'flex cursor-pointer flex-col items-center justify-center rounded-full py-2.5 transition-all active:scale-95',
+                            showMobileSheet ? 'bg-[#FFEFE4] text-[#D96B27]' : 'text-[#5F6B7A]',
                         ]"
                     >
-                        <KeyRound :class="['h-[19px] w-[19px]', isNavActive('/parent/dashboard') ? 'stroke-[2.4]' : 'stroke-[1.9]']" />
-                    </span>
-                    <span
-                        :class="[
-                            'mt-0.5 text-[10px] leading-none',
-                            isNavActive('/parent/dashboard') ? 'font-extrabold text-[#007B69]' : 'font-semibold text-slate-500',
-                        ]"
-                    >
-                        Klaim/VVIP
-                    </span>
-                </Link>
-
-                <Link
-                    v-else-if="authSession.loggedIn && loggedInMobileFourthTab === 'info'"
-                    href="/informasi"
-                    prefetch
-                    class="flex flex-col items-center justify-center rounded-2xl py-1 transition-all active:scale-95"
-                >
-                    <span
-                        :class="[
-                            'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
-                            isNavActive('/informasi') ? 'bg-[#007B69]/15 text-[#007B69]' : 'text-slate-500',
-                        ]"
-                    >
-                        <Info :class="['h-[19px] w-[19px]', isNavActive('/informasi') ? 'stroke-[2.4]' : 'stroke-[1.9]']" />
-                    </span>
-                    <span
-                        :class="[
-                            'mt-0.5 text-[10px] leading-none',
-                            isNavActive('/informasi') ? 'font-extrabold text-[#007B69]' : 'font-semibold text-slate-500',
-                        ]"
-                    >
-                        Info Acara
-                    </span>
-                </Link>
-
-                <Link
-                    v-else-if="authSession.loggedIn && loggedInMobileFourthTab === 'profile'"
-                    :href="authSession.profileHref"
-                    prefetch
-                    class="flex flex-col items-center justify-center rounded-2xl py-1 transition-all active:scale-95"
-                >
-                    <span
-                        :class="[
-                            'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
-                            isNavActive(authSession.profileHref) ? 'bg-[#007B69]/15 text-[#007B69]' : 'text-slate-500',
-                        ]"
-                    >
-                        <UserRound :class="['h-[19px] w-[19px]', isNavActive(authSession.profileHref) ? 'stroke-[2.4]' : 'stroke-[1.9]']" />
-                    </span>
-                    <span
-                        :class="[
-                            'mt-0.5 text-[10px] leading-none',
-                            isNavActive(authSession.profileHref) ? 'font-extrabold text-[#007B69]' : 'font-semibold text-slate-500',
-                        ]"
-                    >
-                        Profil
-                    </span>
-                </Link>
-
-                <Link
-                    v-else-if="!authSession.loggedIn && publicVisibility.pages.info_booth"
-                    href="/info-booth"
-                    prefetch
-                    class="flex flex-col items-center justify-center rounded-2xl py-1 transition-all active:scale-95"
-                >
-                    <span
-                        :class="[
-                            'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
-                            isNavActive('/info-booth') ? 'bg-[#007B69]/15 text-[#007B69]' : 'text-slate-500',
-                        ]"
-                    >
-                        <LayoutGrid :class="['h-[19px] w-[19px]', isNavActive('/info-booth') ? 'stroke-[2.4]' : 'stroke-[1.9]']" />
-                    </span>
-                    <span
-                        :class="[
-                            'mt-0.5 text-[10px] leading-none',
-                            isNavActive('/info-booth') ? 'font-extrabold text-[#007B69]' : 'font-semibold text-slate-500',
-                        ]"
-                    >
-                        Booth
-                    </span>
-                </Link>
-
-                <button
-                    type="button"
-                    @click="showMobileSheet = true"
-                    class="flex cursor-pointer flex-col items-center justify-center rounded-2xl py-1 transition-all active:scale-95"
-                >
-                    <span
-                        :class="[
-                            'relative flex h-7 w-12 items-center justify-center rounded-full transition-colors',
-                            showMobileSheet ? 'bg-[#007B69]/15 text-[#007B69]' : 'text-slate-500',
-                        ]"
-                    >
-                        <Menu :class="['h-[19px] w-[19px]', showMobileSheet ? 'stroke-[2.4]' : 'stroke-[1.9]']" />
-                    </span>
-                    <span
-                        :class="[
-                            'mt-0.5 text-[10px] leading-none',
-                            showMobileSheet ? 'font-extrabold text-[#007B69]' : 'font-semibold text-slate-500',
-                        ]"
-                    >
-                        Menu
-                    </span>
-                </button>
-            </div>
-        </nav>
+                        <UserRound
+                            v-if="authSession.loggedIn"
+                            :class="['h-[21px] w-[21px]', showMobileSheet ? 'stroke-[2.2]' : 'stroke-[1.8]']"
+                        />
+                        <Menu v-else :class="['h-[21px] w-[21px]', showMobileSheet ? 'stroke-[2.2]' : 'stroke-[1.8]']" />
+                        <span
+                            :class="[
+                                'mt-1 text-[12px] leading-none',
+                                showMobileSheet ? 'font-bold text-[#1E242B]' : 'font-medium text-[#5F6B7A]',
+                            ]"
+                        >
+                            {{ authSession.loggedIn ? 'Profil' : 'Menu' }}
+                        </span>
+                    </button>
+                </div>
+            </nav>
+        </div>
     </div>
 </template>

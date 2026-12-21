@@ -4,8 +4,8 @@
   "description": "Gelaran Aktualisasi Talenta, Seni, dan Prestasi — Ticketing, Upgrade Kelas, Bazar F&B, Tenant, Runner & Gate",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#007B69",
+  "background_color": "#FBF0CE",
+  "theme_color": "#FBF0CE",
   "icons": [
     {
       "src": "/images/logo-galaksi-192.png",
