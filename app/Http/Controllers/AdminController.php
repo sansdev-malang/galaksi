@@ -26,6 +26,7 @@ use App\Models\TicketUpgrade;
 use App\Models\TicketUpgradeRule;
 use App\Models\User;
 use App\Models\VvipSeat;
+use App\Services\Admin\DataResetService;
 use App\Services\Families\FamilyImportService;
 use App\Services\Fnb\FoodCheckoutService;
 use App\Services\Notification\FonnteWhatsappService;
@@ -181,10 +182,14 @@ class AdminController extends Controller
         ]);
     }
 
-    public function index(Request $request, SiteSettingService $siteSettings): Response
+    public function index(Request $request, SiteSettingService $siteSettings, DataResetService $dataResetService): Response
     {
         $isSuperAdmin = (bool) $request->user()?->hasRole(UserRole::SUPER_ADMIN);
-        abort_if(! $isSuperAdmin && $request->query('tab') === 'integrations', 403, 'Menu Integrasi & .env khusus untuk Super Admin.');
+        abort_if(
+            ! $isSuperAdmin && in_array($request->query('tab'), ['integrations', 'data-reset'], true),
+            403,
+            'Menu ini khusus untuk Super Admin.'
+        );
 
         $event = Event::where('is_active', true)->firstOrFail();
 
@@ -937,6 +942,7 @@ class AdminController extends Controller
             'paymentMode' => $siteSettings->getPaymentModeStatus(),
             'paymentTests' => $paymentTests,
             'paymentTestSummary' => $paymentTestSummary,
+            'resetStats' => $isSuperAdmin ? $dataResetService->getStats($event) : null,
             'editions' => Event::orderByDesc('edition_year')
                 ->orderByDesc('id')
                 ->get()
@@ -2659,6 +2665,8 @@ class AdminController extends Controller
 
     public function resetSimulationTransactions(Request $request): RedirectResponse
     {
+        $this->ensureSuperAdmin($request);
+
         $validated = $request->validate([
             'confirm_text' => 'required|string|in:RESET',
         ], [
@@ -2670,5 +2678,34 @@ class AdminController extends Controller
         }
 
         return back()->with('success', 'Seluruh transaksi simulasi riil telah dikosongkan dan kuota tiket/VVIP kembali 100% utuh.');
+    }
+
+    public function resetSelectiveData(Request $request, DataResetService $resetService): RedirectResponse
+    {
+        $this->ensureSuperAdmin($request);
+
+        $event = Event::where('is_active', true)->firstOrFail();
+
+        $validated = $request->validate([
+            'targets' => 'required|array|min:1',
+            'targets.*' => ['required', 'string', Rule::in(DataResetService::ALLOWED_TARGETS)],
+            'family_units' => 'nullable|array',
+            'family_units.*' => ['string', Rule::in(FamilyImportService::VALID_UNITS)],
+            'confirm_text' => 'required|string|in:RESET',
+        ], [
+            'targets.required' => 'Pilih minimal satu jenis data yang ingin direset.',
+            'targets.min' => 'Pilih minimal satu jenis data yang ingin direset.',
+            'confirm_text.required' => 'Ketik RESET dengan huruf kapital untuk mengonfirmasi reset data.',
+            'confirm_text.in' => 'Ketik RESET dengan huruf kapital untuk mengonfirmasi reset data.',
+        ]);
+
+        $summaryMessages = $resetService->execute(
+            $event,
+            $validated['targets'],
+            $validated['family_units'] ?? [],
+            $request->user()?->id
+        );
+
+        return back()->with('success', 'Reset data selesai: '.implode(' • ', $summaryMessages).'.');
     }
 }

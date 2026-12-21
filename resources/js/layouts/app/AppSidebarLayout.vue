@@ -21,6 +21,7 @@ import {
     MapPin,
     QrCode,
     ReceiptText,
+    RotateCcw,
     ScanLine,
     Sliders,
     Sparkles,
@@ -110,7 +111,7 @@ const isBazarBottomActive = computed(() => ['bazar', 'logistics', 'finance', 'sp
 const isMoreBottomActive = computed(
     () =>
         showAdminMobileMenu.value ||
-        ['users', 'visibility', 'landing', 'info-pages', 'coverages', 'payment-tests', ...(isSuperAdmin.value ? ['integrations'] : [])].includes(
+        ['users', 'visibility', 'landing', 'info-pages', 'coverages', 'payment-tests', ...(isSuperAdmin.value ? ['data-reset', 'integrations'] : [])].includes(
             currentAdminTab.value,
         ),
 );
@@ -147,7 +148,10 @@ const adminMenuGroups = computed(() => [
             { title: 'Manajemen User', desc: 'Akun & Role', href: '/admin?tab=users', icon: UserCog, match: 'users' },
             { title: 'Uji Bayar & Reimburse', desc: 'Tes QRIS Terisolasi', href: '/admin?tab=payment-tests', icon: QrCode, match: 'payment-tests' },
             ...(isSuperAdmin.value
-                ? [{ title: 'Integrasi & .env', desc: 'WINPAY & WA', href: '/admin?tab=integrations', icon: Sliders, match: 'integrations' }]
+                ? [
+                      { title: 'Reset Data', desc: 'Pilih Per Modul', href: '/admin?tab=data-reset', icon: RotateCcw, match: 'data-reset' },
+                      { title: 'Integrasi & .env', desc: 'WINPAY & WA', href: '/admin?tab=integrations', icon: Sliders, match: 'integrations' },
+                  ]
                 : []),
         ],
     },

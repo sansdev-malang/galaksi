@@ -19,6 +19,7 @@ import {
     MapPin,
     QrCode,
     ReceiptText,
+    RotateCcw,
     ScanLine,
     Sliders,
     Sparkles,
@@ -87,7 +88,12 @@ const managementDropdownItems = computed<NavItem[]>(() => [
             { title: 'Suara Notifikasi', href: '/admin?tab=notifications', icon: Volume2 },
             { title: 'Manajemen User', href: '/admin?tab=users', icon: UserCog },
             { title: 'Uji Bayar & Reimburse', href: '/admin?tab=payment-tests', icon: QrCode },
-            ...(isSuperAdmin.value ? [{ title: 'Integrasi & .env', href: '/admin?tab=integrations', icon: Sliders }] : []),
+            ...(isSuperAdmin.value
+                ? [
+                      { title: 'Reset Data', href: '/admin?tab=data-reset', icon: RotateCcw },
+                      { title: 'Integrasi & .env', href: '/admin?tab=integrations', icon: Sliders },
+                  ]
+                : []),
         ],
     },
 ]);

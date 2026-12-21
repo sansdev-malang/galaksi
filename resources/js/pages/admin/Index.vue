@@ -528,6 +528,47 @@ interface Props {
         unreimbursed_total: number;
         unreimbursed_count: number;
     };
+    resetStats?: {
+        ticketing: {
+            tickets_all: number;
+            ticket_orders: number;
+            ticket_pending: number;
+            ticket_upgrades: number;
+            vvip_seats_occupied: number;
+            ticket_checkins: number;
+        };
+        families: {
+            total_families: number;
+            claimed_families: number;
+            linked_accounts: number;
+            unit_students: Record<'PAUD' | 'SD' | 'SMP', number>;
+            unit_families: Record<'PAUD' | 'SD' | 'SMP', number>;
+        };
+        bazar: {
+            food_orders: number;
+            food_batches: number;
+            bazar_vouchers_used: number;
+            bazar_vouchers_all: number;
+            menu_unavailable_or_reserved: number;
+            tenants: number;
+            menu_items: number;
+            runners: number;
+        };
+        users: {
+            buyer_accounts: number;
+            operator_accounts: number;
+        };
+        content: {
+            sponsor_inquiries: number;
+            sponsors: number;
+            coverages: number;
+        };
+        logs_and_tests: {
+            notification_logs: number;
+            payment_tests_pending: number;
+            payment_tests_all: number;
+        };
+    } | null;
 }
 
 const props = defineProps<Props>();
@@ -553,6 +594,7 @@ const sectionTitles: Record<string, string> = {
     sponsors: 'Sponsor & Mitra',
     'payment-tests': 'Uji Bayar QRIS & Reimburse',
     editions: 'Edisi & Periode Acara',
+    'data-reset': 'Reset Data Per Modul',
     integrations: 'Integrasi & .env',
     finance: 'Rekap Keuangan Bazar & Ticketing',
     users: 'Manajemen User & Operator',
@@ -573,6 +615,7 @@ const sectionDescriptions: Record<string, string> = {
     sponsors: 'Kelola logo sponsor & mitra resmi serta tindak lanjut pengajuan sponsor masuk.',
     'payment-tests': 'Uji coba pembayaran QRIS (Sandbox/Production) nominal bebas tanpa mencampuri data transaksi riil, plus catatan reimburse.',
     editions: 'Buat edisi / tahun acara baru (mis. 2029), arsip data per periode, dan pindah edisi aktif tanpa menghapus data tahun sebelumnya.',
+    'data-reset': 'Kosongkan atau pulihkan data secara selektif per modul dan per unit (Ticketing, Wali Murid, Bazar F&B, Akun, Konten, Log) tanpa menghapus data lain.',
     integrations: 'Atur mode Sandbox/Production WINPAY SNAP API, WhatsApp Fonnte, Reverb, & .env.',
     finance: 'Rekap pemasukan & rincian transaksi Tenant/Booth, Runner Bazar, serta penjualan & upgrade Ticketing.',
     users: 'Kelola akun Super Admin, Admin Panitia, Resepsionis, Hub, Tenant, Runner & Pembeli.',
@@ -583,7 +626,7 @@ const isSuperAdmin = computed(() => props.currentUserRole === 'super_admin');
 const activeSection = computed(() => {
     const raw = props.initialSection || 'overview';
     const resolved = sectionAliases[raw] ?? raw;
-    if (resolved === 'integrations' && !isSuperAdmin.value) {
+    if (['integrations', 'data-reset'].includes(resolved) && !isSuperAdmin.value) {
         return 'overview';
     }
     return resolved;
@@ -608,7 +651,12 @@ const mobileAdminSections = computed(() => [
     { id: 'coverages', label: 'Liputan', href: '/admin?tab=coverages' },
     { id: 'payment-tests', label: 'Uji Bayar', href: '/admin?tab=payment-tests' },
     { id: 'editions', label: 'Edisi Acara', href: '/admin?tab=editions' },
-    ...(isSuperAdmin.value ? [{ id: 'integrations', label: 'Integrasi .env', href: '/admin?tab=integrations' }] : []),
+    ...(isSuperAdmin.value
+        ? [
+              { id: 'data-reset', label: 'Reset Data', href: '/admin?tab=data-reset' },
+              { id: 'integrations', label: 'Integrasi .env', href: '/admin?tab=integrations' },
+          ]
+        : []),
 ]);
 
 useEcho(`admin.event.${props.event.id}`, '.food-order.updated', () => {
@@ -2086,9 +2134,6 @@ const paymentTestError = computed(() => {
     return errs.payment_test || errs.amount || '';
 });
 const copiedReimburseSummary = ref(false);
-const resetTxForm = useForm({
-    confirm_text: '',
-});
 
 function createPaymentTest() {
     paymentTestForm.post('/admin/payment-tests', {
@@ -2206,11 +2251,107 @@ function copyReimburseSummary() {
     }, 2000);
 }
 
-function submitResetSimulationTransactions() {
-    resetTxForm.post('/admin/reset-simulation-transactions', {
+// Granular Selective Data Reset (Super Admin only)
+const dataResetForm = useForm({
+    targets: [] as string[],
+    family_units: [] as Array<'PAUD' | 'SD' | 'SMP'>,
+    confirm_text: '',
+});
+
+const resetTargetLabels: Record<string, string> = {
+    tickets_all: 'Seluruh Order, E-Ticket, Pembayaran Tiket & Log Check-in',
+    ticket_pending: 'Order & Upgrade Pending/Kedaluwarsa Saja',
+    ticket_upgrades: 'Riwayat & Tagihan Upgrade Tiket',
+    vvip_seats: 'Status Kunci & Kepemilikan Kursi VVIP',
+    ticket_checkins: 'Status Check-in Gate & Log Scan',
+    family_links: 'Lepas Tautan Akun User ke KK Wali Murid',
+    family_claimed_quota: 'Reset Kuota Klaim Tiket Gratis Wali Murid (jadi 0)',
+    family_records: 'Hapus Daftar Siswa & Data KK Wali Murid',
+    food_orders: 'Transaksi Bazar F&B, Batch Bayar & Komisi Runner',
+    bazar_vouchers_reset: 'Pulihkan Voucher Bazar Terpakai Menjadi Aktif',
+    bazar_vouchers_delete: 'Hapus Seluruh Voucher Bazar VVIP',
+    menu_stock_restore: 'Pulihkan Ketersediaan & Reservasi Stok Menu Bazar',
+    tenants_and_menus: 'Hapus Data Tenant, Menu & Order F&B Terkait',
+    runners: 'Hapus Data Kurir / Runner Bazar',
+    buyer_accounts: 'Hapus Akun Pembeli / Wali Murid (role: buyer)',
+    operator_accounts: 'Hapus Akun Petugas Lapangan (Gate/Hub/Tenant/Runner)',
+    sponsor_inquiries: 'Hapus Pengajuan / Inquiry Sponsor Masuk',
+    sponsors: 'Hapus Daftar Logo Sponsor Resmi',
+    coverages: 'Hapus Konten Liputan (Foto/Video/Artikel)',
+    notification_logs: 'Hapus Riwayat Log Notifikasi WhatsApp/Email',
+    payment_tests_pending: 'Hapus Uji Bayar QRIS Belum Lunas (Pending/Expired/Batal)',
+    payment_tests_all: 'Hapus SELURUH Daftar Uji Pembayaran & Reimburse',
+};
+
+function hasResetTarget(key: string): boolean {
+    return dataResetForm.targets.includes(key);
+}
+
+function toggleResetTarget(key: string) {
+    const idx = dataResetForm.targets.indexOf(key);
+    if (idx >= 0) {
+        dataResetForm.targets.splice(idx, 1);
+        return;
+    }
+
+    // Mutually-exclusive helpers so intent stays crystal clear
+    if (key === 'tickets_all') {
+        dataResetForm.targets = dataResetForm.targets.filter((t) => !['ticket_pending', 'ticket_upgrades', 'vvip_seats', 'ticket_checkins'].includes(t));
+    } else if (['ticket_pending', 'ticket_upgrades', 'vvip_seats', 'ticket_checkins'].includes(key)) {
+        dataResetForm.targets = dataResetForm.targets.filter((t) => t !== 'tickets_all');
+    }
+
+    if (key === 'bazar_vouchers_delete') {
+        dataResetForm.targets = dataResetForm.targets.filter((t) => t !== 'bazar_vouchers_reset');
+    } else if (key === 'bazar_vouchers_reset') {
+        dataResetForm.targets = dataResetForm.targets.filter((t) => t !== 'bazar_vouchers_delete');
+    }
+
+    if (key === 'tenants_and_menus') {
+        dataResetForm.targets = dataResetForm.targets.filter((t) => !['food_orders', 'menu_stock_restore'].includes(t));
+    } else if (['food_orders', 'menu_stock_restore'].includes(key)) {
+        dataResetForm.targets = dataResetForm.targets.filter((t) => t !== 'tenants_and_menus');
+    }
+
+    if (key === 'payment_tests_all') {
+        dataResetForm.targets = dataResetForm.targets.filter((t) => t !== 'payment_tests_pending');
+    } else if (key === 'payment_tests_pending') {
+        dataResetForm.targets = dataResetForm.targets.filter((t) => t !== 'payment_tests_all');
+    }
+
+    dataResetForm.targets.push(key);
+}
+
+function toggleResetFamilyUnit(unit: 'PAUD' | 'SD' | 'SMP') {
+    const idx = dataResetForm.family_units.indexOf(unit);
+    if (idx >= 0) {
+        dataResetForm.family_units.splice(idx, 1);
+    } else {
+        dataResetForm.family_units.push(unit);
+    }
+}
+
+function clearResetSelection() {
+    dataResetForm.reset('targets', 'family_units', 'confirm_text');
+}
+
+function submitSelectiveDataReset() {
+    if (dataResetForm.targets.length === 0 || dataResetForm.confirm_text !== 'RESET') {
+        return;
+    }
+    const unitInfo =
+        dataResetForm.family_units.length > 0 && dataResetForm.targets.some((t) => t.startsWith('family_'))
+            ? `\nUnit Wali Murid dipilih: ${dataResetForm.family_units.join(', ')}`
+            : '';
+    const listText = dataResetForm.targets.map((t) => `- ${resetTargetLabels[t] || t}`).join('\n');
+    if (!window.confirm(`Yakin ingin menjalankan reset untuk ${dataResetForm.targets.length} item berikut?${unitInfo}\n\n${listText}\n\nTindakan ini tidak dapat dibatalkan.`)) {
+        return;
+    }
+
+    dataResetForm.post('/admin/data-reset', {
         preserveScroll: true,
         onSuccess: () => {
-            resetTxForm.reset('confirm_text');
+            dataResetForm.reset('targets', 'confirm_text');
         },
     });
 }
@@ -7012,44 +7153,6 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         </table>
                     </div>
                 </div>
-
-                <!-- Guarded Simulation Transaction Reset Box -->
-                <form
-                    @submit.prevent="submitResetSimulationTransactions"
-                    class="shadow-xs space-y-3 rounded-2xl border border-rose-500/30 bg-rose-500/5 p-5"
-                >
-                    <div class="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                            <h3 class="flex items-center gap-2 text-sm font-black text-rose-700 dark:text-rose-400">
-                                <AlertTriangle class="h-4 w-4" />
-                                <span>Kosongkan Data Transaksi Simulasi Riil (Persiapan Live)</span>
-                            </h3>
-                            <p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                                Menghapus transaksi simulasi di tabel utama (tiket, order, F&amp;B, pembayaran riil) dan mereset kuota terjual ke 0.
-                                Data Lab Uji Bayar (di atas), User, Wali Murid KK, Tenant, Menu, &amp; WINPAY tetap aman.
-                            </p>
-                        </div>
-                    </div>
-                    <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-                        <input
-                            v-model="resetTxForm.confirm_text"
-                            type="text"
-                            placeholder="Ketik RESET untuk konfirmasi"
-                            class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs font-bold sm:w-64"
-                        />
-                        <button
-                            type="submit"
-                            :disabled="resetTxForm.processing || resetTxForm.confirm_text !== 'RESET'"
-                            class="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-black text-white transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                            <Trash2 class="h-3.5 w-3.5" />
-                            <span>{{ resetTxForm.processing ? 'Mengosongkan...' : 'Kosongkan Transaksi Simulasi' }}</span>
-                        </button>
-                    </div>
-                    <p v-if="resetTxForm.errors.confirm_text" class="text-xs font-bold text-rose-600">
-                        {{ resetTxForm.errors.confirm_text }}
-                    </p>
-                </form>
             </div>
 
             <!-- SECTION 4B-BIS: MULTI-EDITION / PERIODE ACARA -->
@@ -7258,6 +7361,399 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             <Plus v-else class="h-3.5 w-3.5" />
                             <span>{{ editionForm.processing ? 'Membuat Edisi...' : 'Buat Edisi Acara Baru' }}</span>
                         </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- SECTION 4B-QUATER: RESET DATA GRANULAR PER MODUL & UNIT (KHUSUS SUPER ADMIN) -->
+            <div v-else-if="activeSection === 'data-reset' && isSuperAdmin" class="space-y-6">
+                <div class="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4 sm:p-5">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <h2 class="flex items-center gap-2 text-sm font-black text-amber-900 dark:text-amber-300">
+                                <AlertTriangle class="h-4 w-4 shrink-0" />
+                                <span>Pusat Reset Data Selektif ({{ event.edition_label || event.name }})</span>
+                            </h2>
+                            <p class="mt-1 text-xs leading-relaxed text-amber-900/80 dark:text-amber-200/80">
+                                Centang hanya modul atau komponen data yang benar-benar ingin dikosongkan/dipulihkan pada edisi aktif ini.
+                                <strong>Daftar Uji Pembayaran &amp; Status Reimburse</strong> tidak akan tersentuh kecuali Anda mencentangnya secara eksplisit di bagian Log &amp; Lab Uji Bayar.
+                            </p>
+                        </div>
+                        <button
+                            v-if="dataResetForm.targets.length > 0 || dataResetForm.family_units.length > 0"
+                            type="button"
+                            @click="clearResetSelection"
+                            class="inline-flex cursor-pointer items-center gap-1 rounded-xl border bg-background px-3 py-1.5 text-xs font-bold hover:bg-muted"
+                        >
+                            <RotateCcw class="h-3.5 w-3.5" />
+                            <span>Kosongkan Pilihan</span>
+                        </button>
+                    </div>
+                </div>
+
+                <form @submit.prevent="submitSelectiveDataReset" class="space-y-5">
+                    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                        <!-- 1. TICKETING, KURSI VVIP & GATE -->
+                        <div class="shadow-xs space-y-3 rounded-2xl border bg-card p-5">
+                            <div class="flex items-center justify-between gap-2 border-b pb-2.5">
+                                <div class="flex items-center gap-2">
+                                    <Ticket class="h-4 w-4 text-emerald-600" />
+                                    <h3 class="text-sm font-black">1. Ticketing, Kursi VVIP &amp; Check-in Gate</h3>
+                                </div>
+                                <span class="rounded-full bg-muted px-2.5 py-0.5 text-[10px] font-bold text-muted-foreground">
+                                    {{ resetStats?.ticketing?.tickets_all ?? 0 }} tiket
+                                </span>
+                            </div>
+                            <div class="space-y-2 text-xs">
+                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('tickets_all') ? 'border-rose-500/50 bg-rose-500/5' : ''">
+                                    <input type="checkbox" :checked="hasResetTarget('tickets_all')" @change="toggleResetTarget('tickets_all')" class="mt-0.5 rounded" />
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center justify-between gap-2 font-bold">
+                                            <span>Reset Penuh Semua Order &amp; E-Ticket</span>
+                                            <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.ticketing?.ticket_orders ?? 0 }} order / {{ resetStats?.ticketing?.tickets_all ?? 0 }} tiket</span>
+                                        </div>
+                                        <p class="mt-0.5 text-[11px] text-muted-foreground">Menghapus semua order tiket, e-ticket, upgrade, log scan gate, mereset kuota tier &amp; klaim KK ke 0, serta melepaskan kursi VVIP.</p>
+                                    </div>
+                                </label>
+                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('ticket_pending') ? 'border-amber-500/50 bg-amber-500/5' : ''">
+                                    <input type="checkbox" :checked="hasResetTarget('ticket_pending')" @change="toggleResetTarget('ticket_pending')" class="mt-0.5 rounded" />
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center justify-between gap-2 font-bold">
+                                            <span>Bersihkan Order &amp; Upgrade Pending / Kedaluwarsa Saja</span>
+                                            <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.ticketing?.ticket_pending ?? 0 }} pending</span>
+                                        </div>
+                                        <p class="mt-0.5 text-[11px] text-muted-foreground">Tiket yang sudah LUNAS tetap aman. Hanya menghapus antrean belum bayar/batal/expired &amp; melepas kursi VVIP yang tertahan.</p>
+                                    </div>
+                                </label>
+                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('ticket_upgrades') ? 'border-amber-500/50 bg-amber-500/5' : ''">
+                                    <input type="checkbox" :checked="hasResetTarget('ticket_upgrades')" @change="toggleResetTarget('ticket_upgrades')" class="mt-0.5 rounded" />
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center justify-between gap-2 font-bold">
+                                            <span>Reset Riwayat Upgrade Kelas Tiket</span>
+                                            <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.ticketing?.ticket_upgrades ?? 0 }} upgrade</span>
+                                        </div>
+                                        <p class="mt-0.5 text-[11px] text-muted-foreground">Mengembalikan tiket yang di-upgrade ke kelas awal dan menghitung ulang kuota kelas tiket.</p>
+                                    </div>
+                                </label>
+                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('vvip_seats') ? 'border-amber-500/50 bg-amber-500/5' : ''">
+                                    <input type="checkbox" :checked="hasResetTarget('vvip_seats')" @change="toggleResetTarget('vvip_seats')" class="mt-0.5 rounded" />
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center justify-between gap-2 font-bold">
+                                            <span>Kosongkan Kunci &amp; Kepemilikan Kursi VVIP</span>
+                                            <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.ticketing?.vvip_seats_occupied ?? 0 }} terisi/hold</span>
+                                        </div>
+                                        <p class="mt-0.5 text-[11px] text-muted-foreground">Mengembalikan status seluruh kursi VVIP (104 kursi) ke <code>AVAILABLE</code>.</p>
+                                    </div>
+                                </label>
+                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('ticket_checkins') ? 'border-sky-500/50 bg-sky-500/5' : ''">
+                                    <input type="checkbox" :checked="hasResetTarget('ticket_checkins')" @change="toggleResetTarget('ticket_checkins')" class="mt-0.5 rounded" />
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center justify-between gap-2 font-bold">
+                                            <span>Reset Status Check-in Gate &amp; Log Scan (Setelah Gladi)</span>
+                                            <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.ticketing?.ticket_checkins ?? 0 }} sudah scan</span>
+                                        </div>
+                                        <p class="mt-0.5 text-[11px] text-muted-foreground">Tiket tidak dihapus, hanya statusnya dikembalikan menjadi <code>ACTIVE</code> agar siap discan lagi di hari-H.</p>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- 2. WALI MURID / KK PER UNIT -->
+                        <div class="shadow-xs space-y-3 rounded-2xl border bg-card p-5">
+                            <div class="flex items-center justify-between gap-2 border-b pb-2.5">
+                                <div class="flex items-center gap-2">
+                                    <KeyRound class="h-4 w-4 text-emerald-600" />
+                                    <h3 class="text-sm font-black">2. Data Wali Murid / KK (Bisa Pilih Unit)</h3>
+                                </div>
+                                <span class="rounded-full bg-muted px-2.5 py-0.5 text-[10px] font-bold text-muted-foreground">
+                                    {{ resetStats?.families?.total_families ?? 0 }} KK
+                                </span>
+                            </div>
+
+                            <!-- Unit Selector -->
+                            <div class="rounded-xl border bg-muted/25 p-3">
+                                <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">Target Unit Wali Murid</span>
+                                    <span class="text-[10px] font-semibold text-muted-foreground">
+                                        {{ dataResetForm.family_units.length === 0 ? 'Semua Unit (PAUD, SD, SMP)' : `Khusus unit: ${dataResetForm.family_units.join(', ')}` }}
+                                    </span>
+                                </div>
+                                <div class="flex flex-wrap gap-2">
+                                    <button
+                                        type="button"
+                                        @click="dataResetForm.family_units = []"
+                                        :class="[
+                                            'cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-bold transition',
+                                            dataResetForm.family_units.length === 0
+                                                ? 'border-emerald-600 bg-emerald-600 text-white'
+                                                : 'bg-background text-muted-foreground hover:bg-muted',
+                                        ]"
+                                    >
+                                        Semua Unit ({{ resetStats?.families?.total_families ?? 0 }} KK)
+                                    </button>
+                                    <button
+                                        v-for="u in (['PAUD', 'SD', 'SMP'] as const)"
+                                        :key="u"
+                                        type="button"
+                                        @click="toggleResetFamilyUnit(u)"
+                                        :class="[
+                                            'cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-bold transition',
+                                            dataResetForm.family_units.includes(u)
+                                                ? 'border-emerald-600 bg-emerald-600/15 text-emerald-800 ring-1 ring-emerald-600/30 dark:text-emerald-300'
+                                                : 'bg-background text-muted-foreground hover:bg-muted',
+                                        ]"
+                                    >
+                                        {{ u }} ({{ resetStats?.families?.unit_students?.[u] ?? 0 }} siswa / {{ resetStats?.families?.unit_families?.[u] ?? 0 }} KK)
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="space-y-2 text-xs">
+                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('family_links') ? 'border-amber-500/50 bg-amber-500/5' : ''">
+                                    <input type="checkbox" :checked="hasResetTarget('family_links')" @change="toggleResetTarget('family_links')" class="mt-0.5 rounded" />
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center justify-between gap-2 font-bold">
+                                            <span>Lepas Tautan Akun Orang Tua ↔ KK</span>
+                                            <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.families?.linked_accounts ?? 0 }} tautan</span>
+                                        </div>
+                                        <p class="mt-0.5 text-[11px] text-muted-foreground">Akun login user tetap ada, tetapi orang tua harus verifikasi ulang NIS/KK &amp; tanggal lahir saat masuk.</p>
+                                    </div>
+                                </label>
+                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('family_claimed_quota') ? 'border-amber-500/50 bg-amber-500/5' : ''">
+                                    <input type="checkbox" :checked="hasResetTarget('family_claimed_quota')" @change="toggleResetTarget('family_claimed_quota')" class="mt-0.5 rounded" />
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center justify-between gap-2 font-bold">
+                                            <span>Reset Kuota Klaim Tiket Gratis (jadi 0)</span>
+                                            <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.families?.claimed_families ?? 0 }} KK sudah klaim</span>
+                                        </div>
+                                        <p class="mt-0.5 text-[11px] text-muted-foreground">Data siswa &amp; KK tetap ada, hanya <code>claimed_count</code> dikembalikan ke 0.</p>
+                                    </div>
+                                </label>
+                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('family_records') ? 'border-rose-500/50 bg-rose-500/5' : ''">
+                                    <input type="checkbox" :checked="hasResetTarget('family_records')" @change="toggleResetTarget('family_records')" class="mt-0.5 rounded" />
+                                    <div class="min-w-0 flex-1">
+                                        <div class="font-bold text-rose-700 dark:text-rose-400">
+                                            Hapus Data Siswa &amp; KK Wali Murid ({{ dataResetForm.family_units.length === 0 ? 'Semua Unit' : dataResetForm.family_units.join(', ') }})
+                                        </div>
+                                        <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                            Jika memilih 1 unit (mis. PAUD saja), hanya anak unit tersebut yang dihapus; KK lintas unit (yang masih punya anak SD/SMP) tetap aman dipertahankan.
+                                        </p>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- 3. BAZAR F&B, TENANT, RUNNER & VOUCHER -->
+                        <div class="shadow-xs space-y-3 rounded-2xl border bg-card p-5">
+                            <div class="flex items-center justify-between gap-2 border-b pb-2.5">
+                                <div class="flex items-center gap-2">
+                                    <Store class="h-4 w-4 text-orange-600" />
+                                    <h3 class="text-sm font-black">3. Bazar F&amp;B, Tenant, Runner &amp; Voucher</h3>
+                                </div>
+                                <span class="rounded-full bg-muted px-2.5 py-0.5 text-[10px] font-bold text-muted-foreground">
+                                    {{ resetStats?.bazar?.food_orders ?? 0 }} order
+                                </span>
+                            </div>
+                            <div class="space-y-2 text-xs">
+                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('food_orders') ? 'border-rose-500/50 bg-rose-500/5' : ''">
+                                    <input type="checkbox" :checked="hasResetTarget('food_orders')" @change="toggleResetTarget('food_orders')" class="mt-0.5 rounded" />
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center justify-between gap-2 font-bold">
+                                            <span>Kosongkan Order, Batch Bayar &amp; Keuangan F&amp;B</span>
+                                            <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.bazar?.food_orders ?? 0 }} order / {{ resetStats?.bazar?.food_batches ?? 0 }} batch</span>
+                                        </div>
+                                        <p class="mt-0.5 text-[11px] text-muted-foreground">Tenant, menu &amp; runner tetap aman; hanya transaksi order &amp; pembayaran F&amp;B yang dihapus + hold stok dikembalikan.</p>
+                                    </div>
+                                </label>
+                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('bazar_vouchers_reset') ? 'border-sky-500/50 bg-sky-500/5' : ''">
+                                    <input type="checkbox" :checked="hasResetTarget('bazar_vouchers_reset')" @change="toggleResetTarget('bazar_vouchers_reset')" class="mt-0.5 rounded" />
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center justify-between gap-2 font-bold">
+                                            <span>Pulihkan Status Voucher Bazar Terpakai Jadi Aktif</span>
+                                            <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.bazar?.bazar_vouchers_used ?? 0 }} terpakai</span>
+                                        </div>
+                                        <p class="mt-0.5 text-[11px] text-muted-foreground">Voucher VVIP yang sudah dipakai dikembalikan menjadi aktif lagi tanpa menghapus vouchernya.</p>
+                                    </div>
+                                </label>
+                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('bazar_vouchers_delete') ? 'border-rose-500/50 bg-rose-500/5' : ''">
+                                    <input type="checkbox" :checked="hasResetTarget('bazar_vouchers_delete')" @change="toggleResetTarget('bazar_vouchers_delete')" class="mt-0.5 rounded" />
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center justify-between gap-2 font-bold">
+                                            <span>Hapus Seluruh Voucher Bazar VVIP</span>
+                                            <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.bazar?.bazar_vouchers_all ?? 0 }} voucher</span>
+                                        </div>
+                                    </div>
+                                </label>
+                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('menu_stock_restore') ? 'border-emerald-500/50 bg-emerald-500/5' : ''">
+                                    <input type="checkbox" :checked="hasResetTarget('menu_stock_restore')" @change="toggleResetTarget('menu_stock_restore')" class="mt-0.5 rounded" />
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center justify-between gap-2 font-bold">
+                                            <span>Pulihkan Status Tersedia &amp; Stok Tertahan Menu</span>
+                                            <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.bazar?.menu_unavailable_or_reserved ?? 0 }} menu perlu pulih</span>
+                                        </div>
+                                    </div>
+                                </label>
+                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('tenants_and_menus') ? 'border-rose-500/50 bg-rose-500/5' : ''">
+                                    <input type="checkbox" :checked="hasResetTarget('tenants_and_menus')" @change="toggleResetTarget('tenants_and_menus')" class="mt-0.5 rounded" />
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center justify-between gap-2 font-bold text-rose-700 dark:text-rose-400">
+                                            <span>Hapus Semua Tenant, Menu &amp; Order F&amp;B Terkait</span>
+                                            <span class="font-mono text-[11px]">{{ resetStats?.bazar?.tenants ?? 0 }} tenant / {{ resetStats?.bazar?.menu_items ?? 0 }} menu</span>
+                                        </div>
+                                    </div>
+                                </label>
+                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('runners') ? 'border-rose-500/50 bg-rose-500/5' : ''">
+                                    <input type="checkbox" :checked="hasResetTarget('runners')" @change="toggleResetTarget('runners')" class="mt-0.5 rounded" />
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center justify-between gap-2 font-bold">
+                                            <span>Hapus Data Kurir / Runner Bazar</span>
+                                            <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.bazar?.runners ?? 0 }} runner</span>
+                                        </div>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- 4. AKUN, KONTEN & LOG / LAB UJI BAYAR -->
+                        <div class="space-y-4">
+                            <div class="shadow-xs space-y-3 rounded-2xl border bg-card p-5">
+                                <div class="flex items-center gap-2 border-b pb-2.5">
+                                    <UserCog class="h-4 w-4 text-violet-600" />
+                                    <h3 class="text-sm font-black">4. Akun Pengguna (Admin Tetap Aman)</h3>
+                                </div>
+                                <div class="space-y-2 text-xs">
+                                    <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('buyer_accounts') ? 'border-rose-500/50 bg-rose-500/5' : ''">
+                                        <input type="checkbox" :checked="hasResetTarget('buyer_accounts')" @change="toggleResetTarget('buyer_accounts')" class="mt-0.5 rounded" />
+                                        <div class="min-w-0 flex-1">
+                                            <div class="flex items-center justify-between gap-2 font-bold">
+                                                <span>Hapus Akun Pembeli / Wali Murid (<code>buyer</code>)</span>
+                                                <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.users?.buyer_accounts ?? 0 }} akun</span>
+                                            </div>
+                                            <p class="mt-0.5 text-[11px] text-muted-foreground">Akun Super Admin, Admin Panitia, &amp; Petugas tidak ikut terhapus.</p>
+                                        </div>
+                                    </label>
+                                    <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('operator_accounts') ? 'border-rose-500/50 bg-rose-500/5' : ''">
+                                        <input type="checkbox" :checked="hasResetTarget('operator_accounts')" @change="toggleResetTarget('operator_accounts')" class="mt-0.5 rounded" />
+                                        <div class="min-w-0 flex-1">
+                                            <div class="flex items-center justify-between gap-2 font-bold">
+                                                <span>Hapus Akun Petugas Lapangan (Gate/Hub/Tenant/Runner)</span>
+                                                <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.users?.operator_accounts ?? 0 }} akun</span>
+                                            </div>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="shadow-xs space-y-3 rounded-2xl border bg-card p-5">
+                                <div class="flex items-center gap-2 border-b pb-2.5">
+                                    <Award class="h-4 w-4 text-sky-600" />
+                                    <h3 class="text-sm font-black">5. Konten, Sponsor &amp; Liputan</h3>
+                                </div>
+                                <div class="space-y-2 text-xs">
+                                    <label class="flex cursor-pointer items-center justify-between gap-2 rounded-xl border p-2.5 transition hover:bg-muted/40">
+                                        <span class="flex items-center gap-2.5 font-bold">
+                                            <input type="checkbox" :checked="hasResetTarget('sponsor_inquiries')" @change="toggleResetTarget('sponsor_inquiries')" class="rounded" />
+                                            <span>Hapus Pengajuan / Inquiry Sponsor Masuk</span>
+                                        </span>
+                                        <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.content?.sponsor_inquiries ?? 0 }}</span>
+                                    </label>
+                                    <label class="flex cursor-pointer items-center justify-between gap-2 rounded-xl border p-2.5 transition hover:bg-muted/40">
+                                        <span class="flex items-center gap-2.5 font-bold">
+                                            <input type="checkbox" :checked="hasResetTarget('sponsors')" @change="toggleResetTarget('sponsors')" class="rounded" />
+                                            <span>Hapus Daftar Logo Sponsor Resmi</span>
+                                        </span>
+                                        <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.content?.sponsors ?? 0 }}</span>
+                                    </label>
+                                    <label class="flex cursor-pointer items-center justify-between gap-2 rounded-xl border p-2.5 transition hover:bg-muted/40">
+                                        <span class="flex items-center gap-2.5 font-bold">
+                                            <input type="checkbox" :checked="hasResetTarget('coverages')" @change="toggleResetTarget('coverages')" class="rounded" />
+                                            <span>Hapus Item Liputan Acara</span>
+                                        </span>
+                                        <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.content?.coverages ?? 0 }}</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="shadow-xs space-y-3 rounded-2xl border bg-card p-5">
+                                <div class="flex items-center gap-2 border-b pb-2.5">
+                                    <FlaskConical class="h-4 w-4 text-rose-600" />
+                                    <h3 class="text-sm font-black">6. Log Notifikasi &amp; Lab Uji Bayar</h3>
+                                </div>
+                                <div class="space-y-2 text-xs">
+                                    <label class="flex cursor-pointer items-center justify-between gap-2 rounded-xl border p-2.5 transition hover:bg-muted/40">
+                                        <span class="flex items-center gap-2.5 font-bold">
+                                            <input type="checkbox" :checked="hasResetTarget('notification_logs')" @change="toggleResetTarget('notification_logs')" class="rounded" />
+                                            <span>Kosongkan Log Notifikasi WA / Email</span>
+                                        </span>
+                                        <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.logs_and_tests?.notification_logs ?? 0 }}</span>
+                                    </label>
+                                    <label class="flex cursor-pointer items-start justify-between gap-2 rounded-xl border p-2.5 transition hover:bg-muted/40">
+                                        <span class="flex items-start gap-2.5 font-bold">
+                                            <input type="checkbox" :checked="hasResetTarget('payment_tests_pending')" @change="toggleResetTarget('payment_tests_pending')" class="mt-0.5 rounded" />
+                                            <span>
+                                                Hapus Uji Bayar Pending / Expired / Batal Saja
+                                                <span class="block text-[10px] font-normal text-muted-foreground">Catatan Uji Bayar yang sudah Lunas &amp; Reimburse tetap aman.</span>
+                                            </span>
+                                        </span>
+                                        <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.logs_and_tests?.payment_tests_pending ?? 0 }}</span>
+                                    </label>
+                                    <label class="flex cursor-pointer items-start justify-between gap-2 rounded-xl border border-rose-500/25 p-2.5 transition hover:bg-rose-500/5">
+                                        <span class="flex items-start gap-2.5 font-bold text-rose-700 dark:text-rose-400">
+                                            <input type="checkbox" :checked="hasResetTarget('payment_tests_all')" @change="toggleResetTarget('payment_tests_all')" class="mt-0.5 rounded" />
+                                            <span>
+                                                Hapus SELURUH Daftar Uji Pembayaran &amp; Status Reimburse
+                                                <span class="block text-[10px] font-normal text-muted-foreground">Kosongkan seluruh tabel <code>payment_tests</code> (termasuk catatan talangan/reimburse).</span>
+                                            </span>
+                                        </span>
+                                        <span class="font-mono text-[11px] text-rose-700 dark:text-rose-400">{{ resetStats?.logs_and_tests?.payment_tests_all ?? 0 }}</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Execution Bar -->
+                    <div class="shadow-xs rounded-2xl border border-rose-500/35 bg-rose-500/5 p-5">
+                        <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                            <div class="min-w-0">
+                                <div class="text-xs font-black text-rose-700 dark:text-rose-400">
+                                    Konfirmasi Eksekusi Reset ({{ dataResetForm.targets.length }} item dipilih)
+                                </div>
+                                <div v-if="dataResetForm.targets.length > 0" class="mt-1.5 flex flex-wrap gap-1.5">
+                                    <span
+                                        v-for="t in dataResetForm.targets"
+                                        :key="t"
+                                        class="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[10px] font-bold text-rose-700 dark:text-rose-300"
+                                    >
+                                        <span>{{ resetTargetLabels[t] || t }}</span>
+                                    </span>
+                                </div>
+                                <p v-else class="mt-1 text-[11px] text-muted-foreground">
+                                    Centang minimal satu item di atas untuk mengaktifkan tombol reset.
+                                </p>
+                            </div>
+
+                            <div class="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-center">
+                                <input
+                                    v-model="dataResetForm.confirm_text"
+                                    type="text"
+                                    placeholder="Ketik RESET"
+                                    class="w-full rounded-xl border bg-background px-3.5 py-2 font-mono text-xs font-bold sm:w-44"
+                                />
+                                <button
+                                    type="submit"
+                                    :disabled="dataResetForm.processing || dataResetForm.targets.length === 0 || dataResetForm.confirm_text !== 'RESET'"
+                                    class="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-5 py-2.5 text-xs font-black text-white shadow-sm transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    <Loader2 v-if="dataResetForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                                    <Trash2 v-else class="h-3.5 w-3.5" />
+                                    <span>{{ dataResetForm.processing ? 'Memproses...' : 'Jalankan Reset Data Terpilih' }}</span>
+                                </button>
+                            </div>
+                        </div>
+                        <p v-if="dataResetForm.errors.targets || dataResetForm.errors.confirm_text" class="mt-2 text-xs font-bold text-rose-600">
+                            {{ dataResetForm.errors.targets || dataResetForm.errors.confirm_text }}
+                        </p>
                     </div>
                 </form>
             </div>

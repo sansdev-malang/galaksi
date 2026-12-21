@@ -8,10 +8,12 @@ use App\Models\FoodOrder;
 use App\Models\FoodOrderItem;
 use App\Models\FoodOrderLog;
 use App\Models\FoodPaymentBatch;
+use App\Models\MenuItem;
 use App\Models\NotificationLog;
 use App\Models\Payment;
 use App\Models\PaymentTest;
 use App\Models\Ticket;
+use App\Models\TicketCheckinLog;
 use App\Models\TicketOrder;
 use App\Models\TicketTier;
 use App\Models\TicketUpgrade;
@@ -47,6 +49,7 @@ class ResetSimulationTransactions extends Command
 
         DB::transaction(function () use ($includeTests, &$summary) {
             $summary['notification_logs'] = NotificationLog::query()->delete();
+            $summary['ticket_checkin_logs'] = TicketCheckinLog::query()->delete();
             $summary['ticket_upgrades'] = TicketUpgrade::query()->delete();
             $summary['bazar_vouchers'] = BazarVoucher::query()->delete();
 
@@ -63,6 +66,7 @@ class ResetSimulationTransactions extends Command
             $summary['food_order_items'] = FoodOrderItem::query()->delete();
             $summary['food_orders'] = FoodOrder::query()->delete();
             $summary['food_payment_batches'] = FoodPaymentBatch::query()->delete();
+            MenuItem::query()->update(['reserved_qty' => 0]);
 
             if ($includeTests) {
                 $summary['payments'] = Payment::query()->delete();
