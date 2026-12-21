@@ -16,13 +16,127 @@
 
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+        <noscript><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
+
+        <style>
+            #galaksi-boot-loader {
+                position: fixed;
+                inset: 0;
+                z-index: 9999;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 14px;
+                background: #f8faf9;
+                color: #0f172a;
+                font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+                transition: opacity 0.18s ease-out, visibility 0.18s ease-out;
+            }
+            html.dark #galaksi-boot-loader,
+            #galaksi-boot-loader.is-dark {
+                background: #0b1210;
+                color: #f1f5f9;
+            }
+            #galaksi-boot-loader.is-ready {
+                opacity: 0;
+                visibility: hidden;
+                pointer-events: none;
+            }
+            .gbl-logo-wrap {
+                position: relative;
+                width: 64px;
+                height: 64px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+            .gbl-ring {
+                position: absolute;
+                inset: 0;
+                border-radius: 9999px;
+                border: 3px solid rgba(6, 78, 59, 0.14);
+                border-top-color: #064e3b;
+                border-right-color: #d9a426;
+                animation: gbl-spin 0.85s linear infinite;
+            }
+            html.dark .gbl-ring,
+            #galaksi-boot-loader.is-dark .gbl-ring {
+                border-color: rgba(255, 255, 255, 0.14);
+                border-top-color: #10b981;
+                border-right-color: #f2c24e;
+            }
+            .gbl-logo {
+                width: 40px;
+                height: 40px;
+                border-radius: 10px;
+                object-fit: contain;
+            }
+            .gbl-title {
+                font-size: 13px;
+                font-weight: 800;
+                letter-spacing: 0.08em;
+                text-transform: uppercase;
+                color: #064e3b;
+            }
+            html.dark .gbl-title,
+            #galaksi-boot-loader.is-dark .gbl-title {
+                color: #6ee7b7;
+            }
+            .gbl-sub {
+                font-size: 12px;
+                font-weight: 600;
+                opacity: 0.7;
+            }
+            .gbl-slow {
+                margin-top: 4px;
+                font-size: 11px;
+                opacity: 0;
+                transition: opacity 0.3s ease;
+                text-align: center;
+                padding: 0 24px;
+            }
+            #galaksi-boot-loader.is-slow .gbl-slow {
+                opacity: 0.75;
+            }
+            @keyframes gbl-spin {
+                to { transform: rotate(360deg); }
+            }
+        </style>
 
         @routes
         @vite(['resources/js/app.ts'])
         @inertiaHead
     </head>
     <body class="font-sans antialiased">
+        <div id="galaksi-boot-loader" role="status" aria-live="polite" aria-label="Memuat GALAKSI">
+            <div class="gbl-logo-wrap">
+                <div class="gbl-ring"></div>
+                <img src="/images/logo-galaksi.webp" alt="GALAKSI" class="gbl-logo">
+            </div>
+            <div style="text-align:center;line-height:1.4">
+                <div class="gbl-title">GALAKSI 2027</div>
+                <div class="gbl-sub">Memuat halaman &amp; data...</div>
+            </div>
+            <div class="gbl-slow">Koneksi sedang memuat aset, mohon tunggu sebentar...</div>
+        </div>
+        <script>
+            (function () {
+                var el = document.getElementById('galaksi-boot-loader');
+                if (!el) return;
+                try {
+                    var pref = localStorage.getItem('appearance');
+                    var isDark = pref === 'dark' || ((!pref || pref === 'system') && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                    if (isDark) el.classList.add('is-dark');
+                } catch (e) {}
+                setTimeout(function () {
+                    if (el && el.parentNode && !el.classList.contains('is-ready')) {
+                        el.classList.add('is-slow');
+                    }
+                }, 2000);
+            })();
+        </script>
         @inertia
     </body>
 </html>

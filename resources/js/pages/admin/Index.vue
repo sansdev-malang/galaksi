@@ -1063,7 +1063,7 @@ const editingFamilyKk = ref<string | null>(null);
 const familyForm = useForm({
     family_id: null as number | null,
     kk_number: '',
-    access_code: 'SALEH26',
+    access_code: '',
     parent_name: '',
     phone: '',
     max_free_tickets: 2,
@@ -1090,7 +1090,7 @@ function resetFamilyForm() {
     familyForm.reset();
     familyForm.clearErrors();
     familyForm.family_id = null;
-    familyForm.access_code = 'SALEH26';
+    familyForm.access_code = '';
     familyForm.max_free_tickets = 2;
     familyForm.children = [{ name: '', unit: 'PAUD', class_name: '', nis: '', birth_date: '' }];
 }
@@ -3470,7 +3470,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                 <!-- Info & Ringkasan 3 Unit -->
                 <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
                     <div class="shadow-2xs rounded-2xl border bg-card p-3.5">
-                        <div class="text-[11px] font-semibold text-muted-foreground">Total KK Wali</div>
+                        <div class="text-[11px] font-semibold text-muted-foreground">Total Wali Murid</div>
                         <div class="mt-1 text-xl font-black tabular-nums">{{ familyStats.totalKk }}</div>
                     </div>
                     <div class="shadow-2xs rounded-2xl border bg-card p-3.5">
@@ -3490,7 +3490,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         <div class="mt-1 text-xl font-black tabular-nums text-amber-600">{{ familyStats.smp }}</div>
                     </div>
                     <div class="shadow-2xs rounded-2xl border bg-card p-3.5">
-                        <div class="text-[11px] font-semibold text-muted-foreground">KK &gt; 1 Anak</div>
+                        <div class="text-[11px] font-semibold text-muted-foreground">Wali &gt; 1 Anak</div>
                         <div class="mt-1 text-xl font-black tabular-nums text-violet-600">{{ familyStats.multiChild }}</div>
                     </div>
                 </div>
@@ -3508,7 +3508,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         ]"
                     >
                         <UserCog class="h-3.5 w-3.5" />
-                        <span>Daftar KK Wali Murid</span>
+                        <span>Daftar Wali Murid</span>
                         <span
                             :class="[
                                 'rounded-full px-2 py-0.5 text-[10px] font-black',
@@ -3530,7 +3530,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         ]"
                     >
                         <Plus class="h-3.5 w-3.5" />
-                        <span>{{ editingFamilyKk ? `Edit Data KK (${editingFamilyKk})` : 'Tambah Data KK' }}</span>
+                        <span>{{ editingFamilyKk ? `Edit Data (${editingFamilyKk})` : 'Tambah Data' }}</span>
                     </button>
 
                     <button
@@ -3552,93 +3552,115 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                 <form
                     v-if="familiesTab === 'import'"
                     @submit.prevent="submitFamilyImport"
-                    class="shadow-xs space-y-3 rounded-2xl border border-emerald-500/30 bg-card p-4 sm:p-5"
+                    class="shadow-xs overflow-hidden rounded-2xl border border-emerald-500/30 bg-card"
                 >
-                    <div class="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                    <div class="flex flex-col justify-between gap-3 border-b bg-emerald-500/[0.04] px-5 py-4 sm:flex-row sm:items-center">
                         <div>
-                            <h2 class="flex items-center gap-2 text-sm font-black">
-                                <FileSpreadsheet class="h-4 w-4 text-emerald-600" /> Import Data Wali Murid &amp; Siswa (CSV / Excel XLSX)
+                            <h2 class="flex items-center gap-2 text-sm font-black text-foreground">
+                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                                    <FileSpreadsheet class="h-4 w-4" />
+                                </span>
+                                <span>Import Data Wali Murid &amp; Siswa (CSV / Excel XLSX)</span>
                             </h2>
-                            <p class="mt-0.5 text-[11px] text-muted-foreground">
-                                Pengelompokan otomatis memakai <strong>Nomor KK</strong>. Jika 1 wali memiliki &gt;1 anak (di 1 unit yang sama atau
-                                lintas PAUD/SD/SMP), cukup gunakan Nomor KK yang sama dan sistem akan menggabungkan tanpa duplikasi.
+                            <p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                                Pengelompokan otomatis berdasarkan <strong>Nomor KK</strong>. Jika 1 wali memiliki &gt;1 anak (di 1 unit yang sama atau
+                                lintas PAUD/SD/SMP), gunakan Nomor KK yang sama agar otomatis tergabung dalam 1 akun keluarga.
                             </p>
                         </div>
                         <a
                             href="/admin/families/template"
-                            class="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2 text-xs font-extrabold text-emerald-700 transition hover:bg-emerald-500/20"
+                            class="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/35 bg-background px-3.5 text-xs font-extrabold text-emerald-700 shadow-2xs transition hover:bg-emerald-500/10 dark:text-emerald-300"
                         >
                             <Download class="h-3.5 w-3.5" />
                             <span>Unduh Template CSV</span>
                         </a>
                     </div>
 
-                    <div class="grid grid-cols-1 gap-3 md:grid-cols-12">
-                        <div class="md:col-span-5">
-                            <label class="mb-1 block text-[11px] font-bold">Pilih File (.csv, .txt, atau .xlsx)</label>
-                            <input
-                                type="file"
-                                accept=".csv,.txt,.xlsx"
-                                @change="onFamilyImportFileChange"
-                                required
-                                class="w-full cursor-pointer rounded-xl border bg-background px-3 py-1.5 text-xs file:mr-2.5 file:rounded-lg file:border-0 file:bg-primary/10 file:px-2.5 file:py-1 file:text-[11px] file:font-bold file:text-primary"
-                            />
-                            <p class="mt-1 text-[10px] text-muted-foreground">
-                                Tips Excel: format kolom <code>no_kk</code> sebagai <strong>Text</strong> agar 16 digit tidak berubah menjadi angka
-                                eksponen.
+                    <div class="space-y-4 p-5">
+                        <div class="grid grid-cols-1 gap-4 md:grid-cols-12 md:items-start">
+                            <div class="md:col-span-6">
+                                <label class="mb-1.5 block text-[11px] font-bold text-foreground">
+                                    Pilih File (.csv, .txt, atau .xlsx)
+                                </label>
+                                <label
+                                    class="flex h-10 w-full cursor-pointer items-center gap-3 rounded-xl border border-dashed border-emerald-500/45 bg-emerald-500/[0.03] px-3 transition hover:border-emerald-500 hover:bg-emerald-500/[0.07]"
+                                >
+                                    <span class="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-emerald-600/15 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700 dark:text-emerald-300">
+                                        <Upload class="h-3 w-3" />
+                                        <span>Pilih File</span>
+                                    </span>
+                                    <span class="truncate text-xs font-medium text-foreground">
+                                        {{ familyImportForm.file ? familyImportForm.file.name : 'Belum ada file dipilih (.xlsx / .csv)' }}
+                                    </span>
+                                    <input
+                                        type="file"
+                                        accept=".csv,.txt,.xlsx"
+                                        @change="onFamilyImportFileChange"
+                                        required
+                                        class="sr-only"
+                                    />
+                                </label>
+                            </div>
+
+                            <div class="md:col-span-4">
+                                <label class="mb-1.5 block text-[11px] font-bold text-foreground">Unit Default (Jika Kolom Unit Kosong)</label>
+                                <FloatingSelect
+                                    v-model="familyImportForm.default_unit"
+                                    compact
+                                    theme="admin"
+                                    :options="[
+                                        { value: 'AUTO', label: 'Sesuai Kolom Unit di File' },
+                                        { value: 'PAUD', label: 'PAUD (KB / PG / TK / TPA)' },
+                                        { value: 'SD', label: 'SD' },
+                                        { value: 'SMP', label: 'SMP' },
+                                    ]"
+                                />
+                            </div>
+
+                            <div class="md:col-span-2">
+                                <label class="mb-1.5 block text-[11px] font-bold text-foreground">Kuota Tiket</label>
+                                <input
+                                    v-model.number="familyImportForm.default_max_free_tickets"
+                                    type="number"
+                                    min="1"
+                                    max="10"
+                                    class="h-10 w-full rounded-xl border bg-background px-3 text-xs font-bold tabular-nums"
+                                />
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col justify-between gap-3 rounded-xl border bg-muted/25 px-4 py-3 sm:flex-row sm:items-center">
+                            <p class="text-[11px] text-muted-foreground">
+                                Tips Excel: format kolom <code class="rounded bg-background px-1.5 py-0.5 font-mono text-[10px]">no_kk</code> sebagai
+                                <strong>Text</strong> agar 16 digit tidak berubah menjadi angka eksponen.
                             </p>
-                        </div>
-                        <div class="md:col-span-3">
-                            <label class="mb-1 block text-[11px] font-bold">Unit Default (Jika Kolom Unit Kosong)</label>
-                            <FloatingSelect
-                                v-model="familyImportForm.default_unit"
-                                compact
-                                theme="admin"
-                                :options="[
-                                    { value: 'AUTO', label: 'Sesuai Kolom Unit di File' },
-                                    { value: 'PAUD', label: 'PAUD (KB / PG / TK / TPA)' },
-                                    { value: 'SD', label: 'SD' },
-                                    { value: 'SMP', label: 'SMP' },
-                                ]"
-                            />
-                        </div>
-                        <div class="md:col-span-2">
-                            <label class="mb-1 block text-[11px] font-bold">Kuota Tiket / KK</label>
-                            <input
-                                v-model.number="familyImportForm.default_max_free_tickets"
-                                type="number"
-                                min="1"
-                                max="10"
-                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
-                            />
-                        </div>
-                        <div class="flex items-end md:col-span-2">
                             <button
                                 type="submit"
                                 :disabled="familyImportForm.processing || !familyImportForm.file"
-                                class="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-black text-white transition hover:bg-emerald-500 disabled:opacity-50"
+                                class="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-xs font-black text-white shadow-sm transition hover:bg-emerald-500 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
                             >
-                                <Upload class="h-3.5 w-3.5" />
-                                <span>{{ familyImportForm.processing ? 'Mengimpor...' : 'Import Sekarang' }}</span>
+                                <Loader2 v-if="familyImportForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                                <Upload v-else class="h-3.5 w-3.5" />
+                                <span>{{ familyImportForm.processing ? 'Mengimpor Data...' : 'Import Sekarang' }}</span>
                             </button>
                         </div>
-                    </div>
 
-                    <p v-if="familyImportForm.errors.file" class="text-xs font-bold text-rose-600">
-                        {{ familyImportForm.errors.file }}
-                    </p>
+                        <p v-if="familyImportForm.errors.file" class="text-xs font-bold text-rose-600">
+                            {{ familyImportForm.errors.file }}
+                        </p>
 
-                    <div
-                        v-if="importSummary"
-                        class="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs text-emerald-900 dark:text-emerald-200"
-                    >
-                        <div class="font-bold">
-                            Ringkasan Import: {{ importSummary.imported_rows }} baris diproses · {{ importSummary.families_created }} KK baru ·
-                            {{ importSummary.families_updated }} KK digabung · {{ importSummary.children_added }} siswa baru ditambahkan.
+                        <div
+                            v-if="importSummary"
+                            class="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 text-xs text-emerald-900 dark:text-emerald-200"
+                        >
+                            <div class="font-bold">
+                                Ringkasan Import: {{ importSummary.imported_rows }} baris diproses · {{ importSummary.families_created }} data baru ·
+                                {{ importSummary.families_updated }} data digabung · {{ importSummary.children_added }} siswa baru ditambahkan.
+                            </div>
+                            <ul v-if="importSummary.warnings.length > 0" class="mt-1 list-disc pl-4 text-[11px] text-amber-700 dark:text-amber-300">
+                                <li v-for="(w, i) in importSummary.warnings" :key="i">{{ w }}</li>
+                            </ul>
                         </div>
-                        <ul v-if="importSummary.warnings.length > 0" class="mt-1 list-disc pl-4 text-[11px] text-amber-700 dark:text-amber-300">
-                            <li v-for="(w, i) in importSummary.warnings" :key="i">{{ w }}</li>
-                        </ul>
                     </div>
                 </form>
 
@@ -3651,7 +3673,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <h2 class="flex items-center gap-2 text-sm font-black">
                             <Plus class="h-4 w-4 text-primary" />
-                            <span>{{ editingFamilyKk ? `Edit Data KK (${editingFamilyKk})` : 'Tambah / Perbarui Data KK Wali Murid' }}</span>
+                            <span>{{ editingFamilyKk ? `Edit Data Wali Murid (${editingFamilyKk})` : 'Tambah Data Wali Murid' }}</span>
                         </h2>
                         <button
                             v-if="editingFamilyKk"
@@ -3663,7 +3685,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         </button>
                     </div>
 
-                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         <div>
                             <label class="mb-1 block text-[11px] font-bold">Nomor KK</label>
                             <input
@@ -3671,16 +3693,6 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                 type="text"
                                 required
                                 placeholder="3573011205120001"
-                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
-                            />
-                        </div>
-                        <div>
-                            <label class="mb-1 block text-[11px] font-bold">Kode Akses</label>
-                            <input
-                                v-model="familyForm.access_code"
-                                type="text"
-                                required
-                                placeholder="KK-SALEH05"
                                 class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs"
                             />
                         </div>
@@ -3704,7 +3716,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             />
                         </div>
                         <div>
-                            <label class="mb-1 block text-[11px] font-bold">Kuota Tiket Gratis / KK</label>
+                            <label class="mb-1 block text-[11px] font-bold">Kuota Tiket Gratis</label>
                             <input
                                 v-model.number="familyForm.max_free_tickets"
                                 type="number"
@@ -3718,7 +3730,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
 
                     <div class="space-y-2 rounded-2xl border bg-muted/20 p-3">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="text-xs font-extrabold">Daftar Siswa / Anak dalam KK ini ({{ familyForm.children.length }})</span>
+                            <span class="text-xs font-extrabold">Daftar Siswa / Anak ({{ familyForm.children.length }})</span>
                             <button
                                 type="button"
                                 @click="addChildRow"
@@ -3782,7 +3794,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
 
                     <div v-if="editingFamilyKk" class="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] font-medium text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
                         Jika <strong>Nomor KK</strong> diubah menjadi nomor KK yang sudah terdaftar di edisi ini, sistem akan otomatis
-                        menggabungkan daftar siswa &amp; akun tertaut ke KK tujuan tersebut.
+                        menggabungkan daftar siswa &amp; akun tertaut ke data wali murid tujuan tersebut.
                     </div>
 
                     <div
@@ -3800,19 +3812,19 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         >
                             <Loader2 v-if="familyForm.processing" class="h-3.5 w-3.5 animate-spin" />
                             <Save v-else class="h-3.5 w-3.5" />
-                            <span>{{ familyForm.processing ? 'Menyimpan...' : editingFamilyKk ? 'Perbarui Data KK' : '+ Simpan KK' }}</span>
+                            <span>{{ familyForm.processing ? 'Menyimpan...' : editingFamilyKk ? 'Perbarui Data' : '+ Simpan Wali Murid' }}</span>
                         </button>
                     </div>
                 </form>
 
-                <!-- Daftar KK Wali Murid -->
+                <!-- Daftar Wali Murid -->
                 <div
                     v-if="familiesTab === 'list'"
                     class="shadow-2xs rounded-3xl border border-slate-200/80 bg-card p-4 dark:border-border sm:rounded-2xl sm:p-5"
                 >
                     <div class="mb-3 flex flex-col justify-between gap-2.5 lg:flex-row lg:items-center">
                         <div>
-                            <h2 class="text-sm font-black">Daftar KK Wali Murid ({{ filteredFamilies.length }} / {{ families.length }})</h2>
+                            <h2 class="text-sm font-black">Daftar Wali Murid ({{ filteredFamilies.length }} / {{ families.length }})</h2>
                             <div class="mt-2 flex flex-wrap gap-1.5">
                                 <button
                                     v-for="uf in [
@@ -3847,15 +3859,16 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         </div>
                     </div>
 
-                    <div class="space-y-2.5 md:hidden">
+                    <div class="max-h-[62vh] space-y-2.5 overflow-y-auto pr-1 md:hidden">
                         <div
-                            v-for="fam in filteredFamilies"
+                            v-for="(fam, idx) in filteredFamilies"
                             :key="`mob-fam-${fam.id}`"
                             class="space-y-2 rounded-2xl border border-slate-200/80 bg-muted/20 p-3.5 text-xs dark:border-border"
                         >
                             <div class="flex items-start justify-between gap-2">
                                 <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] font-bold text-muted-foreground">#{{ idx + 1 }}</span>
                                         <span class="font-bold">{{ fam.parent_name }}</span>
                                         <span
                                             v-if="!fam.is_active"
@@ -3864,8 +3877,8 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                             Nonaktif
                                         </span>
                                     </div>
-                                    <div class="font-mono text-[11px] font-bold text-foreground">
-                                        {{ fam.kk_number }} · <span class="text-amber-600">{{ fam.access_code }}</span>
+                                    <div class="mt-0.5 font-mono text-[11px] font-bold text-muted-foreground">
+                                        {{ fam.kk_number }}
                                     </div>
                                 </div>
                                 <span class="shrink-0 rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-extrabold text-primary">
@@ -3875,8 +3888,8 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
 
                             <div class="flex flex-wrap gap-1">
                                 <span
-                                    v-for="(c, idx) in fam.children"
-                                    :key="idx"
+                                    v-for="(c, cIdx) in fam.children"
+                                    :key="cIdx"
                                     class="inline-flex items-center gap-1 rounded-full border bg-background px-2 py-0.5 text-[10px] font-semibold"
                                 >
                                     <span class="font-bold text-primary">{{ normalizeChildUnit(c.unit) }}</span>
@@ -3916,27 +3929,27 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             </div>
                         </div>
                         <div v-if="filteredFamilies.length === 0" class="py-6 text-center text-xs text-muted-foreground">
-                            Data KK Wali Murid tidak ditemukan.
+                            Data Wali Murid tidak ditemukan.
                         </div>
                     </div>
 
-                    <div class="hidden overflow-x-auto md:block">
+                    <div class="hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
                         <table class="w-full text-left text-xs">
-                            <thead>
-                                <tr class="border-b text-[11px] uppercase text-muted-foreground">
-                                    <th class="pb-2 pr-3">Nomor KK</th>
-                                    <th class="pb-2 pr-3">Kode Akses</th>
-                                    <th class="pb-2 pr-3">Nama Wali</th>
-                                    <th class="pb-2 pr-3">WA</th>
-                                    <th class="pb-2 pr-3">Siswa &amp; Unit</th>
-                                    <th class="pb-2 pr-3">Hak Tiket</th>
-                                    <th class="pb-2 text-right">Aksi</th>
+                            <thead class="sticky top-0 z-10 border-b bg-slate-50/95 backdrop-blur dark:bg-muted/95">
+                                <tr class="text-[11px] uppercase text-muted-foreground">
+                                    <th class="w-12 py-2.5 pl-3 pr-2">No</th>
+                                    <th class="py-2.5 pr-3">Nomor KK</th>
+                                    <th class="py-2.5 pr-3">Nama Wali</th>
+                                    <th class="py-2.5 pr-3">WA</th>
+                                    <th class="py-2.5 pr-3">Siswa &amp; Unit</th>
+                                    <th class="py-2.5 pr-3">Hak Tiket</th>
+                                    <th class="py-2.5 pl-2 pr-3 text-right">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y">
-                                <tr v-for="fam in filteredFamilies" :key="fam.id" :class="{ 'opacity-60': !fam.is_active }">
+                                <tr v-for="(fam, idx) in filteredFamilies" :key="fam.id" :class="['hover:bg-muted/25', { 'opacity-60': !fam.is_active }]">
+                                    <td class="py-2.5 pl-3 pr-2 font-mono text-[11px] tabular-nums text-muted-foreground">{{ idx + 1 }}</td>
                                     <td class="py-2.5 pr-3 font-mono font-bold">{{ fam.kk_number }}</td>
-                                    <td class="py-2.5 pr-3 font-mono text-amber-600 dark:text-amber-300">{{ fam.access_code }}</td>
                                     <td class="py-2.5 pr-3 font-semibold">
                                         {{ fam.parent_name }}
                                         <span
@@ -3950,8 +3963,8 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                     <td class="py-2.5 pr-3">
                                         <div class="flex flex-wrap gap-1">
                                             <span
-                                                v-for="(c, idx) in fam.children"
-                                                :key="idx"
+                                                v-for="(c, cIdx) in fam.children"
+                                                :key="cIdx"
                                                 class="inline-flex items-center gap-1 rounded-full border bg-muted/40 px-2 py-0.5 text-[10px]"
                                             >
                                                 <strong class="text-primary">{{ normalizeChildUnit(c.unit) }}</strong>
@@ -3967,8 +3980,8 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                             <span v-if="fam.children.length === 0" class="text-muted-foreground">-</span>
                                         </div>
                                     </td>
-                                    <td class="py-2.5 pr-3 font-bold">{{ fam.claimed_count }} / {{ fam.max_free_tickets }} terpakai</td>
-                                    <td class="py-2.5 text-right">
+                                    <td class="whitespace-nowrap py-2.5 pr-3 font-bold">{{ fam.claimed_count }} / {{ fam.max_free_tickets }} terpakai</td>
+                                    <td class="whitespace-nowrap py-2.5 pl-2 pr-3 text-right">
                                         <div class="inline-flex items-center gap-1.5">
                                             <button
                                                 type="button"
@@ -3995,7 +4008,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                     </td>
                                 </tr>
                                 <tr v-if="filteredFamilies.length === 0">
-                                    <td colspan="7" class="py-6 text-center text-muted-foreground">Data KK Wali Murid tidak ditemukan.</td>
+                                    <td colspan="7" class="py-6 text-center text-muted-foreground">Data Wali Murid tidak ditemukan.</td>
                                 </tr>
                             </tbody>
                         </table>

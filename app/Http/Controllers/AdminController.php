@@ -1496,7 +1496,7 @@ class AdminController extends Controller
         $validated = $request->validate([
             'family_id' => 'nullable|integer|exists:families,id',
             'kk_number' => 'required|string|max:32',
-            'access_code' => 'required|string|max:32',
+            'access_code' => 'nullable|string|max:32',
             'parent_name' => 'required|string|max:120',
             'phone' => 'nullable|string|max:30',
             'children_note' => 'nullable|string|max:255',
@@ -1540,7 +1540,7 @@ class AdminController extends Controller
         }
 
         $kkNumber = trim((string) $validated['kk_number']);
-        $accessCode = strtoupper(trim((string) $validated['access_code']));
+        $accessCode = strtoupper(trim((string) ($validated['access_code'] ?? '')));
         $parentName = trim((string) $validated['parent_name']);
         $normalizedFamilyPhone = PhoneNumber::normalize($validated['phone'] ?? '');
         $phoneValue = $normalizedFamilyPhone !== '' ? $normalizedFamilyPhone : null;
@@ -1549,6 +1549,17 @@ class AdminController extends Controller
         $editingFamily = ! empty($validated['family_id'])
             ? Family::where('event_id', $event->id)->find((int) $validated['family_id'])
             : null;
+
+        if ($accessCode === '') {
+            if ($editingFamily && trim((string) $editingFamily->access_code) !== '') {
+                $accessCode = $editingFamily->access_code;
+            } else {
+                do {
+                    $candidate = 'KK-'.strtoupper(Str::random(6));
+                } while (Family::where('event_id', $event->id)->where('access_code', $candidate)->exists());
+                $accessCode = $candidate;
+            }
+        }
 
         if ($editingFamily) {
             $targetByKk = Family::where('event_id', $event->id)

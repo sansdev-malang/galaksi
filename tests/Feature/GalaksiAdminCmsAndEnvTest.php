@@ -408,6 +408,21 @@ class GalaksiAdminCmsAndEnvTest extends TestCase
             ->post("/admin/families/{$imported->id}/delete")
             ->assertRedirect();
         $this->assertDatabaseMissing('families', ['id' => $imported->id]);
+
+        // Creating family without access_code auto-generates a unique code
+        $this->actingAs($admin)
+            ->post('/admin/families', [
+                'kk_number' => '3573017777000001',
+                'parent_name' => 'Wali Otomatis Kode',
+                'max_free_tickets' => 2,
+                'children' => [
+                    ['name' => 'Siswa Otomatis', 'unit' => 'SD', 'class_name' => '1A'],
+                ],
+            ])
+            ->assertRedirect();
+
+        $autoFamily = Family::where('kk_number', '3573017777000001')->firstOrFail();
+        $this->assertNotEmpty($autoFamily->access_code);
     }
 
     public function test_admin_editing_family_kk_merges_existing_family_without_duplicate_access_code_error(): void

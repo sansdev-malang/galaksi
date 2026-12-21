@@ -4,7 +4,7 @@ import { createInertiaApp, router } from '@inertiajs/vue3';
 import { configureEcho } from '@laravel/echo-vue';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import type { DefineComponent } from 'vue';
-import { createApp, h } from 'vue';
+import { createApp, h, nextTick } from 'vue';
 import { ZiggyVue } from '../../vendor/tightenco/ziggy';
 import { initializeTheme } from './composables/useAppearance';
 import { setNotificationSoundConfig, type NotificationSoundsSettings } from './lib/galaksiAudio';
@@ -22,6 +22,16 @@ function syncNotificationAudio(pageProps: Record<string, unknown> | undefined) {
     }
 }
 
+function dismissBootLoader() {
+    if (typeof document === 'undefined') return;
+    const loader = document.getElementById('galaksi-boot-loader');
+    if (!loader || loader.classList.contains('is-ready')) return;
+    loader.classList.add('is-ready');
+    window.setTimeout(() => {
+        loader.remove();
+    }, 220);
+}
+
 createInertiaApp({
     title: (title) => (!title ? appName : title.includes('GALAKSI') || title.includes('SAANS') ? title : `${title} - ${appName}`),
     resolve: (name) => resolvePageComponent(`./pages/${name}.vue`, import.meta.glob<DefineComponent>('./pages/**/*.vue')),
@@ -36,10 +46,15 @@ createInertiaApp({
             .use(plugin)
             .use(ZiggyVue)
             .mount(el);
+
+        nextTick(() => {
+            requestAnimationFrame(dismissBootLoader);
+        });
     },
     progress: {
-        color: '#007B69',
-        delay: 150,
+        color: '#064E3B',
+        delay: 40,
+        showSpinner: true,
     },
 });
 
