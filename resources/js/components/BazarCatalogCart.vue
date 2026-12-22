@@ -538,7 +538,7 @@ function menuPhoto(name: string, tenantName: string): string {
                                 <span class="tabular-nums">{{ formatRupiah(cartTotal) }}</span>
                             </div>
                             <div v-if="runnerFeeAmount > 0" class="flex justify-between text-xs text-[#60706D]">
-                                <span>Biaya Runner Bazar</span>
+                                <span>Biaya Layanan</span>
                                 <span class="tabular-nums">{{ formatRupiah(runnerFeeAmount) }}</span>
                             </div>
                             <div v-if="voucherDiscount > 0" class="flex justify-between text-xs font-bold text-[#9A6E14]">
@@ -546,7 +546,7 @@ function menuPhoto(name: string, tenantName: string): string {
                                 <span class="tabular-nums">-{{ formatRupiah(voucherDiscount) }}</span>
                             </div>
                             <div v-if="qrisFeeAmount > 0" class="flex justify-between text-xs text-[#60706D]">
-                                <span>Biaya Layanan</span>
+                                <span>Biaya Transaksi</span>
                                 <span class="tabular-nums">{{ formatRupiah(qrisFeeAmount) }}</span>
                             </div>
                             <div class="flex items-center justify-between border-t border-dashed border-[#E6ECE9] pt-2.5">
@@ -639,7 +639,7 @@ function menuPhoto(name: string, tenantName: string): string {
                         <span class="font-extrabold tabular-nums text-[#14201E]">{{ formatRupiah(item.lineTotal) }}</span>
                     </div>
                     <div v-if="runnerFeeAmount > 0" class="flex justify-between text-xs text-[#60706D]">
-                        <span>Biaya Runner Bazar</span>
+                        <span>Biaya Layanan</span>
                         <span class="tabular-nums">{{ formatRupiah(runnerFeeAmount) }}</span>
                     </div>
                     <div v-if="voucherDiscount > 0" class="flex justify-between text-xs font-bold text-[#9A6E14]">
@@ -647,7 +647,7 @@ function menuPhoto(name: string, tenantName: string): string {
                         <span class="tabular-nums">-{{ formatRupiah(voucherDiscount) }}</span>
                     </div>
                     <div v-if="qrisFeeAmount > 0" class="flex justify-between text-xs text-[#60706D]">
-                        <span>Biaya Layanan</span>
+                        <span>Biaya Transaksi</span>
                         <span class="tabular-nums">{{ formatRupiah(qrisFeeAmount) }}</span>
                     </div>
                     <div class="flex justify-between border-t border-[#E6ECE9] pt-2 text-sm font-extrabold">

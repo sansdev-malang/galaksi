@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import FloatingSelect from '@/components/FloatingSelect.vue';
 import QrCodeCanvas from '@/components/QrCodeCanvas.vue';
+import { useRoleTheme } from '@/composables/useRoleTheme';
 import AppLayout from '@/layouts/AppLayout.vue';
 import {
     defaultNotificationSounds,
@@ -84,6 +85,12 @@ interface Props {
         venue_name: string | null;
         venue_address: string | null;
         ticket_sales_open: boolean;
+        parent_ticket_sales_start_at: string | null;
+        parent_ticket_sales_end_at: string | null;
+        public_ticket_sales_start_at: string | null;
+        public_ticket_sales_end_at: string | null;
+        parent_purchase_status?: { is_open: boolean; reason: string; message: string };
+        public_purchase_status?: { is_open: boolean; reason: string; message: string };
         fb_sales_open: boolean;
         fb_commission_percent: number;
         qris_fee_percent: number;
@@ -801,6 +808,18 @@ const filteredVvipSeats = computed(() => {
     return props.vvipSeats.filter((s) => s.status === vvipSeatStatusFilter.value);
 });
 
+const groupedVvipSeatsByRow = computed(() => {
+    const groups = new Map<string, typeof props.vvipSeats>();
+    filteredVvipSeats.value.forEach((seat) => {
+        const list = groups.get(seat.row_label) ?? [];
+        list.push(seat);
+        groups.set(seat.row_label, list);
+    });
+    return Array.from(groups.entries())
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([rowLabel, seats]) => ({ rowLabel, seats }));
+});
+
 const vvipIssuedTickets = computed(() =>
     props.issuedTickets.filter((t) => (t.tier_code === 'VVIP' || (t.tier_name || '').toUpperCase() === 'VVIP') && t.status !== 'cancelled'),
 );
@@ -945,6 +964,10 @@ const eventForm = useForm({
     venue_name: props.event.venue_name || '',
     venue_address: props.event.venue_address || '',
     ticket_sales_open: props.event.ticket_sales_open,
+    parent_ticket_sales_start_at: props.event.parent_ticket_sales_start_at || '',
+    parent_ticket_sales_end_at: props.event.parent_ticket_sales_end_at || '',
+    public_ticket_sales_start_at: props.event.public_ticket_sales_start_at || '',
+    public_ticket_sales_end_at: props.event.public_ticket_sales_end_at || '',
     fb_sales_open: props.event.fb_sales_open,
     fb_commission_percent: props.event.fb_commission_percent,
     qris_fee_percent: props.event.qris_fee_percent ?? 0.7,
@@ -2525,6 +2548,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
     }
     router.post(`/admin/editions/${ed.id}/activate`, {}, { preserveScroll: true });
 }
+const { roleTheme } = useRoleTheme();
 </script>
 
 <template>
@@ -2538,12 +2562,12 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
     >
         <div class="w-full space-y-4 p-3.5 sm:space-y-5 sm:p-6">
             <!-- Mobile Android Admin Section Hero Banner (< md) -->
-            <div class="rounded-3xl bg-gradient-to-br from-[#064E3B] via-[#045E48] to-[#007B69] p-4 text-white shadow-md md:hidden">
+            <div :class="['rounded-3xl bg-gradient-to-br p-4 text-white shadow-md md:hidden', roleTheme.heroGradient]">
                 <div class="flex items-start justify-between gap-2.5">
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
-                            <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#F2C24E]">
-                                Admin GALAKSI {{ props.event.edition_year || 2027 }}
+                            <span :class="['text-[10px] font-extrabold uppercase tracking-[0.16em]', roleTheme.heroAccentTextClass]">
+                                {{ roleTheme.badgeLabel }} · GALAKSI {{ props.event.edition_year || 2027 }}
                             </span>
                             <Link
                                 href="/admin?tab=editions"
@@ -2555,7 +2579,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         <h1 class="mt-0.5 truncate text-lg font-black tracking-tight">
                             {{ activeSectionLabel }}
                         </h1>
-                        <p v-if="activeSectionDesc" class="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-emerald-100/85">
+                        <p v-if="activeSectionDesc" :class="['mt-0.5 line-clamp-2 text-[11px] leading-relaxed', roleTheme.heroSubtextClass]">
                             {{ activeSectionDesc }}
                         </p>
                     </div>
@@ -2624,12 +2648,15 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
 
             <!-- Desktop Section Header Banner (>= md) -->
             <div
-                class="shadow-2xs hidden flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-card px-5 py-4 dark:border-border md:flex"
+                :class="[
+                    'shadow-2xs hidden flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-card px-5 py-4 dark:border-border md:flex',
+                    roleTheme.desktopBorderAccentClass,
+                ]"
             >
                 <div>
                     <div class="flex items-center gap-2">
-                        <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">
-                            Admin GALAKSI {{ props.event.edition_year || 2027 }}
+                        <span :class="['text-[10px] font-extrabold uppercase tracking-[0.16em]', roleTheme.desktopEyebrowClass]">
+                            {{ roleTheme.badgeLabel }} · GALAKSI {{ props.event.edition_year || 2027 }}
                         </span>
                         <Link
                             href="/admin?tab=editions"
@@ -3344,22 +3371,44 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                 <span>Terjual ({{ vvipSeatStats.sold }})</span>
                             </button>
                         </div>
-                        <div class="lg:grid-cols-13 grid grid-cols-4 gap-2 sm:grid-cols-8">
-                            <div
-                                v-for="seat in filteredVvipSeats"
-                                :key="seat.id"
-                                :title="seat.holder_name ? `${seat.seat_code}: ${seat.holder_name} (${seat.ticket_code})` : seat.seat_code"
-                                :class="[
-                                    'rounded-lg border px-2 py-1.5 text-center text-[11px] font-bold',
-                                    seat.status === 'AVAILABLE'
-                                        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700'
-                                        : seat.status === 'HELD'
-                                          ? 'border-amber-500/50 bg-amber-500/15 text-amber-700'
-                                          : 'border-rose-500/40 bg-rose-500/15 text-rose-700',
-                                ]"
-                            >
-                                <div>{{ seat.seat_code }}</div>
-                                <div class="truncate text-[9px] font-normal opacity-80">{{ seat.ticket_code || seat.status }}</div>
+                        <div
+                            v-if="groupedVvipSeatsByRow.length === 0"
+                            class="rounded-xl border border-dashed p-6 text-center text-xs text-muted-foreground"
+                        >
+                            Tidak ada kursi VVIP yang sesuai dengan filter status saat ini.
+                        </div>
+                        <div v-else class="space-y-3">
+                            <div v-for="group in groupedVvipSeatsByRow" :key="group.rowLabel" class="rounded-xl border bg-muted/15 p-3">
+                                <div class="mb-2 flex items-center justify-between text-[11px] font-extrabold text-muted-foreground">
+                                    <span>BARIS {{ group.rowLabel }} ({{ group.seats.length }} kursi)</span>
+                                    <span class="text-[10px] font-semibold">
+                                        {{
+                                            group.rowLabel === groupedVvipSeatsByRow[0]?.rowLabel
+                                                ? 'Terdepan · Paling Lebar'
+                                                : group.rowLabel === groupedVvipSeatsByRow[groupedVvipSeatsByRow.length - 1]?.rowLabel
+                                                  ? 'Ujung Belakang'
+                                                  : 'Zona Tengah VVIP'
+                                        }}
+                                    </span>
+                                </div>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <div
+                                        v-for="seat in group.seats"
+                                        :key="seat.id"
+                                        :title="seat.holder_name ? `${seat.seat_code}: ${seat.holder_name} (${seat.ticket_code})` : seat.seat_code"
+                                        :class="[
+                                            'min-w-[58px] rounded-lg border px-2 py-1 text-center text-[10px] font-bold',
+                                            seat.status === 'AVAILABLE'
+                                                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700'
+                                                : seat.status === 'HELD'
+                                                  ? 'border-amber-500/50 bg-amber-500/15 text-amber-700'
+                                                  : 'border-rose-500/40 bg-rose-500/15 text-rose-700',
+                                        ]"
+                                    >
+                                        <div>{{ seat.seat_code }}</div>
+                                        <div class="truncate text-[8.5px] font-normal opacity-80">{{ seat.ticket_code || seat.status }}</div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
@@ -3473,10 +3522,13 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         </button>
                     </div>
                     <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-                        <div class="flex items-center gap-3 rounded-xl border bg-muted/20 px-4 py-3">
+                        <div class="rounded-xl border bg-muted/20 px-4 py-3">
                             <label class="flex cursor-pointer items-center gap-2 text-xs font-bold">
-                                <input v-model="eventForm.ticket_sales_open" type="checkbox" class="rounded" /> Buka Penjualan &amp; Klaim e-Ticket
+                                <input v-model="eventForm.ticket_sales_open" type="checkbox" class="rounded" /> Aktifkan Pembelian &amp; Upgrade Tiket
                             </label>
+                            <p class="mt-1 text-[10px] text-muted-foreground">
+                                Klaim 2 tiket Festival gratis &amp; pemesanan Kursi VVIP Wali Murid tetap dapat dilakukan kapan saja tanpa periode.
+                            </p>
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-bold">Batas Bayar QRIS (Menit)</label>
@@ -3497,6 +3549,139 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                 >Seat Map VVIP: Tersedia {{ vvipSeatStats.available }} · Hold {{ vvipSeatStats.held }} · Terjual
                                 {{ vvipSeatStats.sold }}</span
                             >
+                        </div>
+                    </div>
+
+                    <!-- Jadwal Periode Pembelian & Upgrade Terpisah (Wali Murid vs Umum) -->
+                    <div class="grid grid-cols-1 gap-4 border-t pt-4 lg:grid-cols-2">
+                        <div class="space-y-3 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.04] p-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <div class="text-xs font-black text-emerald-900 dark:text-emerald-200">
+                                        Periode Pembelian &amp; Upgrade — Wali Murid SAANS
+                                    </div>
+                                    <p class="text-[10.5px] text-muted-foreground">
+                                        Berlaku untuk pembelian tiket berbayar &amp; upgrade ke VIP 1 / VIP 2 oleh Wali Murid (WIB).
+                                    </p>
+                                </div>
+                                <span
+                                    v-if="props.event.parent_purchase_status"
+                                    :class="[
+                                        'rounded-full px-2.5 py-0.5 text-[10px] font-extrabold',
+                                        props.event.parent_purchase_status.is_open
+                                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                            : 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+                                    ]"
+                                >
+                                    {{
+                                        props.event.parent_purchase_status.is_open
+                                            ? 'Dibuka'
+                                            : props.event.parent_purchase_status.reason === 'upcoming'
+                                              ? 'Terjadwal'
+                                              : 'Ditutup'
+                                    }}
+                                </span>
+                            </div>
+                            <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                                <div>
+                                    <label class="mb-1 block text-[11px] font-bold">Mulai Dibuka (WIB)</label>
+                                    <input
+                                        v-model="eventForm.parent_ticket_sales_start_at"
+                                        type="datetime-local"
+                                        class="w-full rounded-xl border bg-background px-2.5 py-2 text-xs font-semibold"
+                                    />
+                                </div>
+                                <div>
+                                    <label class="mb-1 block text-[11px] font-bold">Batas Ditutup (WIB)</label>
+                                    <input
+                                        v-model="eventForm.parent_ticket_sales_end_at"
+                                        type="datetime-local"
+                                        class="w-full rounded-xl border bg-background px-2.5 py-2 text-xs font-semibold"
+                                    />
+                                    <p v-if="eventForm.errors.parent_ticket_sales_end_at" class="mt-1 text-[10.5px] font-semibold text-rose-600">
+                                        {{ eventForm.errors.parent_ticket_sales_end_at }}
+                                    </p>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between gap-2 text-[10.5px] text-muted-foreground">
+                                <span>Kosongkan tanggal agar langsung mengikuti status aktif tanpa batas waktu.</span>
+                                <button
+                                    v-if="eventForm.parent_ticket_sales_start_at || eventForm.parent_ticket_sales_end_at"
+                                    type="button"
+                                    @click="
+                                        eventForm.parent_ticket_sales_start_at = '';
+                                        eventForm.parent_ticket_sales_end_at = '';
+                                    "
+                                    class="shrink-0 cursor-pointer font-bold text-primary hover:underline"
+                                >
+                                    Reset Jadwal
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="space-y-3 rounded-xl border border-sky-500/25 bg-sky-500/[0.04] p-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <div class="text-xs font-black text-sky-900 dark:text-sky-200">
+                                        Periode Pembelian &amp; Upgrade — Pengunjung Umum
+                                    </div>
+                                    <p class="text-[10.5px] text-muted-foreground">
+                                        Berlaku untuk pembelian tiket umum (Festival/VIP 2/VIP 1) &amp; upgrade akun umum (WIB).
+                                    </p>
+                                </div>
+                                <span
+                                    v-if="props.event.public_purchase_status"
+                                    :class="[
+                                        'rounded-full px-2.5 py-0.5 text-[10px] font-extrabold',
+                                        props.event.public_purchase_status.is_open
+                                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                            : 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+                                    ]"
+                                >
+                                    {{
+                                        props.event.public_purchase_status.is_open
+                                            ? 'Dibuka'
+                                            : props.event.public_purchase_status.reason === 'upcoming'
+                                              ? 'Terjadwal'
+                                              : 'Ditutup'
+                                    }}
+                                </span>
+                            </div>
+                            <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                                <div>
+                                    <label class="mb-1 block text-[11px] font-bold">Mulai Dibuka (WIB)</label>
+                                    <input
+                                        v-model="eventForm.public_ticket_sales_start_at"
+                                        type="datetime-local"
+                                        class="w-full rounded-xl border bg-background px-2.5 py-2 text-xs font-semibold"
+                                    />
+                                </div>
+                                <div>
+                                    <label class="mb-1 block text-[11px] font-bold">Batas Ditutup (WIB)</label>
+                                    <input
+                                        v-model="eventForm.public_ticket_sales_end_at"
+                                        type="datetime-local"
+                                        class="w-full rounded-xl border bg-background px-2.5 py-2 text-xs font-semibold"
+                                    />
+                                    <p v-if="eventForm.errors.public_ticket_sales_end_at" class="mt-1 text-[10.5px] font-semibold text-rose-600">
+                                        {{ eventForm.errors.public_ticket_sales_end_at }}
+                                    </p>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between gap-2 text-[10.5px] text-muted-foreground">
+                                <span>Kosongkan tanggal agar langsung mengikuti status aktif tanpa batas waktu.</span>
+                                <button
+                                    v-if="eventForm.public_ticket_sales_start_at || eventForm.public_ticket_sales_end_at"
+                                    type="button"
+                                    @click="
+                                        eventForm.public_ticket_sales_start_at = '';
+                                        eventForm.public_ticket_sales_end_at = '';
+                                    "
+                                    class="shrink-0 cursor-pointer font-bold text-primary hover:underline"
+                                >
+                                    Reset Jadwal
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </form>
@@ -4840,7 +5025,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
 
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                         <div class="rounded-xl border bg-muted/20 p-3.5">
-                            <label class="mb-1 block text-xs font-black">Biaya Runner Bazar (Rp)</label>
+                            <label class="mb-1 block text-xs font-black">Biaya Layanan / Runner Bazar (Rp)</label>
                             <input
                                 v-model.number="eventForm.fb_runner_fee"
                                 type="number"
@@ -4849,10 +5034,12 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                 max="500000"
                                 class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-black tabular-nums"
                             />
-                            <p class="mt-1 text-[10px] text-muted-foreground">Dibebankan 1× per batch transaksi pesanan bazar.</p>
+                            <p class="mt-1 text-[10px] text-muted-foreground">
+                                Ditampilkan sebagai "Biaya Layanan" di checkout pembeli (1× per batch).
+                            </p>
                         </div>
                         <div class="rounded-xl border bg-muted/20 p-3.5">
-                            <label class="mb-1 block text-xs font-black">Biaya Layanan QRIS (%)</label>
+                            <label class="mb-1 block text-xs font-black">Biaya Transaksi QRIS (%)</label>
                             <input
                                 v-model.number="eventForm.qris_fee_percent"
                                 type="number"
@@ -7882,7 +8069,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                             >
                                         </div>
                                         <p class="mt-0.5 text-[11px] text-muted-foreground">
-                                            Mengembalikan status seluruh kursi VVIP (104 kursi) ke <code>AVAILABLE</code>.
+                                            Mengembalikan status seluruh kursi VVIP ({{ vvipSeats.length }} kursi) ke <code>AVAILABLE</code>.
                                         </p>
                                     </div>
                                 </label>
@@ -8705,7 +8892,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             />
                         </div>
                         <div>
-                            <label class="mb-1 block text-xs font-bold">Biaya Layanan QRIS (%)</label>
+                            <label class="mb-1 block text-xs font-bold">Biaya Transaksi QRIS (%)</label>
                             <input
                                 v-model.number="winpayEnvForm.qris_fee_percent"
                                 type="number"
@@ -8962,7 +9149,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             </p>
                         </div>
                         <div>
-                            <label class="mb-1 block text-xs font-bold">Pembebanan Biaya Layanan VA</label>
+                            <label class="mb-1 block text-xs font-bold">Pembebanan Biaya Transaksi VA</label>
                             <div class="grid grid-cols-2 gap-2">
                                 <button
                                     type="button"
@@ -9397,11 +9584,13 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                 <div class="mt-0.5 text-[10px] text-muted-foreground">Disetorkan ke {{ tenantSettlement.length }} booth</div>
                             </div>
                             <div class="shadow-xs rounded-2xl border bg-card p-4">
-                                <div class="text-[11px] font-semibold text-muted-foreground">Biaya Runner + Layanan QRIS</div>
+                                <div class="text-[11px] font-semibold text-muted-foreground">Biaya Layanan Runner + Transaksi</div>
                                 <div class="mt-1 text-lg font-black tabular-nums text-amber-600">
                                     {{ formatRupiah(stats.runner_fee_total) }}
                                 </div>
-                                <div class="mt-0.5 text-[10px] text-muted-foreground">Total QRIS event: {{ formatRupiah(stats.qris_fee_total) }}</div>
+                                <div class="mt-0.5 text-[10px] text-muted-foreground">
+                                    Total biaya transaksi event: {{ formatRupiah(stats.qris_fee_total) }}
+                                </div>
                             </div>
                         </div>
 
@@ -9880,7 +10069,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             </div>
                         </div>
                         <div class="shadow-xs col-span-2 rounded-2xl border bg-card p-4 lg:col-span-1">
-                            <div class="text-[11px] font-semibold text-muted-foreground">Biaya Layanan QRIS Tiket</div>
+                            <div class="text-[11px] font-semibold text-muted-foreground">Biaya Transaksi QRIS Tiket</div>
                             <div class="mt-1 text-lg font-black tabular-nums">
                                 {{ formatRupiah(ticketFinance?.summary.qris_fee_total ?? 0) }}
                             </div>

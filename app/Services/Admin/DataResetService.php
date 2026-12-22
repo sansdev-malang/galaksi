@@ -28,6 +28,7 @@ use App\Models\TicketOrder;
 use App\Models\TicketTier;
 use App\Models\TicketUpgrade;
 use App\Models\User;
+use App\Models\VipSeat;
 use App\Models\VvipSeat;
 use App\Services\Families\FamilyImportService;
 use Illuminate\Support\Facades\DB;
@@ -191,6 +192,14 @@ class DataResetService
                     'ticket_id' => null,
                 ]);
 
+                VipSeat::where('event_id', $event->id)->update([
+                    'status' => 'AVAILABLE',
+                    'held_until' => null,
+                    'held_by_order_id' => null,
+                    'held_by_upgrade_id' => null,
+                    'ticket_id' => null,
+                ]);
+
                 if ($ticketIds->isNotEmpty()) {
                     $voucherIds = BazarVoucher::whereIn('ticket_id', $ticketIds)->pluck('id');
                     if ($voucherIds->isNotEmpty()) {
@@ -232,12 +241,27 @@ class DataResetService
                                 'held_until' => null,
                                 'held_by_order_id' => null,
                             ]);
+                        VipSeat::where('event_id', $event->id)
+                            ->whereIn('held_by_order_id', $pendingOrderIds)
+                            ->update([
+                                'status' => 'AVAILABLE',
+                                'held_until' => null,
+                                'held_by_order_id' => null,
+                                'held_by_upgrade_id' => null,
+                            ]);
                         Payment::where('payable_type', TicketOrder::class)->whereIn('payable_id', $pendingOrderIds)->delete();
                         Ticket::whereIn('ticket_order_id', $pendingOrderIds)->delete();
                         TicketOrder::whereIn('id', $pendingOrderIds)->delete();
                     }
 
                     if ($pendingUpgradeIds->isNotEmpty()) {
+                        VipSeat::where('event_id', $event->id)
+                            ->whereIn('held_by_upgrade_id', $pendingUpgradeIds)
+                            ->update([
+                                'status' => 'AVAILABLE',
+                                'held_until' => null,
+                                'held_by_upgrade_id' => null,
+                            ]);
                         Payment::where('payable_type', TicketUpgrade::class)->whereIn('payable_id', $pendingUpgradeIds)->delete();
                         TicketUpgrade::whereIn('id', $pendingUpgradeIds)->delete();
                     }
@@ -267,6 +291,15 @@ class DataResetService
                                         'held_by_order_id' => null,
                                         'ticket_id' => null,
                                     ]);
+                                VipSeat::where('event_id', $event->id)
+                                    ->where('ticket_id', $ticket->id)
+                                    ->update([
+                                        'status' => 'AVAILABLE',
+                                        'held_until' => null,
+                                        'held_by_order_id' => null,
+                                        'held_by_upgrade_id' => null,
+                                        'ticket_id' => null,
+                                    ]);
                             }
 
                             $ticket->update([
@@ -275,6 +308,19 @@ class DataResetService
                                 'upgraded_at' => null,
                                 'seat_code' => $wasVvipChannel ? $ticket->seat_code : null,
                             ]);
+                        }
+                    }
+
+                    if ($eventTicketIds->isNotEmpty()) {
+                        $allUpgradeIds = TicketUpgrade::whereIn('ticket_id', $eventTicketIds)->pluck('id');
+                        if ($allUpgradeIds->isNotEmpty()) {
+                            VipSeat::where('event_id', $event->id)
+                                ->whereIn('held_by_upgrade_id', $allUpgradeIds)
+                                ->update([
+                                    'status' => 'AVAILABLE',
+                                    'held_until' => null,
+                                    'held_by_upgrade_id' => null,
+                                ]);
                         }
                     }
 
@@ -292,8 +338,17 @@ class DataResetService
                             'held_by_order_id' => null,
                             'ticket_id' => null,
                         ]);
+                    $vipSeatReset = VipSeat::where('event_id', $event->id)
+                        ->where('status', '!=', 'AVAILABLE')
+                        ->update([
+                            'status' => 'AVAILABLE',
+                            'held_until' => null,
+                            'held_by_order_id' => null,
+                            'held_by_upgrade_id' => null,
+                            'ticket_id' => null,
+                        ]);
                     Ticket::where('event_id', $event->id)->whereNotNull('seat_code')->update(['seat_code' => null]);
-                    $messages[] = "Kursi VVIP direset menjadi AVAILABLE ({$seatReset} kursi dibebaskan)";
+                    $messages[] = 'Kursi VVIP & VIP direset menjadi AVAILABLE ('.($seatReset + $vipSeatReset).' kursi dibebaskan)';
                 }
 
                 if (isset($targetSet['ticket_checkins'])) {

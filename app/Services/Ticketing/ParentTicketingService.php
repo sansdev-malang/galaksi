@@ -12,6 +12,7 @@ use App\Models\Ticket;
 use App\Models\TicketOrder;
 use App\Models\TicketTier;
 use App\Models\User;
+use App\Models\VipSeat;
 use App\Models\VvipSeat;
 use App\Services\Families\FamilyImportService;
 use App\Services\Payment\PaymentFulfillmentService;
@@ -89,9 +90,16 @@ class ParentTicketingService
      * Redeem remaining KK slots as FESTIVAL (free) or upgraded sat-unit VIP 2 / VIP 1.
      *
      * @param  array<int, string>  $slotCodes
+     * @param  array<int, string>|null  $vipSeatCodes
      */
-    public function redeemSlots(Family $family, array $slotCodes, ?Buyer $actingBuyer = null, ?string $paymentMethod = null, ?string $paymentChannel = null): array
-    {
+    public function redeemSlots(
+        Family $family,
+        array $slotCodes,
+        ?Buyer $actingBuyer = null,
+        ?string $paymentMethod = null,
+        ?string $paymentChannel = null,
+        ?array $vipSeatCodes = null,
+    ): array {
         $slotCodes = array_values(array_filter(array_map(fn ($s) => strtoupper(trim((string) $s)), $slotCodes)));
         if (empty($slotCodes)) {
             throw ValidationException::withMessages(['slots' => 'Pilih minimal 1 tiket untuk diklaim.']);
@@ -99,13 +107,15 @@ class ParentTicketingService
 
         app(TicketPurchaseService::class)->releaseExpiredTicketHolds($family->event_id);
 
-        return DB::transaction(function () use ($family, $slotCodes, $actingBuyer, $paymentMethod, $paymentChannel) {
+        return DB::transaction(function () use ($family, $slotCodes, $actingBuyer, $paymentMethod, $paymentChannel, $vipSeatCodes) {
             /** @var Family $lockedFamily */
             $lockedFamily = Family::whereKey($family->id)->with('event')->lockForUpdate()->firstOrFail();
             $event = $lockedFamily->event;
 
-            if (! $event->ticket_sales_open) {
-                throw ValidationException::withMessages(['slots' => 'Klaim & penjualan tiket saat ini sedang ditutup.']);
+            $slotCounts = array_count_values($slotCodes);
+            $hasPaidUpgradeSlot = collect($slotCodes)->contains(fn (string $code) => $code !== 'FESTIVAL');
+            if ($hasPaidUpgradeSlot) {
+                $event->assertTicketPurchaseOpenFor(true, 'slots');
             }
 
             if ($lockedFamily->remainingQuota() < count($slotCodes)) {
@@ -122,7 +132,6 @@ class ParentTicketingService
                 ->get()
                 ->keyBy('code');
 
-            $slotCounts = array_count_values($slotCodes);
             $totalAmount = 0;
 
             foreach ($slotCounts as $code => $needed) {
@@ -152,6 +161,66 @@ class ParentTicketingService
             $serviceFee = $isFree ? 0 : $siteSettings->calculateServiceFee($event, $totalAmount, $selection['method_type']);
             $payableTotal = $totalAmount + $serviceFee;
 
+            $neededVip1 = $slotCounts['VIP1'] ?? 0;
+            $neededVip2 = $slotCounts['VIP2'] ?? 0;
+            $vipSeatsAllocated = ['VIP1' => [], 'VIP2' => []];
+            if (($neededVip1 + $neededVip2) > 0) {
+                if (VipSeat::where('event_id', $event->id)->count() === 0) {
+                    VipSeat::syncForEventQuota($event->id);
+                }
+
+                if ($vipSeatCodes !== null) {
+                    $requested = collect($vipSeatCodes)
+                        ->map(fn ($c) => strtoupper(trim((string) $c)))
+                        ->filter()
+                        ->values();
+
+                    if ($requested->unique()->count() !== $requested->count() || $requested->count() !== ($neededVip1 + $neededVip2)) {
+                        throw ValidationException::withMessages([
+                            'seat_codes' => 'Silakan pilih tepat '.($neededVip1 + $neededVip2).' kursi VIP 1 / VIP 2 yang tersedia.',
+                        ]);
+                    }
+
+                    $lockedSeats = VipSeat::where('event_id', $event->id)
+                        ->whereIn('seat_code', $requested->all())
+                        ->orderBy('id')
+                        ->lockForUpdate()
+                        ->get()
+                        ->keyBy('seat_code');
+
+                    foreach ($requested as $code) {
+                        $seat = $lockedSeats->get($code);
+                        if (! $seat || $seat->status !== 'AVAILABLE') {
+                            throw ValidationException::withMessages([
+                                'seat_codes' => "Kursi {$code} sudah tidak tersedia. Silakan pilih kursi lain.",
+                            ]);
+                        }
+                        $vipSeatsAllocated[$seat->tier_code][] = $seat;
+                    }
+
+                    if (count($vipSeatsAllocated['VIP1']) !== $neededVip1 || count($vipSeatsAllocated['VIP2']) !== $neededVip2) {
+                        throw ValidationException::withMessages([
+                            'seat_codes' => 'Kursi pilihan harus sesuai dengan kelas VIP 1 / VIP 2 pada slot Anda.',
+                        ]);
+                    }
+                } else {
+                    foreach (['VIP1' => $neededVip1, 'VIP2' => $neededVip2] as $tCode => $needed) {
+                        if ($needed <= 0) {
+                            continue;
+                        }
+                        $vipSeatsAllocated[$tCode] = VipSeat::where('event_id', $event->id)
+                            ->where('tier_code', $tCode)
+                            ->where('status', 'AVAILABLE')
+                            ->orderBy('row_label')
+                            ->orderBy('seat_number')
+                            ->limit($needed)
+                            ->lockForUpdate()
+                            ->get()
+                            ->all();
+                    }
+                }
+            }
+
             $order = TicketOrder::create([
                 'event_id' => $event->id,
                 'buyer_id' => $buyer->id,
@@ -176,7 +245,10 @@ class ParentTicketingService
                     $tier->increment('reserved_count');
                 }
 
-                Ticket::create([
+                /** @var VipSeat|null $vipSeat */
+                $vipSeat = isset($vipSeatsAllocated[$code]) ? array_shift($vipSeatsAllocated[$code]) : null;
+
+                $createdTicket = Ticket::create([
                     'event_id' => $event->id,
                     'ticket_order_id' => $order->id,
                     'buyer_id' => $buyer->id,
@@ -187,11 +259,21 @@ class ParentTicketingService
                     'qr_token' => bin2hex(random_bytes(24)),
                     'holder_name' => $holderBaseName.' (#'.($idx + 1).')',
                     'holder_phone' => $buyer->phone,
+                    'seat_code' => $vipSeat?->seat_code,
                     'channel' => 'kk_claim',
                     'initial_paid_amount' => $unitPrice,
                     'total_paid_amount' => $unitPrice,
                     'status' => $isFree ? TicketStatus::ACTIVE : TicketStatus::PENDING_PAYMENT,
                 ]);
+
+                if ($vipSeat) {
+                    $vipSeat->update([
+                        'status' => $isFree ? 'SOLD' : 'HELD',
+                        'held_until' => $isFree ? null : $expiresAt,
+                        'held_by_order_id' => $order->id,
+                        'ticket_id' => $isFree ? $createdTicket->id : null,
+                    ]);
+                }
             }
 
             if ($isFree) {
@@ -247,10 +329,6 @@ class ParentTicketingService
             /** @var Family $lockedFamily */
             $lockedFamily = Family::whereKey($family->id)->with('event')->lockForUpdate()->firstOrFail();
             $event = $lockedFamily->event;
-
-            if (! $event->ticket_sales_open) {
-                throw ValidationException::withMessages(['donation_amount' => 'Penjualan tiket sedang ditutup.']);
-            }
 
             $activeVvipHold = TicketOrder::where('event_id', $event->id)
                 ->where('family_id', $lockedFamily->id)

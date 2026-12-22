@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import PwaInstallManager from '@/components/PwaInstallManager.vue';
 import SocialBrandIcon from '@/components/SocialBrandIcon.vue';
+import { useRoleTheme } from '@/composables/useRoleTheme';
 import { playAlertChime, showBrowserNotification, subscribeToWebPush } from '@/lib/galaksiAudio';
 import { openPwaInstallSheet, usePwaInstallState } from '@/lib/galaksiPwa';
 import { Link, router, usePage } from '@inertiajs/vue3';
@@ -34,6 +35,7 @@ import {
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 const { shouldShowPwaTriggers } = usePwaInstallState();
+const { roleTheme } = useRoleTheme();
 
 const notifMuted = ref(typeof window !== 'undefined' && window.localStorage.getItem('galaksi_notif_muted') === '1');
 const browserNotifGranted = ref(typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted');
@@ -666,22 +668,30 @@ function goMobileBack() {
     >
         <!-- Continuous Soft Atmospheric Top Glow (Subpages on Desktop Only) -->
         <template v-if="!isHomePage && !isTicketDetailPage">
+            <div :class="['pointer-events-none absolute inset-x-0 top-0 hidden h-[680px] bg-gradient-to-b lg:block', roleTheme.publicGlowTopClass]" />
             <div
-                class="pointer-events-none absolute inset-x-0 top-0 hidden h-[680px] bg-gradient-to-b from-[#EAF5F2] via-[#FBF7EE]/85 to-white lg:block"
+                :class="[
+                    'pointer-events-none absolute -top-24 left-1/4 hidden h-[360px] w-[500px] rounded-full lg:block',
+                    roleTheme.publicGlowLeftStyle,
+                ]"
             />
             <div
-                class="pointer-events-none absolute -top-24 left-1/4 hidden h-[360px] w-[500px] rounded-full bg-[radial-gradient(closest-side,rgba(212,160,36,0.15),transparent_75%)] lg:block"
-            />
-            <div
-                class="pointer-events-none absolute right-[-6%] top-0 hidden h-[400px] w-[440px] rounded-full bg-[radial-gradient(closest-side,rgba(0,123,105,0.09),transparent_75%)] lg:block"
+                :class="[
+                    'pointer-events-none absolute right-[-6%] top-0 hidden h-[400px] w-[440px] rounded-full lg:block',
+                    roleTheme.publicGlowRightStyle,
+                ]"
             />
         </template>
 
         <!-- NATIVE TOP APP BAR (Mobile & Tablet Subpages Only — Home, e-Ticket, & Login use full-bleed hero) -->
         <header
             v-if="!isHomePage && !isTicketDetailPage && !isLoginHeroPage"
-            class="sticky top-0 z-40 flex h-14 w-full items-center justify-between gap-3 border-b border-slate-200/70 bg-white/95 px-4 backdrop-blur-md lg:hidden"
+            class="relative sticky top-0 z-40 flex h-14 w-full items-center justify-between gap-3 border-b border-slate-200/70 bg-white/95 px-4 backdrop-blur-md lg:hidden"
         >
+            <div
+                v-if="authSession.loggedIn"
+                :class="['pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r', roleTheme.accentStripeGradient]"
+            />
             <div class="flex min-w-0 items-center gap-2.5">
                 <button
                     v-if="mobileHeaderMeta.showBack"
@@ -750,9 +760,12 @@ function goMobileBack() {
                     type="button"
                     @click="showMobileSheet = true"
                     aria-label="Akun &amp; Menu"
-                    class="shadow-xs flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#064E3B] text-[#F2C24E] transition-transform active:scale-90"
+                    :class="[
+                        'shadow-xs flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-transform active:scale-90',
+                        roleTheme.pillBgClass,
+                    ]"
                 >
-                    <UserRound class="h-[18px] w-[18px]" />
+                    <UserRound :class="['h-[18px] w-[18px]', roleTheme.pillIconClass]" />
                 </button>
                 <Link
                     v-else-if="isLoginPage"
@@ -783,6 +796,7 @@ function goMobileBack() {
                 isScrolled ? 'border-b border-black/[0.05] bg-white/90 shadow-[0_4px_24px_rgba(0,0,0,0.04)] backdrop-blur-xl' : 'bg-transparent',
             ]"
         >
+            <div v-if="authSession.loggedIn" :class="['pointer-events-none h-[3px] w-full bg-gradient-to-r', roleTheme.accentStripeGradient]" />
             <div class="mx-auto flex w-full max-w-[1520px] items-center justify-between gap-4 px-14 py-3.5">
                 <Link :href="homeHref" prefetch class="flex min-w-0 items-center gap-3">
                     <img
@@ -795,7 +809,7 @@ function goMobileBack() {
                         class="h-10 w-10 shrink-0 object-contain"
                     />
                     <div class="min-w-0">
-                        <div class="truncate text-lg font-extrabold tracking-tight text-[#005E50]">{{ eventMeta.name }}</div>
+                        <div :class="['truncate text-lg font-extrabold tracking-tight', roleTheme.publicBrandTitleClass]">{{ eventMeta.name }}</div>
                         <div class="truncate text-[10px] font-bold uppercase tracking-[0.14em] text-[#9A701B]">
                             {{ eventMeta.organizerName }}
                         </div>
@@ -811,8 +825,8 @@ function goMobileBack() {
                         :class="[
                             'relative py-1 transition-colors',
                             isNavActive(item.href)
-                                ? 'text-[#007B69] after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:bg-[#007B69]'
-                                : 'text-[#3F514E] hover:text-[#006858]',
+                                ? `${roleTheme.publicNavActiveClass} after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full`
+                                : 'text-[#3F514E] hover:text-[#14201E]',
                         ]"
                     >
                         {{ item.label }}
@@ -854,10 +868,16 @@ function goMobileBack() {
                         <button
                             type="button"
                             @click.stop="showAccountMenu = !showAccountMenu"
-                            class="shadow-xs inline-flex max-w-[190px] cursor-pointer items-center gap-1.5 rounded-full bg-[#064E3B] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#053D2F]"
+                            :class="[
+                                'shadow-xs inline-flex max-w-[240px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition',
+                                roleTheme.pillBgClass,
+                            ]"
                         >
-                            <UserRound class="h-3.5 w-3.5 shrink-0 text-[#F2C24E]" />
+                            <UserRound :class="['h-3.5 w-3.5 shrink-0', roleTheme.pillIconClass]" />
                             <span class="truncate">{{ authSession.name }}</span>
+                            <span class="rounded-full bg-white/15 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider">
+                                {{ roleTheme.shortTag }}
+                            </span>
                             <ChevronDown class="h-3.5 w-3.5 shrink-0 opacity-80" />
                         </button>
 
@@ -867,23 +887,23 @@ function goMobileBack() {
                         >
                             <div class="border-b border-[#F0EFEA] px-3 py-2">
                                 <div class="truncate text-xs font-extrabold text-[#14201E]">{{ authSession.name }}</div>
-                                <div class="truncate text-[11px] font-semibold text-[#007B69]">{{ authSession.roleLabel }}</div>
+                                <div :class="['truncate text-[11px] font-semibold', roleTheme.publicSoftTextClass]">{{ authSession.roleLabel }}</div>
                             </div>
                             <div class="mt-1.5 space-y-1">
                                 <Link
                                     :href="authSession.portalHref"
                                     @click="showAccountMenu = false"
-                                    class="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold text-[#14201E] transition hover:bg-[#EBF6F3] hover:text-[#005E50]"
+                                    class="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold text-[#14201E] transition hover:bg-slate-100"
                                 >
-                                    <LayoutDashboard class="h-3.5 w-3.5 text-[#007B69]" />
+                                    <LayoutDashboard :class="['h-3.5 w-3.5', roleTheme.publicSoftTextClass]" />
                                     <span>Beranda</span>
                                 </Link>
                                 <Link
                                     :href="authSession.profileHref"
                                     @click="showAccountMenu = false"
-                                    class="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold text-[#14201E] transition hover:bg-[#EBF6F3] hover:text-[#005E50]"
+                                    class="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold text-[#14201E] transition hover:bg-slate-100"
                                 >
-                                    <Settings class="h-3.5 w-3.5 text-[#007B69]" />
+                                    <Settings :class="['h-3.5 w-3.5', roleTheme.publicSoftTextClass]" />
                                     <span>Profil</span>
                                 </Link>
                                 <button
@@ -1213,16 +1233,16 @@ function goMobileBack() {
                     </div>
 
                     <!-- Account Status / Quick Auth Card -->
-                    <div v-if="authSession.loggedIn" class="mt-4 rounded-2xl bg-[#EBF6F3] p-4 ring-1 ring-[#007B69]/15">
+                    <div v-if="authSession.loggedIn" :class="['mt-4 rounded-2xl border p-4', roleTheme.publicSoftBannerClass]">
                         <div class="flex items-center justify-between gap-3">
                             <div class="min-w-0">
-                                <div class="truncate text-sm font-extrabold text-[#005E50]">{{ authSession.name }}</div>
+                                <div :class="['truncate text-sm font-extrabold', roleTheme.publicBrandTitleClass]">{{ authSession.name }}</div>
                                 <div class="truncate text-[11px] font-semibold text-[#3F514E]">{{ authSession.roleLabel }}</div>
                             </div>
                             <Link
                                 :href="authSession.portalHref"
                                 @click="showMobileSheet = false"
-                                class="shrink-0 rounded-full bg-[#064E3B] px-3.5 py-1.5 text-[11px] font-extrabold text-[#F2C24E] active:scale-95"
+                                :class="['shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-extrabold active:scale-95', roleTheme.pillBgClass]"
                             >
                                 Buka Portal
                             </Link>
@@ -1557,10 +1577,10 @@ function goMobileBack() {
                         prefetch
                         :class="[
                             'flex flex-col items-center justify-center rounded-full py-2.5 transition-all active:scale-95',
-                            isNavActive(homeHref) ? 'bg-[#FFEFE4] text-[#D96B27]' : 'text-[#5F6B7A]',
+                            isNavActive(homeHref) ? roleTheme.publicMobileNavActivePillClass : 'text-[#5F6B7A]',
                         ]"
                     >
-                        <Home :class="['h-[21px] w-[21px]', isNavActive(homeHref) ? 'fill-[#F59256]/25 stroke-[2.2]' : 'stroke-[1.8]']" />
+                        <Home :class="['h-[21px] w-[21px]', isNavActive(homeHref) ? roleTheme.publicMobileNavActiveIconClass : 'stroke-[1.8]']" />
                         <span
                             :class="[
                                 'mt-1 text-[12px] leading-none',
@@ -1577,10 +1597,12 @@ function goMobileBack() {
                         prefetch
                         :class="[
                             'flex flex-col items-center justify-center rounded-full py-2.5 transition-all active:scale-95',
-                            isNavActive('/e-ticket') ? 'bg-[#FFEFE4] text-[#D96B27]' : 'text-[#5F6B7A]',
+                            isNavActive('/e-ticket') ? roleTheme.publicMobileNavActivePillClass : 'text-[#5F6B7A]',
                         ]"
                     >
-                        <ReceiptText :class="['h-[21px] w-[21px]', isNavActive('/e-ticket') ? 'fill-[#F59256]/25 stroke-[2.2]' : 'stroke-[1.8]']" />
+                        <ReceiptText
+                            :class="['h-[21px] w-[21px]', isNavActive('/e-ticket') ? roleTheme.publicMobileNavActiveIconClass : 'stroke-[1.8]']"
+                        />
                         <span
                             :class="[
                                 'mt-1 text-[12px] leading-none',
@@ -1597,10 +1619,12 @@ function goMobileBack() {
                         prefetch
                         :class="[
                             'flex flex-col items-center justify-center rounded-full py-2.5 transition-all active:scale-95',
-                            isNavActive('/bazar') ? 'bg-[#FFEFE4] text-[#D96B27]' : 'text-[#5F6B7A]',
+                            isNavActive('/bazar') ? roleTheme.publicMobileNavActivePillClass : 'text-[#5F6B7A]',
                         ]"
                     >
-                        <UtensilsCrossed :class="['h-[21px] w-[21px]', isNavActive('/bazar') ? 'fill-[#F59256]/25 stroke-[2.2]' : 'stroke-[1.8]']" />
+                        <UtensilsCrossed
+                            :class="['h-[21px] w-[21px]', isNavActive('/bazar') ? roleTheme.publicMobileNavActiveIconClass : 'stroke-[1.8]']"
+                        />
                         <span
                             :class="[
                                 'mt-1 text-[12px] leading-none',
@@ -1617,7 +1641,7 @@ function goMobileBack() {
                         @click="showMobileSheet = true"
                         :class="[
                             'flex cursor-pointer flex-col items-center justify-center rounded-full py-2.5 transition-all active:scale-95',
-                            showMobileSheet ? 'bg-[#FFEFE4] text-[#D96B27]' : 'text-[#5F6B7A]',
+                            showMobileSheet ? roleTheme.publicMobileNavActivePillClass : 'text-[#5F6B7A]',
                         ]"
                     >
                         <UserRound :class="['h-[21px] w-[21px]', showMobileSheet ? 'stroke-[2.2]' : 'stroke-[1.8]']" />

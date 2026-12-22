@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import QrCodeCanvas from '@/components/QrCodeCanvas.vue';
 import { formatRupiah } from '@/lib/galaksiFormat';
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { useConnectionStatus, useEchoPublic } from '@laravel/echo-vue';
 import { AlertCircle, ArrowLeft, Building2, Check, CheckCircle2, Clock, Copy, QrCode, XCircle, Zap } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
@@ -36,8 +36,11 @@ interface Props {
 
 const props = defineProps<Props>();
 
+const page = usePage<{ errors?: Record<string, string> }>();
 const simulating = ref(false);
 const checkingStatus = ref(false);
+const cancelling = ref(false);
+const showCancelConfirm = ref(false);
 const copiedCode = ref(false);
 const copiedVa = ref(false);
 const copiedAmount = ref(false);
@@ -139,6 +142,20 @@ function checkWinpayStatus() {
             preserveScroll: true,
             onFinish: () => {
                 checkingStatus.value = false;
+            },
+        },
+    );
+}
+
+function cancelPendingPayment() {
+    cancelling.value = true;
+    router.post(
+        `/payments/${props.payment.payment_code}/cancel`,
+        {},
+        {
+            onFinish: () => {
+                cancelling.value = false;
+                showCancelConfirm.value = false;
             },
         },
     );
@@ -448,6 +465,50 @@ function checkWinpayStatus() {
                     <div class="flex items-center justify-between border-t border-[#F0EFEA] pt-3">
                         <span class="text-xs font-extrabold text-[#14201E]">Total Tagihan</span>
                         <span class="text-xl font-extrabold tabular-nums text-[#005E50]">{{ formatRupiah(payment.amount) }}</span>
+                    </div>
+
+                    <div
+                        v-if="page.props.errors?.payment"
+                        class="rounded-xl bg-rose-50 px-3.5 py-2.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200"
+                    >
+                        {{ page.props.errors.payment }}
+                    </div>
+
+                    <!-- Cancel Pending Payment (unlocks held seats/quotas immediately so buyer can re-pick) -->
+                    <div v-if="payment.status === 'pending' && !isExpired" class="border-t border-[#F0EFEA] pt-3">
+                        <div v-if="showCancelConfirm" class="rounded-2xl bg-rose-50/90 p-3.5 ring-1 ring-rose-200">
+                            <p class="text-[11px] font-bold leading-relaxed text-rose-900">
+                                Batalkan tagihan ini sekarang? Kursi dan kuota yang sedang ditahan akan langsung dilepas agar Anda bisa memilih ulang.
+                            </p>
+                            <div class="mt-2.5 flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    :disabled="cancelling"
+                                    @click="cancelPendingPayment"
+                                    class="flex-1 cursor-pointer rounded-full bg-rose-600 px-3.5 py-2 text-[11px] font-extrabold text-white transition hover:bg-rose-700 disabled:opacity-50"
+                                >
+                                    {{ cancelling ? 'Membatalkan...' : 'Ya, Batalkan Transaksi' }}
+                                </button>
+                                <button
+                                    type="button"
+                                    :disabled="cancelling"
+                                    @click="showCancelConfirm = false"
+                                    class="cursor-pointer rounded-full bg-white px-3.5 py-2 text-[11px] font-bold text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"
+                                >
+                                    Kembali
+                                </button>
+                            </div>
+                        </div>
+
+                        <button
+                            v-else
+                            type="button"
+                            @click="showCancelConfirm = true"
+                            class="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-rose-200 bg-rose-50/60 px-4 py-2.5 text-xs font-extrabold text-rose-700 transition hover:bg-rose-100"
+                        >
+                            <XCircle class="h-3.5 w-3.5" />
+                            <span>Batalkan Transaksi &amp; Ubah Pilihan</span>
+                        </button>
                     </div>
 
                     <!-- Local Testing Sim -->

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { SidebarTrigger } from '@/components/ui/sidebar';
+import { useRoleTheme } from '@/composables/useRoleTheme';
 import type { BreadcrumbItemType } from '@/types';
 import { Link, usePage } from '@inertiajs/vue3';
 import { ExternalLink, ScanLine, UserRound } from 'lucide-vue-next';
@@ -18,12 +19,14 @@ const page = usePage<{ auth?: { user?: { role?: string } } }>();
 const role = computed(() => page.props.auth?.user?.role || '');
 const canAccessGate = computed(() => ['super_admin', 'admin', 'gate_officer', 'hub_officer'].includes(role.value));
 const isOnGatePage = computed(() => (page.url || '').startsWith('/gate'));
+const { roleTheme } = useRoleTheme();
 </script>
 
 <template>
     <header
-        class="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b bg-card/85 px-4 backdrop-blur-md transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12 sm:px-6"
+        class="relative sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b bg-card/85 px-4 backdrop-blur-md transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12 sm:px-6"
     >
+        <div :class="['pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r', roleTheme.accentStripeGradient]" />
         <div class="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
             <SidebarTrigger class="-ml-1 hidden shrink-0 text-foreground/80 hover:text-primary md:inline-flex" />
             <div class="hidden h-4 w-px shrink-0 bg-border md:block" />
@@ -54,6 +57,15 @@ const isOnGatePage = computed(() => (page.url || '').startsWith('/gate'));
         </div>
 
         <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <span
+                :class="[
+                    'hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider sm:inline-flex',
+                    roleTheme.badgeClass,
+                ]"
+            >
+                <span class="h-1.5 w-1.5 rounded-full bg-current" />
+                <span>{{ roleTheme.badgeLabel }}</span>
+            </span>
             <Link
                 v-if="canAccessGate && !isOnGatePage"
                 href="/gate"
@@ -78,9 +90,12 @@ const isOnGatePage = computed(() => (page.url || '').startsWith('/gate'));
                 type="button"
                 @click="$emit('openMobileMenu')"
                 aria-label="Menu Akun &amp; Portal"
-                class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#064E3B] text-[#F2C24E] transition active:scale-90 md:hidden"
+                :class="[
+                    'flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition active:scale-90 md:hidden',
+                    roleTheme.pillBgClass,
+                ]"
             >
-                <UserRound class="h-4 w-4" />
+                <UserRound :class="['h-4 w-4', roleTheme.pillIconClass]" />
             </button>
         </div>
     </header>

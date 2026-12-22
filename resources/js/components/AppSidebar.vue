@@ -3,6 +3,7 @@ import NavFooter from '@/components/NavFooter.vue';
 import NavMain from '@/components/NavMain.vue';
 import NavUser from '@/components/NavUser.vue';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
+import { useRoleTheme } from '@/composables/useRoleTheme';
 import { type NavItem } from '@/types';
 import { Link, usePage } from '@inertiajs/vue3';
 import {
@@ -37,6 +38,7 @@ const page = usePage<{ auth?: { user?: { role?: string } } }>();
 const role = computed(() => page.props.auth?.user?.role || '');
 const isSuperAdmin = computed(() => role.value === 'super_admin');
 const isAdmin = computed(() => role.value === 'super_admin' || role.value === 'admin');
+const { roleTheme } = useRoleTheme();
 
 const overviewItems: NavItem[] = [
     { title: 'Dashboard', href: '/dashboard', icon: Home },
@@ -131,6 +133,7 @@ const footerNavItems: NavItem[] = [
 
 <template>
     <Sidebar collapsible="icon" variant="inset">
+        <div :class="['h-1 w-full shrink-0 rounded-t-lg bg-gradient-to-r', roleTheme.accentStripeGradient]" />
         <SidebarHeader class="pb-2 pt-3">
             <SidebarMenu>
                 <SidebarMenuItem>

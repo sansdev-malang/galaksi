@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import FloatingSelect from '@/components/FloatingSelect.vue';
+import { ROLE_THEMES } from '@/composables/useRoleTheme';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { playAlertChime, showBrowserNotification, subscribeToWebPush } from '@/lib/galaksiAudio';
 import { formatRupiah } from '@/lib/galaksiFormat';
@@ -331,6 +332,7 @@ onBeforeUnmount(() => {
     if (editMenuFilePreviewUrl.value) URL.revokeObjectURL(editMenuFilePreviewUrl.value);
     if (profileLogoPreviewUrl.value) URL.revokeObjectURL(profileLogoPreviewUrl.value);
 });
+const portalTheme = ROLE_THEMES.tenant;
 </script>
 
 <template>
@@ -339,7 +341,7 @@ onBeforeUnmount(() => {
     <AppLayout :breadcrumbs="[{ title: 'Portal Tenant F&B', href: '/tenant' }]">
         <div class="w-full space-y-4 p-3.5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:p-5 lg:space-y-5 lg:p-6">
             <!-- Mobile Android Tenant Kasir Status Hero (< lg) -->
-            <div class="rounded-3xl bg-gradient-to-br from-[#064E3B] via-[#045E48] to-[#007B69] p-4 text-white shadow-md lg:hidden">
+            <div :class="['rounded-3xl bg-gradient-to-br p-4 text-white shadow-md lg:hidden', portalTheme.heroGradient]">
                 <div class="flex items-start justify-between gap-2.5">
                     <div class="flex min-w-0 items-center gap-2.5">
                         <img
@@ -351,13 +353,19 @@ onBeforeUnmount(() => {
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-1.5">
                                 <span
-                                    class="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-[#F2C24E]"
+                                    :class="[
+                                        'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide',
+                                        portalTheme.heroBadgeClass,
+                                    ]"
                                 >
                                     <Store class="h-3 w-3 shrink-0" />
                                     <span class="truncate">{{ tenant.booth_number || 'Booth F&B' }}</span>
                                 </span>
                                 <span
-                                    class="inline-flex items-center gap-1 rounded-full bg-black/20 px-2 py-0.5 text-[10px] font-bold text-emerald-100"
+                                    :class="[
+                                        'inline-flex items-center gap-1 rounded-full bg-black/20 px-2 py-0.5 text-[10px] font-bold',
+                                        portalTheme.heroSecondaryTextClass,
+                                    ]"
                                 >
                                     <span :class="['h-1.5 w-1.5 rounded-full', wsStatus === 'connected' ? 'bg-emerald-400' : 'bg-amber-300']" />
                                     <span>{{ wsStatus === 'connected' ? 'Live' : 'Auto' }}</span>
@@ -382,15 +390,15 @@ onBeforeUnmount(() => {
                             :aria-label="notifEnabled ? 'Tes suara notifikasi' : 'Aktifkan alarm & push'"
                             class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-2xl bg-white/15 text-white transition active:scale-90"
                         >
-                            <BellRing v-if="pushSynced || notifEnabled" class="h-4 w-4 text-[#F2C24E]" />
+                            <BellRing v-if="pushSynced || notifEnabled" :class="['h-4 w-4', portalTheme.heroAccentTextClass]" />
                             <Bell v-else class="h-4 w-4" />
                         </button>
                         <button
                             type="button"
                             @click="toggleBoothOpen"
                             :class="[
-                                'inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-2xl px-3 text-[11px] font-black text-white shadow-sm transition active:scale-95',
-                                tenant.is_open ? 'bg-emerald-500' : 'bg-rose-500',
+                                'inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-2xl px-3 text-[11px] font-black text-white shadow-sm ring-1 ring-white/25 transition active:scale-95',
+                                tenant.is_open ? 'bg-emerald-500' : 'bg-slate-800/80',
                             ]"
                         >
                             <Power class="h-3.5 w-3.5" />
@@ -414,22 +422,29 @@ onBeforeUnmount(() => {
                 <!-- Compact 3-Metric Revenue Strip -->
                 <div v-if="stats" class="mt-3.5 grid grid-cols-3 gap-2 rounded-2xl bg-black/20 p-2.5 text-center">
                     <div>
-                        <div class="text-[10px] font-semibold text-emerald-100/80">Terbayar</div>
+                        <div :class="['text-[10px] font-semibold', portalTheme.heroSubtextClass]">Terbayar</div>
                         <div class="mt-0.5 text-sm font-black tabular-nums">{{ stats.paid_orders_count }}</div>
                     </div>
                     <div class="border-x border-white/10 px-1">
-                        <div class="text-[10px] font-semibold text-emerald-100/80">Omzet</div>
+                        <div :class="['text-[10px] font-semibold', portalTheme.heroSubtextClass]">Omzet</div>
                         <div class="mt-0.5 truncate text-xs font-black tabular-nums">{{ formatRupiah(stats.gross_revenue) }}</div>
                     </div>
                     <div>
-                        <div class="text-[10px] font-semibold text-emerald-100/80">Hak Bersih</div>
-                        <div class="mt-0.5 truncate text-xs font-black tabular-nums text-[#F2C24E]">{{ formatRupiah(stats.net_revenue) }}</div>
+                        <div :class="['text-[10px] font-semibold', portalTheme.heroSubtextClass]">Hak Bersih</div>
+                        <div :class="['mt-0.5 truncate text-xs font-black tabular-nums', portalTheme.heroAccentTextClass]">
+                            {{ formatRupiah(stats.net_revenue) }}
+                        </div>
                     </div>
                 </div>
             </div>
 
             <!-- Desktop Header Card (>= lg) -->
-            <div class="shadow-xs hidden flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 lg:flex">
+            <div
+                :class="[
+                    'shadow-xs hidden flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 lg:flex',
+                    portalTheme.desktopBorderAccentClass,
+                ]"
+            >
                 <div class="flex items-center gap-3">
                     <img
                         v-if="tenant.logo_path"
@@ -437,11 +452,16 @@ onBeforeUnmount(() => {
                         :alt="tenant.name"
                         class="h-11 w-11 shrink-0 rounded-xl border object-cover"
                     />
-                    <div v-else class="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <div v-else :class="['flex h-11 w-11 items-center justify-center rounded-xl', portalTheme.desktopIconBoxClass]">
                         <Store class="h-5 w-5" />
                     </div>
                     <div>
-                        <h1 class="text-base font-black text-foreground">{{ tenant.name }}</h1>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-base font-black text-foreground">{{ tenant.name }}</h1>
+                            <span :class="['rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider', portalTheme.badgeClass]">
+                                {{ portalTheme.badgeLabel }}
+                            </span>
+                        </div>
                         <div class="text-xs text-muted-foreground">
                             {{ tenant.booth_number || 'Booth F&B' }} <span v-if="tenant.category">· {{ tenant.category }}</span>
                         </div>
@@ -1208,13 +1228,13 @@ onBeforeUnmount(() => {
                     @click="activeTab = 'incoming'"
                     :class="[
                         'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                        activeTab === 'incoming' ? 'text-[#007B69]' : 'text-muted-foreground',
+                        activeTab === 'incoming' ? portalTheme.bottomNavActiveTextClass : 'text-muted-foreground',
                     ]"
                 >
                     <span
                         :class="[
                             'relative flex h-7 w-12 items-center justify-center rounded-full transition',
-                            activeTab === 'incoming' ? 'bg-[#E6F4F1]' : '',
+                            activeTab === 'incoming' ? portalTheme.bottomNavActivePillClass : '',
                         ]"
                     >
                         <Inbox class="h-4 w-4" />
@@ -1233,13 +1253,13 @@ onBeforeUnmount(() => {
                     @click="activeTab = 'preparing'"
                     :class="[
                         'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                        activeTab === 'preparing' ? 'text-[#007B69]' : 'text-muted-foreground',
+                        activeTab === 'preparing' ? portalTheme.bottomNavActiveTextClass : 'text-muted-foreground',
                     ]"
                 >
                     <span
                         :class="[
                             'relative flex h-7 w-12 items-center justify-center rounded-full transition',
-                            activeTab === 'preparing' ? 'bg-[#E6F4F1]' : '',
+                            activeTab === 'preparing' ? portalTheme.bottomNavActivePillClass : '',
                         ]"
                     >
                         <Flame class="h-4 w-4" />
@@ -1258,13 +1278,13 @@ onBeforeUnmount(() => {
                     @click="activeTab = 'dispatch'"
                     :class="[
                         'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                        activeTab === 'dispatch' ? 'text-[#007B69]' : 'text-muted-foreground',
+                        activeTab === 'dispatch' ? portalTheme.bottomNavActiveTextClass : 'text-muted-foreground',
                     ]"
                 >
                     <span
                         :class="[
                             'relative flex h-7 w-12 items-center justify-center rounded-full transition',
-                            activeTab === 'dispatch' ? 'bg-[#E6F4F1]' : '',
+                            activeTab === 'dispatch' ? portalTheme.bottomNavActivePillClass : '',
                         ]"
                     >
                         <Truck class="h-4 w-4" />
@@ -1283,10 +1303,15 @@ onBeforeUnmount(() => {
                     @click="activeTab = 'menu'"
                     :class="[
                         'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                        activeTab === 'menu' ? 'text-[#007B69]' : 'text-muted-foreground',
+                        activeTab === 'menu' ? portalTheme.bottomNavActiveTextClass : 'text-muted-foreground',
                     ]"
                 >
-                    <span :class="['flex h-7 w-12 items-center justify-center rounded-full transition', activeTab === 'menu' ? 'bg-[#E6F4F1]' : '']">
+                    <span
+                        :class="[
+                            'flex h-7 w-12 items-center justify-center rounded-full transition',
+                            activeTab === 'menu' ? portalTheme.bottomNavActivePillClass : '',
+                        ]"
+                    >
                         <UtensilsCrossed class="h-4 w-4" />
                     </span>
                     <span>Menu</span>

@@ -52,8 +52,41 @@ class GalaksiMultiEditionAndUnifiedAuthTest extends TestCase
         $this->assertTrue($event2029->is_active);
         $this->assertFalse($event2027->fresh()->is_active);
 
-        // New edition has 104 fresh VVIP seats, 0 families ready for manual import, and fresh 0 sold quotas
-        $this->assertSame(104, VvipSeat::where('event_id', $event2029->id)->where('status', 'AVAILABLE')->count());
+        // New edition has 200 inverted-triangle VVIP seats in rows A..F (full A..C = 44/row, F = 12) while G..J belong to VIP 1
+        $this->assertSame(200, VvipSeat::where('event_id', $event2029->id)->where('status', 'AVAILABLE')->count());
+        $this->assertSame(44, VvipSeat::where('event_id', $event2029->id)->where('row_label', 'A')->count());
+        $this->assertSame(44, VvipSeat::where('event_id', $event2029->id)->where('row_label', 'C')->count());
+        $this->assertSame(12, VvipSeat::where('event_id', $event2029->id)->where('row_label', 'F')->count());
+        $this->assertSame(0, VvipSeat::where('event_id', $event2029->id)->whereIn('row_label', ['G', 'H', 'I', 'J'])->count());
+        foreach (VvipSeat::where('event_id', $event2029->id)->get()->groupBy('row_label') as $rowSeats) {
+            $leftCount = $rowSeats->where('side', 'LEFT')->count();
+            $rightCount = $rowSeats->where('side', 'RIGHT')->count();
+            $this->assertSame(0, $leftCount % 2);
+            $this->assertSame(0, $rightCount % 2);
+            $this->assertGreaterThanOrEqual(4, $leftCount);
+            $this->assertGreaterThanOrEqual(4, $rightCount);
+        }
+
+        // Changing VVIP tier quota in admin dynamically resizes inverted-triangle seats to match the setting
+        $vvip2029 = TicketTier::where('event_id', $event2029->id)->where('code', 'VVIP')->firstOrFail();
+        $this->actingAs($admin)->post("/admin/tiers/{$vvip2029->id}", [
+            'name' => $vvip2029->name,
+            'price' => $vvip2029->price,
+            'kk_upgrade_price' => $vvip2029->kk_upgrade_price,
+            'public_price' => $vvip2029->public_price,
+            'min_price' => $vvip2029->min_price,
+            'quota' => 120,
+            'default_hub_id' => $vvip2029->default_hub_id,
+            'allow_checkin_upgrade' => $vvip2029->allow_checkin_upgrade,
+            'is_public_purchasable' => $vvip2029->is_public_purchasable,
+            'is_active' => $vvip2029->is_active,
+        ])->assertRedirect();
+
+        $this->assertSame(120, VvipSeat::where('event_id', $event2029->id)->where('status', 'AVAILABLE')->count());
+        $this->assertGreaterThan(
+            VvipSeat::where('event_id', $event2029->id)->where('row_label', 'G')->count(),
+            VvipSeat::where('event_id', $event2029->id)->where('row_label', 'A')->count(),
+        );
         $this->assertSame(0, Family::where('event_id', $event2029->id)->count());
         $this->assertSame(0, (int) TicketTier::where('event_id', $event2029->id)->sum('sold_count'));
 

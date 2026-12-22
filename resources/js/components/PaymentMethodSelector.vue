@@ -41,7 +41,7 @@ const emit = defineEmits<{
                         ? vaFeeChargedToBuyer && vaFeeAmount > 0
                             ? `Admin VA ${formatRupiah(vaFeeAmount)}`
                             : 'Tanpa biaya tambahan'
-                        : `Layanan ${qrisFeePercent}%`
+                        : `Biaya Transaksi ${qrisFeePercent}%`
                 }}
             </span>
         </div>

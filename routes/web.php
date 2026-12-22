@@ -26,6 +26,7 @@ Route::get('/', [LandingController::class, 'index'])->name('home');
 // Public Ticketing, e-Ticket Center, WINPAY, Bazar F&B, & Buyer Magic Portal
 Route::middleware('public.feature:eticket')->group(function () {
     Route::get('/e-ticket', [TicketCheckoutController::class, 'showETicketCenter'])->name('tickets.center');
+    Route::get('/tickets/seats', [TicketCheckoutController::class, 'seatsJson'])->name('tickets.seats');
     Route::post('/tickets/lookup', [TicketCheckoutController::class, 'lookupPublic'])
         ->middleware('throttle:lookup')
         ->name('tickets.lookup');
@@ -48,6 +49,9 @@ Route::middleware('visitor.auth')->group(function () {
     Route::post('/payments/{paymentCode}/check-status', [TicketCheckoutController::class, 'checkPaymentStatus'])
         ->middleware('throttle:checkout')
         ->name('payments.check-status');
+    Route::post('/payments/{paymentCode}/cancel', [TicketCheckoutController::class, 'cancelPayment'])
+        ->middleware('throttle:checkout')
+        ->name('payments.cancel');
     Route::post('/payments/{paymentCode}/simulate-paid', [TicketCheckoutController::class, 'simulatePaid'])->name('payments.simulate-paid');
     Route::post('/bazar/checkout', [BazarController::class, 'checkout'])
         ->middleware(['public.feature:bazar', 'throttle:checkout'])

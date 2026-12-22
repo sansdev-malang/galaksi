@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import FloatingSelect from '@/components/FloatingSelect.vue';
+import { ROLE_THEMES } from '@/composables/useRoleTheme';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { playAlertChime } from '@/lib/galaksiAudio';
 import { formatRupiah } from '@/lib/galaksiFormat';
@@ -143,6 +144,7 @@ function submitHandover() {
         },
     );
 }
+const portalTheme = ROLE_THEMES.hub_officer;
 </script>
 
 <template>
@@ -151,23 +153,31 @@ function submitHandover() {
     <AppLayout :breadcrumbs="[{ title: 'Portal Hub Bazar', href: '/hub' }]">
         <div class="w-full space-y-4 p-3.5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:p-5 lg:space-y-5 lg:p-6">
             <!-- Mobile Android Hub Hero Card (< lg) -->
-            <div class="rounded-3xl bg-gradient-to-br from-[#064E3B] via-[#045E48] to-[#007B69] p-4 text-white shadow-md lg:hidden">
+            <div :class="['rounded-3xl bg-gradient-to-br p-4 text-white shadow-md lg:hidden', portalTheme.heroGradient]">
                 <div class="flex items-start justify-between gap-2.5">
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-1.5">
                             <span
-                                class="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-[#F2C24E]"
+                                :class="[
+                                    'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide',
+                                    portalTheme.heroBadgeClass,
+                                ]"
                             >
                                 <MapPin class="h-3 w-3 shrink-0" />
                                 <span>{{ selectedHub?.code || 'HUB BAZAR' }}</span>
                             </span>
-                            <span class="inline-flex items-center gap-1 rounded-full bg-black/20 px-2 py-0.5 text-[10px] font-bold text-emerald-100">
+                            <span
+                                :class="[
+                                    'inline-flex items-center gap-1 rounded-full bg-black/20 px-2 py-0.5 text-[10px] font-bold',
+                                    portalTheme.heroSecondaryTextClass,
+                                ]"
+                            >
                                 <span :class="['h-1.5 w-1.5 rounded-full', wsStatus === 'connected' ? 'bg-emerald-400' : 'bg-amber-300']" />
                                 <span>{{ wsStatus === 'connected' ? 'Live' : 'Auto' }}</span>
                             </span>
                         </div>
                         <h1 class="mt-1.5 truncate text-lg font-black tracking-tight">{{ selectedHub?.name || 'Hub Bazar Utama' }}</h1>
-                        <p class="truncate text-[11px] text-emerald-100/80">
+                        <p :class="['truncate text-[11px]', portalTheme.heroSubtextClass]">
                             {{ selectedHub?.zone_note || 'Meja serah-terima pesanan Bazar F&B ke pembeli' }}
                         </p>
                     </div>
@@ -203,8 +213,8 @@ function submitHandover() {
                             activeTab === 'ready' ? 'bg-white/20 ring-1 ring-white/40' : 'bg-black/20',
                         ]"
                     >
-                        <div class="text-[9px] font-bold uppercase tracking-wider text-emerald-100/80">Siap Ambil</div>
-                        <div class="mt-0.5 text-lg font-black tabular-nums text-[#F2C24E]">{{ readyForPickup.length }}</div>
+                        <div :class="['text-[9px] font-bold uppercase tracking-wider', portalTheme.heroSubtextClass]">Siap Ambil</div>
+                        <div :class="['mt-0.5 text-lg font-black tabular-nums', portalTheme.heroAccentTextClass]">{{ readyForPickup.length }}</div>
                     </button>
                     <button
                         type="button"
@@ -214,7 +224,7 @@ function submitHandover() {
                             activeTab === 'incoming' ? 'bg-white/20 ring-1 ring-white/40' : 'bg-black/20',
                         ]"
                     >
-                        <div class="text-[9px] font-bold uppercase tracking-wider text-emerald-100/80">Menuju Hub</div>
+                        <div :class="['text-[9px] font-bold uppercase tracking-wider', portalTheme.heroSubtextClass]">Menuju Hub</div>
                         <div class="mt-0.5 text-lg font-black tabular-nums text-white">{{ incomingFromRunners.length }}</div>
                     </button>
                     <button
@@ -225,20 +235,30 @@ function submitHandover() {
                             activeTab === 'completed' ? 'bg-white/20 ring-1 ring-white/40' : 'bg-black/20',
                         ]"
                     >
-                        <div class="text-[9px] font-bold uppercase tracking-wider text-emerald-100/80">Selesai</div>
+                        <div :class="['text-[9px] font-bold uppercase tracking-wider', portalTheme.heroSubtextClass]">Selesai</div>
                         <div class="mt-0.5 text-lg font-black tabular-nums text-emerald-200">{{ completedOrders.length }}</div>
                     </button>
                 </div>
             </div>
 
             <!-- Desktop Header Card (>= lg) -->
-            <div class="shadow-xs hidden flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 lg:flex">
+            <div
+                :class="[
+                    'shadow-xs hidden flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 lg:flex',
+                    portalTheme.desktopBorderAccentClass,
+                ]"
+            >
                 <div class="flex items-center gap-3">
-                    <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600">
+                    <div :class="['flex h-11 w-11 items-center justify-center rounded-xl', portalTheme.desktopIconBoxClass]">
                         <MapPin class="h-5 w-5" />
                     </div>
                     <div>
-                        <h1 class="text-base font-black text-foreground">{{ selectedHub?.name || 'Hub Bazar Utama' }}</h1>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-base font-black text-foreground">{{ selectedHub?.name || 'Hub Bazar Utama' }}</h1>
+                            <span :class="['rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider', portalTheme.badgeClass]">
+                                {{ portalTheme.badgeLabel }}
+                            </span>
+                        </div>
                         <div class="text-xs text-muted-foreground">
                             {{ selectedHub?.zone_note || 'Meja serah-terima pesanan Bazar F&B ke pembeli' }}
                         </div>
@@ -569,13 +589,13 @@ function submitHandover() {
                     @click="activeTab = 'ready'"
                     :class="[
                         'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                        activeTab === 'ready' ? 'text-[#007B69]' : 'text-muted-foreground',
+                        activeTab === 'ready' ? portalTheme.bottomNavActiveTextClass : 'text-muted-foreground',
                     ]"
                 >
                     <span
                         :class="[
                             'relative flex h-7 w-14 items-center justify-center rounded-full transition',
-                            activeTab === 'ready' ? 'bg-[#E6F4F1]' : '',
+                            activeTab === 'ready' ? portalTheme.bottomNavActivePillClass : '',
                         ]"
                     >
                         <PackageCheck class="h-4 w-4" />
@@ -594,13 +614,13 @@ function submitHandover() {
                     @click="activeTab = 'incoming'"
                     :class="[
                         'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                        activeTab === 'incoming' ? 'text-[#007B69]' : 'text-muted-foreground',
+                        activeTab === 'incoming' ? portalTheme.bottomNavActiveTextClass : 'text-muted-foreground',
                     ]"
                 >
                     <span
                         :class="[
                             'relative flex h-7 w-14 items-center justify-center rounded-full transition',
-                            activeTab === 'incoming' ? 'bg-[#E6F4F1]' : '',
+                            activeTab === 'incoming' ? portalTheme.bottomNavActivePillClass : '',
                         ]"
                     >
                         <Truck class="h-4 w-4" />
@@ -619,13 +639,13 @@ function submitHandover() {
                     @click="activeTab = 'completed'"
                     :class="[
                         'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                        activeTab === 'completed' ? 'text-[#007B69]' : 'text-muted-foreground',
+                        activeTab === 'completed' ? portalTheme.bottomNavActiveTextClass : 'text-muted-foreground',
                     ]"
                 >
                     <span
                         :class="[
                             'relative flex h-7 w-14 items-center justify-center rounded-full transition',
-                            activeTab === 'completed' ? 'bg-[#E6F4F1]' : '',
+                            activeTab === 'completed' ? portalTheme.bottomNavActivePillClass : '',
                         ]"
                     >
                         <CheckCircle2 class="h-4 w-4" />

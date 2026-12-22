@@ -14,6 +14,7 @@ use App\Models\Ticket;
 use App\Models\TicketOrder;
 use App\Models\TicketTier;
 use App\Models\TicketUpgrade;
+use App\Models\VipSeat;
 use App\Models\VvipSeat;
 use App\Services\Payment\PaymentFulfillmentService;
 use App\Services\Settings\SiteSettingService;
@@ -95,8 +96,29 @@ class TicketPurchaseService
             }
         }
 
-        // Also release expired VVIP seat holds & expired TicketUpgrade holds atomically.
+        // Also release expired VVIP & VIP seat holds + expired TicketUpgrade holds atomically.
         $releasedOrders += app(ParentTicketingService::class)->releaseExpiredVvipHolds($eventId);
+
+        $expiredVipSeats = VipSeat::where('event_id', $eventId)
+            ->where('status', 'HELD')
+            ->whereNotNull('held_until')
+            ->where('held_until', '<=', now())
+            ->get();
+
+        foreach ($expiredVipSeats as $vipSeat) {
+            DB::transaction(function () use ($vipSeat, &$releasedOrders) {
+                $locked = VipSeat::whereKey($vipSeat->id)->where('status', 'HELD')->lockForUpdate()->first();
+                if ($locked) {
+                    $locked->update([
+                        'status' => 'AVAILABLE',
+                        'held_until' => null,
+                        'held_by_order_id' => null,
+                        'held_by_upgrade_id' => null,
+                    ]);
+                    $releasedOrders++;
+                }
+            });
+        }
 
         $expiredUpgrades = TicketUpgrade::whereHas('ticket', fn ($q) => $q->where('event_id', $eventId))
             ->where('status', 'pending_payment')
@@ -145,6 +167,21 @@ class TicketPurchaseService
                 ]);
             }
 
+            $heldVipSeats = VipSeat::where('held_by_order_id', $lockedOrder->id)
+                ->where('status', 'HELD')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($heldVipSeats as $vipSeat) {
+                $vipSeat->update([
+                    'status' => 'AVAILABLE',
+                    'held_until' => null,
+                    'held_by_order_id' => null,
+                    'held_by_upgrade_id' => null,
+                ]);
+            }
+
             $lockedOrder->update(['status' => $targetStatus]);
             $lockedOrder->tickets()
                 ->where('status', '!=', TicketStatus::CANCELLED->value)
@@ -159,6 +196,44 @@ class TicketPurchaseService
         });
     }
 
+    public function isParentBuyer(Event $event, ?Buyer $buyer = null): bool
+    {
+        $request = request();
+        if ($request) {
+            if ($request->hasSession() && $request->session()->has('parent_family_id')) {
+                $familyId = (int) $request->session()->get('parent_family_id');
+                if ($familyId > 0 && Family::whereKey($familyId)->where('event_id', $event->id)->where('is_active', true)->exists()) {
+                    return true;
+                }
+            }
+
+            if ($request->user()?->linkedFamilyForEvent($event->id) !== null) {
+                return true;
+            }
+        }
+
+        if (! $buyer) {
+            return false;
+        }
+
+        if (Family::where('event_id', $event->id)->where('buyer_id', $buyer->id)->where('is_active', true)->exists()) {
+            return true;
+        }
+
+        $email = strtolower(trim((string) ($buyer->email ?? '')));
+        if ($email !== '' && DB::table('family_user')
+            ->join('families', 'families.id', '=', 'family_user.family_id')
+            ->join('users', 'users.id', '=', 'family_user.user_id')
+            ->where('families.event_id', $event->id)
+            ->where('families.is_active', true)
+            ->whereRaw('LOWER(users.email) = ?', [$email])
+            ->exists()) {
+            return true;
+        }
+
+        return false;
+    }
+
     /**
      * Hold selected tickets in Buyer's cart for 5 minutes (before QRIS payment is created).
      *
@@ -168,9 +243,7 @@ class TicketPurchaseService
     {
         $this->releaseExpiredTicketHolds($event->id);
 
-        if (! $event->ticket_sales_open) {
-            throw ValidationException::withMessages(['tiers' => 'Penjualan tiket saat ini sedang ditutup.']);
-        }
+        $event->assertTicketPurchaseOpenFor($this->isParentBuyer($event, $buyer), 'tiers');
 
         $cleanQuantities = collect($quantitiesByTierId)
             ->map(fn ($q) => max(0, (int) $q))
@@ -230,15 +303,28 @@ class TicketPurchaseService
                 'expires_at' => $expiresAt,
             ]);
 
+            $seatHoldMap = $this->allocateVipSeatsForOrder($event, $cleanQuantities, $tiers, $holderData);
+
             $ticketCounter = 0;
             foreach ($cleanQuantities as $tierId => $qty) {
                 /** @var TicketTier $tier */
                 $tier = $tiers->get($tierId);
                 $tier->increment('reserved_count', $qty);
                 $unitPrice = (int) ($tier->public_price > 0 ? $tier->public_price : $tier->price);
+                $tierSeats = $seatHoldMap[$tier->code] ?? [];
 
                 for ($i = 0; $i < $qty; $i++) {
                     $ticketCounter++;
+                    /** @var VipSeat|null $pickedSeat */
+                    $pickedSeat = $tierSeats[$i] ?? null;
+                    if ($pickedSeat) {
+                        $pickedSeat->update([
+                            'status' => 'HELD',
+                            'held_until' => $expiresAt,
+                            'held_by_order_id' => $order->id,
+                        ]);
+                    }
+
                     Ticket::create([
                         'event_id' => $event->id,
                         'ticket_order_id' => $order->id,
@@ -249,6 +335,7 @@ class TicketPurchaseService
                         'qr_token' => bin2hex(random_bytes(24)),
                         'holder_name' => $totalQty === 1 ? $holderName : "{$holderName} #{$ticketCounter}",
                         'holder_phone' => $holderPhone,
+                        'seat_code' => $pickedSeat?->seat_code,
                         'channel' => 'public',
                         'initial_paid_amount' => $unitPrice,
                         'total_paid_amount' => $unitPrice,
@@ -280,6 +367,13 @@ class TicketPurchaseService
 
             if ($lockedOrder->expires_at && $lockedOrder->expires_at->isPast()) {
                 $this->releaseOrderReservedCounts($lockedOrder);
+                VipSeat::where('held_by_order_id', $lockedOrder->id)
+                    ->where('status', 'HELD')
+                    ->update([
+                        'status' => 'AVAILABLE',
+                        'held_until' => null,
+                        'held_by_order_id' => null,
+                    ]);
                 $lockedOrder->update(['status' => 'expired']);
                 $lockedOrder->tickets()->update(['status' => TicketStatus::CANCELLED]);
 
@@ -289,6 +383,7 @@ class TicketPurchaseService
             }
 
             $event = $lockedOrder->event;
+            $event->assertTicketPurchaseOpenFor($this->isParentBuyer($event, $lockedOrder->buyer), 'cart');
             $siteSettings = app(SiteSettingService::class);
             $selection = $siteSettings->resolvePaymentSelection('ticketing', $paymentMethod, $paymentChannel);
             $serviceFee = $siteSettings->calculateServiceFee($event, (int) $lockedOrder->total_amount, $selection['method_type']);
@@ -300,6 +395,10 @@ class TicketPurchaseService
                 'status' => 'pending_payment',
                 'expires_at' => $paymentExpiresAt,
             ]);
+
+            VipSeat::where('held_by_order_id', $lockedOrder->id)
+                ->where('status', 'HELD')
+                ->update(['held_until' => $paymentExpiresAt]);
 
             $gateway = PaymentFulfillmentService::resolveGateway();
             $payment = Payment::create([
@@ -343,6 +442,13 @@ class TicketPurchaseService
             }
 
             $this->releaseOrderReservedCounts($lockedOrder);
+            VipSeat::where('held_by_order_id', $lockedOrder->id)
+                ->where('status', 'HELD')
+                ->update([
+                    'status' => 'AVAILABLE',
+                    'held_until' => null,
+                    'held_by_order_id' => null,
+                ]);
             $lockedOrder->update(['status' => 'cancelled']);
             $lockedOrder->tickets()->update(['status' => TicketStatus::CANCELLED]);
         });
@@ -378,9 +484,7 @@ class TicketPurchaseService
     {
         $this->releaseExpiredTicketHolds($event->id);
 
-        if (! $event->ticket_sales_open) {
-            throw ValidationException::withMessages(['tiers' => 'Penjualan tiket saat ini sedang ditutup.']);
-        }
+        $event->assertTicketPurchaseOpenFor($this->isParentBuyer($event, $existingBuyer), 'tiers');
 
         $cleanQuantities = collect($quantitiesByTierId)
             ->map(fn ($q) => max(0, (int) $q))
@@ -476,15 +580,28 @@ class TicketPurchaseService
                 'expires_at' => $expiresAt,
             ]);
 
+            $seatHoldMap = $this->allocateVipSeatsForOrder($event, $cleanQuantities, $tiers, $buyerData);
+
             $ticketCounter = 0;
             foreach ($cleanQuantities as $tierId => $qty) {
                 /** @var TicketTier $tier */
                 $tier = $tiers->get($tierId);
                 $tier->increment('reserved_count', $qty);
                 $unitPrice = (int) ($tier->public_price > 0 ? $tier->public_price : $tier->price);
+                $tierSeats = $seatHoldMap[$tier->code] ?? [];
 
                 for ($i = 0; $i < $qty; $i++) {
                     $ticketCounter++;
+                    /** @var VipSeat|null $pickedSeat */
+                    $pickedSeat = $tierSeats[$i] ?? null;
+                    if ($pickedSeat) {
+                        $pickedSeat->update([
+                            'status' => 'HELD',
+                            'held_until' => $expiresAt,
+                            'held_by_order_id' => $order->id,
+                        ]);
+                    }
+
                     Ticket::create([
                         'event_id' => $event->id,
                         'ticket_order_id' => $order->id,
@@ -495,6 +612,7 @@ class TicketPurchaseService
                         'qr_token' => bin2hex(random_bytes(24)),
                         'holder_name' => $totalQty === 1 ? $holderName : "{$holderName} #{$ticketCounter}",
                         'holder_phone' => $phone ?: $buyer->phone,
+                        'seat_code' => $pickedSeat?->seat_code,
                         'channel' => 'public',
                         'initial_paid_amount' => $unitPrice,
                         'total_paid_amount' => $unitPrice,
@@ -534,9 +652,7 @@ class TicketPurchaseService
     {
         $this->releaseExpiredTicketHolds($event->id);
 
-        if (! $event->ticket_sales_open) {
-            throw ValidationException::withMessages(['tier_id' => 'Penjualan tiket saat ini sedang ditutup.']);
-        }
+        $event->assertTicketPurchaseOpenFor($this->isParentBuyer($event, $existingBuyer), 'tier_id');
 
         $qty = max(1, min(10, (int) ($data['qty'] ?? 1)));
 
@@ -665,6 +781,110 @@ class TicketPurchaseService
                 'payment' => $payment->fresh(),
             ];
         });
+    }
+
+    /**
+     * Lock and allocate VIP1/VIP2 seats for an order. When `seat_codes` is explicitly
+     * provided, every requested seat must belong to the ordered tier and be AVAILABLE.
+     *
+     * @param  Collection<int|string, TicketTier>  $tiersById
+     * @param  Collection<int|string, int>  $cleanQuantities
+     * @return array<string, array<int, VipSeat>>
+     */
+    private function allocateVipSeatsForOrder(Event $event, Collection $cleanQuantities, Collection $tiersById, array $payload): array
+    {
+        $neededByTierCode = ['VIP1' => 0, 'VIP2' => 0];
+        foreach ($cleanQuantities as $tierId => $qty) {
+            /** @var TicketTier|null $tier */
+            $tier = $tiersById->get($tierId);
+            if ($tier && isset($neededByTierCode[$tier->code])) {
+                $neededByTierCode[$tier->code] += (int) $qty;
+            }
+        }
+
+        $totalNeeded = $neededByTierCode['VIP1'] + $neededByTierCode['VIP2'];
+        if ($totalNeeded === 0) {
+            return ['VIP1' => [], 'VIP2' => []];
+        }
+
+        if (VipSeat::where('event_id', $event->id)->count() === 0) {
+            VipSeat::syncForEventQuota($event->id);
+        }
+
+        $seatCodesProvided = array_key_exists('seat_codes', $payload) && is_array($payload['seat_codes']);
+        $allocated = ['VIP1' => [], 'VIP2' => []];
+
+        if ($seatCodesProvided) {
+            $requestedCodes = collect($payload['seat_codes'])
+                ->map(fn ($c) => strtoupper(trim((string) $c)))
+                ->filter()
+                ->values();
+
+            if ($requestedCodes->unique()->count() !== $requestedCodes->count()) {
+                throw ValidationException::withMessages([
+                    'seat_codes' => 'Nomor kursi yang dipilih tidak boleh ganda.',
+                ]);
+            }
+
+            if ($requestedCodes->count() !== $totalNeeded) {
+                throw ValidationException::withMessages([
+                    'seat_codes' => "Silakan pilih tepat {$totalNeeded} kursi untuk tiket VIP 1 / VIP 2 yang Anda pesan.",
+                ]);
+            }
+
+            $lockedSeats = VipSeat::where('event_id', $event->id)
+                ->whereIn('seat_code', $requestedCodes->all())
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('seat_code');
+
+            foreach ($requestedCodes as $code) {
+                /** @var VipSeat|null $seat */
+                $seat = $lockedSeats->get($code);
+                if (! $seat) {
+                    throw ValidationException::withMessages([
+                        'seat_codes' => "Nomor kursi {$code} tidak valid untuk auditorium acara ini.",
+                    ]);
+                }
+                if ($seat->status !== 'AVAILABLE') {
+                    throw ValidationException::withMessages([
+                        'seat_codes' => "Kursi {$code} baru saja diambil pembeli lain. Silakan pilih kursi lain yang tersedia.",
+                    ]);
+                }
+                $allocated[$seat->tier_code][] = $seat;
+            }
+
+            foreach (['VIP1' => 'VIP 1', 'VIP2' => 'VIP 2'] as $code => $label) {
+                if (count($allocated[$code]) !== $neededByTierCode[$code]) {
+                    throw ValidationException::withMessages([
+                        'seat_codes' => "Jumlah kursi pilihan zona {$label} harus tepat {$neededByTierCode[$code]} kursi.",
+                    ]);
+                }
+            }
+
+            return $allocated;
+        }
+
+        // Legacy/headless fallback when seat_codes key is omitted: auto-allocate next AVAILABLE seats.
+        foreach (['VIP1', 'VIP2'] as $tierCode) {
+            $needed = $neededByTierCode[$tierCode];
+            if ($needed <= 0) {
+                continue;
+            }
+            $seats = VipSeat::where('event_id', $event->id)
+                ->where('tier_code', $tierCode)
+                ->where('status', 'AVAILABLE')
+                ->orderBy('row_label')
+                ->orderBy('seat_number')
+                ->limit($needed)
+                ->lockForUpdate()
+                ->get()
+                ->all();
+            $allocated[$tierCode] = $seats;
+        }
+
+        return $allocated;
     }
 
     /**

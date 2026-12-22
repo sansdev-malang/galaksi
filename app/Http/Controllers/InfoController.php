@@ -72,12 +72,15 @@ class InfoController extends Controller
                 ])
             : collect();
 
+        $vvipTierQuota = $event
+            ? (int) (TicketTier::where('event_id', $event->id)->where('code', 'VVIP')->value('quota') ?? VvipSeat::DEFAULT_TOTAL_SEATS)
+            : VvipSeat::DEFAULT_TOTAL_SEATS;
         $vvipStats = $event
             ? [
                 'available' => VvipSeat::where('event_id', $event->id)->where('status', 'AVAILABLE')->count(),
-                'total' => VvipSeat::where('event_id', $event->id)->count(),
+                'total' => VvipSeat::where('event_id', $event->id)->count() ?: $vvipTierQuota,
             ]
-            : ['available' => 104, 'total' => 104];
+            : ['available' => VvipSeat::DEFAULT_TOTAL_SEATS, 'total' => VvipSeat::DEFAULT_TOTAL_SEATS];
 
         $hub = $event
             ? Hub::where('event_id', $event->id)->where('is_active', true)->orderBy('sort_order')->first(['id', 'name', 'zone_note'])

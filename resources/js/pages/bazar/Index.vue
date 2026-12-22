@@ -854,7 +854,7 @@ function submitOrder() {
                                     <span class="tabular-nums">{{ formatRupiah(cartSubtotal) }}</span>
                                 </div>
                                 <div v-if="runnerFeeAmount > 0" class="flex justify-between text-xs text-[#60706D]">
-                                    <span>Biaya Runner Bazar</span>
+                                    <span>Biaya Layanan</span>
                                     <span class="tabular-nums">{{ formatRupiah(runnerFeeAmount) }}</span>
                                 </div>
                                 <div v-if="activeVoucherDiscount > 0" class="flex justify-between text-xs font-bold text-[#9A6E14]">
@@ -862,7 +862,7 @@ function submitOrder() {
                                     <span class="tabular-nums">-{{ formatRupiah(activeVoucherDiscount) }}</span>
                                 </div>
                                 <div v-if="qrisFeeAmount > 0" class="flex justify-between text-xs text-[#60706D]">
-                                    <span>Biaya Layanan</span>
+                                    <span>Biaya Transaksi</span>
                                     <span class="tabular-nums">{{ formatRupiah(qrisFeeAmount) }}</span>
                                 </div>
                                 <div class="flex items-center justify-between border-t border-dashed border-[#E6ECE9] pt-2.5">

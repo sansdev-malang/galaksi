@@ -9,6 +9,7 @@ use App\Models\Ticket;
 use App\Models\TicketTier;
 use App\Models\TicketUpgrade;
 use App\Models\TicketUpgradeRule;
+use App\Models\VipSeat;
 use App\Services\Payment\PaymentFulfillmentService;
 use App\Services\Settings\SiteSettingService;
 use Illuminate\Support\Collection;
@@ -76,14 +77,25 @@ class TicketUpgradeService
             ->values();
     }
 
-    public function createUpgradePayment(Ticket $ticket, int $toTierId, ?int $customAmount = null, ?string $paymentMethod = null, ?string $paymentChannel = null): array
-    {
+    public function createUpgradePayment(
+        Ticket $ticket,
+        int $toTierId,
+        ?int $customAmount = null,
+        ?string $paymentMethod = null,
+        ?string $paymentChannel = null,
+        ?string $seatCode = null,
+        bool $seatCodeProvided = false,
+    ): array {
         app(TicketPurchaseService::class)->releaseExpiredTicketHolds($ticket->event_id);
 
-        return DB::transaction(function () use ($ticket, $toTierId, $customAmount, $paymentMethod, $paymentChannel) {
+        return DB::transaction(function () use ($ticket, $toTierId, $customAmount, $paymentMethod, $paymentChannel, $seatCode, $seatCodeProvided) {
             /** @var Ticket $lockedTicket */
             $lockedTicket = Ticket::whereKey($ticket->id)->lockForUpdate()->firstOrFail();
-            $lockedTicket->load(['currentTier', 'event']);
+            $lockedTicket->load(['currentTier', 'event', 'buyer']);
+
+            $isParentTicket = $lockedTicket->family_id !== null
+                || ($lockedTicket->event && app(TicketPurchaseService::class)->isParentBuyer($lockedTicket->event, $lockedTicket->buyer));
+            $lockedTicket->event?->assertTicketPurchaseOpenFor($isParentTicket, 'to_tier_id');
 
             if (! in_array($lockedTicket->status, [TicketStatus::ACTIVE, TicketStatus::CHECKED_IN], true)) {
                 throw ValidationException::withMessages(['to_tier_id' => 'Hanya tiket aktif atau sudah check-in yang dapat di-upgrade.']);
@@ -133,16 +145,26 @@ class TicketUpgradeService
 
             $siteSettings = app(SiteSettingService::class);
             $selection = $siteSettings->resolvePaymentSelection('ticketing', $paymentMethod, $paymentChannel);
+            $needsVipSeat = in_array($toTier->code, ['VIP1', 'VIP2'], true);
+            $normalizedSeatCode = $seatCode !== null ? strtoupper(trim($seatCode)) : '';
 
-            // Reuse pending upgrade ONLY if target tier, amount, and payment method match; otherwise release old hold cleanly.
+            if ($needsVipSeat && $seatCodeProvided && $normalizedSeatCode === '') {
+                throw ValidationException::withMessages([
+                    'seat_code' => "Silakan pilih 1 kursi {$toTier->name} pada denah terlebih dahulu.",
+                ]);
+            }
+
+            // Reuse pending upgrade ONLY if target tier, amount, seat, and payment method match; otherwise release old hold cleanly.
             $existingPending = TicketUpgrade::where('ticket_id', $lockedTicket->id)
                 ->where('status', 'pending_payment')
                 ->lockForUpdate()
                 ->first();
             if ($existingPending) {
                 $existingPayment = $existingPending->payment;
+                $seatMatches = ! $seatCodeProvided || strtoupper((string) $existingPending->target_seat_code) === $normalizedSeatCode;
                 $sameTarget = (int) $existingPending->to_tier_id === (int) $toTier->id
                     && (int) $existingPending->total_amount === (int) $finalAmount
+                    && $seatMatches
                     && (! $existingPayment || $existingPayment->method === $selection['method']);
                 if ($sameTarget && $existingPending->expires_at && $existingPending->expires_at->isFuture()) {
                     if ($existingPayment && $existingPayment->status === PaymentStatus::PENDING) {
@@ -161,6 +183,41 @@ class TicketUpgradeService
                 throw ValidationException::withMessages(['to_tier_id' => "Kuota kelas {$toTier->name} saat ini penuh."]);
             }
 
+            $targetVipSeat = null;
+            if ($needsVipSeat) {
+                if (VipSeat::where('event_id', $lockedTicket->event_id)->count() === 0) {
+                    VipSeat::syncForEventQuota($lockedTicket->event_id);
+                }
+
+                if ($seatCodeProvided) {
+                    /** @var VipSeat|null $targetVipSeat */
+                    $targetVipSeat = VipSeat::where('event_id', $lockedTicket->event_id)
+                        ->where('tier_code', $toTier->code)
+                        ->where('seat_code', $normalizedSeatCode)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if (! $targetVipSeat) {
+                        throw ValidationException::withMessages([
+                            'seat_code' => "Nomor kursi {$normalizedSeatCode} tidak valid untuk kelas {$toTier->name}.",
+                        ]);
+                    }
+                    if ($targetVipSeat->status !== 'AVAILABLE') {
+                        throw ValidationException::withMessages([
+                            'seat_code' => "Kursi {$normalizedSeatCode} baru saja diambil pembeli lain. Silakan pilih kursi lain.",
+                        ]);
+                    }
+                } else {
+                    $targetVipSeat = VipSeat::where('event_id', $lockedTicket->event_id)
+                        ->where('tier_code', $toTier->code)
+                        ->where('status', 'AVAILABLE')
+                        ->orderBy('row_label')
+                        ->orderBy('seat_number')
+                        ->lockForUpdate()
+                        ->first();
+                }
+            }
+
             $toTier->increment('reserved_count');
             $serviceFee = $lockedTicket->event
                 ? $siteSettings->calculateServiceFee($lockedTicket->event, $finalAmount, $selection['method_type'])
@@ -172,6 +229,7 @@ class TicketUpgradeService
                 'ticket_id' => $lockedTicket->id,
                 'from_tier_id' => $lockedTicket->current_tier_id,
                 'to_tier_id' => $toTier->id,
+                'target_seat_code' => $targetVipSeat?->seat_code,
                 'upgrade_number' => 'UPG-'.now()->format('ymd').'-'.strtoupper(Str::random(5)),
                 'base_diff_amount' => $calc['base_diff'],
                 'upgrade_fee_amount' => $calc['upgrade_fee'],
@@ -181,6 +239,14 @@ class TicketUpgradeService
                 'status' => 'pending_payment',
                 'expires_at' => $expiresAt,
             ]);
+
+            if ($targetVipSeat) {
+                $targetVipSeat->update([
+                    'status' => 'HELD',
+                    'held_until' => $expiresAt,
+                    'held_by_upgrade_id' => $upgrade->id,
+                ]);
+            }
 
             $gateway = PaymentFulfillmentService::resolveGateway();
             $payment = Payment::create([
@@ -230,6 +296,14 @@ class TicketUpgradeService
 
     private function releasePendingUpgrade(TicketUpgrade $upgrade, ?TicketTier $alreadyLockedToTier = null, string $upgradeStatus = 'expired'): void
     {
+        VipSeat::where('held_by_upgrade_id', $upgrade->id)
+            ->where('status', 'HELD')
+            ->update([
+                'status' => 'AVAILABLE',
+                'held_until' => null,
+                'held_by_upgrade_id' => null,
+            ]);
+
         $upgrade->update(['status' => $upgradeStatus]);
         if ($upgrade->payment && $upgrade->payment->status === PaymentStatus::PENDING) {
             $upgrade->payment->update([

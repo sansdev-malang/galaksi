@@ -17,6 +17,7 @@ use App\Models\TicketCheckinLog;
 use App\Models\TicketOrder;
 use App\Models\TicketTier;
 use App\Models\TicketUpgrade;
+use App\Models\VipSeat;
 use App\Models\VvipSeat;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -60,6 +61,14 @@ class ResetSimulationTransactions extends Command
                 'ticket_id' => null,
             ]);
 
+            VipSeat::query()->update([
+                'status' => 'AVAILABLE',
+                'held_until' => null,
+                'held_by_order_id' => null,
+                'held_by_upgrade_id' => null,
+                'ticket_id' => null,
+            ]);
+
             $summary['tickets'] = Ticket::query()->delete();
             $summary['ticket_orders'] = TicketOrder::query()->delete();
             $summary['food_order_logs'] = FoodOrderLog::query()->delete();
@@ -92,7 +101,7 @@ class ResetSimulationTransactions extends Command
             $this->line(" - {$table}: {$count} baris dihapus");
         }
         $this->line(' - ticket_tiers reserved_count & sold_count di-reset ke 0');
-        $this->line(' - vvip_seats di-reset ke AVAILABLE');
+        $this->line(' - vvip_seats & vip_seats di-reset ke AVAILABLE');
         $this->line(' - families claimed_count di-reset ke 0');
 
         return self::SUCCESS;

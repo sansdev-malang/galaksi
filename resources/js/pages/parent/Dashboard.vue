@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import AuditoriumSeatPicker, { type VipSeatMapPayload } from '@/components/AuditoriumSeatPicker.vue';
 import CheckInPassModal from '@/components/CheckInPassModal.vue';
 import DigitalTicketPass from '@/components/DigitalTicketPass.vue';
 import PaymentMethodSelector from '@/components/PaymentMethodSelector.vue';
 import PwaInstallCard from '@/components/PwaInstallCard.vue';
 import { usePaymentMethodOptions } from '@/composables/usePaymentMethodOptions';
+import { ROLE_THEMES } from '@/composables/useRoleTheme';
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { formatRupiah } from '@/lib/galaksiFormat';
 import { Head, Link, useForm } from '@inertiajs/vue3';
@@ -11,6 +13,7 @@ import {
     ArrowUpCircle,
     Check,
     CheckCircle2,
+    Clock,
     CreditCard,
     Crown,
     GraduationCap,
@@ -22,7 +25,7 @@ import {
     Wallet,
     X,
 } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 defineOptions({ layout: PublicLayout });
 
@@ -86,10 +89,19 @@ interface Props {
     pendingOrderPaymentCode: string | null;
     tickets: TicketCard[];
     bazarVouchers?: Array<{ id: number; code: string; amount: number; status: string; ticket_code: string | null; seat_code: string | null }>;
+    vipSeatMap?: VipSeatMapPayload;
+    ticketPurchaseStatus?: {
+        is_open: boolean;
+        reason: string;
+        audience_label: string;
+        message: string;
+    };
     feeSettings?: { qris_fee_percent: number; fb_runner_fee: number };
 }
 
 const props = withDefaults(defineProps<Props>(), {
+    vipSeatMap: () => ({ vip1Rows: [], vip2Rows: [], vvipTotal: 200 }),
+    ticketPurchaseStatus: () => ({ is_open: true, reason: 'open', audience_label: 'Wali Murid', message: '' }),
     feeSettings: () => ({ qris_fee_percent: 0.7, fb_runner_fee: 2000 }),
 });
 
@@ -114,47 +126,127 @@ const {
 } = usePaymentMethodOptions('ticketing', totalUpgradeCost, qrisFeePercent);
 const slotPayableTotal = computed(() => totalUpgradeCost.value + slotQrisFee.value);
 
+const liveVipSeatMap = ref<VipSeatMapPayload>(props.vipSeatMap);
+watch(
+    () => props.vipSeatMap,
+    (val) => {
+        if (val) liveVipSeatMap.value = val;
+    },
+);
+const refreshingSeats = ref(false);
+const selectedSlotSeatCodes = ref<string[]>([]);
+
+async function refreshLiveSeats() {
+    refreshingSeats.value = true;
+    try {
+        const res = await fetch('/tickets/seats', { headers: { Accept: 'application/json' } });
+        if (res.ok) {
+            const payload = (await res.json()) as VipSeatMapPayload;
+            liveVipSeatMap.value = payload;
+            const available = new Set<string>();
+            for (const row of payload.vip1Rows) {
+                for (const s of [...row.leftSeats, ...row.rightSeats]) {
+                    if (s.status === 'AVAILABLE') available.add(s.seat_code);
+                }
+            }
+            for (const row of payload.vip2Rows) {
+                for (const s of [...row.leftSeats, ...row.rightSeats]) {
+                    if (s.status === 'AVAILABLE') available.add(s.seat_code);
+                }
+            }
+            selectedSlotSeatCodes.value = selectedSlotSeatCodes.value.filter((c) => available.has(c));
+            selectedUpgradeSeats.value = selectedUpgradeSeats.value.filter((c) => available.has(c));
+        }
+    } finally {
+        refreshingSeats.value = false;
+    }
+}
+
+const slotVip1Count = computed(() => slotSelections.value.filter((c) => c === 'VIP1').length);
+const slotVip2Count = computed(() => slotSelections.value.filter((c) => c === 'VIP2').length);
+const slotNeedsSeats = computed(() => slotVip1Count.value + slotVip2Count.value > 0);
+const slotAllSeatsPicked = computed(() => {
+    const p1 = selectedSlotSeatCodes.value.filter((c) => c.startsWith('VIP1-')).length;
+    const p2 = selectedSlotSeatCodes.value.filter((c) => c.startsWith('VIP2-')).length;
+    return p1 === slotVip1Count.value && p2 === slotVip2Count.value;
+});
+
+watch([slotVip1Count, slotVip2Count], ([v1, v2]) => {
+    const keepV1 = selectedSlotSeatCodes.value.filter((c) => c.startsWith('VIP1-')).slice(0, v1);
+    const keepV2 = selectedSlotSeatCodes.value.filter((c) => c.startsWith('VIP2-')).slice(0, v2);
+    if (keepV1.length + keepV2.length !== selectedSlotSeatCodes.value.length) {
+        selectedSlotSeatCodes.value = [...keepV1, ...keepV2];
+    }
+});
+
 const redeemForm = useForm({
     slots: slotSelections.value,
+    seat_codes: [] as string[],
     payment_method: 'qris' as 'qris' | 'va',
     payment_channel: '',
 });
 
 function submitRedeem() {
+    if (slotNeedsSeats.value && !slotAllSeatsPicked.value) {
+        return;
+    }
     redeemForm.slots = slotSelections.value;
+    redeemForm.seat_codes = slotNeedsSeats.value ? [...selectedSlotSeatCodes.value] : [];
     redeemForm.payment_method = redeemPaymentMethod.value;
     redeemForm.payment_channel = redeemPaymentMethod.value === 'va' ? redeemPaymentChannel.value : '';
-    redeemForm.post('/parent/redeem-festival');
+    redeemForm.post('/parent/redeem-festival', {
+        onError: () => {
+            void refreshLiveSeats();
+        },
+    });
 }
 
 const upgradingTicket = ref<TicketCard | null>(null);
 const selectedTarget = ref<UpgradeTarget | null>(null);
+const selectedUpgradeSeats = ref<string[]>([]);
 const upgradeForm = useForm({
     to_tier_id: 0,
     custom_amount: 0,
+    seat_code: '',
     payment_method: 'qris' as 'qris' | 'va',
     payment_channel: '',
 });
 
+watch(selectedUpgradeSeats, (codes) => {
+    upgradeForm.seat_code = codes[0] || '';
+    upgradeForm.clearErrors('seat_code');
+});
+
+const upgradeTargetNeedsSeat = computed(() => selectedTarget.value?.to_tier_code === 'VIP1' || selectedTarget.value?.to_tier_code === 'VIP2');
+const upgradeSeatError = computed(() => (upgradeForm.errors as Record<string, string | undefined>).seat_code || '');
+
 function openUpgradeModal(ticket: TicketCard) {
     upgradingTicket.value = ticket;
     selectTarget(ticket.upgrade_targets[0] ?? null);
+    void refreshLiveSeats();
 }
 
 function selectTarget(target: UpgradeTarget | null) {
     selectedTarget.value = target;
+    selectedUpgradeSeats.value = [];
     upgradeForm.clearErrors();
     if (target) {
         upgradeForm.to_tier_id = target.to_tier_id;
         upgradeForm.custom_amount = target.min_total;
+        upgradeForm.seat_code = '';
     }
 }
 
 function submitUpgrade() {
     if (!upgradingTicket.value || !selectedTarget.value) return;
+    if (upgradeTargetNeedsSeat.value && !upgradeForm.seat_code) return;
     upgradeForm.payment_method = upgradePaymentMethod.value;
     upgradeForm.payment_channel = upgradePaymentMethod.value === 'va' ? upgradePaymentChannel.value : '';
-    upgradeForm.post(`/my/${props.family.portal_token}/tickets/${upgradingTicket.value.id}/upgrade`);
+    upgradeForm.post(`/my/${props.family.portal_token}/tickets/${upgradingTicket.value.id}/upgrade`, {
+        onError: () => {
+            void refreshLiveSeats();
+        },
+    });
 }
 
 const activeMobileSection = ref<'claim' | 'tickets' | 'vvip'>(
@@ -204,6 +296,8 @@ function scrollToTicketsSection() {
     if (typeof document === 'undefined') return;
     document.getElementById('family-tickets-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
+
+const parentTheme = ROLE_THEMES.parent;
 </script>
 
 <template>
@@ -212,7 +306,11 @@ function scrollToTicketsSection() {
     <main class="relative z-10 mx-auto w-full max-w-xl space-y-4 px-4 pb-24 pt-4 lg:max-w-[1520px] lg:space-y-7 lg:px-14 lg:pb-16 lg:pt-8">
         <!-- Mobile Play-Store Style Family Hero Card (< 1024px) -->
         <section
-            class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#064E3B] via-[#006858] to-teal-700 p-5 text-white shadow-lg shadow-[#007B69]/20 lg:hidden"
+            :class="[
+                'relative overflow-hidden rounded-3xl bg-gradient-to-br p-5 text-white shadow-lg lg:hidden',
+                parentTheme.heroGradient,
+                parentTheme.heroShadowClass,
+            ]"
         >
             <div class="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/10" />
             <div class="relative">
@@ -327,9 +425,14 @@ function scrollToTicketsSection() {
         <!-- Desktop Editorial Hero Header (>= 1024px) -->
         <div class="hidden flex-row items-end justify-between gap-5 border-b border-[#EFECE4] pb-6 lg:flex">
             <div>
-                <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">
-                    Portal Wali Murid SAANS · KK {{ family.kk_number }} · {{ family.access_code }}
-                </span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span :class="['rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em]', parentTheme.badgeClass]">
+                        {{ parentTheme.badgeLabel }}
+                    </span>
+                    <span class="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">
+                        KK {{ family.kk_number }} · {{ family.access_code }}
+                    </span>
+                </div>
                 <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">
                     {{ family.parent_name }}
                 </h1>
@@ -478,6 +581,16 @@ function scrollToTicketsSection() {
 
                 <form v-else @submit.prevent="submitRedeem" class="mt-5 space-y-5">
                     <div
+                        v-if="!ticketPurchaseStatus.is_open"
+                        class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900"
+                    >
+                        <div class="font-extrabold">Jadwal Upgrade VIP 1 / VIP 2 Wali Murid</div>
+                        <p class="mt-0.5 leading-relaxed">
+                            {{ ticketPurchaseStatus.message }} Klaim tiket <strong>Festival Gratis (Rp 0)</strong> tetap dapat dilakukan kapan saja.
+                        </p>
+                    </div>
+
+                    <div
                         v-for="(slotVal, idx) in slotSelections"
                         :key="idx"
                         class="space-y-2.5 rounded-2xl bg-[#FAFBF9] p-4 ring-1 ring-black/[0.05]"
@@ -494,7 +607,7 @@ function scrollToTicketsSection() {
                                 v-for="opt in slotOptions"
                                 :key="opt.code"
                                 type="button"
-                                :disabled="opt.available_quota < 1"
+                                :disabled="opt.available_quota < 1 || (opt.code !== 'FESTIVAL' && !ticketPurchaseStatus.is_open)"
                                 @click="slotSelections[idx] = opt.code"
                                 :class="[
                                     'flex cursor-pointer flex-col justify-between rounded-xl p-3 text-left ring-1 transition disabled:cursor-not-allowed disabled:opacity-45',
@@ -523,11 +636,29 @@ function scrollToTicketsSection() {
                                     >
                                         {{ opt.upgrade_price === 0 ? 'GRATIS (Rp 0)' : formatRupiah(opt.upgrade_price) }}
                                     </div>
-                                    <div class="text-[10px] font-medium text-[#7D8A87]">Sisa {{ opt.available_quota }} kursi</div>
+                                    <div class="text-[10px] font-medium text-[#7D8A87]">
+                                        {{
+                                            opt.code !== 'FESTIVAL' && !ticketPurchaseStatus.is_open
+                                                ? 'Sesuai jadwal buka'
+                                                : `Sisa ${opt.available_quota} kursi`
+                                        }}
+                                    </div>
                                 </div>
                             </button>
                         </div>
                     </div>
+
+                    <AuditoriumSeatPicker
+                        v-if="slotNeedsSeats"
+                        :seat-map="liveVipSeatMap"
+                        :vip1-target-count="slotVip1Count"
+                        :vip2-target-count="slotVip2Count"
+                        v-model:selected-seat-codes="selectedSlotSeatCodes"
+                        compact
+                        show-refresh-button
+                        :loading-refresh="refreshingSeats"
+                        @refresh="refreshLiveSeats"
+                    />
 
                     <PaymentMethodSelector
                         v-if="totalUpgradeCost > 0"
@@ -547,7 +678,7 @@ function scrollToTicketsSection() {
                         <div>
                             <div class="text-[11px] font-medium text-[#60706D]">
                                 Total Biaya
-                                <span v-if="slotQrisFee > 0">(termasuk biaya layanan {{ formatRupiah(slotQrisFee) }})</span>
+                                <span v-if="slotQrisFee > 0">(termasuk biaya transaksi {{ formatRupiah(slotQrisFee) }})</span>
                             </div>
                             <div class="text-xl font-extrabold tabular-nums text-[#005E50]">
                                 {{ slotPayableTotal === 0 ? 'GRATIS (Rp 0)' : formatRupiah(slotPayableTotal) }}
@@ -555,15 +686,19 @@ function scrollToTicketsSection() {
                         </div>
                         <button
                             type="submit"
-                            :disabled="redeemForm.processing"
-                            class="cursor-pointer rounded-full bg-[#007B69] px-6 py-3 text-xs font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] disabled:opacity-50"
+                            :disabled="redeemForm.processing || (slotNeedsSeats && (!slotAllSeatsPicked || !ticketPurchaseStatus.is_open))"
+                            class="cursor-pointer rounded-full bg-[#007B69] px-6 py-3 text-xs font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             {{
                                 redeemForm.processing
                                     ? 'Memproses...'
-                                    : slotPayableTotal === 0
-                                      ? 'Klaim Tiket Gratis Sekarang →'
-                                      : `Lanjut ${redeemActionLabel} →`
+                                    : slotNeedsSeats && !ticketPurchaseStatus.is_open
+                                      ? 'Upgrade VIP Belum Dibuka'
+                                      : slotNeedsSeats && !slotAllSeatsPicked
+                                        ? `Pilih ${slotVip1Count + slotVip2Count} Kursi VIP Terlebih Dahulu`
+                                        : slotPayableTotal === 0
+                                          ? 'Klaim Tiket Gratis Sekarang →'
+                                          : `Lanjut ${redeemActionLabel} →`
                             }}
                         </button>
                     </div>
@@ -760,15 +895,24 @@ function scrollToTicketsSection() {
                             >
                                 Lanjutkan Pembayaran Upgrade →
                             </Link>
-                            <button
-                                v-else-if="t.upgrade_targets.length > 0"
-                                type="button"
-                                @click="openUpgradeModal(t)"
-                                class="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#FAF6EC] px-4 py-2.5 text-xs font-extrabold text-[#9A6E14] ring-1 ring-[#EAE0C8] transition hover:bg-[#F5ECD5]"
-                            >
-                                <ArrowUpCircle class="h-3.5 w-3.5" />
-                                <span>Ganti ke Kelas Lebih Tinggi</span>
-                            </button>
+                            <div v-else-if="t.upgrade_targets.length > 0" class="space-y-1.5">
+                                <button
+                                    type="button"
+                                    :disabled="!ticketPurchaseStatus.is_open"
+                                    @click="openUpgradeModal(t)"
+                                    class="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#FAF6EC] px-4 py-2.5 text-xs font-extrabold text-[#9A6E14] ring-1 ring-[#EAE0C8] transition hover:bg-[#F5ECD5] disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 disabled:ring-slate-200"
+                                >
+                                    <ArrowUpCircle class="h-3.5 w-3.5" />
+                                    <span>{{ ticketPurchaseStatus.is_open ? 'Upgrade Tiket' : 'Upgrade Tiket (Belum Dibuka / Tutup)' }}</span>
+                                </button>
+                                <div
+                                    v-if="!ticketPurchaseStatus.is_open"
+                                    class="flex items-start gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-900 ring-1 ring-amber-200/80"
+                                >
+                                    <Clock class="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                                    <span>{{ ticketPurchaseStatus.message }}</span>
+                                </div>
+                            </div>
                         </div>
                     </template>
 
@@ -786,7 +930,10 @@ function scrollToTicketsSection() {
                 @click.self="upgradingTicket = null"
             >
                 <div
-                    class="galaksi-sheet-enter max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#14201E] shadow-2xl sm:max-w-md sm:rounded-3xl sm:border-t-0 sm:p-6"
+                    :class="[
+                        'galaksi-sheet-enter max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#14201E] shadow-2xl sm:rounded-3xl sm:border-t-0 sm:p-6',
+                        upgradeTargetNeedsSeat ? 'max-w-5xl' : 'max-w-xl sm:max-w-md',
+                    ]"
                 >
                     <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-200 sm:hidden" />
                     <div class="flex items-start justify-between">
@@ -803,6 +950,13 @@ function scrollToTicketsSection() {
                         >
                             <X class="h-5 w-5" />
                         </button>
+                    </div>
+
+                    <div
+                        v-if="!ticketPurchaseStatus.is_open"
+                        class="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[11px] font-semibold text-amber-900"
+                    >
+                        {{ ticketPurchaseStatus.message }}
                     </div>
 
                     <div class="mt-4 space-y-2.5">
@@ -842,6 +996,22 @@ function scrollToTicketsSection() {
                                 class="w-full rounded-xl border border-[#DCE3E0] bg-white px-3 py-2 text-sm font-extrabold tabular-nums text-[#14201E] outline-none focus:border-[#007B69]"
                             />
                         </div>
+                        <div v-if="upgradeTargetNeedsSeat" class="space-y-2">
+                            <AuditoriumSeatPicker
+                                :seat-map="liveVipSeatMap"
+                                :vip1-target-count="selectedTarget.to_tier_code === 'VIP1' ? 1 : 0"
+                                :vip2-target-count="selectedTarget.to_tier_code === 'VIP2' ? 1 : 0"
+                                v-model:selected-seat-codes="selectedUpgradeSeats"
+                                compact
+                                show-refresh-button
+                                :loading-refresh="refreshingSeats"
+                                @refresh="refreshLiveSeats"
+                            />
+                            <p v-if="upgradeSeatError" class="text-xs font-semibold text-rose-600">
+                                {{ upgradeSeatError }}
+                            </p>
+                        </div>
+
                         <PaymentMethodSelector
                             :mode="paymentModeOption"
                             :va-channels="vaChannels"
@@ -856,15 +1026,28 @@ function scrollToTicketsSection() {
                             v-if="upgradeQrisFee > 0"
                             class="flex items-center justify-between rounded-xl bg-[#FAFBF9] px-3 py-2 text-xs text-[#60706D]"
                         >
-                            <span>Biaya Layanan</span>
+                            <span>Biaya Transaksi</span>
                             <span class="font-bold tabular-nums text-[#14201E]">{{ formatRupiah(upgradeQrisFee) }}</span>
                         </div>
                         <button
                             type="submit"
-                            :disabled="upgradeForm.processing || selectedTarget.available_quota < 1"
-                            class="w-full cursor-pointer rounded-2xl bg-[#007B69] px-4 py-3 text-sm font-extrabold text-white transition hover:bg-[#006153] disabled:opacity-50 sm:rounded-full"
+                            :disabled="
+                                !ticketPurchaseStatus.is_open ||
+                                upgradeForm.processing ||
+                                selectedTarget.available_quota < 1 ||
+                                (upgradeTargetNeedsSeat && !upgradeForm.seat_code)
+                            "
+                            class="w-full cursor-pointer rounded-2xl bg-[#007B69] px-4 py-3 text-sm font-extrabold text-white transition hover:bg-[#006153] disabled:cursor-not-allowed disabled:opacity-50 sm:rounded-full"
                         >
-                            {{ upgradeForm.processing ? 'Menyiapkan Pembayaran...' : `Lanjut Bayar ${formatRupiah(upgradeGrandTotal)}` }}
+                            {{
+                                !ticketPurchaseStatus.is_open
+                                    ? 'Jadwal Upgrade Belum Dibuka / Tutup'
+                                    : upgradeForm.processing
+                                      ? 'Menyiapkan Pembayaran...'
+                                      : upgradeTargetNeedsSeat && !upgradeForm.seat_code
+                                        ? `Pilih 1 Kursi ${selectedTarget.to_tier_name} Terlebih Dahulu`
+                                        : `Lanjut Bayar ${formatRupiah(upgradeGrandTotal)}`
+                            }}
                         </button>
                     </form>
                 </div>

@@ -20,6 +20,7 @@ use App\Models\TicketOrder;
 use App\Models\TicketTier;
 use App\Models\TicketUpgrade;
 use App\Models\User;
+use App\Models\VipSeat;
 use App\Models\VvipSeat;
 use App\Services\Payment\PaymentFulfillmentService;
 use App\Services\Ticketing\TicketPurchaseService;
@@ -750,5 +751,275 @@ class GalaksiTicketingFlowTest extends TestCase
                 ->has('runnerFinance.by_runner.0.deliveries', 1)
                 ->has('ticketFinance.upgrades_by_path', 1)
             );
+    }
+
+    public function test_buyers_can_select_vip1_and_vip2_seats_during_purchase_and_prevent_double_booking(): void
+    {
+        $vip1 = TicketTier::where('code', 'VIP1')->firstOrFail();
+        $vip2 = TicketTier::where('code', 'VIP2')->firstOrFail();
+
+        $this->assertSame(0, VipSeat::where('tier_code', 'VIP1')->whereIn('row_label', ['A', 'B', 'C'])->count());
+        $this->assertSame(44, VipSeat::where('tier_code', 'VIP1')->where('row_label', 'G')->count());
+        $this->assertSame(44, VipSeat::where('tier_code', 'VIP1')->where('row_label', 'J')->count());
+
+        $vip1SeatA = VipSeat::where('tier_code', 'VIP1')->where('seat_code', 'VIP1-D-L01')->firstOrFail();
+        $vip1SeatB = VipSeat::where('tier_code', 'VIP1')->where('seat_code', 'VIP1-D-L02')->firstOrFail();
+        $vip2Seat = VipSeat::where('tier_code', 'VIP2')->where('seat_code', 'VIP2-K-R05')->firstOrFail();
+
+        $buyerOne = User::factory()->create(['role' => UserRole::BUYER]);
+        $this->actingAs($buyerOne)->post('/tickets/public/checkout', [
+            'quantities' => [
+                $vip1->id => 2,
+                $vip2->id => 1,
+            ],
+            'seat_codes' => [$vip1SeatA->seat_code, $vip1SeatB->seat_code, $vip2Seat->seat_code],
+            'name' => 'Pembeli Pilih Kursi 1',
+            'phone' => '081233330001',
+        ])->assertRedirect();
+
+        $this->assertSame('HELD', $vip1SeatA->fresh()->status);
+        $this->assertSame('HELD', $vip1SeatB->fresh()->status);
+        $this->assertSame('HELD', $vip2Seat->fresh()->status);
+
+        // Concurrent buyer cannot pick an already HELD seat
+        $buyerTwo = User::factory()->create(['role' => UserRole::BUYER]);
+        $this->actingAs($buyerTwo)->post('/tickets/public/checkout', [
+            'quantities' => [$vip1->id => 1],
+            'seat_codes' => [$vip1SeatA->seat_code],
+            'name' => 'Pembeli Kedua',
+            'phone' => '081233330002',
+        ])->assertSessionHasErrors('seat_codes');
+
+        // Paying marks all 3 seats SOLD and assigns exact seat_code to tickets
+        $payment = Payment::latest('id')->firstOrFail();
+        $this->post("/payments/{$payment->payment_code}/simulate-paid")->assertRedirect();
+
+        $this->assertSame('SOLD', $vip1SeatA->fresh()->status);
+        $this->assertSame('SOLD', $vip1SeatB->fresh()->status);
+        $this->assertSame('SOLD', $vip2Seat->fresh()->status);
+
+        $buyerRecord = Buyer::where('phone', '081233330001')->firstOrFail();
+        $ticketSeats = Ticket::where('buyer_id', $buyerRecord->id)->pluck('seat_code')->sort()->values()->all();
+        $this->assertSame(['VIP1-D-L01', 'VIP1-D-L02', 'VIP2-K-R05'], $ticketSeats);
+    }
+
+    public function test_upgrading_from_festival_or_vip2_supports_selecting_and_releasing_vip_seats(): void
+    {
+        $festival = TicketTier::where('code', 'FESTIVAL')->firstOrFail();
+        $vip2 = TicketTier::where('code', 'VIP2')->firstOrFail();
+        $vip1 = TicketTier::where('code', 'VIP1')->firstOrFail();
+
+        $vip2FirstSeat = VipSeat::where('seat_code', 'VIP2-K-L04')->firstOrFail();
+        $vip2SecondSeat = VipSeat::where('seat_code', 'VIP2-K-L06')->firstOrFail();
+        $vip1TargetSeat = VipSeat::where('seat_code', 'VIP1-G-R03')->firstOrFail();
+
+        // Buy 1 FESTIVAL ticket
+        $buyerUser = User::factory()->create(['role' => UserRole::BUYER]);
+        $this->actingAs($buyerUser)->post('/tickets/public/checkout', [
+            'quantities' => [$festival->id => 1],
+            'name' => 'Penonton Festival Pilih Kursi',
+            'phone' => '081244440001',
+        ])->assertRedirect();
+
+        $initialPayment = Payment::latest('id')->firstOrFail();
+        $this->post("/payments/{$initialPayment->payment_code}/simulate-paid")->assertRedirect();
+
+        $ticket = Ticket::latest('id')->firstOrFail();
+        $buyer = Buyer::findOrFail($ticket->buyer_id);
+        $this->assertNull($ticket->seat_code);
+
+        // Step 1: Start upgrade FESTIVAL -> VIP 2 with chosen seat VIP2-K-L04
+        $this->post("/my/{$buyer->portal_token}/tickets/{$ticket->id}/upgrade", [
+            'to_tier_id' => $vip2->id,
+            'seat_code' => $vip2FirstSeat->seat_code,
+        ])->assertRedirect();
+
+        $this->assertSame('HELD', $vip2FirstSeat->fresh()->status);
+
+        // Switch seat before paying -> VIP2-K-L04 is released back to AVAILABLE and VIP2-K-L06 is HELD
+        $this->post("/my/{$buyer->portal_token}/tickets/{$ticket->id}/upgrade", [
+            'to_tier_id' => $vip2->id,
+            'seat_code' => $vip2SecondSeat->seat_code,
+        ])->assertRedirect();
+
+        $this->assertSame('AVAILABLE', $vip2FirstSeat->fresh()->status);
+        $this->assertSame('HELD', $vip2SecondSeat->fresh()->status);
+
+        // Pay upgrade FESTIVAL -> VIP 2
+        $vip2UpgradePayment = Payment::latest('id')->firstOrFail();
+        $this->post("/payments/{$vip2UpgradePayment->payment_code}/simulate-paid")->assertRedirect();
+
+        $ticket->refresh();
+        $this->assertSame($vip2->id, $ticket->current_tier_id);
+        $this->assertSame($vip2SecondSeat->seat_code, $ticket->seat_code);
+        $this->assertSame('SOLD', $vip2SecondSeat->fresh()->status);
+
+        // Step 2: Upgrade VIP 2 -> VIP 1 selecting VIP1-C-R03 -> frees VIP2-K-L06 upon payment!
+        $this->post("/my/{$buyer->portal_token}/tickets/{$ticket->id}/upgrade", [
+            'to_tier_id' => $vip1->id,
+            'seat_code' => $vip1TargetSeat->seat_code,
+        ])->assertRedirect();
+
+        $this->assertSame('HELD', $vip1TargetSeat->fresh()->status);
+
+        $vip1UpgradePayment = Payment::latest('id')->firstOrFail();
+        $this->post("/payments/{$vip1UpgradePayment->payment_code}/simulate-paid")->assertRedirect();
+
+        $ticket->refresh();
+        $this->assertSame($vip1->id, $ticket->current_tier_id);
+        $this->assertSame($vip1TargetSeat->seat_code, $ticket->seat_code);
+        $this->assertSame('SOLD', $vip1TargetSeat->fresh()->status);
+        $this->assertSame('AVAILABLE', $vip2SecondSeat->fresh()->status);
+        $this->assertNull($vip2SecondSeat->fresh()->ticket_id);
+    }
+
+    public function test_buyer_can_cancel_pending_payment_to_release_seats_but_paid_payment_is_locked(): void
+    {
+        $vip1 = TicketTier::where('code', 'VIP1')->firstOrFail();
+        $seat = VipSeat::where('seat_code', 'VIP1-D-L02')->firstOrFail();
+
+        $buyerUser = User::factory()->create(['role' => UserRole::BUYER]);
+        $this->actingAs($buyerUser)->post('/tickets/public/checkout', [
+            'quantities' => [$vip1->id => 1],
+            'seat_codes' => [$seat->seat_code],
+            'name' => 'Pembeli Batal Kursi',
+            'phone' => '081288887777',
+        ])->assertRedirect();
+
+        $payment = Payment::latest('id')->firstOrFail();
+        $this->assertSame('HELD', $seat->fresh()->status);
+        $this->assertSame(1, $vip1->fresh()->reserved_count);
+
+        // Cancel pending payment -> seat & quota immediately freed so buyer can re-pick immediately
+        $this->actingAs($buyerUser)->post("/payments/{$payment->payment_code}/cancel")
+            ->assertRedirect(route('tickets.center'));
+
+        $this->assertSame(PaymentStatus::CANCELLED, $payment->fresh()->status);
+        $this->assertSame('AVAILABLE', $seat->fresh()->status);
+        $this->assertSame(0, $vip1->fresh()->reserved_count);
+
+        // Re-order and pay -> now PAID payment CANNOT be cancelled
+        $otherSeat = VipSeat::where('seat_code', 'VIP1-D-L04')->firstOrFail();
+        $this->actingAs($buyerUser)->post('/tickets/public/checkout', [
+            'quantities' => [$vip1->id => 1],
+            'seat_codes' => [$otherSeat->seat_code],
+            'name' => 'Pembeli Batal Kursi',
+            'phone' => '081288887777',
+        ])->assertRedirect();
+
+        $paidPayment = Payment::latest('id')->firstOrFail();
+        $this->post("/payments/{$paidPayment->payment_code}/simulate-paid")->assertRedirect();
+        $this->assertSame('SOLD', $otherSeat->fresh()->status);
+
+        $this->actingAs($buyerUser)->post("/payments/{$paidPayment->payment_code}/cancel")
+            ->assertSessionHasErrors('payment');
+        $this->assertSame(PaymentStatus::PAID, $paidPayment->fresh()->status);
+        $this->assertSame('SOLD', $otherSeat->fresh()->status);
+    }
+
+    public function test_separate_parent_and_public_schedules_allow_free_festival_claim_and_vvip_anytime(): void
+    {
+        $event = Event::where('is_active', true)->firstOrFail();
+        $admin = User::where('role', UserRole::ADMIN)->firstOrFail();
+        $vip1 = TicketTier::where('code', 'VIP1')->firstOrFail();
+        $vip2 = TicketTier::where('code', 'VIP2')->firstOrFail();
+        $family = Family::where('kk_number', '3573011205120001')->firstOrFail();
+
+        // Admin schedules Parent window to open tomorrow, and Public window in 3 days (WIB inputs)
+        $parentStartWib = now('Asia/Jakarta')->addDay();
+        $parentEndWib = now('Asia/Jakarta')->addDays(5);
+        $publicStartWib = now('Asia/Jakarta')->addDays(3);
+        $publicEndWib = now('Asia/Jakarta')->addDays(7);
+
+        $this->actingAs($admin)->post('/admin/event', [
+            'name' => $event->name,
+            'ticket_sales_open' => true,
+            'parent_ticket_sales_start_at' => $parentStartWib->format('Y-m-d\TH:i'),
+            'parent_ticket_sales_end_at' => $parentEndWib->format('Y-m-d\TH:i'),
+            'public_ticket_sales_start_at' => $publicStartWib->format('Y-m-d\TH:i'),
+            'public_ticket_sales_end_at' => $publicEndWib->format('Y-m-d\TH:i'),
+            'fb_commission_percent' => $event->fb_commission_percent,
+            'payment_expiry_minutes' => $event->payment_expiry_minutes,
+            'auto_complete_hub_minutes' => $event->auto_complete_hub_minutes,
+        ])->assertRedirect();
+
+        $event->refresh();
+        $this->assertNotNull($event->parent_ticket_sales_start_at);
+        $this->assertNotNull($event->public_ticket_sales_start_at);
+
+        // 1. Before either window opens:
+        // Public user CANNOT buy tickets
+        $publicUser = User::factory()->create(['role' => UserRole::BUYER, 'email' => 'umum-jadwal@example.test', 'phone' => '081277770001']);
+        $this->actingAs($publicUser)->post('/tickets/public/checkout', [
+            'quantities' => [$vip2->id => 1],
+            'seat_codes' => ['VIP2-K-L01'],
+            'name' => 'Pengunjung Terjadwal',
+            'phone' => '081277770001',
+        ])->assertSessionHasErrors('tiers');
+
+        // Parent login via KK: paid VIP slot upgrade is BLOCKED before parent window
+        $this->post('/parent/login', [
+            'kk_number' => $family->kk_number,
+            'access_code' => $family->access_code,
+        ])->assertRedirect(route('parent.dashboard'));
+
+        $this->post('/parent/redeem-festival', [
+            'slots' => ['VIP2', 'FESTIVAL'],
+            'seat_codes' => ['VIP2-K-L02'],
+        ])->assertSessionHasErrors('slots');
+
+        // Parent VVIP order works ANYTIME without schedule restriction
+        $this->post('/parent/vvip/hold', [
+            'donation_amount' => 1000000,
+        ])->assertRedirect();
+        $vvipPay = Payment::latest('id')->firstOrFail();
+        $this->post("/payments/{$vvipPay->payment_code}/simulate-paid")->assertRedirect();
+
+        // Parent Free Festival KK Claim (2 tickets) works ANYTIME without schedule restriction
+        $this->post('/parent/redeem-festival', [
+            'slots' => ['FESTIVAL', 'FESTIVAL'],
+        ])->assertRedirect(route('parent.dashboard'));
+
+        $parentFestivalTicket = Ticket::where('family_id', $family->id)
+            ->where('current_tier_id', TicketTier::where('code', 'FESTIVAL')->value('id'))
+            ->firstOrFail();
+        $parentBuyer = Buyer::findOrFail($parentFestivalTicket->buyer_id);
+
+        // Parent upgrade from Festival -> VIP 2 is still BLOCKED because parent paid window hasn't started yet
+        $this->post("/my/{$parentBuyer->portal_token}/tickets/{$parentFestivalTicket->id}/upgrade", [
+            'to_tier_id' => $vip2->id,
+            'seat_code' => 'VIP2-K-L03',
+        ])->assertSessionHasErrors('to_tier_id');
+
+        // 2. Travel forward 2 days -> Parent window is NOW OPEN, Public window STILL UPCOMING
+        $this->travel(2)->days();
+
+        // Parent can now upgrade Festival -> VIP 1 with seat selection!
+        $this->post("/my/{$parentBuyer->portal_token}/tickets/{$parentFestivalTicket->id}/upgrade", [
+            'to_tier_id' => $vip1->id,
+            'seat_code' => 'VIP1-D-L03',
+        ])->assertRedirect();
+        $parentUpgradePay = Payment::latest('id')->firstOrFail();
+        $this->assertNotSame($vvipPay->id, $parentUpgradePay->id);
+
+        // Log out parent session so the public user is tested as an independent general visitor
+        $this->post('/parent/logout');
+
+        // Public buyer is STILL blocked because public window starts in day 3
+        $this->actingAs($publicUser)->post('/tickets/public/checkout', [
+            'quantities' => [$vip2->id => 1],
+            'seat_codes' => ['VIP2-K-L01'],
+            'name' => 'Pengunjung Terjadwal',
+            'phone' => '081277770001',
+        ])->assertSessionHasErrors('tiers');
+
+        // 3. Travel forward 2 more days (total +4 days) -> Public window is NOW OPEN too!
+        $this->travel(2)->days();
+        $this->actingAs($publicUser)->post('/tickets/public/checkout', [
+            'quantities' => [$vip2->id => 1],
+            'seat_codes' => ['VIP2-K-L01'],
+            'name' => 'Pengunjung Terjadwal',
+            'phone' => '081277770001',
+        ])->assertRedirect();
     }
 }

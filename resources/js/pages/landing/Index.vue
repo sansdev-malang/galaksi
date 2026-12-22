@@ -136,8 +136,8 @@ const staticEvent = computed(() => ({
 }));
 
 const staticVvipStats = computed(() => ({
-    available: props.vvipStats?.available ?? 104,
-    total: props.vvipStats?.total ?? 104,
+    available: props.vvipStats?.available ?? 200,
+    total: props.vvipStats?.total ?? 200,
 }));
 
 const fallbackTiers: TierItem[] = [
@@ -168,8 +168,8 @@ const fallbackTiers: TierItem[] = [
         kk_upgrade_price: 75000,
         public_price: 100000,
         min_price: 100000,
-        quota: 200,
-        available_quota: 198,
+        quota: 240,
+        available_quota: 240,
         wristband_color: 'sky',
         benefits: [],
         is_public_purchasable: true,
@@ -185,8 +185,8 @@ const fallbackTiers: TierItem[] = [
         kk_upgrade_price: 100000,
         public_price: 125000,
         min_price: 125000,
-        quota: 200,
-        available_quota: 200,
+        quota: 240,
+        available_quota: 240,
         wristband_color: 'violet',
         benefits: [],
         is_public_purchasable: true,
@@ -202,8 +202,8 @@ const fallbackTiers: TierItem[] = [
         kk_upgrade_price: 1000000,
         public_price: 1000000,
         min_price: 1000000,
-        quota: 104,
-        available_quota: 104,
+        quota: 200,
+        available_quota: 200,
         wristband_color: 'amber',
         benefits: [],
         is_public_purchasable: false,

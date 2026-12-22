@@ -12,6 +12,7 @@ use App\Models\Ticket;
 use App\Models\TicketOrder;
 use App\Models\TicketTier;
 use App\Models\TicketUpgrade;
+use App\Models\VipSeat;
 use App\Models\VvipSeat;
 use App\Services\Ticketing\ParentTicketingService;
 use App\Services\Ticketing\TicketPurchaseService;
@@ -183,6 +184,8 @@ class ParentPortalController extends Controller
             'pendingOrderPaymentCode' => $pendingClaimOrder?->payment?->payment_code,
             'tickets' => $tickets,
             'bazarVouchers' => $bazarVouchers,
+            'vipSeatMap' => VipSeat::mapPayloadForEvent($family->event_id),
+            'ticketPurchaseStatus' => $family->event?->ticketPurchaseStatusFor(true),
             'feeSettings' => $family->event?->feeSettingsSummary() ?? ['qris_fee_percent' => 0.7, 'fb_runner_fee' => 2000],
         ]);
     }
@@ -197,6 +200,8 @@ class ParentPortalController extends Controller
         $validated = $request->validate([
             'slots' => 'required|array|min:1|max:2',
             'slots.*' => 'required|string|in:FESTIVAL,VIP2,VIP1',
+            'seat_codes' => 'sometimes|array|max:2',
+            'seat_codes.*' => 'required|string|max:24',
             'payment_method' => 'nullable|string|in:qris,va',
             'payment_channel' => 'nullable|string|max:30',
         ]);
@@ -207,7 +212,8 @@ class ParentPortalController extends Controller
             $validated['slots'],
             $actingBuyer,
             $validated['payment_method'] ?? null,
-            $validated['payment_channel'] ?? null
+            $validated['payment_channel'] ?? null,
+            $request->exists('seat_codes') ? ($validated['seat_codes'] ?? []) : null
         );
 
         if ($result['free']) {
@@ -224,10 +230,16 @@ class ParentPortalController extends Controller
             return $this->redirectUnlinkedParent($request);
         }
 
-        $parentService->releaseExpiredVvipHolds($family->event_id);
+        app(TicketPurchaseService::class)->releaseExpiredTicketHolds($family->event_id);
 
         $event = Event::findOrFail($family->event_id);
         $vvipTier = TicketTier::where('event_id', $event->id)->where('code', 'VVIP')->firstOrFail();
+        $vip1Tier = TicketTier::where('event_id', $event->id)->where('code', 'VIP1')->first();
+        $vip2Tier = TicketTier::where('event_id', $event->id)->where('code', 'VIP2')->first();
+
+        if (VvipSeat::where('event_id', $event->id)->count() === 0 && (int) $vvipTier->quota > 0) {
+            VvipSeat::syncForEventQuota($event->id, (int) $vvipTier->quota);
+        }
 
         $seats = VvipSeat::where('event_id', $event->id)
             ->orderBy('row_label')
@@ -267,8 +279,22 @@ class ParentPortalController extends Controller
                 'id' => $vvipTier->id,
                 'name' => $vvipTier->name,
                 'min_price' => $vvipTier->min_price,
+                'quota' => (int) $vvipTier->quota,
+            ],
+            'vipZones' => [
+                'vip1' => [
+                    'quota' => (int) ($vip1Tier?->quota ?? 240),
+                    'available' => $vip1Tier ? $vip1Tier->availableQuota() : 240,
+                    'occupied' => $vip1Tier ? ((int) $vip1Tier->sold_count + (int) $vip1Tier->reserved_count) : 0,
+                ],
+                'vip2' => [
+                    'quota' => (int) ($vip2Tier?->quota ?? 240),
+                    'available' => $vip2Tier ? $vip2Tier->availableQuota() : 240,
+                    'occupied' => $vip2Tier ? ((int) $vip2Tier->sold_count + (int) $vip2Tier->reserved_count) : 0,
+                ],
             ],
             'rows' => $seats,
+            'vipSeatMap' => VipSeat::mapPayloadForEvent($event->id),
             'pendingPaymentCode' => $pendingVvipOrder?->payment?->status === PaymentStatus::PENDING ? $pendingVvipOrder->payment->payment_code : null,
             'feeSettings' => $event->feeSettingsSummary(),
         ]);

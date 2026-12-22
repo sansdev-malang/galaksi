@@ -250,6 +250,199 @@ html {
         --sidebar-border: 222 20% 16%;
         --sidebar-ring: 43 86% 62%;
     }
+
+    /* Per-Role Visual Themes for Quick Monitoring & Recognition */
+    :root[data-role-theme='super_admin'] {
+        --background: 235 35% 98%;
+        --primary: 243 75% 48%;
+        --primary-foreground: 0 0% 100%;
+        --accent: 238 80% 94%;
+        --accent-foreground: 243 70% 35%;
+        --ring: 243 75% 52%;
+        --sidebar-background: 238 45% 97%;
+        --sidebar-primary: 243 75% 48%;
+        --sidebar-primary-foreground: 0 0% 100%;
+        --sidebar-accent: 238 78% 92%;
+        --sidebar-accent-foreground: 243 70% 34%;
+        --sidebar-border: 236 32% 89%;
+        --sidebar-ring: 243 75% 52%;
+    }
+    .dark[data-role-theme='super_admin'] {
+        --background: 236 32% 8%;
+        --primary: 234 89% 74%;
+        --primary-foreground: 238 55% 12%;
+        --accent: 238 35% 18%;
+        --accent-foreground: 234 89% 82%;
+        --ring: 234 89% 74%;
+        --sidebar-background: 236 38% 10%;
+        --sidebar-primary: 234 89% 74%;
+        --sidebar-primary-foreground: 238 55% 12%;
+        --sidebar-accent: 238 40% 19%;
+        --sidebar-accent-foreground: 234 89% 82%;
+        --sidebar-border: 236 30% 17%;
+        --sidebar-ring: 234 89% 74%;
+    }
+
+    :root[data-role-theme='admin'] {
+        --background: 162 28% 98%;
+        --primary: 168 85% 24%;
+        --primary-foreground: 0 0% 100%;
+        --accent: 43 75% 94%;
+        --accent-foreground: 36 78% 28%;
+        --ring: 168 85% 28%;
+        --sidebar-background: 162 34% 97%;
+        --sidebar-primary: 168 85% 24%;
+        --sidebar-primary-foreground: 0 0% 100%;
+        --sidebar-accent: 160 55% 91%;
+        --sidebar-accent-foreground: 165 82% 20%;
+        --sidebar-border: 162 24% 89%;
+        --sidebar-ring: 168 85% 28%;
+    }
+    .dark[data-role-theme='admin'] {
+        --background: 166 26% 7%;
+        --primary: 160 72% 52%;
+        --primary-foreground: 165 65% 10%;
+        --accent: 164 28% 16%;
+        --accent-foreground: 43 86% 68%;
+        --ring: 160 72% 52%;
+        --sidebar-background: 166 30% 9%;
+        --sidebar-primary: 160 72% 52%;
+        --sidebar-primary-foreground: 165 65% 10%;
+        --sidebar-accent: 164 34% 16%;
+        --sidebar-accent-foreground: 160 78% 70%;
+        --sidebar-border: 164 25% 16%;
+        --sidebar-ring: 160 72% 52%;
+    }
+
+    :root[data-role-theme='gate_officer'] {
+        --background: 202 45% 98%;
+        --primary: 200 92% 38%;
+        --primary-foreground: 0 0% 100%;
+        --accent: 201 88% 93%;
+        --accent-foreground: 201 85% 28%;
+        --ring: 200 92% 42%;
+        --sidebar-background: 202 52% 97%;
+        --sidebar-primary: 200 92% 38%;
+        --sidebar-primary-foreground: 0 0% 100%;
+        --sidebar-accent: 201 86% 91%;
+        --sidebar-accent-foreground: 201 85% 26%;
+        --sidebar-border: 201 35% 89%;
+        --sidebar-ring: 200 92% 42%;
+    }
+    .dark[data-role-theme='gate_officer'] {
+        --background: 204 34% 8%;
+        --primary: 198 93% 60%;
+        --primary-foreground: 204 65% 10%;
+        --accent: 202 36% 17%;
+        --accent-foreground: 198 93% 76%;
+        --ring: 198 93% 60%;
+        --sidebar-background: 204 38% 10%;
+        --sidebar-primary: 198 93% 60%;
+        --sidebar-primary-foreground: 204 65% 10%;
+        --sidebar-accent: 202 42% 18%;
+        --sidebar-accent-foreground: 198 93% 78%;
+        --sidebar-border: 204 28% 17%;
+        --sidebar-ring: 198 93% 60%;
+    }
+
+    :root[data-role-theme='hub_officer'] {
+        --background: 263 40% 98%;
+        --primary: 262 80% 52%;
+        --primary-foreground: 0 0% 100%;
+        --accent: 263 85% 94%;
+        --accent-foreground: 263 72% 34%;
+        --ring: 262 80% 55%;
+        --sidebar-background: 263 45% 97%;
+        --sidebar-primary: 262 80% 52%;
+        --sidebar-primary-foreground: 0 0% 100%;
+        --sidebar-accent: 263 82% 92%;
+        --sidebar-accent-foreground: 263 72% 32%;
+        --sidebar-border: 262 30% 89%;
+        --sidebar-ring: 262 80% 55%;
+    }
+    .dark[data-role-theme='hub_officer'] {
+        --background: 264 30% 8%;
+        --primary: 258 90% 74%;
+        --primary-foreground: 265 55% 12%;
+        --accent: 263 34% 17%;
+        --accent-foreground: 258 90% 82%;
+        --ring: 258 90% 74%;
+        --sidebar-background: 264 34% 10%;
+        --sidebar-primary: 258 90% 74%;
+        --sidebar-primary-foreground: 265 55% 12%;
+        --sidebar-accent: 263 38% 18%;
+        --sidebar-accent-foreground: 258 90% 82%;
+        --sidebar-border: 264 26% 17%;
+        --sidebar-ring: 258 90% 74%;
+    }
+
+    :root[data-role-theme='tenant'] {
+        --background: 348 40% 98%;
+        --primary: 345 80% 42%;
+        --primary-foreground: 0 0% 100%;
+        --accent: 348 85% 94%;
+        --accent-foreground: 345 78% 30%;
+        --ring: 345 80% 46%;
+        --sidebar-background: 348 46% 97%;
+        --sidebar-primary: 345 80% 42%;
+        --sidebar-primary-foreground: 0 0% 100%;
+        --sidebar-accent: 348 82% 92%;
+        --sidebar-accent-foreground: 345 78% 28%;
+        --sidebar-border: 348 30% 89%;
+        --sidebar-ring: 345 80% 46%;
+    }
+    .dark[data-role-theme='tenant'] {
+        --background: 348 28% 8%;
+        --primary: 350 92% 70%;
+        --primary-foreground: 348 65% 12%;
+        --accent: 348 32% 17%;
+        --accent-foreground: 350 92% 80%;
+        --ring: 350 92% 70%;
+        --sidebar-background: 348 32% 10%;
+        --sidebar-primary: 350 92% 70%;
+        --sidebar-primary-foreground: 348 65% 12%;
+        --sidebar-accent: 348 36% 18%;
+        --sidebar-accent-foreground: 350 92% 80%;
+        --sidebar-border: 348 24% 17%;
+        --sidebar-ring: 350 92% 70%;
+    }
+
+    :root[data-role-theme='runner'] {
+        --background: 28 50% 98%;
+        --primary: 21 88% 45%;
+        --primary-foreground: 0 0% 100%;
+        --accent: 28 92% 93%;
+        --accent-foreground: 20 82% 28%;
+        --ring: 21 88% 48%;
+        --sidebar-background: 28 55% 97%;
+        --sidebar-primary: 21 88% 45%;
+        --sidebar-primary-foreground: 0 0% 100%;
+        --sidebar-accent: 28 90% 91%;
+        --sidebar-accent-foreground: 20 82% 26%;
+        --sidebar-border: 28 35% 89%;
+        --sidebar-ring: 21 88% 48%;
+    }
+    .dark[data-role-theme='runner'] {
+        --background: 24 30% 8%;
+        --primary: 27 95% 62%;
+        --primary-foreground: 22 65% 10%;
+        --accent: 24 36% 16%;
+        --accent-foreground: 27 95% 76%;
+        --ring: 27 95% 62%;
+        --sidebar-background: 24 34% 10%;
+        --sidebar-primary: 27 95% 62%;
+        --sidebar-primary-foreground: 22 65% 10%;
+        --sidebar-accent: 24 40% 18%;
+        --sidebar-accent-foreground: 27 95% 76%;
+        --sidebar-border: 24 26% 17%;
+        --sidebar-ring: 27 95% 62%;
+    }
+
+    :root[data-role-theme='buyer'] {
+        --primary: 221 83% 46%;
+        --primary-foreground: 0 0% 100%;
+        --ring: 221 83% 53%;
+    }
 }
 
 @layer base {

@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import AuditoriumSeatPicker, { type VipSeatMapPayload } from '@/components/AuditoriumSeatPicker.vue';
 import PaymentMethodSelector from '@/components/PaymentMethodSelector.vue';
 import { usePaymentMethodOptions } from '@/composables/usePaymentMethodOptions';
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { Calendar, CheckCircle2, Clock, KeyRound, Minus, Plus, ShieldCheck, Ticket, TriangleAlert } from 'lucide-vue-next';
-import { computed, reactive } from 'vue';
+import { Calendar, CheckCircle2, Clock, KeyRound, Minus, Plus, ReceiptText, ShieldCheck, Ticket, TriangleAlert } from 'lucide-vue-next';
+import { computed, reactive, ref, watch } from 'vue';
 
 defineOptions({ layout: PublicLayout });
 
@@ -22,10 +23,18 @@ interface PublicTier {
 interface Props {
     event: { id: number; name: string; ticket_sales_open: boolean };
     tiers: PublicTier[];
+    vipSeatMap?: VipSeatMapPayload;
+    ticketPurchaseStatus?: {
+        is_open: boolean;
+        reason: string;
+        audience_label: string;
+        message: string;
+    };
     feeSettings?: { qris_fee_percent: number; fb_runner_fee: number };
 }
 
 const props = withDefaults(defineProps<Props>(), {
+    vipSeatMap: () => ({ vip1Rows: [], vip2Rows: [], vvipTotal: 200 }),
     feeSettings: () => ({ qris_fee_percent: 0.7, fb_runner_fee: 2000 }),
 });
 
@@ -40,6 +49,64 @@ props.tiers.forEach((t, idx) => {
 });
 
 const totalQty = computed(() => Object.values(quantities).reduce((a, b) => a + Number(b || 0), 0));
+const vip1Qty = computed(() => {
+    const t = props.tiers.find((item) => item.code === 'VIP1');
+    return t ? Number(quantities[t.id] || 0) : 0;
+});
+const vip2Qty = computed(() => {
+    const t = props.tiers.find((item) => item.code === 'VIP2');
+    return t ? Number(quantities[t.id] || 0) : 0;
+});
+const liveVipSeatMap = ref<VipSeatMapPayload>(props.vipSeatMap);
+watch(
+    () => props.vipSeatMap,
+    (val) => {
+        if (val) liveVipSeatMap.value = val;
+    },
+);
+const refreshingSeats = ref(false);
+const selectedSeatCodes = ref<string[]>([]);
+const seatError = ref('');
+
+watch([vip1Qty, vip2Qty], ([v1, v2]) => {
+    const keepV1 = selectedSeatCodes.value.filter((c) => c.startsWith('VIP1-')).slice(0, v1);
+    const keepV2 = selectedSeatCodes.value.filter((c) => c.startsWith('VIP2-')).slice(0, v2);
+    if (keepV1.length + keepV2.length !== selectedSeatCodes.value.length) {
+        selectedSeatCodes.value = [...keepV1, ...keepV2];
+    }
+    seatError.value = '';
+});
+
+async function refreshVipSeatMap() {
+    refreshingSeats.value = true;
+    try {
+        const res = await fetch('/tickets/seats', { headers: { Accept: 'application/json' } });
+        if (res.ok) {
+            const payload = (await res.json()) as VipSeatMapPayload;
+            liveVipSeatMap.value = payload;
+            const available = new Set<string>();
+            for (const row of payload.vip1Rows) {
+                for (const s of [...row.leftSeats, ...row.rightSeats]) {
+                    if (s.status === 'AVAILABLE') available.add(s.seat_code);
+                }
+            }
+            for (const row of payload.vip2Rows) {
+                for (const s of [...row.leftSeats, ...row.rightSeats]) {
+                    if (s.status === 'AVAILABLE') available.add(s.seat_code);
+                }
+            }
+            selectedSeatCodes.value = selectedSeatCodes.value.filter((c) => available.has(c));
+        }
+    } finally {
+        refreshingSeats.value = false;
+    }
+}
+
+const allRequiredSeatsPicked = computed(() => {
+    const p1 = selectedSeatCodes.value.filter((c) => c.startsWith('VIP1-')).length;
+    const p2 = selectedSeatCodes.value.filter((c) => c.startsWith('VIP2-')).length;
+    return p1 === vip1Qty.value && p2 === vip2Qty.value;
+});
 const totalAmount = computed(() => props.tiers.reduce((acc, t) => acc + t.price * Number(quantities[t.id] || 0), 0));
 const qrisFeePercent = computed(() => Number(props.feeSettings?.qris_fee_percent ?? 0.7));
 const {
@@ -69,6 +136,7 @@ const waliMuridHref = computed(() => {
 
 const form = useForm({
     quantities: {} as Record<number, number>,
+    seat_codes: [] as string[],
     name: page.props.auth?.buyer?.name || page.props.auth?.parentFamily?.parent_name || page.props.auth?.user?.name || '',
     phone: page.props.auth?.buyer?.phone || page.props.auth?.user?.phone || '',
     email: page.props.auth?.buyer?.email || page.props.auth?.user?.email || '',
@@ -83,17 +151,33 @@ function changeQty(tier: PublicTier, delta: number) {
 }
 
 function submit() {
+    seatError.value = '';
     if (!isVisitorLoggedIn.value) {
         router.visit('/masuk');
         return;
     }
+    if (!allRequiredSeatsPicked.value) {
+        seatError.value = `Silakan pilih ${vip1Qty.value + vip2Qty.value} kursi VIP 1 / VIP 2 di denah auditorium.`;
+        return;
+    }
     form.quantities = { ...quantities };
+    form.seat_codes = [...selectedSeatCodes.value];
     form.payment_method = paymentMethod.value;
     form.payment_channel = paymentMethod.value === 'va' ? paymentChannel.value : '';
-    form.post('/tickets/public/checkout');
+    form.post('/tickets/public/checkout', {
+        onError: () => {
+            void refreshVipSeatMap();
+        },
+    });
 }
 
-const tiersError = computed(() => (form.errors as Record<string, string | undefined>).tiers || '');
+const tiersError = computed(
+    () =>
+        seatError.value ||
+        (form.errors as Record<string, string | undefined>).seat_codes ||
+        (form.errors as Record<string, string | undefined>).tiers ||
+        '',
+);
 
 function tierDotColor(color: string | null): string {
     switch (color) {
@@ -154,10 +238,10 @@ function tierZoneText(code: string): string {
 
         <div
             v-if="!event.ticket_sales_open"
-            class="mt-6 flex items-center gap-2.5 rounded-2xl bg-rose-50 px-5 py-4 text-xs font-bold text-rose-700 ring-1 ring-rose-200"
+            class="mt-6 flex items-center gap-2.5 rounded-2xl bg-amber-50 px-5 py-4 text-xs font-bold text-amber-900 ring-1 ring-amber-200"
         >
-            <TriangleAlert class="h-4 w-4 shrink-0" />
-            <span>Penjualan tiket publik saat ini sedang ditutup oleh panitia.</span>
+            <Clock class="h-4 w-4 shrink-0 text-amber-600" />
+            <span>{{ ticketPurchaseStatus?.message || 'Penjualan tiket publik saat ini sedang ditutup oleh panitia.' }}</span>
         </div>
 
         <form @submit.prevent="submit" class="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
@@ -204,7 +288,10 @@ function tierZoneText(code: string): string {
                                     {{ formatRupiah(t.price) }}
                                 </div>
 
-                                <div class="shadow-2xs inline-flex items-center gap-2 rounded-full bg-white p-1 ring-1 ring-black/[0.06]">
+                                <div
+                                    v-if="event.ticket_sales_open"
+                                    class="shadow-2xs inline-flex items-center gap-2 rounded-full bg-white p-1 ring-1 ring-black/[0.06]"
+                                >
                                     <button
                                         type="button"
                                         @click="changeQty(t, -1)"
@@ -256,10 +343,23 @@ function tierZoneText(code: string): string {
                             Masuk / Klaim
                         </Link>
                     </div>
+
+                    <AuditoriumSeatPicker
+                        v-if="!event.ticket_sales_open || vip1Qty + vip2Qty > 0"
+                        class="mt-6"
+                        :seat-map="liveVipSeatMap"
+                        :vip1-target-count="event.ticket_sales_open ? vip1Qty : 0"
+                        :vip2-target-count="event.ticket_sales_open ? vip2Qty : 0"
+                        :readonly="!event.ticket_sales_open"
+                        v-model:selected-seat-codes="selectedSeatCodes"
+                        show-refresh-button
+                        :loading-refresh="refreshingSeats"
+                        @refresh="refreshVipSeatMap"
+                    />
                 </div>
 
                 <!-- 2. Data Pemegang e-Ticket -->
-                <div class="border-t border-[#F0EFEA] pt-7">
+                <div v-if="event.ticket_sales_open" class="border-t border-[#F0EFEA] pt-7">
                     <h2 class="mb-4 text-xs font-extrabold uppercase tracking-[0.15em] text-[#006858]">2. Data Pemegang e-Ticket</h2>
 
                     <div class="space-y-4">
@@ -306,8 +406,8 @@ function tierZoneText(code: string): string {
                 </div>
             </div>
 
-            <!-- Right Column: Sticky Order Summary -->
-            <div class="lg:col-span-5">
+            <!-- Right Column: Sticky Order Summary (only shown when ticket sales period is open) -->
+            <div v-if="event.ticket_sales_open" class="lg:col-span-5">
                 <div class="rounded-3xl bg-white/95 p-6 shadow-[0_20px_56px_rgba(16,42,35,0.08)] ring-1 ring-black/[0.06] sm:p-7 lg:sticky lg:top-24">
                     <div class="flex items-center justify-between border-b border-[#F0EFEA] pb-4">
                         <div>
@@ -361,7 +461,7 @@ function tierZoneText(code: string): string {
                             <span class="font-semibold tabular-nums text-[#14201E]">{{ formatRupiah(totalAmount) }}</span>
                         </div>
                         <div v-if="qrisFeeAmount > 0" class="flex items-center justify-between text-xs text-[#60706D]">
-                            <span>Biaya Layanan</span>
+                            <span>Biaya Transaksi</span>
                             <span class="font-semibold tabular-nums text-[#14201E]">{{ formatRupiah(qrisFeeAmount) }}</span>
                         </div>
                         <div class="flex items-end justify-between pt-1">

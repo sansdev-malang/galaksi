@@ -20,6 +20,7 @@ use App\Models\Ticket;
 use App\Models\TicketOrder;
 use App\Models\TicketUpgrade;
 use App\Models\User;
+use App\Models\VipSeat;
 use App\Services\Fnb\FoodCheckoutService;
 use App\Services\Fnb\FoodOrderWorkflowService;
 use App\Services\Payment\WinpayVaChannels;
@@ -403,6 +404,21 @@ class BuyerPortalController extends Controller
         $venueName = $event?->venue_name ?? 'Graha Cakrawala, Universitas Negeri Malang';
         $venueAddress = $event?->venue_address ?? 'Jl. Ambarawa, Sumbersari, Kec. Lowokwaru, Kota Malang';
 
+        $isParentSession = $linkedFamily !== null || ($event && $purchaseService->isParentBuyer($event, $buyer));
+        $ticketPurchaseStatus = $event
+            ? $event->ticketPurchaseStatusFor($isParentSession)
+            : [
+                'is_open' => true,
+                'reason' => 'open',
+                'audience' => $isParentSession ? 'parent' : 'public',
+                'audience_label' => $isParentSession ? 'Wali Murid' : 'Pengunjung Umum',
+                'starts_at' => null,
+                'ends_at' => null,
+                'starts_at_label' => null,
+                'ends_at_label' => null,
+                'message' => 'Pembelian & upgrade tiket sedang dibuka.',
+            ];
+
         return Inertia::render('buyer/Portal', [
             'buyer' => [
                 'name' => $buyer->name,
@@ -411,6 +427,7 @@ class BuyerPortalController extends Controller
                 'portal_token' => $buyer->portal_token,
                 'default_hub_id' => $buyer->default_hub_id ?? $hubs->first()?->id,
             ],
+            'ticketPurchaseStatus' => $ticketPurchaseStatus,
             'linkedFamily' => $linkedFamily ? [
                 'id' => $linkedFamily->id,
                 'parent_name' => $linkedFamily->parent_name,
@@ -450,6 +467,7 @@ class BuyerPortalController extends Controller
             'cartOrders' => $cartOrders,
             'pendingPayments' => $pendingPayments,
             'recentPayments' => $recentPayments,
+            'vipSeatMap' => $event ? VipSeat::mapPayloadForEvent($event->id) : ['vip1Rows' => [], 'vip2Rows' => [], 'vvipTotal' => 200],
             'feeSettings' => $event?->feeSettingsSummary() ?? ['qris_fee_percent' => 0.7, 'fb_runner_fee' => 2000],
         ]);
     }
@@ -532,6 +550,7 @@ class BuyerPortalController extends Controller
         $validated = $request->validate([
             'to_tier_id' => 'required|integer|exists:ticket_tiers,id',
             'custom_amount' => 'nullable|integer|min:0',
+            'seat_code' => 'sometimes|nullable|string|max:24',
             'payment_method' => 'nullable|string|in:qris,va',
             'payment_channel' => 'nullable|string|max:30',
         ]);
@@ -541,7 +560,9 @@ class BuyerPortalController extends Controller
             (int) $validated['to_tier_id'],
             isset($validated['custom_amount']) ? (int) $validated['custom_amount'] : null,
             $validated['payment_method'] ?? null,
-            $validated['payment_channel'] ?? null
+            $validated['payment_channel'] ?? null,
+            $validated['seat_code'] ?? null,
+            $request->exists('seat_code')
         );
 
         return redirect()->route('payments.show', $result['payment']->payment_code);

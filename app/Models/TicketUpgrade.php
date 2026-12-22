@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 
 class TicketUpgrade extends Model
@@ -42,5 +43,10 @@ class TicketUpgrade extends Model
     public function payment(): MorphOne
     {
         return $this->morphOne(Payment::class, 'payable');
+    }
+
+    public function heldVipSeat(): HasOne
+    {
+        return $this->hasOne(VipSeat::class, 'held_by_upgrade_id');
     }
 }

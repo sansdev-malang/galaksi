@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRoleTheme } from '@/composables/useRoleTheme';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { formatRupiah } from '@/lib/galaksiFormat';
 import { type BreadcrumbItem } from '@/types';
@@ -83,6 +84,7 @@ const props = defineProps<{
 }>();
 
 const isSuperAdmin = computed(() => props.role === 'super_admin');
+const { roleTheme } = useRoleTheme();
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -197,17 +199,20 @@ function tierOccupancyPercent(t: TierSummary): number {
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="w-full space-y-4 p-3.5 sm:space-y-5 sm:p-6">
             <!-- Mobile Android Executive Header (< md) -->
-            <div class="rounded-3xl bg-gradient-to-br from-[#064E3B] via-[#045E48] to-[#007B69] p-4 text-white shadow-md md:hidden">
+            <div :class="['rounded-3xl bg-gradient-to-br p-4 text-white shadow-md md:hidden', roleTheme.heroGradient]">
                 <div class="flex items-start justify-between gap-2.5">
                     <div class="min-w-0">
                         <span
-                            class="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#F2C24E]"
+                            :class="[
+                                'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider',
+                                roleTheme.heroBadgeClass,
+                            ]"
                         >
                             <Sparkles class="h-3 w-3 shrink-0" />
                             <span>{{ role === 'super_admin' ? 'Super Admin' : 'Admin Panitia' }}</span>
                         </span>
                         <h1 class="mt-1.5 truncate text-lg font-black tracking-tight">{{ event?.name || 'GALAKSI 2027' }}</h1>
-                        <p class="truncate text-[11px] text-emerald-100/80">{{ event?.venue_name || 'Graha Cakrawala UM' }}</p>
+                        <p :class="['truncate text-[11px]', roleTheme.heroSubtextClass]">{{ event?.venue_name || 'Graha Cakrawala UM' }}</p>
                     </div>
                     <button
                         type="button"
@@ -254,24 +259,29 @@ function tierOccupancyPercent(t: TierSummary): number {
                         href="/gate"
                         class="flex h-9 items-center justify-center gap-1.5 rounded-2xl bg-white/15 px-3 text-xs font-extrabold text-white ring-1 ring-white/20 active:scale-95"
                     >
-                        <ScanLine class="h-3.5 w-3.5 text-[#F2C24E]" />
+                        <ScanLine :class="['h-3.5 w-3.5', roleTheme.heroAccentTextClass]" />
                         <span>Gate Scan</span>
                     </Link>
                 </div>
             </div>
 
             <!-- Desktop Executive Welcome Header (>= md) -->
-            <div class="hidden rounded-2xl border border-slate-200/90 bg-card p-6 shadow-sm dark:border-border md:block">
+            <div
+                :class="[
+                    'hidden rounded-2xl border border-slate-200/90 bg-card p-6 shadow-sm dark:border-border md:block',
+                    roleTheme.desktopBorderAccentClass,
+                ]"
+            >
                 <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
                     <div>
-                        <p class="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#9A6E14] dark:text-[#F2C24E]">
+                        <p :class="['text-[11px] font-extrabold uppercase tracking-[0.14em]', roleTheme.desktopEyebrowClass]">
                             {{ role === 'super_admin' ? 'Super Admin' : 'Admin Panitia' }}
                         </p>
                         <h1 class="mt-1 text-2xl font-black tracking-tight text-foreground">
                             {{ event?.name || 'GALAKSI 2027' }}
                         </h1>
                         <p class="mt-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                            <MapPin class="h-3.5 w-3.5 text-emerald-600" />
+                            <MapPin class="h-3.5 w-3.5 text-primary" />
                             <span>{{ event?.venue_name || 'Graha Cakrawala UM' }}</span>
                         </p>
                     </div>
@@ -289,9 +299,9 @@ function tierOccupancyPercent(t: TierSummary): number {
                         </button>
                         <Link
                             href="/admin"
-                            class="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#064E3B] px-4 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#053E2F]"
+                            class="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-extrabold text-primary-foreground shadow-sm transition hover:opacity-90"
                         >
-                            <LayoutDashboard class="h-3.5 w-3.5 text-[#F2C24E]" />
+                            <LayoutDashboard class="h-3.5 w-3.5" />
                             <span>Live Order</span>
                         </Link>
                     </div>

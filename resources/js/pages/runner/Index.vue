@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import FloatingSelect from '@/components/FloatingSelect.vue';
+import { ROLE_THEMES } from '@/composables/useRoleTheme';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { playAlertChime, showBrowserNotification, subscribeToWebPush } from '@/lib/galaksiAudio';
 import { formatRupiah } from '@/lib/galaksiFormat';
@@ -224,6 +225,7 @@ function arriveAtHub(id: number) {
         },
     );
 }
+const portalTheme = ROLE_THEMES.runner;
 </script>
 
 <template>
@@ -232,23 +234,31 @@ function arriveAtHub(id: number) {
     <AppLayout :breadcrumbs="[{ title: 'Portal Runner / Kurir', href: '/runner' }]">
         <div class="w-full space-y-4 p-3.5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:p-5 lg:space-y-5 lg:p-6">
             <!-- Mobile Android Courier Hero Card (< lg) -->
-            <div class="rounded-3xl bg-gradient-to-br from-[#064E3B] via-[#045E48] to-[#007B69] p-4 text-white shadow-md lg:hidden">
+            <div :class="['rounded-3xl bg-gradient-to-br p-4 text-white shadow-md lg:hidden', portalTheme.heroGradient]">
                 <div class="flex items-start justify-between gap-2.5">
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-1.5">
                             <span
-                                class="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-[#F2C24E]"
+                                :class="[
+                                    'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide',
+                                    portalTheme.heroBadgeClass,
+                                ]"
                             >
                                 <Bike class="h-3 w-3 shrink-0" />
                                 <span>{{ runner?.code || 'RUNNER' }}</span>
                             </span>
-                            <span class="inline-flex items-center gap-1 rounded-full bg-black/20 px-2 py-0.5 text-[10px] font-bold text-emerald-100">
+                            <span
+                                :class="[
+                                    'inline-flex items-center gap-1 rounded-full bg-black/20 px-2 py-0.5 text-[10px] font-bold',
+                                    portalTheme.heroSecondaryTextClass,
+                                ]"
+                            >
                                 <span :class="['h-1.5 w-1.5 rounded-full', wsStatus === 'connected' ? 'bg-emerald-400' : 'bg-amber-300']" />
                                 <span>{{ wsStatus === 'connected' ? 'Live' : 'Auto' }}</span>
                             </span>
                         </div>
                         <h1 class="mt-1.5 truncate text-lg font-black tracking-tight">{{ runner?.name || 'Runner Event' }}</h1>
-                        <p class="truncate text-[11px] text-emerald-100/80">{{ runner?.zone_note || 'Area Event GALAKSI' }}</p>
+                        <p :class="['truncate text-[11px]', portalTheme.heroSubtextClass]">{{ runner?.zone_note || 'Area Event GALAKSI' }}</p>
                     </div>
 
                     <div class="flex shrink-0 items-center gap-1.5">
@@ -267,7 +277,7 @@ function arriveAtHub(id: number) {
                             :aria-label="notifEnabled ? 'Tes bunyi notifikasi' : 'Aktifkan notifikasi'"
                             class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-2xl bg-white/15 text-white transition active:scale-90"
                         >
-                            <BellRing v-if="pushSynced || notifEnabled" class="h-4 w-4 text-[#F2C24E]" />
+                            <BellRing v-if="pushSynced || notifEnabled" :class="['h-4 w-4', portalTheme.heroAccentTextClass]" />
                             <Bell v-else class="h-4 w-4" />
                         </button>
                         <button
@@ -307,36 +317,50 @@ function arriveAtHub(id: number) {
                 <div v-if="stats" class="mt-3.5 space-y-2">
                     <div class="grid grid-cols-3 gap-2 rounded-2xl bg-black/20 p-2.5 text-center">
                         <div>
-                            <div class="text-[10px] font-semibold text-emerald-100/80">Siap Ambil</div>
-                            <div class="mt-0.5 text-sm font-black tabular-nums text-[#F2C24E]">{{ stats.available_count }}</div>
+                            <div :class="['text-[10px] font-semibold', portalTheme.heroSubtextClass]">Siap Ambil</div>
+                            <div :class="['mt-0.5 text-sm font-black tabular-nums', portalTheme.heroAccentTextClass]">
+                                {{ stats.available_count }}
+                            </div>
                         </div>
                         <div class="border-x border-white/10 px-1">
-                            <div class="text-[10px] font-semibold text-emerald-100/80">Tugas Aktif</div>
+                            <div :class="['text-[10px] font-semibold', portalTheme.heroSubtextClass]">Tugas Aktif</div>
                             <div class="mt-0.5 text-sm font-black tabular-nums">{{ stats.active_count }}</div>
                         </div>
                         <div>
-                            <div class="text-[10px] font-semibold text-emerald-100/80">Selesai</div>
+                            <div :class="['text-[10px] font-semibold', portalTheme.heroSubtextClass]">Selesai</div>
                             <div class="mt-0.5 text-sm font-black tabular-nums text-emerald-300">{{ stats.completed_count }}</div>
                         </div>
                     </div>
 
                     <div class="flex items-center justify-between rounded-2xl bg-white/10 px-3.5 py-2 text-xs">
-                        <span class="font-semibold text-emerald-100/90">
+                        <span :class="['font-semibold', portalTheme.heroSubtextClass]">
                             Jasa Runner <span v-if="event.fb_runner_fee">({{ formatRupiah(event.fb_runner_fee) }}/tx)</span>
                         </span>
-                        <span class="font-black tabular-nums text-[#F2C24E]">{{ formatRupiah(stats.estimated_earnings) }}</span>
+                        <span :class="['font-black tabular-nums', portalTheme.heroAccentTextClass]">{{
+                            formatRupiah(stats.estimated_earnings)
+                        }}</span>
                     </div>
                 </div>
             </div>
 
             <!-- Desktop Driver Header (>= lg) -->
-            <div class="shadow-xs hidden flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 lg:flex">
+            <div
+                :class="[
+                    'shadow-xs hidden flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 lg:flex',
+                    portalTheme.desktopBorderAccentClass,
+                ]"
+            >
                 <div class="flex items-center gap-3">
-                    <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/15 text-amber-500">
+                    <div :class="['flex h-11 w-11 items-center justify-center rounded-xl', portalTheme.desktopIconBoxClass]">
                         <Bike class="h-5 w-5" />
                     </div>
                     <div>
-                        <div class="text-sm font-black text-foreground">{{ runner?.name || 'Runner' }} ({{ runner?.code || '-' }})</div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-sm font-black text-foreground">{{ runner?.name || 'Runner' }} ({{ runner?.code || '-' }})</span>
+                            <span :class="['rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider', portalTheme.badgeClass]">
+                                {{ portalTheme.badgeLabel }}
+                            </span>
+                        </div>
                         <div class="text-[11px] text-muted-foreground">{{ runner?.zone_note || 'Area Event GALAKSI' }}</div>
                     </div>
                 </div>
@@ -751,13 +775,13 @@ function arriveAtHub(id: number) {
                     @click="activeTab = 'available'"
                     :class="[
                         'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                        activeTab === 'available' ? 'text-[#007B69]' : 'text-muted-foreground',
+                        activeTab === 'available' ? portalTheme.bottomNavActiveTextClass : 'text-muted-foreground',
                     ]"
                 >
                     <span
                         :class="[
                             'relative flex h-7 w-14 items-center justify-center rounded-full transition',
-                            activeTab === 'available' ? 'bg-[#E6F4F1]' : '',
+                            activeTab === 'available' ? portalTheme.bottomNavActivePillClass : '',
                         ]"
                     >
                         <Store class="h-4 w-4" />
@@ -776,13 +800,13 @@ function arriveAtHub(id: number) {
                     @click="activeTab = 'active'"
                     :class="[
                         'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                        activeTab === 'active' ? 'text-[#007B69]' : 'text-muted-foreground',
+                        activeTab === 'active' ? portalTheme.bottomNavActiveTextClass : 'text-muted-foreground',
                     ]"
                 >
                     <span
                         :class="[
                             'relative flex h-7 w-14 items-center justify-center rounded-full transition',
-                            activeTab === 'active' ? 'bg-[#E6F4F1]' : '',
+                            activeTab === 'active' ? portalTheme.bottomNavActivePillClass : '',
                         ]"
                     >
                         <Bike class="h-4 w-4" />
@@ -801,13 +825,13 @@ function arriveAtHub(id: number) {
                     @click="activeTab = 'history'"
                     :class="[
                         'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                        activeTab === 'history' ? 'text-[#007B69]' : 'text-muted-foreground',
+                        activeTab === 'history' ? portalTheme.bottomNavActiveTextClass : 'text-muted-foreground',
                     ]"
                 >
                     <span
                         :class="[
                             'relative flex h-7 w-14 items-center justify-center rounded-full transition',
-                            activeTab === 'history' ? 'bg-[#E6F4F1]' : '',
+                            activeTab === 'history' ? portalTheme.bottomNavActivePillClass : '',
                         ]"
                     >
                         <Clock class="h-4 w-4" />

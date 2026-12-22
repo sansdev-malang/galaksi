@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import FloatingSelect from '@/components/FloatingSelect.vue';
+import { ROLE_THEMES } from '@/composables/useRoleTheme';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { formatRupiah, tierLightThemeClasses, wristbandLabel } from '@/lib/galaksiFormat';
 import { Head, router } from '@inertiajs/vue3';
@@ -391,6 +392,8 @@ function actionLabel(action: string): string {
             return action;
     }
 }
+
+const portalTheme = ROLE_THEMES.gate_officer;
 </script>
 
 <template>
@@ -401,18 +404,21 @@ function actionLabel(action: string): string {
             <!-- Mobile Android App Status Hero (< lg, sits below scanner and hides while camera is open) -->
             <div
                 v-show="!cameraActive && mobileTab === 'scan'"
-                class="order-2 rounded-3xl bg-gradient-to-br from-[#064E3B] via-[#045E48] to-[#007B69] p-4 text-white shadow-md lg:hidden"
+                :class="['order-2 rounded-3xl bg-gradient-to-br p-4 text-white shadow-md lg:hidden', portalTheme.heroGradient]"
             >
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
                         <div
-                            class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-[#F2C24E]"
+                            :class="[
+                                'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide',
+                                portalTheme.heroBadgeClass,
+                            ]"
                         >
                             <MapPin class="h-3 w-3 shrink-0" />
                             <span class="truncate">{{ gateLabel || 'Meja Utama' }}</span>
                         </div>
                         <h1 class="mt-1.5 text-lg font-black tracking-tight">Resepsionis &amp; Gate</h1>
-                        <p class="text-[11px] text-emerald-100/85">
+                        <p :class="['text-[11px]', portalTheme.heroSubtextClass]">
                             {{
                                 deskMode === 'main_desk' ? 'Mode Meja Utama · Check-in & Tukar Gelang' : `Usher Zona · Min. Level ${requiredMinLevel}`
                             }}
@@ -442,16 +448,16 @@ function actionLabel(action: string): string {
                 <!-- Compact Attendance Pill Bar -->
                 <div class="mt-3.5 rounded-2xl bg-black/20 p-3">
                     <div class="flex items-center justify-between text-xs">
-                        <span class="font-semibold text-emerald-100">Kehadiran Check-in</span>
+                        <span :class="['font-semibold', portalTheme.heroSecondaryTextClass]">Kehadiran Check-in</span>
                         <span class="font-black tabular-nums">
-                            {{ totalCheckedIn }} <span class="font-normal text-emerald-200/80">/ {{ totalSold }}</span>
-                            <span class="ml-1.5 rounded-full bg-[#F2C24E] px-2 py-0.5 text-[10px] font-black text-[#064E3B]">
+                            {{ totalCheckedIn }} <span :class="['font-normal', portalTheme.heroSubtextClass]">/ {{ totalSold }}</span>
+                            <span class="ml-1.5 rounded-full bg-[#FDE047] px-2 py-0.5 text-[10px] font-black text-slate-900">
                                 {{ totalAttendancePercent }}%
                             </span>
                         </span>
                     </div>
                     <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
-                        <div class="h-full rounded-full bg-[#F2C24E] transition-all" :style="{ width: `${totalAttendancePercent}%` }" />
+                        <div class="h-full rounded-full bg-[#FDE047] transition-all" :style="{ width: `${totalAttendancePercent}%` }" />
                     </div>
                 </div>
 
@@ -509,10 +515,20 @@ function actionLabel(action: string): string {
             </div>
 
             <!-- Desktop Header Bar (>= lg) -->
-            <div class="shadow-2xs order-1 hidden flex-col justify-between gap-4 rounded-2xl border bg-card p-5 sm:flex-row sm:items-center lg:flex">
+            <div
+                :class="[
+                    'shadow-2xs order-1 hidden flex-col justify-between gap-4 rounded-2xl border bg-card p-5 sm:flex-row sm:items-center lg:flex',
+                    portalTheme.desktopBorderAccentClass,
+                ]"
+            >
                 <div>
-                    <div class="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#B57710]">
-                        Portal Resepsionis &amp; Gate · {{ event.name }}
+                    <div class="flex items-center gap-2">
+                        <span :class="['text-[11px] font-extrabold uppercase tracking-[0.14em]', portalTheme.desktopEyebrowClass]">
+                            Portal Resepsionis &amp; Gate · {{ event.name }}
+                        </span>
+                        <span :class="['rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider', portalTheme.badgeClass]">
+                            {{ portalTheme.badgeLabel }}
+                        </span>
                     </div>
                     <h1 class="mt-0.5 text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
                         Meja Resepsionis &amp; Check-in Pengunjung
@@ -527,7 +543,7 @@ function actionLabel(action: string): string {
                         type="button"
                         @click="refreshData"
                         :disabled="isRefreshing"
-                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border bg-background px-3.5 py-2 text-xs font-bold text-foreground transition hover:border-[#B57710] hover:text-[#9A6E14] disabled:opacity-50"
+                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border bg-background px-3.5 py-2 text-xs font-bold text-foreground transition hover:border-primary hover:text-primary disabled:opacity-50"
                     >
                         <RefreshCw :class="['h-3.5 w-3.5', isRefreshing ? 'animate-spin' : '']" />
                         <span>Muat Ulang</span>
@@ -1303,10 +1319,15 @@ function actionLabel(action: string): string {
                     @click="mobileTab = 'scan'"
                     :class="[
                         'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                        mobileTab === 'scan' ? 'text-[#007B69]' : 'text-muted-foreground',
+                        mobileTab === 'scan' ? portalTheme.bottomNavActiveTextClass : 'text-muted-foreground',
                     ]"
                 >
-                    <span :class="['flex h-7 w-12 items-center justify-center rounded-full transition', mobileTab === 'scan' ? 'bg-[#E6F4F1]' : '']">
+                    <span
+                        :class="[
+                            'flex h-7 w-12 items-center justify-center rounded-full transition',
+                            mobileTab === 'scan' ? portalTheme.bottomNavActivePillClass : '',
+                        ]"
+                    >
                         <ScanLine class="h-4 w-4" />
                     </span>
                     <span>Scan QR</span>
@@ -1317,13 +1338,13 @@ function actionLabel(action: string): string {
                     @click="mobileTab = 'queue'"
                     :class="[
                         'relative flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                        mobileTab === 'queue' ? 'text-[#007B69]' : 'text-muted-foreground',
+                        mobileTab === 'queue' ? portalTheme.bottomNavActiveTextClass : 'text-muted-foreground',
                     ]"
                 >
                     <span
                         :class="[
                             'relative flex h-7 w-12 items-center justify-center rounded-full transition',
-                            mobileTab === 'queue' ? 'bg-[#E6F4F1]' : '',
+                            mobileTab === 'queue' ? portalTheme.bottomNavActivePillClass : '',
                         ]"
                     >
                         <Ticket class="h-4 w-4" />
@@ -1342,10 +1363,15 @@ function actionLabel(action: string): string {
                     @click="mobileTab = 'stats'"
                     :class="[
                         'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                        mobileTab === 'stats' ? 'text-[#007B69]' : 'text-muted-foreground',
+                        mobileTab === 'stats' ? portalTheme.bottomNavActiveTextClass : 'text-muted-foreground',
                     ]"
                 >
-                    <span :class="['flex h-7 w-12 items-center justify-center rounded-full transition', mobileTab === 'stats' ? 'bg-[#E6F4F1]' : '']">
+                    <span
+                        :class="[
+                            'flex h-7 w-12 items-center justify-center rounded-full transition',
+                            mobileTab === 'stats' ? portalTheme.bottomNavActivePillClass : '',
+                        ]"
+                    >
                         <BarChart3 class="h-4 w-4" />
                     </span>
                     <span>Kehadiran</span>
@@ -1356,10 +1382,15 @@ function actionLabel(action: string): string {
                     @click="mobileTab = 'logs'"
                     :class="[
                         'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                        mobileTab === 'logs' ? 'text-[#007B69]' : 'text-muted-foreground',
+                        mobileTab === 'logs' ? portalTheme.bottomNavActiveTextClass : 'text-muted-foreground',
                     ]"
                 >
-                    <span :class="['flex h-7 w-12 items-center justify-center rounded-full transition', mobileTab === 'logs' ? 'bg-[#E6F4F1]' : '']">
+                    <span
+                        :class="[
+                            'flex h-7 w-12 items-center justify-center rounded-full transition',
+                            mobileTab === 'logs' ? portalTheme.bottomNavActivePillClass : '',
+                        ]"
+                    >
                         <Clock class="h-4 w-4" />
                     </span>
                     <span>Riwayat</span>

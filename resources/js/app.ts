@@ -7,6 +7,7 @@ import type { DefineComponent } from 'vue';
 import { createApp, h, nextTick } from 'vue';
 import { ZiggyVue } from '../../vendor/tightenco/ziggy';
 import { initializeTheme } from './composables/useAppearance';
+import { applyRoleThemeToDocument } from './composables/useRoleTheme';
 import { setNotificationSoundConfig, type NotificationSoundsSettings } from './lib/galaksiAudio';
 
 configureEcho({
@@ -36,10 +37,14 @@ createInertiaApp({
     title: (title) => (!title ? appName : title.includes('GALAKSI') || title.includes('SAANS') ? title : `${title} - ${appName}`),
     resolve: (name) => resolvePageComponent(`./pages/${name}.vue`, import.meta.glob<DefineComponent>('./pages/**/*.vue')),
     setup({ el, App, props, plugin }) {
-        syncNotificationAudio(props.initialPage?.props as Record<string, unknown> | undefined);
+        const initialProps = props.initialPage?.props as Record<string, unknown> | undefined;
+        syncNotificationAudio(initialProps);
+        applyRoleThemeToDocument(initialProps);
 
         router.on('success', (event) => {
-            syncNotificationAudio(event.detail.page.props as Record<string, unknown> | undefined);
+            const pageProps = event.detail.page.props as Record<string, unknown> | undefined;
+            syncNotificationAudio(pageProps);
+            applyRoleThemeToDocument(pageProps);
         });
 
         createApp({ render: () => h(App, props) })

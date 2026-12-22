@@ -14,6 +14,7 @@ use App\Models\TicketOrder;
 use App\Models\TicketTier;
 use App\Models\TicketUpgrade;
 use App\Models\User;
+use App\Models\VipSeat;
 use App\Models\VvipSeat;
 use App\Services\Fnb\FoodCheckoutService;
 use App\Services\Payment\PaymentFulfillmentService;
@@ -26,6 +27,7 @@ use App\Support\PhoneNumber;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -69,8 +71,27 @@ class TicketCheckoutController extends Controller
 
         $visitorBuyer = $purchaseService->resolveVisitorBuyer($request);
         $parentFamilyId = $request->session()->get('parent_family_id');
-        $linkedFamily = $parentFamilyId
-            ? Family::whereKey($parentFamilyId)->where('is_active', true)->first()
+        $linkedFamily = $request->user()?->linkedFamilyForEvent($event?->id)
+            ?? ($parentFamilyId ? Family::whereKey($parentFamilyId)->where('is_active', true)->first() : null);
+        $isParentSession = $linkedFamily !== null;
+        $ticketPurchaseStatus = $event
+            ? $event->ticketPurchaseStatusFor($isParentSession)
+            : [
+                'is_open' => true,
+                'reason' => 'open',
+                'audience' => 'public',
+                'audience_label' => 'Pengunjung Umum',
+                'starts_at' => null,
+                'ends_at' => null,
+                'starts_at_label' => null,
+                'ends_at_label' => null,
+                'message' => 'Pembelian tiket dibuka.',
+            ];
+        $scheduleOverview = $event
+            ? [
+                'parent' => $event->ticketPurchaseStatusFor(true),
+                'public' => $event->ticketPurchaseStatusFor(false),
+            ]
             : null;
 
         $myTickets = collect();
@@ -132,13 +153,28 @@ class TicketCheckoutController extends Controller
                 'name' => $event?->name ?? 'GALAKSI 2027',
                 'tagline' => $event?->tagline ?? 'Gelaran Aktualisasi Talenta, Seni dan Prestasi',
                 'venue_name' => $event?->venue_name ?? 'Graha Cakrawala UM',
-                'ticket_sales_open' => $event?->ticket_sales_open ?? true,
+                'ticket_sales_open' => $ticketPurchaseStatus['is_open'],
             ],
+            'ticketPurchaseStatus' => $ticketPurchaseStatus,
+            'scheduleOverview' => $scheduleOverview,
             'tiers' => $tiers,
             'vvipSeatsPreview' => $vvipSeatsPreview,
+            'vipSeatMap' => $event ? VipSeat::mapPayloadForEvent($event->id) : ['vip1Rows' => [], 'vip2Rows' => [], 'vvipTotal' => 200],
             'cms' => $siteSettings->getCmsContent(),
             'feeSettings' => $event?->feeSettingsSummary() ?? ['qris_fee_percent' => 0.7, 'fb_runner_fee' => 2000],
         ]);
+    }
+
+    public function seatsJson(TicketPurchaseService $purchaseService): JsonResponse
+    {
+        $event = Event::where('is_active', true)->first();
+        if (! $event) {
+            return response()->json(['vip1Rows' => [], 'vip2Rows' => [], 'vvipTotal' => 200]);
+        }
+
+        $purchaseService->releaseExpiredTicketHolds($event->id);
+
+        return response()->json(VipSeat::mapPayloadForEvent($event->id));
     }
 
     public function lookupPublic(Request $request, TicketPurchaseService $purchaseService): RedirectResponse
@@ -195,9 +231,13 @@ class TicketCheckoutController extends Controller
         ];
     }
 
-    public function showPublic(): Response
+    public function showPublic(Request $request, TicketPurchaseService $purchaseService): Response
     {
         $event = Event::where('is_active', true)->firstOrFail();
+        $purchaseService->releaseExpiredTicketHolds($event->id);
+        $visitorBuyer = $purchaseService->resolveVisitorBuyer($request);
+        $isParentSession = $purchaseService->isParentBuyer($event, $visitorBuyer);
+        $ticketPurchaseStatus = $event->ticketPurchaseStatusFor($isParentSession);
 
         $publicTiers = TicketTier::where('event_id', $event->id)
             ->where('is_active', true)
@@ -218,9 +258,11 @@ class TicketCheckoutController extends Controller
             'event' => [
                 'id' => $event->id,
                 'name' => $event->name,
-                'ticket_sales_open' => $event->ticket_sales_open,
+                'ticket_sales_open' => $ticketPurchaseStatus['is_open'],
             ],
+            'ticketPurchaseStatus' => $ticketPurchaseStatus,
             'tiers' => $publicTiers,
+            'vipSeatMap' => VipSeat::mapPayloadForEvent($event->id),
             'feeSettings' => $event->feeSettingsSummary(),
         ]);
     }
@@ -230,6 +272,8 @@ class TicketCheckoutController extends Controller
         $validated = $request->validate([
             'quantities' => 'required|array|min:1',
             'quantities.*' => 'required|integer|min:0|max:5',
+            'seat_codes' => 'sometimes|array|max:5',
+            'seat_codes.*' => 'required|string|max:24',
             'name' => 'required|string|max:120',
             'phone' => 'required|string|min:9|max:30',
             'email' => 'nullable|email|max:150',
@@ -255,6 +299,8 @@ class TicketCheckoutController extends Controller
         $validated = $request->validate([
             'quantities' => 'required|array|min:1',
             'quantities.*' => 'required|integer|min:0|max:5',
+            'seat_codes' => 'sometimes|array|max:5',
+            'seat_codes.*' => 'required|string|max:24',
             'name' => 'nullable|string|max:120',
             'phone' => 'nullable|string|max:30',
             'email' => 'nullable|email|max:150',
@@ -377,18 +423,25 @@ class TicketCheckoutController extends Controller
             $payable->load(['buyer', 'tickets.currentTier', 'family']);
             $portalToken = $payable->buyer?->portal_token;
             $backToParent = $payable->family_id !== null && session('parent_family_id') === $payable->family_id;
-            $firstTier = $payable->tickets->first()?->currentTier?->name ?? 'Tiket';
+            $tierNames = $payable->tickets
+                ->map(fn (Ticket $t) => $t->currentTier?->name)
+                ->filter()
+                ->unique()
+                ->values()
+                ->implode(', ');
             $seatList = $payable->tickets->pluck('seat_code')->filter()->implode(', ');
             $summaryTitle = $payable->channel === 'kk_vvip'
                 ? 'War Ticket Kursi VVIP'
-                : ($payable->channel === 'kk_claim' ? 'Klaim & Upgrade Tiket KK' : "Pembelian Tiket {$firstTier}");
+                : ($payable->channel === 'kk_claim'
+                    ? 'Klaim & Upgrade Tiket KK'
+                    : ($tierNames !== '' ? "Pembelian Tiket {$tierNames}" : 'Pembelian Tiket'));
             $summaryLines = array_filter([
                 'No. Order' => $payable->order_number,
                 'Pemesan' => $payable->family?->parent_name ?? $payable->buyer?->name,
                 'Jumlah Tiket' => $payable->tickets->count().' tiket',
-                'Kursi VVIP' => $seatList ?: ($payable->channel === 'kk_vvip' ? 'Ditentukan Panitia' : null),
+                'Kursi Pilihan' => $seatList ?: ($payable->channel === 'kk_vvip' ? 'Ditentukan Panitia' : null),
                 'Harga Tiket' => $qrisFeeFormatted ? 'Rp '.number_format((int) $payable->total_amount, 0, ',', '.') : null,
-                'Biaya Layanan' => $qrisFeeFormatted,
+                'Biaya Transaksi' => $qrisFeeFormatted,
             ]);
         } elseif ($payable instanceof TicketUpgrade) {
             $payable->load(['ticket.buyer', 'fromTier', 'toTier']);
@@ -398,8 +451,9 @@ class TicketCheckoutController extends Controller
                 'No. Upgrade' => $payable->upgrade_number,
                 'Dari Kelas' => $payable->fromTier?->name,
                 'Ke Kelas' => $payable->toTier?->name,
+                'Kursi Tujuan' => $payable->target_seat_code ?: null,
                 'Nominal Upgrade' => $qrisFeeFormatted ? 'Rp '.number_format((int) $payable->total_amount, 0, ',', '.') : null,
-                'Biaya Layanan' => $qrisFeeFormatted,
+                'Biaya Transaksi' => $qrisFeeFormatted,
             ]);
         } elseif ($payable instanceof FoodPaymentBatch) {
             $payable->load(['buyer', 'hub', 'foodOrders.tenant', 'voucher']);
@@ -411,9 +465,9 @@ class TicketCheckoutController extends Controller
                 'Hub Antar' => $payable->hub?->name,
                 'Jumlah Booth' => $payable->foodOrders->count().' tenant',
                 'Subtotal Menu' => 'Rp '.number_format((int) $payable->gross_amount, 0, ',', '.'),
-                'Biaya Runner Bazar' => $payable->runner_fee_amount > 0 ? 'Rp '.number_format((int) $payable->runner_fee_amount, 0, ',', '.') : null,
+                'Biaya Layanan' => $payable->runner_fee_amount > 0 ? 'Rp '.number_format((int) $payable->runner_fee_amount, 0, ',', '.') : null,
                 'Voucher Bazar VVIP' => $payable->voucher_discount_amount > 0 ? '-Rp '.number_format((int) $payable->voucher_discount_amount, 0, ',', '.').($payable->voucher ? " ({$payable->voucher->code})" : '') : null,
-                'Biaya Layanan' => $qrisFeeFormatted,
+                'Biaya Transaksi' => $qrisFeeFormatted,
             ]);
         }
 
@@ -534,6 +588,96 @@ class TicketCheckoutController extends Controller
         }
 
         return back();
+    }
+
+    public function cancelPayment(Request $request, string $paymentCode, PaymentFulfillmentService $fulfillment): RedirectResponse
+    {
+        $payment = Payment::where('payment_code', $paymentCode)->with('payable')->firstOrFail();
+        $this->assertCanAccessPayment($request, $payment);
+
+        $payable = $payment->payable;
+        $retryUrl = match (true) {
+            $payable instanceof TicketOrder && $payable->channel === 'kk_vvip' => route('parent.vvip'),
+            $payable instanceof TicketOrder && $payable->channel === 'kk_claim' => route('parent.dashboard'),
+            $payable instanceof TicketOrder => route('tickets.center'),
+            $payable instanceof TicketUpgrade && $payable->ticket?->buyer?->portal_token => route('buyer.portal', $payable->ticket->buyer->portal_token),
+            $payable instanceof FoodPaymentBatch => route('bazar.index'),
+            default => route('home'),
+        };
+
+        if ($payment->status === PaymentStatus::PAID) {
+            return back()->withErrors([
+                'payment' => 'Pembayaran sudah lunas. Tiket dan kursi pilihan sudah terkunci sehingga tidak dapat dibatalkan.',
+            ]);
+        }
+
+        if ($payment->status !== PaymentStatus::PENDING) {
+            return redirect($retryUrl)->with('success', 'Tagihan sudah tidak aktif. Anda dapat memilih tiket atau kursi ulang.');
+        }
+
+        if ($payment->gateway === 'winpay') {
+            $driver = PaymentFulfillmentService::resolveGateway('winpay');
+            try {
+                if (method_exists($driver, 'queryPaymentStatus')) {
+                    $status = $driver->queryPaymentStatus($payment);
+                    if ($status && ! empty($status['is_paid'])) {
+                        $fulfillment->markPaid($payment, $status['raw_payload'] ?? []);
+
+                        $paidUrl = match (true) {
+                            $payable instanceof TicketOrder && $payable->family_id && session('parent_family_id') === $payable->family_id => route('parent.dashboard'),
+                            $payable instanceof TicketOrder && $payable->buyer?->portal_token => route('buyer.portal', $payable->buyer->portal_token),
+                            $payable instanceof TicketUpgrade && $payable->ticket?->buyer?->portal_token => route('buyer.portal', $payable->ticket->buyer->portal_token),
+                            $payable instanceof FoodPaymentBatch && $payable->buyer?->portal_token => route('buyer.portal', ['token' => $payable->buyer->portal_token, 'tab' => 'orders']),
+                            default => route('home'),
+                        };
+
+                        return redirect($paidUrl)->with('success', 'Pembayaran Anda ternyata sudah masuk di WINPAY! Tiket & kursi Anda sudah aktif.');
+                    }
+                }
+                if (method_exists($driver, 'cancelPayment')) {
+                    $driver->cancelPayment($payment, 'Dibatalkan oleh pembeli');
+                }
+            } catch (\Throwable) {
+                // Tetap lanjut lepas hold lokal agar pembeli tidak terkunci menunggu gateway timeout.
+            }
+        }
+
+        $lockedAlreadyPaid = false;
+        DB::transaction(function () use ($payment, &$lockedAlreadyPaid) {
+            /** @var Payment $lockedPayment */
+            $lockedPayment = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+            if ($lockedPayment->status === PaymentStatus::PAID) {
+                $lockedAlreadyPaid = true;
+
+                return;
+            }
+            if ($lockedPayment->status !== PaymentStatus::PENDING) {
+                return;
+            }
+
+            $lockedPayable = $lockedPayment->payable;
+            if ($lockedPayable instanceof FoodPaymentBatch) {
+                app(FoodCheckoutService::class)->cancelBatch(
+                    $lockedPayable,
+                    'cancelled',
+                    'Pembayaran dibatalkan oleh pembeli — stok menu dikembalikan.'
+                );
+            } elseif ($lockedPayable instanceof TicketOrder) {
+                app(TicketPurchaseService::class)->cancelPendingOrder($lockedPayable, 'cancelled');
+            } elseif ($lockedPayable instanceof TicketUpgrade) {
+                app(TicketUpgradeService::class)->cancelUpgrade($lockedPayable, 'cancelled');
+            } else {
+                $lockedPayment->update(['status' => PaymentStatus::CANCELLED]);
+            }
+        });
+
+        if ($lockedAlreadyPaid) {
+            return back()->withErrors([
+                'payment' => 'Pembayaran baru saja masuk dan lunas. Kursi & tiket sudah terkunci.',
+            ]);
+        }
+
+        return redirect($retryUrl)->with('success', 'Transaksi dibatalkan dan kursi/kuota Anda telah dilepas kembali. Silakan pilih ulang.');
     }
 
     public function winpayWebhook(Request $request, PaymentFulfillmentService $fulfillment): JsonResponse

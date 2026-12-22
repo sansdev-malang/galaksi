@@ -112,10 +112,14 @@ class AuthenticatedSessionController extends Controller
                 $event = Event::where('is_active', true)->first();
                 if ($event) {
                     try {
-                        app(TicketPurchaseService::class)->createCartHold($event, $pendingCart['quantities'], $buyer, [
+                        $holdPayload = [
                             'name' => $pendingCart['name'] ?? $buyer->name,
                             'phone' => $pendingCart['phone'] ?? $buyer->phone,
-                        ]);
+                        ];
+                        if (array_key_exists('seat_codes', $pendingCart) && is_array($pendingCart['seat_codes'])) {
+                            $holdPayload['seat_codes'] = $pendingCart['seat_codes'];
+                        }
+                        app(TicketPurchaseService::class)->createCartHold($event, $pendingCart['quantities'], $buyer, $holdPayload);
 
                         return redirect()->route('buyer.portal', $buyer->portal_token)
                             ->with('success', 'Berhasil login! Tiket pilihan Anda sudah masuk keranjang (berlaku 5 menit).');

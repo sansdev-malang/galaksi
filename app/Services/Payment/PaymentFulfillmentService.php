@@ -15,6 +15,7 @@ use App\Models\Ticket;
 use App\Models\TicketOrder;
 use App\Models\TicketTier;
 use App\Models\TicketUpgrade;
+use App\Models\VipSeat;
 use App\Models\VvipSeat;
 use App\Services\Fnb\FoodOrderWorkflowService;
 use App\Services\Notification\OrderNotificationDispatcher;
@@ -150,7 +151,7 @@ class PaymentFulfillmentService
             }
         }
 
-        // Finalize held VVIP seats (or recover if late webhook arrived after expiry) & issue Bazar Vouchers.
+        // Finalize held VVIP & VIP seats (or recover if late webhook arrived after expiry) & issue Bazar Vouchers.
         $heldSeats = VvipSeat::where('held_by_order_id', $lockedOrder->id)->orderBy('id')->lockForUpdate()->get();
         if ($heldSeats->isNotEmpty()) {
             foreach ($heldSeats as $seat) {
@@ -178,6 +179,57 @@ class PaymentFulfillmentService
                         'held_by_order_id' => $lockedOrder->id,
                         'ticket_id' => $ticket->id,
                     ]);
+                }
+            }
+        }
+
+        $heldVipSeats = VipSeat::where('held_by_order_id', $lockedOrder->id)->orderBy('id')->lockForUpdate()->get();
+        $tickets->loadMissing('currentTier');
+        if ($heldVipSeats->isNotEmpty()) {
+            foreach ($heldVipSeats as $vipSeat) {
+                $matchedTicket = $tickets->firstWhere('seat_code', $vipSeat->seat_code);
+                $vipSeat->update([
+                    'status' => 'SOLD',
+                    'held_until' => null,
+                    'held_by_upgrade_id' => null,
+                    'ticket_id' => $matchedTicket?->id,
+                ]);
+            }
+        } else {
+            foreach ($tickets as $ticket) {
+                $tierCode = $ticket->currentTier?->code;
+                if (! in_array($tierCode, ['VIP1', 'VIP2'], true)) {
+                    continue;
+                }
+                $vipSeat = $ticket->seat_code
+                    ? VipSeat::where('event_id', $ticket->event_id)
+                        ->where('tier_code', $tierCode)
+                        ->where('seat_code', $ticket->seat_code)
+                        ->where('status', 'AVAILABLE')
+                        ->lockForUpdate()
+                        ->first()
+                    : null;
+
+                if (! $vipSeat) {
+                    $vipSeat = VipSeat::where('event_id', $ticket->event_id)
+                        ->where('tier_code', $tierCode)
+                        ->where('status', 'AVAILABLE')
+                        ->orderBy('row_label')
+                        ->orderBy('seat_number')
+                        ->lockForUpdate()
+                        ->first();
+                }
+
+                if ($vipSeat) {
+                    $vipSeat->update([
+                        'status' => 'SOLD',
+                        'held_until' => null,
+                        'held_by_order_id' => $lockedOrder->id,
+                        'ticket_id' => $ticket->id,
+                    ]);
+                    if ($ticket->seat_code !== $vipSeat->seat_code) {
+                        $ticket->update(['seat_code' => $vipSeat->seat_code]);
+                    }
                 }
             }
         }
@@ -241,8 +293,56 @@ class PaymentFulfillmentService
             ]);
         }
 
+        // Release any previous VIP seat held by this ticket (e.g. upgrading VIP 2 -> VIP 1)
+        VipSeat::where('event_id', $ticket->event_id)
+            ->where('ticket_id', $ticket->id)
+            ->update([
+                'status' => 'AVAILABLE',
+                'held_until' => null,
+                'held_by_order_id' => null,
+                'held_by_upgrade_id' => null,
+                'ticket_id' => null,
+            ]);
+
         $assignedSeatCode = $ticket->seat_code;
-        if ($toTier && $toTier->code === 'VVIP' && ! $assignedSeatCode) {
+        if ($toTier && in_array($toTier->code, ['VIP1', 'VIP2'], true)) {
+            $vipSeat = VipSeat::where('event_id', $ticket->event_id)
+                ->where('held_by_upgrade_id', $lockedUpgrade->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $vipSeat && $lockedUpgrade->target_seat_code) {
+                $vipSeat = VipSeat::where('event_id', $ticket->event_id)
+                    ->where('tier_code', $toTier->code)
+                    ->where('seat_code', $lockedUpgrade->target_seat_code)
+                    ->where('status', 'AVAILABLE')
+                    ->lockForUpdate()
+                    ->first();
+            }
+
+            if (! $vipSeat) {
+                $vipSeat = VipSeat::where('event_id', $ticket->event_id)
+                    ->where('tier_code', $toTier->code)
+                    ->where('status', 'AVAILABLE')
+                    ->orderBy('row_label')
+                    ->orderBy('seat_number')
+                    ->lockForUpdate()
+                    ->first();
+            }
+
+            if ($vipSeat) {
+                $vipSeat->update([
+                    'status' => 'SOLD',
+                    'held_until' => null,
+                    'held_by_order_id' => null,
+                    'held_by_upgrade_id' => null,
+                    'ticket_id' => $ticket->id,
+                ]);
+                $assignedSeatCode = $vipSeat->seat_code;
+            } else {
+                $assignedSeatCode = null;
+            }
+        } elseif ($toTier && $toTier->code === 'VVIP' && ! $assignedSeatCode) {
             $freeVvipSeat = VvipSeat::where('event_id', $ticket->event_id)
                 ->where('status', 'AVAILABLE')
                 ->orderBy('row_label')

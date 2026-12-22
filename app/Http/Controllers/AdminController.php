@@ -25,6 +25,7 @@ use App\Models\TicketTier;
 use App\Models\TicketUpgrade;
 use App\Models\TicketUpgradeRule;
 use App\Models\User;
+use App\Models\VipSeat;
 use App\Models\VvipSeat;
 use App\Services\Admin\DataResetService;
 use App\Services\Families\FamilyImportService;
@@ -36,6 +37,7 @@ use App\Services\Payment\WinpayVaChannels;
 use App\Services\Settings\SiteSettingService;
 use App\Services\Ticketing\TicketPurchaseService;
 use App\Support\PhoneNumber;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -703,6 +705,7 @@ class AdminController extends Controller
         $vvipSeats = VvipSeat::where('event_id', $event->id)
             ->with('ticket:id,ticket_code,holder_name')
             ->orderBy('row_label')
+            ->orderBy('side')
             ->orderBy('seat_number')
             ->get()
             ->map(fn (VvipSeat $s) => [
@@ -907,6 +910,12 @@ class AdminController extends Controller
                 'venue_name' => $event->venue_name,
                 'venue_address' => $event->venue_address,
                 'ticket_sales_open' => $event->ticket_sales_open,
+                'parent_ticket_sales_start_at' => $event->parent_ticket_sales_start_at?->timezone('Asia/Jakarta')->format('Y-m-d\TH:i'),
+                'parent_ticket_sales_end_at' => $event->parent_ticket_sales_end_at?->timezone('Asia/Jakarta')->format('Y-m-d\TH:i'),
+                'public_ticket_sales_start_at' => $event->public_ticket_sales_start_at?->timezone('Asia/Jakarta')->format('Y-m-d\TH:i'),
+                'public_ticket_sales_end_at' => $event->public_ticket_sales_end_at?->timezone('Asia/Jakarta')->format('Y-m-d\TH:i'),
+                'parent_purchase_status' => $event->ticketPurchaseStatusFor(true),
+                'public_purchase_status' => $event->ticketPurchaseStatusFor(false),
                 'fb_sales_open' => $event->fb_sales_open,
                 'fb_commission_percent' => (float) $event->fb_commission_percent,
                 'qris_fee_percent' => (float) ($event->qris_fee_percent ?? 0.7),
@@ -994,6 +1003,10 @@ class AdminController extends Controller
             'venue_name' => 'nullable|string|max:255',
             'venue_address' => 'nullable|string',
             'ticket_sales_open' => 'boolean',
+            'parent_ticket_sales_start_at' => 'nullable|date',
+            'parent_ticket_sales_end_at' => 'nullable|date',
+            'public_ticket_sales_start_at' => 'nullable|date',
+            'public_ticket_sales_end_at' => 'nullable|date',
             'fb_sales_open' => 'boolean',
             'fb_commission_percent' => 'required|numeric|min:0|max:100',
             'qris_fee_percent' => 'nullable|numeric|min:0|max:20',
@@ -1001,6 +1014,39 @@ class AdminController extends Controller
             'payment_expiry_minutes' => 'required|integer|min:5|max:120',
             'auto_complete_hub_minutes' => 'required|integer|min:5|max:240',
         ]);
+
+        foreach ([
+            'parent_ticket_sales_start_at',
+            'parent_ticket_sales_end_at',
+            'public_ticket_sales_start_at',
+            'public_ticket_sales_end_at',
+        ] as $scheduleCol) {
+            if (! array_key_exists($scheduleCol, $validated)) {
+                continue;
+            }
+            $rawVal = trim((string) ($validated[$scheduleCol] ?? ''));
+            if ($rawVal === '') {
+                $validated[$scheduleCol] = null;
+            } else {
+                $hasTz = (bool) preg_match('/(Z|[+-]\d{2}:?\d{2})$/', $rawVal);
+                $validated[$scheduleCol] = ($hasTz ? Carbon::parse($rawVal) : Carbon::parse($rawVal, 'Asia/Jakarta'))->utc();
+            }
+        }
+
+        if (($validated['parent_ticket_sales_start_at'] ?? null) && ($validated['parent_ticket_sales_end_at'] ?? null)) {
+            if ($validated['parent_ticket_sales_end_at']->lt($validated['parent_ticket_sales_start_at'])) {
+                throw ValidationException::withMessages([
+                    'parent_ticket_sales_end_at' => 'Waktu berakhir jadwal Wali Murid harus lebih akhir dari waktu mulai.',
+                ]);
+            }
+        }
+        if (($validated['public_ticket_sales_start_at'] ?? null) && ($validated['public_ticket_sales_end_at'] ?? null)) {
+            if ($validated['public_ticket_sales_end_at']->lt($validated['public_ticket_sales_start_at'])) {
+                throw ValidationException::withMessages([
+                    'public_ticket_sales_end_at' => 'Waktu berakhir jadwal Pengunjung Umum harus lebih akhir dari waktu mulai.',
+                ]);
+            }
+        }
 
         if (! array_key_exists('qris_fee_percent', $validated) || $validated['qris_fee_percent'] === null) {
             unset($validated['qris_fee_percent']);
@@ -1068,21 +1114,20 @@ class AdminController extends Controller
                 'is_active' => $request->boolean('activate_now'),
             ]);
 
-            // Seed 104 clean VVIP cinema seats for the new edition
-            foreach (['A', 'B'] as $rowLabel) {
-                foreach (['LEFT' => 'L', 'RIGHT' => 'R'] as $side => $sideCode) {
-                    for ($num = 1; $num <= 26; $num++) {
-                        VvipSeat::create([
-                            'event_id' => $newEvent->id,
-                            'seat_code' => sprintf('%s-%s%02d', $rowLabel, $sideCode, $num),
-                            'row_label' => $rowLabel,
-                            'side' => $side,
-                            'seat_number' => $num,
-                            'status' => 'AVAILABLE',
-                        ]);
-                    }
-                }
-            }
+            $targetVvipQuota = $source && $request->boolean('copy_tiers_and_rules', true)
+                ? (int) (TicketTier::where('event_id', $source->id)->where('code', 'VVIP')->value('quota') ?: VvipSeat::DEFAULT_TOTAL_SEATS)
+                : VvipSeat::DEFAULT_TOTAL_SEATS;
+
+            $targetVip1Quota = $source && $request->boolean('copy_tiers_and_rules', true)
+                ? (int) (TicketTier::where('event_id', $source->id)->where('code', 'VIP1')->value('quota') ?: VipSeat::DEFAULT_VIP1_QUOTA)
+                : VipSeat::DEFAULT_VIP1_QUOTA;
+            $targetVip2Quota = $source && $request->boolean('copy_tiers_and_rules', true)
+                ? (int) (TicketTier::where('event_id', $source->id)->where('code', 'VIP2')->value('quota') ?: VipSeat::DEFAULT_VIP2_QUOTA)
+                : VipSeat::DEFAULT_VIP2_QUOTA;
+
+            // Seed inverted-triangle VVIP auditorium seats + VIP1/VIP2 seats matching edition quotas
+            VvipSeat::seedForEvent($newEvent->id, $targetVvipQuota);
+            VipSeat::seedForEvent($newEvent->id, $targetVip1Quota, $targetVip2Quota);
 
             // Clone Hubs & Tenants if selected, else create default Hub Utama
             $hubMap = [];
@@ -1210,7 +1255,9 @@ class AdminController extends Controller
 
         SiteSettingService::forgetAllCaches();
 
-        return back()->with('success', "Edisi {$newEvent->name} ({$newEvent->edition_label}) siap dengan 104 kursi VVIP & data KK siswa bersih siap import manual.");
+        $seededSeats = VvipSeat::where('event_id', $newEvent->id)->count();
+
+        return back()->with('success', "Edisi {$newEvent->name} ({$newEvent->edition_label}) siap dengan {$seededSeats} kursi VVIP & data KK siswa bersih siap import manual.");
     }
 
     public function activateEdition(Event $event): RedirectResponse
@@ -1240,7 +1287,23 @@ class AdminController extends Controller
             'is_active' => 'boolean',
         ]);
 
-        $tier->update($validated);
+        $occupiedQuota = (int) $tier->sold_count + (int) $tier->reserved_count;
+        if ($tier->code === 'VVIP' && (int) $validated['quota'] < $occupiedQuota) {
+            throw ValidationException::withMessages([
+                'quota' => "Kuota VVIP minimal {$occupiedQuota} sesuai jumlah tiket VVIP yang sudah terjual/dipesan.",
+            ]);
+        }
+
+        DB::transaction(function () use ($tier, $validated) {
+            $tier->update($validated);
+
+            if ($tier->code === 'VVIP') {
+                VvipSeat::syncForEventQuota($tier->event_id, (int) $validated['quota']);
+            }
+            if (in_array($tier->code, ['VVIP', 'VIP1', 'VIP2'], true)) {
+                VipSeat::syncForEventQuota($tier->event_id);
+            }
+        });
 
         return back()->with('success', "Tier {$tier->name} diperbarui.");
     }

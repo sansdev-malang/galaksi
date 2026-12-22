@@ -112,7 +112,7 @@ export function usePaymentMethodOptions(
             }
             return `Biaya admin VA ${formatRupiah(options.value.va_fee_amount)}/transaksi`;
         }
-        return `Biaya layanan QRIS ${options.value.qris_fee_percent}%`;
+        return `Biaya transaksi QRIS ${options.value.qris_fee_percent}%`;
     });
 
     return {

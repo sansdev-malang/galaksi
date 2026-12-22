@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AuditoriumSeatPicker, { type VipSeatMapPayload } from '@/components/AuditoriumSeatPicker.vue';
 import type { BazarVoucherOption, HubOption, TenantCatalogItem } from '@/components/BazarCatalogCart.vue';
 import CheckInPassModal from '@/components/CheckInPassModal.vue';
 import DigitalTicketPass from '@/components/DigitalTicketPass.vue';
@@ -8,6 +9,7 @@ import InputError from '@/components/InputError.vue';
 import PaymentMethodSelector from '@/components/PaymentMethodSelector.vue';
 import PwaInstallCard from '@/components/PwaInstallCard.vue';
 import { usePaymentMethodOptions } from '@/composables/usePaymentMethodOptions';
+import { useRoleTheme } from '@/composables/useRoleTheme';
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { playAlertChime, showBrowserNotification } from '@/lib/galaksiAudio';
 import { formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
@@ -35,7 +37,7 @@ import {
     Wallet,
     X,
 } from 'lucide-vue-next';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 defineOptions({ layout: PublicLayout });
 
@@ -228,6 +230,13 @@ interface Props {
     cartOrders?: CartOrderSummary[];
     pendingPayments?: PaymentSummary[];
     recentPayments?: PaymentSummary[];
+    vipSeatMap?: VipSeatMapPayload;
+    ticketPurchaseStatus?: {
+        is_open: boolean;
+        reason: string;
+        audience_label: string;
+        message: string;
+    };
     feeSettings?: { qris_fee_percent: number; fb_runner_fee: number };
 }
 
@@ -242,6 +251,8 @@ const props = withDefaults(defineProps<Props>(), {
     matchingFamilies: () => [],
     showParentPrompt: false,
     autoOpenFamilyModal: false,
+    vipSeatMap: () => ({ vip1Rows: [], vip2Rows: [], vvipTotal: 200 }),
+    ticketPurchaseStatus: () => ({ is_open: true, reason: 'open', audience_label: 'Pengunjung', message: '' }),
     feeSettings: () => ({ qris_fee_percent: 0.7, fb_runner_fee: 2000 }),
 });
 function useVoucherInBazar(code: string) {
@@ -448,26 +459,72 @@ function submitLinkFamily() {
 // Upgrade modal
 const upgradingTicket = ref<TicketItem | null>(null);
 const selectedTarget = ref<UpgradeTarget | null>(null);
+const liveVipSeatMap = ref<VipSeatMapPayload>(props.vipSeatMap);
+watch(
+    () => props.vipSeatMap,
+    (val) => {
+        if (val) liveVipSeatMap.value = val;
+    },
+);
+const refreshingUpgradeSeats = ref(false);
+const selectedUpgradeSeats = ref<string[]>([]);
 const upgradeForm = useForm({
     to_tier_id: 0,
     custom_amount: 0,
+    seat_code: '',
     payment_method: 'qris' as 'qris' | 'va',
     payment_channel: '',
 });
 
+watch(selectedUpgradeSeats, (codes) => {
+    upgradeForm.seat_code = codes[0] || '';
+    upgradeForm.clearErrors('seat_code');
+});
+
+async function refreshUpgradeSeatMap() {
+    refreshingUpgradeSeats.value = true;
+    try {
+        const res = await fetch('/tickets/seats', { headers: { Accept: 'application/json' } });
+        if (res.ok) {
+            const payload = (await res.json()) as VipSeatMapPayload;
+            liveVipSeatMap.value = payload;
+            const available = new Set<string>();
+            for (const row of payload.vip1Rows) {
+                for (const s of [...row.leftSeats, ...row.rightSeats]) {
+                    if (s.status === 'AVAILABLE') available.add(s.seat_code);
+                }
+            }
+            for (const row of payload.vip2Rows) {
+                for (const s of [...row.leftSeats, ...row.rightSeats]) {
+                    if (s.status === 'AVAILABLE') available.add(s.seat_code);
+                }
+            }
+            selectedUpgradeSeats.value = selectedUpgradeSeats.value.filter((c) => available.has(c));
+        }
+    } finally {
+        refreshingUpgradeSeats.value = false;
+    }
+}
+
 function openUpgradeModal(ticket: TicketItem) {
     upgradingTicket.value = ticket;
     selectTarget(ticket.upgrade_targets[0] ?? null);
+    void refreshUpgradeSeatMap();
 }
 
 function selectTarget(target: UpgradeTarget | null) {
     selectedTarget.value = target;
+    selectedUpgradeSeats.value = [];
     upgradeForm.clearErrors();
     if (target) {
         upgradeForm.to_tier_id = target.to_tier_id;
         upgradeForm.custom_amount = target.min_total;
+        upgradeForm.seat_code = '';
     }
 }
+
+const upgradeTargetNeedsSeat = computed(() => selectedTarget.value?.to_tier_code === 'VIP1' || selectedTarget.value?.to_tier_code === 'VIP2');
+const upgradeSeatError = computed(() => (upgradeForm.errors as Record<string, string | undefined>).seat_code || '');
 
 const finalUpgradePay = computed(() => {
     if (!selectedTarget.value) return 0;
@@ -494,9 +551,14 @@ const upgradeGrandTotal = computed(() => finalUpgradePay.value + upgradeQrisFee.
 
 function submitUpgrade() {
     if (!upgradingTicket.value || !selectedTarget.value) return;
+    if (upgradeTargetNeedsSeat.value && !upgradeForm.seat_code) return;
     upgradeForm.payment_method = upgradePaymentMethod.value;
     upgradeForm.payment_channel = upgradePaymentMethod.value === 'va' ? upgradePaymentChannel.value : '';
-    upgradeForm.post(`/my/${props.buyer.portal_token}/tickets/${upgradingTicket.value.id}/upgrade`);
+    upgradeForm.post(`/my/${props.buyer.portal_token}/tickets/${upgradingTicket.value.id}/upgrade`, {
+        onError: () => {
+            void refreshUpgradeSeatMap();
+        },
+    });
 }
 
 function confirmFoodReceived(orderId: number) {
@@ -531,6 +593,8 @@ function stepReached(status: string, stepIndex: number): boolean {
     };
     return (rank[status] ?? 0) >= stepIndex;
 }
+
+const { roleTheme } = useRoleTheme();
 </script>
 
 <template>
@@ -540,12 +604,19 @@ function stepReached(status: string, stepIndex: number): boolean {
         <!-- Mobile Compact Portal Hero Card (< 1024px) -->
         <div class="space-y-3.5 lg:hidden">
             <section
-                class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#064E3B] via-[#006858] to-teal-700 p-5 text-white shadow-lg shadow-[#007B69]/20"
+                :class="[
+                    'relative overflow-hidden rounded-3xl bg-gradient-to-br p-5 text-white shadow-lg',
+                    roleTheme.heroGradient,
+                    roleTheme.heroShadowClass,
+                ]"
             >
                 <div class="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/10" />
                 <div class="relative flex items-center justify-between gap-2">
                     <span
-                        class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#F2C24E]"
+                        :class="[
+                            'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider',
+                            roleTheme.heroBadgeClass,
+                        ]"
                     >
                         {{ linkedFamily ? 'Wali Murid SAANS' : 'Pengunjung GALAKSI' }}
                     </span>
@@ -553,13 +624,13 @@ function stepReached(status: string, stepIndex: number): boolean {
                         v-if="countdownSummary"
                         class="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold text-white"
                     >
-                        <Calendar class="h-3 w-3 text-[#F2C24E]" />
+                        <Calendar :class="['h-3 w-3', roleTheme.heroAccentTextClass]" />
                         <span>{{ countdownSummary.label }}</span>
                     </span>
                 </div>
                 <div class="relative mt-2.5 min-w-0">
                     <h1 class="truncate text-[16px] font-extrabold leading-tight tracking-tight text-white">{{ buyer.name }}</h1>
-                    <p class="mt-1 text-[11px] font-medium leading-relaxed text-emerald-100/90">
+                    <p :class="['mt-1 text-[11px] font-medium leading-relaxed', roleTheme.heroSubtextClass]">
                         <span>{{ buyer.phone }}</span>
                         <template v-if="linkedFamily?.children && linkedFamily.children.length > 0">
                             <span class="mx-1.5 text-white/40">·</span>
@@ -567,7 +638,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                         </template>
                         <template v-if="linkedFamily && linkedFamily.remaining_quota > 0">
                             <span class="mx-1.5 text-white/40">·</span>
-                            <span class="font-bold text-[#F2C24E]">
+                            <span :class="['font-bold', roleTheme.heroAccentTextClass]">
                                 Kuota gratis {{ linkedFamily.remaining_quota }}/{{ linkedFamily.max_free_tickets }} tiket
                             </span>
                         </template>
@@ -576,15 +647,15 @@ function stepReached(status: string, stepIndex: number): boolean {
 
                 <div class="relative mt-3.5 grid grid-cols-3 gap-2 border-t border-white/15 pt-3 text-center">
                     <div>
-                        <span class="block text-[10px] text-emerald-100/85">e-Ticket</span>
+                        <span :class="['block text-[10px]', roleTheme.heroSecondaryTextClass]">e-Ticket</span>
                         <span class="font-mono text-sm font-extrabold">{{ tickets.length }}</span>
                     </div>
                     <div>
-                        <span class="block text-[10px] text-emerald-100/85">Pesanan</span>
+                        <span :class="['block text-[10px]', roleTheme.heroSecondaryTextClass]">Pesanan</span>
                         <span class="font-mono text-sm font-extrabold">{{ activeOrderCount }}</span>
                     </div>
                     <div>
-                        <span class="block text-[10px] text-emerald-100/85">Voucher Bazar</span>
+                        <span :class="['block text-[10px]', roleTheme.heroSecondaryTextClass]">Voucher Bazar</span>
                         <span class="font-mono text-sm font-extrabold">{{ formatRupiah(availableVoucherTotal) }}</span>
                     </div>
                 </div>
@@ -641,10 +712,22 @@ function stepReached(status: string, stepIndex: number): boolean {
         <!-- Desktop Editorial Header (>= 1024px — Clean, No KK, No Child Badge, No Sync, No Tabs) -->
         <div class="hidden items-end justify-between gap-6 border-b border-[#EFECE4] pb-4 lg:flex">
             <div class="min-w-0">
-                <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">
-                    {{ linkedFamily ? 'Wali Murid SAANS' : 'Pengunjung GALAKSI' }}
-                </span>
-                <h1 class="text-galaksi-gold mt-0.5 truncate text-2xl font-extrabold tracking-tight lg:text-[28px]">
+                <div class="flex items-center gap-2">
+                    <span
+                        :class="[
+                            'inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em]',
+                            roleTheme.badgeClass,
+                        ]"
+                    >
+                        {{ linkedFamily ? 'Wali Murid SAANS' : 'Pengunjung GALAKSI' }}
+                    </span>
+                </div>
+                <h1
+                    :class="[
+                        linkedFamily ? 'text-galaksi-gold' : 'text-[#1E3A8A]',
+                        'mt-1 inline-block truncate text-2xl font-extrabold tracking-tight lg:text-[28px]',
+                    ]"
+                >
                     {{ buyer.name }}
                 </h1>
                 <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#546460]">
@@ -768,7 +851,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                             <span class="font-extrabold tabular-nums text-[#14201E]">{{ formatRupiah(item.subtotal) }}</span>
                         </div>
                         <div v-if="cart.qris_fee_amount > 0" class="flex items-center justify-between px-1 text-[11px] text-[#60706D]">
-                            <span>Biaya Layanan</span>
+                            <span>Biaya Transaksi</span>
                             <span class="font-bold tabular-nums text-[#14201E]">{{ formatRupiah(cart.qris_fee_amount) }}</span>
                         </div>
                         <PaymentMethodSelector
@@ -888,13 +971,21 @@ function stepReached(status: string, stepIndex: number): boolean {
                             <div class="relative flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
                                 <div class="flex items-start gap-4">
                                     <div
-                                        class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#064E3B] to-[#007B69] text-[#F2C24E] shadow-md shadow-[#064E3B]/20"
+                                        :class="[
+                                            'flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br shadow-md',
+                                            roleTheme.heroGradient,
+                                            roleTheme.heroShadowClass,
+                                            roleTheme.heroAccentTextClass,
+                                        ]"
                                     >
                                         <Ticket class="h-5 w-5" />
                                     </div>
                                     <div class="min-w-0">
                                         <span
-                                            class="inline-flex items-center rounded-full bg-[#E6F4F1] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#005E50]"
+                                            :class="[
+                                                'inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider',
+                                                roleTheme.badgeClass,
+                                            ]"
                                         >
                                             e-Ticket GALAKSI
                                         </span>
@@ -903,9 +994,9 @@ function stepReached(status: string, stepIndex: number): boolean {
                                             Pesan tiket Festival, VIP 2, atau VIP 1 dengan mudah. QR check-in akan tampil otomatis di sini setelah
                                             pembayaran terkonfirmasi.
                                         </p>
-                                        <div class="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-bold text-[#005E50]">
-                                            <span class="rounded-full bg-white/90 px-3 py-1 ring-1 ring-[#007B69]/15">Check-in QR Instan</span>
-                                            <span class="rounded-full bg-white/90 px-3 py-1 ring-1 ring-[#007B69]/15"
+                                        <div :class="['mt-3 flex flex-wrap items-center gap-2 text-[11px] font-bold', roleTheme.publicSoftTextClass]">
+                                            <span class="rounded-full bg-white/90 px-3 py-1 ring-1 ring-black/[0.08]">Check-in QR Instan</span>
+                                            <span class="rounded-full bg-white/90 px-3 py-1 ring-1 ring-black/[0.08]"
                                                 >QRIS &amp; Virtual Account</span
                                             >
                                         </div>
@@ -915,9 +1006,12 @@ function stepReached(status: string, stepIndex: number): boolean {
                                 <div class="flex shrink-0 flex-col gap-2 sm:items-end">
                                     <Link
                                         href="/e-ticket"
-                                        class="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-[#007B69] px-6 text-xs font-extrabold text-white shadow-md shadow-[#007B69]/15 transition hover:bg-[#006153] active:scale-[0.98] sm:rounded-full"
+                                        :class="[
+                                            'inline-flex h-11 items-center justify-center gap-2 rounded-2xl px-6 text-xs font-extrabold shadow-md transition active:scale-[0.98] sm:rounded-full',
+                                            roleTheme.publicHeaderBtnClass,
+                                        ]"
                                     >
-                                        <Ticket class="h-4 w-4 text-[#F2C24E]" />
+                                        <Ticket :class="['h-4 w-4', roleTheme.pillIconClass]" />
                                         <span>Beli e-Ticket →</span>
                                     </Link>
                                     <button
@@ -1036,15 +1130,24 @@ function stepReached(status: string, stepIndex: number): boolean {
                                         <span>Lanjutkan Pembayaran</span>
                                     </Link>
 
-                                    <button
-                                        v-else-if="t.upgrade_targets.length > 0"
-                                        type="button"
-                                        @click="openUpgradeModal(t)"
-                                        class="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#FAF6EC] px-4 py-2 text-xs font-extrabold text-[#9A6E14] ring-1 ring-[#EAE0C8] transition hover:bg-[#F5ECD5]"
-                                    >
-                                        <ArrowUpCircle class="h-3.5 w-3.5" />
-                                        <span>Pilih Kelas Lebih Tinggi</span>
-                                    </button>
+                                    <div v-else-if="t.upgrade_targets.length > 0" class="space-y-1.5">
+                                        <button
+                                            type="button"
+                                            :disabled="!ticketPurchaseStatus.is_open"
+                                            @click="openUpgradeModal(t)"
+                                            class="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#FAF6EC] px-4 py-2 text-xs font-extrabold text-[#9A6E14] ring-1 ring-[#EAE0C8] transition hover:bg-[#F5ECD5] disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 disabled:ring-slate-200"
+                                        >
+                                            <ArrowUpCircle class="h-3.5 w-3.5" />
+                                            <span>{{ ticketPurchaseStatus.is_open ? 'Upgrade Tiket' : 'Upgrade Tiket (Belum Dibuka / Tutup)' }}</span>
+                                        </button>
+                                        <div
+                                            v-if="!ticketPurchaseStatus.is_open"
+                                            class="flex items-start gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-900 ring-1 ring-amber-200/80"
+                                        >
+                                            <Clock class="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                                            <span>{{ ticketPurchaseStatus.message }}</span>
+                                        </div>
+                                    </div>
                                 </div>
                             </template>
                         </DigitalTicketPass>
@@ -1335,7 +1438,10 @@ function stepReached(status: string, stepIndex: number): boolean {
                 @click.self="upgradingTicket = null"
             >
                 <div
-                    class="galaksi-sheet-enter max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#14201E] shadow-2xl sm:max-w-md sm:rounded-3xl sm:border-t-0 sm:p-6"
+                    :class="[
+                        'galaksi-sheet-enter max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#14201E] shadow-2xl sm:rounded-3xl sm:border-t-0 sm:p-6',
+                        upgradeTargetNeedsSeat ? 'max-w-5xl' : 'max-w-xl sm:max-w-md',
+                    ]"
                 >
                     <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-[#DCE3E0] sm:hidden" />
                     <div class="flex items-start justify-between">
@@ -1358,6 +1464,14 @@ function stepReached(status: string, stepIndex: number): boolean {
                         Setelah pembayaran lunas, kursi kelas <strong>{{ upgradingTicket.current_tier.name }}</strong> Anda sebelumnya akan otomatis
                         tersedia kembali untuk peserta lain.
                     </p>
+
+                    <div
+                        v-if="!ticketPurchaseStatus.is_open"
+                        class="mt-3 flex items-start gap-2 rounded-2xl bg-amber-50 px-3.5 py-2.5 text-[11px] font-semibold text-amber-900 ring-1 ring-amber-200"
+                    >
+                        <Clock class="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                        <span>{{ ticketPurchaseStatus.message }}</span>
+                    </div>
 
                     <div class="mt-4 space-y-2.5">
                         <button
@@ -1407,6 +1521,22 @@ function stepReached(status: string, stepIndex: number): boolean {
                             </p>
                         </div>
 
+                        <div v-if="upgradeTargetNeedsSeat" class="space-y-2">
+                            <AuditoriumSeatPicker
+                                :seat-map="liveVipSeatMap"
+                                :vip1-target-count="selectedTarget.to_tier_code === 'VIP1' ? 1 : 0"
+                                :vip2-target-count="selectedTarget.to_tier_code === 'VIP2' ? 1 : 0"
+                                v-model:selected-seat-codes="selectedUpgradeSeats"
+                                compact
+                                show-refresh-button
+                                :loading-refresh="refreshingUpgradeSeats"
+                                @refresh="refreshUpgradeSeatMap"
+                            />
+                            <p v-if="upgradeSeatError" class="text-xs font-semibold text-rose-600">
+                                {{ upgradeSeatError }}
+                            </p>
+                        </div>
+
                         <PaymentMethodSelector
                             :mode="ticketingPaymentMode"
                             :va-channels="ticketingVaChannels"
@@ -1422,16 +1552,29 @@ function stepReached(status: string, stepIndex: number): boolean {
                             v-if="upgradeQrisFee > 0"
                             class="flex items-center justify-between rounded-xl bg-[#FAFBF9] px-3 py-2 text-xs text-[#60706D]"
                         >
-                            <span>Biaya Layanan</span>
+                            <span>Biaya Transaksi</span>
                             <span class="font-bold tabular-nums text-[#14201E]">{{ formatRupiah(upgradeQrisFee) }}</span>
                         </div>
 
                         <button
                             type="submit"
-                            :disabled="upgradeForm.processing || selectedTarget.available_quota < 1"
-                            class="w-full cursor-pointer rounded-2xl bg-[#007B69] px-4 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#006153] disabled:opacity-50 lg:rounded-full"
+                            :disabled="
+                                !ticketPurchaseStatus.is_open ||
+                                upgradeForm.processing ||
+                                selectedTarget.available_quota < 1 ||
+                                (upgradeTargetNeedsSeat && !upgradeForm.seat_code)
+                            "
+                            class="w-full cursor-pointer rounded-2xl bg-[#007B69] px-4 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#006153] disabled:cursor-not-allowed disabled:opacity-50 lg:rounded-full"
                         >
-                            {{ upgradeForm.processing ? 'Menyiapkan Pembayaran...' : `Lanjut Bayar ${formatRupiah(upgradeGrandTotal)}` }}
+                            {{
+                                !ticketPurchaseStatus.is_open
+                                    ? 'Jadwal Upgrade Belum Dibuka / Tutup'
+                                    : upgradeForm.processing
+                                      ? 'Menyiapkan Pembayaran...'
+                                      : upgradeTargetNeedsSeat && !upgradeForm.seat_code
+                                        ? `Pilih 1 Kursi ${selectedTarget.to_tier_name} Terlebih Dahulu`
+                                        : `Lanjut Bayar ${formatRupiah(upgradeGrandTotal)}`
+                            }}
                         </button>
                     </form>
                 </div>
@@ -1446,7 +1589,10 @@ function stepReached(status: string, stepIndex: number): boolean {
                 @click.self="dismissFamilyPromptModal('later')"
             >
                 <div
-                    class="galaksi-sheet-enter max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#14201E] shadow-2xl sm:max-w-md sm:rounded-3xl sm:border-t-0 sm:p-6"
+                    :class="[
+                        'galaksi-sheet-enter max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#14201E] shadow-2xl sm:rounded-3xl sm:border-t-0 sm:p-6',
+                        upgradeTargetNeedsSeat ? 'max-w-5xl' : 'max-w-xl sm:max-w-md',
+                    ]"
                 >
                     <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-[#DCE3E0] sm:hidden" />
 

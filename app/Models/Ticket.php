@@ -45,6 +45,11 @@ class Ticket extends Model
         return $this->hasOne(VvipSeat::class);
     }
 
+    public function vipSeat(): HasOne
+    {
+        return $this->hasOne(VipSeat::class);
+    }
+
     public function initialTier(): BelongsTo
     {
         return $this->belongsTo(TicketTier::class, 'initial_tier_id');

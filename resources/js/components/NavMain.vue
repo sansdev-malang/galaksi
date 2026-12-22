@@ -77,7 +77,7 @@ watch(
                             <SidebarMenuButton
                                 :tooltip="item.title"
                                 :is-active="hasActiveChild(item) && !openGroups[item.title]"
-                                class="cursor-pointer rounded-xl px-2.5 py-2 text-[13px] font-semibold text-foreground/80 transition hover:bg-muted/80 hover:text-foreground data-[active=true]:bg-[#FDF6E4] data-[active=true]:font-bold data-[active=true]:text-[#8A5A0A] data-[active=true]:ring-1 data-[active=true]:ring-[#EBD9AA] dark:data-[active=true]:bg-amber-500/15 dark:data-[active=true]:text-amber-300 dark:data-[active=true]:ring-amber-500/30"
+                                class="cursor-pointer rounded-xl px-2.5 py-2 text-[13px] font-semibold text-foreground/80 transition hover:bg-muted/80 hover:text-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-bold data-[active=true]:text-sidebar-accent-foreground data-[active=true]:ring-1 data-[active=true]:ring-sidebar-primary/25"
                             >
                                 <component v-if="item.icon" :is="item.icon" class="h-4 w-4 shrink-0" />
                                 <span class="truncate">{{ item.title }}</span>
@@ -93,7 +93,7 @@ watch(
                                         as-child
                                         size="sm"
                                         :is-active="isItemActive(sub)"
-                                        class="h-8 rounded-lg px-2.5 text-[12.5px] font-medium text-foreground/75 transition hover:bg-muted/80 hover:text-foreground data-[active=true]:bg-[#FDF6E4] data-[active=true]:font-bold data-[active=true]:text-[#8A5A0A] data-[active=true]:ring-1 data-[active=true]:ring-[#EBD9AA] dark:data-[active=true]:bg-amber-500/15 dark:data-[active=true]:text-amber-300 dark:data-[active=true]:ring-amber-500/30"
+                                        class="h-8 rounded-lg px-2.5 text-[12.5px] font-medium text-foreground/75 transition hover:bg-muted/80 hover:text-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-bold data-[active=true]:text-sidebar-accent-foreground data-[active=true]:ring-1 data-[active=true]:ring-sidebar-primary/25"
                                     >
                                         <Link :href="sub.href" @click="setOpenMobile(false)">
                                             <component v-if="sub.icon" :is="sub.icon" class="h-3.5 w-3.5 shrink-0" />
@@ -111,7 +111,7 @@ watch(
                         as-child
                         :is-active="isItemActive(item)"
                         :tooltip="item.title"
-                        class="rounded-xl px-2.5 py-2 text-[13px] font-medium text-foreground/75 transition hover:bg-muted/80 hover:text-foreground data-[active=true]:bg-[#FDF6E4] data-[active=true]:font-bold data-[active=true]:text-[#8A5A0A] data-[active=true]:ring-1 data-[active=true]:ring-[#EBD9AA] dark:data-[active=true]:bg-amber-500/15 dark:data-[active=true]:text-amber-300 dark:data-[active=true]:ring-amber-500/30"
+                        class="rounded-xl px-2.5 py-2 text-[13px] font-medium text-foreground/75 transition hover:bg-muted/80 hover:text-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-bold data-[active=true]:text-sidebar-accent-foreground data-[active=true]:ring-1 data-[active=true]:ring-sidebar-primary/25"
                     >
                         <Link :href="item.href" @click="setOpenMobile(false)">
                             <component v-if="item.icon" :is="item.icon" class="h-4 w-4 shrink-0" />

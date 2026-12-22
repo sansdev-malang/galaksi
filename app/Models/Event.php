@@ -3,8 +3,10 @@
 namespace App\Models;
 
 use App\Services\Settings\SiteSettingService;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\ValidationException;
 
 class Event extends Model
 {
@@ -22,6 +24,10 @@ class Event extends Model
             'start_at' => 'datetime',
             'end_at' => 'datetime',
             'ticket_sales_open' => 'boolean',
+            'parent_ticket_sales_start_at' => 'datetime',
+            'parent_ticket_sales_end_at' => 'datetime',
+            'public_ticket_sales_start_at' => 'datetime',
+            'public_ticket_sales_end_at' => 'datetime',
             'fb_sales_open' => 'boolean',
             'fb_commission_percent' => 'decimal:2',
             'qris_fee_percent' => 'decimal:2',
@@ -74,6 +80,96 @@ class Event extends Model
         $percent = max(0.0, (float) ($this->qris_fee_percent ?? 0));
 
         return $percent > 0 ? (int) round($baseAmount * ($percent / 100)) : 0;
+    }
+
+    /**
+     * Evaluate whether paid ticket purchases & VIP upgrades are currently open for
+     * the given audience (`parent` = Wali Murid, `public` = Pengunjung Umum).
+     * Note: Free Festival KK claims and VVIP orders remain open anytime without schedule limits.
+     *
+     * @return array{
+     *     is_open: bool,
+     *     reason: 'open'|'closed_by_admin'|'upcoming'|'ended',
+     *     audience: 'parent'|'public',
+     *     audience_label: string,
+     *     starts_at: ?string,
+     *     ends_at: ?string,
+     *     starts_at_label: ?string,
+     *     ends_at_label: ?string,
+     *     message: string
+     * }
+     */
+    public function ticketPurchaseStatusFor(bool $isParent, ?CarbonInterface $at = null): array
+    {
+        $now = $at ?? now();
+        $audience = $isParent ? 'parent' : 'public';
+        $audienceLabel = $isParent ? 'Wali Murid' : 'Pengunjung Umum';
+
+        $startsAt = $isParent ? $this->parent_ticket_sales_start_at : $this->public_ticket_sales_start_at;
+        $endsAt = $isParent ? $this->parent_ticket_sales_end_at : $this->public_ticket_sales_end_at;
+
+        $startsAtLabel = $startsAt ? $startsAt->timezone('Asia/Jakarta')->format('d M Y, H:i').' WIB' : null;
+        $endsAtLabel = $endsAt ? $endsAt->timezone('Asia/Jakarta')->format('d M Y, H:i').' WIB' : null;
+
+        $base = [
+            'audience' => $audience,
+            'audience_label' => $audienceLabel,
+            'starts_at' => $startsAt?->toIso8601String(),
+            'ends_at' => $endsAt?->toIso8601String(),
+            'starts_at_label' => $startsAtLabel,
+            'ends_at_label' => $endsAtLabel,
+        ];
+
+        if (! $this->ticket_sales_open) {
+            return [
+                ...$base,
+                'is_open' => false,
+                'reason' => 'closed_by_admin',
+                'message' => 'Pembelian dan upgrade tiket saat ini sedang ditutup oleh panitia.',
+            ];
+        }
+
+        if ($startsAt && $now->lt($startsAt)) {
+            return [
+                ...$base,
+                'is_open' => false,
+                'reason' => 'upcoming',
+                'message' => "Pembelian & upgrade tiket untuk {$audienceLabel} dibuka pada {$startsAtLabel}.",
+            ];
+        }
+
+        if ($endsAt && $now->gt($endsAt)) {
+            return [
+                ...$base,
+                'is_open' => false,
+                'reason' => 'ended',
+                'message' => "Periode pembelian & upgrade tiket untuk {$audienceLabel} sudah berakhir pada {$endsAtLabel}.",
+            ];
+        }
+
+        return [
+            ...$base,
+            'is_open' => true,
+            'reason' => 'open',
+            'message' => $endsAtLabel
+                ? "Pembelian & upgrade tiket untuk {$audienceLabel} dibuka hingga {$endsAtLabel}."
+                : "Pembelian & upgrade tiket untuk {$audienceLabel} sedang dibuka.",
+        ];
+    }
+
+    public function isTicketPurchaseOpenFor(bool $isParent, ?CarbonInterface $at = null): bool
+    {
+        return $this->ticketPurchaseStatusFor($isParent, $at)['is_open'];
+    }
+
+    public function assertTicketPurchaseOpenFor(bool $isParent, string $errorKey = 'tiers', ?CarbonInterface $at = null): void
+    {
+        $status = $this->ticketPurchaseStatusFor($isParent, $at);
+        if (! $status['is_open']) {
+            throw ValidationException::withMessages([
+                $errorKey => $status['message'],
+            ]);
+        }
     }
 
     /**

@@ -3,6 +3,7 @@ import AppContent from '@/components/AppContent.vue';
 import AppShell from '@/components/AppShell.vue';
 import AppSidebar from '@/components/AppSidebar.vue';
 import AppSidebarHeader from '@/components/AppSidebarHeader.vue';
+import { useRoleTheme } from '@/composables/useRoleTheme';
 import type { BreadcrumbItemType } from '@/types';
 import { Link, usePage } from '@inertiajs/vue3';
 import {
@@ -89,6 +90,7 @@ const staffUser = computed(() => page.props.auth?.user ?? null);
 const role = computed(() => staffUser.value?.role || '');
 const isSuperAdmin = computed(() => role.value === 'super_admin');
 const isAdmin = computed(() => role.value === 'super_admin' || role.value === 'admin');
+const { roleTheme } = useRoleTheme();
 
 const currentUrl = computed(() => page.url || '');
 const isDashboardActive = computed(() => currentUrl.value.startsWith('/dashboard'));
@@ -359,7 +361,12 @@ watch(
                 <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/25" />
                 <div class="flex items-center justify-between gap-2 border-b pb-3.5">
                     <div class="min-w-0">
-                        <div class="truncate text-sm font-black text-foreground">{{ staffUser?.name || 'Admin Panitia' }}</div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="truncate text-sm font-black text-foreground">{{ staffUser?.name || 'Admin Panitia' }}</span>
+                            <span :class="['rounded-full px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider', roleTheme.badgeClass]">
+                                {{ roleTheme.badgeLabel }}
+                            </span>
+                        </div>
                         <div class="truncate text-[11px] font-medium text-muted-foreground">{{ staffUser?.email || 'GALAKSI 2027' }}</div>
                     </div>
                     <button

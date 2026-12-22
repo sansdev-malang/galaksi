@@ -15,6 +15,7 @@ use App\Models\Tenant;
 use App\Models\TicketTier;
 use App\Models\TicketUpgradeRule;
 use App\Models\User;
+use App\Models\VipSeat;
 use App\Models\VvipSeat;
 use Illuminate\Database\Seeder;
 
@@ -193,7 +194,7 @@ class GalaksiSeeder extends Seeder
                     'kk_upgrade_price' => 75000,
                     'public_price' => 100000,
                     'min_price' => 75000,
-                    'quota' => 200,
+                    'quota' => 240,
                     'default_hub_id' => $hubUtama->id,
                     'wristband_color' => 'sky',
                     'benefits' => ['Tempat Duduk Zona VIP 2', 'Upgrade KK Rp75.000 • Umum Rp100.000', 'Gelang Biru Safir'],
@@ -213,7 +214,7 @@ class GalaksiSeeder extends Seeder
                     'kk_upgrade_price' => 100000,
                     'public_price' => 125000,
                     'min_price' => 100000,
-                    'quota' => 200,
+                    'quota' => 240,
                     'default_hub_id' => $hubUtama->id,
                     'wristband_color' => 'violet',
                     'benefits' => ['Baris Depan Zona VIP 1', 'Upgrade KK Rp100.000 • Umum Rp125.000', 'Gelang Merah Marun VIP 1'],
@@ -233,7 +234,7 @@ class GalaksiSeeder extends Seeder
                     'kk_upgrade_price' => 1000000,
                     'public_price' => 1000000,
                     'min_price' => 1000000,
-                    'quota' => 104,
+                    'quota' => VvipSeat::DEFAULT_TOTAL_SEATS,
                     'default_hub_id' => $hubUtama->id,
                     'wristband_color' => 'amber',
                     'benefits' => ['Khusus Wali Murid SAANS (2 Tiket, Kursi Diatur Panitia)', 'Bonus Voucher Bazar Rp25.000 / tiket', 'Akses VVIP Lounge & Gelang Gold VVIP'],
@@ -272,23 +273,9 @@ class GalaksiSeeder extends Seeder
             ->whereNotIn('id', $allowedIds)
             ->delete();
 
-        // Seed 104 VVIP Cinema Seats (Row A & B, LEFT 1..26 & RIGHT 1..26)
-        foreach (['A', 'B'] as $rowLabel) {
-            foreach (['LEFT' => 'L', 'RIGHT' => 'R'] as $side => $sideCode) {
-                for ($num = 1; $num <= 26; $num++) {
-                    $seatCode = sprintf('%s-%s%02d', $rowLabel, $sideCode, $num);
-                    VvipSeat::firstOrCreate(
-                        ['event_id' => $event->id, 'seat_code' => $seatCode],
-                        [
-                            'row_label' => $rowLabel,
-                            'side' => $side,
-                            'seat_number' => $num,
-                            'status' => 'AVAILABLE',
-                        ]
-                    );
-                }
-            }
-        }
+        // Seed VVIP Inverted-Triangle Auditorium Seats + VIP1/VIP2 flanking/rear seats
+        VvipSeat::seedForEvent($event->id, (int) $tiers['VVIP']->quota);
+        VipSeat::seedForEvent($event->id, (int) $tiers['VIP1']->quota, (int) $tiers['VIP2']->quota);
 
         // Seed Demo KK Wali Murid
         $demoFamilies = [
