@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\FoodOrderStatus;
+use App\Models\Event;
 use App\Models\FoodOrder;
 use App\Models\MenuItem;
 use App\Models\Tenant;
@@ -298,7 +299,7 @@ class TenantPortalController extends Controller
     private function resolveTenant(Request $request, ?int $requestedTenantId = null, bool $requireActive = false): Tenant
     {
         $user = $request->user();
-        $activeEventId = \App\Models\Event::where('is_active', true)->value('id');
+        $activeEventId = Event::where('is_active', true)->value('id');
 
         if ($user->isAdmin()) {
             $id = $requestedTenantId ?: $request->query('tenant_id');

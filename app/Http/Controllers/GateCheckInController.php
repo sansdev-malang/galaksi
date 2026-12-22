@@ -116,7 +116,7 @@ class GateCheckInController extends Controller
         $candidates = Ticket::with('currentTier:id,name,wristband_color')
             ->where(function ($q) use ($raw, $digits) {
                 $q->where('holder_name', 'like', "%{$raw}%")
-                    ->orWhere('ticket_code', 'like', '%' . strtoupper($raw) . '%');
+                    ->orWhere('ticket_code', 'like', '%'.strtoupper($raw).'%');
                 if ($digits !== '') {
                     $q->orWhere('holder_phone', 'like', "%{$digits}%");
                 }

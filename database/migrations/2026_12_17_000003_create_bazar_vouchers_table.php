@@ -63,7 +63,7 @@ return new class extends Migration
                             'event_id' => $ticket->event_id,
                             'buyer_id' => $ticket->buyer_id,
                             'ticket_id' => $ticket->id,
-                            'code' => 'VCR-' . strtoupper(Str::random(6)),
+                            'code' => 'VCR-'.strtoupper(Str::random(6)),
                             'amount' => 25000,
                             'status' => 'active',
                             'created_at' => now(),

@@ -11,6 +11,7 @@ use App\Models\FoodPaymentBatch;
 use App\Models\MenuItem;
 use App\Models\Runner;
 use App\Models\Tenant;
+use App\Models\User;
 use App\Services\Notification\OrderNotificationDispatcher;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -305,7 +306,7 @@ class FoodOrderWorkflowService
         return $updated;
     }
 
-    public function hubHandover(FoodOrder $order, \App\Models\User $officer, ?string $pickupPin = null): FoodOrder
+    public function hubHandover(FoodOrder $order, User $officer, ?string $pickupPin = null): FoodOrder
     {
         $updated = DB::transaction(function () use ($order, $officer, $pickupPin) {
             $locked = FoodOrder::whereKey($order->id)->lockForUpdate()->firstOrFail();

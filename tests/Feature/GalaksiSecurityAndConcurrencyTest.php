@@ -13,10 +13,10 @@ use App\Models\Ticket;
 use App\Models\TicketOrder;
 use App\Models\TicketTier;
 use App\Models\User;
-use App\Models\VvipSeat;
 use App\Services\Ticketing\TicketPurchaseService;
 use Database\Seeders\GalaksiSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class GalaksiSecurityAndConcurrencyTest extends TestCase
@@ -224,8 +224,8 @@ PEM;
             'services.winpay.public_key' => $pubPem,
         ]);
 
-        \Illuminate\Support\Facades\Http::fake([
-            'https://snap.winpay.id/v1.0/qr/qr-mpm-generate' => \Illuminate\Support\Facades\Http::response([
+        Http::fake([
+            'https://snap.winpay.id/v1.0/qr/qr-mpm-generate' => Http::response([
                 'responseCode' => '2004700',
                 'responseMessage' => 'Success',
                 'qrContent' => '000201010212DEMO',

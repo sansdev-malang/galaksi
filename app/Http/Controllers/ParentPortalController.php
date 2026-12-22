@@ -4,19 +4,21 @@ namespace App\Http\Controllers;
 
 use App\Enums\PaymentStatus;
 use App\Models\BazarVoucher;
+use App\Models\Buyer;
 use App\Models\Event;
 use App\Models\Family;
+use App\Models\Hub;
 use App\Models\Ticket;
 use App\Models\TicketOrder;
 use App\Models\TicketTier;
 use App\Models\TicketUpgrade;
 use App\Models\VvipSeat;
-use App\Services\Settings\SiteSettingService;
 use App\Services\Ticketing\ParentTicketingService;
 use App\Services\Ticketing\TicketPurchaseService;
 use App\Services\Ticketing\TicketUpgradeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -111,7 +113,7 @@ class ParentPortalController extends Controller
                     'channel' => $ticket->channel,
                     'status' => $ticket->status->value,
                     'checked_in_at' => $ticket->checked_in_at?->format('d M Y, H:i'),
-                    'purchased_at' => ($ticket->order?->paid_at ?? $ticket->created_at)?->timezone('Asia/Jakarta')->format('d M Y, H:i') . ' WIB',
+                    'purchased_at' => ($ticket->order?->paid_at ?? $ticket->created_at)?->timezone('Asia/Jakarta')->format('d M Y, H:i').' WIB',
                     'total_paid_amount' => $ticket->total_paid_amount,
                     'bazar_voucher' => $ticket->bazarVoucher ? [
                         'id' => $ticket->bazarVoucher->id,
@@ -304,16 +306,16 @@ class ParentPortalController extends Controller
     {
         $user = $request->user();
         if ($user) {
-            $buyer = \App\Models\Buyer::where('email', strtolower((string) $user->email))->first()
-                ?? ($user->phone ? \App\Models\Buyer::where('phone', $user->phone)->first() : null);
+            $buyer = Buyer::where('email', strtolower((string) $user->email))->first()
+                ?? ($user->phone ? Buyer::where('phone', $user->phone)->first() : null);
 
             if (! $buyer) {
-                $buyer = \App\Models\Buyer::create([
+                $buyer = Buyer::create([
                     'name' => $user->name,
                     'phone' => $user->phone ?: '0800'.random_int(10000000, 99999999),
                     'email' => strtolower((string) $user->email),
-                    'portal_token' => 'BYR-'.strtoupper(\Illuminate\Support\Str::random(12)),
-                    'default_hub_id' => \App\Models\Hub::where('is_active', true)->value('id'),
+                    'portal_token' => 'BYR-'.strtoupper(Str::random(12)),
+                    'default_hub_id' => Hub::where('is_active', true)->value('id'),
                 ]);
             }
 

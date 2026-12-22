@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import PaymentMethodSelector from '@/components/PaymentMethodSelector.vue';
-import PublicLayout from '@/layouts/PublicLayout.vue';
 import { usePaymentMethodOptions } from '@/composables/usePaymentMethodOptions';
+import PublicLayout from '@/layouts/PublicLayout.vue';
 import { formatRupiah } from '@/lib/galaksiFormat';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { Armchair, ArrowLeft, Crown, Lock, Sparkles, X } from 'lucide-vue-next';
@@ -123,7 +123,6 @@ const totalSeatsCount = computed(() => {
     return { total, available };
 });
 
-
 const wingSeatCounts = computed(() => {
     let leftAvailable = 0;
     let rightAvailable = 0;
@@ -179,22 +178,20 @@ function submitHold() {
             class="flex flex-col justify-between gap-4 rounded-3xl bg-white p-4 shadow-[0_14px_40px_rgba(16,42,35,0.05)] ring-1 ring-black/[0.06] sm:p-6 lg:flex-row lg:items-center"
         >
             <div class="min-w-0">
-                <span class="block truncate text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">
-                    Graha Cakrawala UM
-                </span>
-                <h1 class="text-galaksi-gold mt-0.5 truncate text-xl font-extrabold tracking-tight sm:text-2xl lg:text-3xl">
-                    Paket Tiket VVIP
-                </h1>
+                <span class="block truncate text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]"> Graha Cakrawala UM </span>
+                <h1 class="text-galaksi-gold mt-0.5 truncate text-xl font-extrabold tracking-tight sm:text-2xl lg:text-3xl">Paket Tiket VVIP</h1>
                 <p class="mt-1 max-w-2xl text-[11.5px] leading-relaxed text-[#546460] sm:text-xs">
                     Paket khusus Wali Murid berisi <strong class="text-[#005E50]">2 tiket VVIP</strong> (min.
-                    <strong class="text-[#9A6E14]">{{ formatRupiah(vvipMinPrice) }}</strong> · bonus 2× Voucher Bazar Rp 25rb). Pembeli tidak
-                    memilih nomor kursi — <strong class="text-[#005E50]">panitia akan menentukan posisi kursi terbaik untuk Anda</strong>.
+                    <strong class="text-[#9A6E14]">{{ formatRupiah(vvipMinPrice) }}</strong> · bonus 2× Voucher Bazar Rp 25rb). Pembeli tidak memilih
+                    nomor kursi — <strong class="text-[#005E50]">panitia akan menentukan posisi kursi terbaik untuk Anda</strong>.
                 </p>
             </div>
 
             <!-- Legend + Wing Filter -->
             <div class="flex shrink-0 flex-col items-stretch gap-2.5 lg:items-end">
-                <div class="flex flex-wrap items-center justify-center gap-3 rounded-2xl bg-[#FAFBF9] px-3 py-2 text-[10px] font-bold text-[#3F514E] ring-1 ring-black/[0.05] sm:text-[11px] lg:justify-end lg:gap-4 lg:bg-transparent lg:p-0 lg:ring-0">
+                <div
+                    class="flex flex-wrap items-center justify-center gap-3 rounded-2xl bg-[#FAFBF9] px-3 py-2 text-[10px] font-bold text-[#3F514E] ring-1 ring-black/[0.05] sm:text-[11px] lg:justify-end lg:gap-4 lg:bg-transparent lg:p-0 lg:ring-0"
+                >
                     <span class="inline-flex items-center justify-center gap-1 lg:justify-start">
                         <span class="h-3.5 w-3.5 shrink-0 rounded-t-md border border-[#94CFC0] bg-[#E3F3ED] shadow-[0_2px_0_#9AC7BA]" />
                         <span>Area Tersedia</span>
@@ -203,7 +200,9 @@ function submitHold() {
                         <span class="h-3.5 w-3.5 shrink-0 rounded-t-md border border-[#D4DCD9] bg-[#DCE2DF] shadow-[0_2px_0_#BFC9C5]" />
                         <span>Terisi / Dialokasikan</span>
                     </span>
-                    <span class="inline-flex items-center gap-1 rounded-full bg-[#FDF9EE] px-2.5 py-0.5 text-[10px] font-extrabold text-[#9A6E14] ring-1 ring-[#EFE2BD]">
+                    <span
+                        class="inline-flex items-center gap-1 rounded-full bg-[#FDF9EE] px-2.5 py-0.5 text-[10px] font-extrabold text-[#9A6E14] ring-1 ring-[#EFE2BD]"
+                    >
                         Kursi Diatur Panitia
                     </span>
                 </div>
@@ -273,9 +272,7 @@ function submitHold() {
                     class="mx-auto rounded-2xl border border-[#F2C24E]/35 bg-gradient-to-b from-[#064E3B] via-[#033A2C] to-[#02241B] px-4 py-3 text-center shadow-[0_14px_30px_rgba(0,0,0,0.45)] [transform:rotateX(24deg)] sm:px-8 sm:py-4"
                 >
                     <div class="text-[9.5px] font-extrabold uppercase tracking-[0.28em] text-[#F2C24E]/80">Area Penampil</div>
-                    <div class="mt-0.5 text-xs font-extrabold uppercase tracking-[0.22em] text-[#F2C24E] sm:text-sm">
-                        PANGGUNG UTAMA GALAKSI 2027
-                    </div>
+                    <div class="mt-0.5 text-xs font-extrabold uppercase tracking-[0.22em] text-[#F2C24E] sm:text-sm">PANGGUNG UTAMA GALAKSI 2027</div>
                 </div>
                 <div class="mx-auto h-2 w-[86%] rounded-b-xl bg-gradient-to-r from-transparent via-[#D4A024]/70 to-transparent blur-[1px]" />
                 <p class="mt-2 text-center text-[11px] font-semibold text-emerald-100/90">
@@ -329,14 +326,16 @@ function submitHold() {
                             :key="`DESK-ALL-${rowLabel}`"
                             :class="[
                                 'rounded-2xl p-3 transition',
-                                rowLabel === 'B'
-                                    ? 'bg-[#F4F8F6] ring-1 ring-[#007B69]/15 shadow-inner'
-                                    : 'bg-[#FAFBF9] ring-1 ring-black/[0.05]',
+                                rowLabel === 'B' ? 'bg-[#F4F8F6] shadow-inner ring-1 ring-[#007B69]/15' : 'bg-[#FAFBF9] ring-1 ring-black/[0.05]',
                             ]"
                         >
-                            <div class="mb-2 flex items-center justify-between px-1 text-[10.5px] font-extrabold uppercase tracking-wider text-[#9A6E14]">
+                            <div
+                                class="mb-2 flex items-center justify-between px-1 text-[10.5px] font-extrabold uppercase tracking-wider text-[#9A6E14]"
+                            >
                                 <span>Baris {{ rowLabel }} · Kiri</span>
-                                <span class="text-[#006858]">{{ rowLabel === 'A' ? 'Terdepan (Paling Dekat Panggung)' : 'Teras Elevated Baris B' }}</span>
+                                <span class="text-[#006858]">{{
+                                    rowLabel === 'A' ? 'Terdepan (Paling Dekat Panggung)' : 'Teras Elevated Baris B'
+                                }}</span>
                                 <span>Baris {{ rowLabel }} · Kanan</span>
                             </div>
 
@@ -361,7 +360,9 @@ function submitHold() {
 
                                 <!-- Center 3D Gold Carpet Aisle -->
                                 <div class="col-span-2 flex flex-col items-center justify-center py-1">
-                                    <div class="flex h-14 w-10 items-center justify-center rounded-xl border border-[#EAD8A6] bg-gradient-to-b from-[#FAF3DF] to-[#F3E5BE] shadow-inner">
+                                    <div
+                                        class="flex h-14 w-10 items-center justify-center rounded-xl border border-[#EAD8A6] bg-gradient-to-b from-[#FAF3DF] to-[#F3E5BE] shadow-inner"
+                                    >
                                         <span class="text-[9px] font-extrabold uppercase tracking-widest text-[#9A6E14] [writing-mode:vertical-rl]">
                                             LORONG
                                         </span>
@@ -424,7 +425,9 @@ function submitHold() {
                                 rowLabel === 'B' ? 'bg-[#F4F8F6] ring-1 ring-[#007B69]/15' : 'bg-[#FAFBF9] ring-1 ring-black/[0.05]',
                             ]"
                         >
-                            <div class="w-16 shrink-0 rounded-xl bg-[#FAF6EC] py-2 text-center text-xs font-extrabold uppercase text-[#9A6E14] ring-1 ring-[#EAE0C8]">
+                            <div
+                                class="w-16 shrink-0 rounded-xl bg-[#FAF6EC] py-2 text-center text-xs font-extrabold uppercase text-[#9A6E14] ring-1 ring-[#EAE0C8]"
+                            >
                                 Baris {{ rowLabel }}
                             </div>
                             <div class="grid flex-1 grid-cols-[repeat(26,minmax(0,1fr))] gap-1">
@@ -451,10 +454,7 @@ function submitHold() {
             <!-- Mobile 3D Ergonomic Wing Decks (< lg) -->
             <div class="relative mt-3.5 space-y-3.5 lg:hidden">
                 <!-- Left Wing Card -->
-                <div
-                    v-if="wingFilter === 'ALL' || wingFilter === 'LEFT'"
-                    class="rounded-3xl bg-white/95 p-4 shadow-md ring-1 ring-black/[0.06]"
-                >
+                <div v-if="wingFilter === 'ALL' || wingFilter === 'LEFT'" class="rounded-3xl bg-white/95 p-4 shadow-md ring-1 ring-black/[0.06]">
                     <div class="mb-3 flex items-center justify-between gap-2 border-b border-[#F0EFEA] pb-2.5">
                         <div class="flex min-w-0 items-center gap-2">
                             <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#EBF6F3] text-[#007B69]">
@@ -489,9 +489,7 @@ function submitHold() {
 
                                 <div
                                     :class="
-                                        mobileSeatRange === 'ALL'
-                                            ? 'grid grid-cols-[repeat(26,minmax(0,1fr))] gap-1'
-                                            : 'grid grid-cols-9 gap-1.5'
+                                        mobileSeatRange === 'ALL' ? 'grid grid-cols-[repeat(26,minmax(0,1fr))] gap-1' : 'grid grid-cols-9 gap-1.5'
                                     "
                                 >
                                     <button
@@ -515,10 +513,7 @@ function submitHold() {
                 </div>
 
                 <!-- Right Wing Card -->
-                <div
-                    v-if="wingFilter === 'ALL' || wingFilter === 'RIGHT'"
-                    class="rounded-3xl bg-white/95 p-4 shadow-md ring-1 ring-black/[0.06]"
-                >
+                <div v-if="wingFilter === 'ALL' || wingFilter === 'RIGHT'" class="rounded-3xl bg-white/95 p-4 shadow-md ring-1 ring-black/[0.06]">
                     <div class="mb-3 flex items-center justify-between gap-2 border-b border-[#F0EFEA] pb-2.5">
                         <div class="flex min-w-0 items-center gap-2">
                             <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#EBF6F3] text-[#007B69]">
@@ -553,9 +548,7 @@ function submitHold() {
 
                                 <div
                                     :class="
-                                        mobileSeatRange === 'ALL'
-                                            ? 'grid grid-cols-[repeat(26,minmax(0,1fr))] gap-1'
-                                            : 'grid grid-cols-9 gap-1.5'
+                                        mobileSeatRange === 'ALL' ? 'grid grid-cols-[repeat(26,minmax(0,1fr))] gap-1' : 'grid grid-cols-9 gap-1.5'
                                     "
                                 >
                                     <button
@@ -630,7 +623,9 @@ function submitHold() {
                         <div
                             class="mt-3 flex h-11 items-center overflow-hidden rounded-xl border border-[#DCE3E0] bg-white transition focus-within:border-[#007B69] focus-within:ring-2 focus-within:ring-[#007B69]/15"
                         >
-                            <span class="flex h-full select-none items-center border-r border-[#E7ECEA] bg-[#F3F6F4] px-3.5 text-xs font-extrabold text-[#546460]">
+                            <span
+                                class="flex h-full select-none items-center border-r border-[#E7ECEA] bg-[#F3F6F4] px-3.5 text-xs font-extrabold text-[#546460]"
+                            >
                                 Rp
                             </span>
                             <input
@@ -694,9 +689,7 @@ function submitHold() {
                             <Lock class="h-4 w-4" />
                             <span>{{ form.processing ? 'Memproses Pesanan...' : 'Pesan Paket VVIP →' }}</span>
                         </button>
-                        <p class="mt-2 text-center text-[10.5px] font-semibold text-[#60706D]">
-                            Kuota ditahan 10 menit selama proses pembayaran
-                        </p>
+                        <p class="mt-2 text-center text-[10.5px] font-semibold text-[#60706D]">Kuota ditahan 10 menit selama proses pembayaran</p>
                     </div>
                 </div>
             </div>
@@ -771,7 +764,9 @@ function submitHold() {
                     <div
                         class="mt-2 flex h-11 items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 transition focus-within:border-[#007B69] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#007B69]/15"
                     >
-                        <span class="flex h-full select-none items-center border-r border-slate-200 bg-slate-100 px-3.5 text-xs font-extrabold text-slate-600">
+                        <span
+                            class="flex h-full select-none items-center border-r border-slate-200 bg-slate-100 px-3.5 text-xs font-extrabold text-slate-600"
+                        >
                             Rp
                         </span>
                         <input

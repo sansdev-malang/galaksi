@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import DigitalTicketPass from '@/components/DigitalTicketPass.vue';
 import PaymentMethodSelector from '@/components/PaymentMethodSelector.vue';
-import PublicLayout from '@/layouts/PublicLayout.vue';
 import { usePaymentMethodOptions } from '@/composables/usePaymentMethodOptions';
+import PublicLayout from '@/layouts/PublicLayout.vue';
 import { formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import {
@@ -255,20 +255,6 @@ const tierQuantities = ref<Record<string, number>>({
     VIP1: hasExplicitInitialTier && props.initialTier === 'VIP1' ? 1 : 0,
 });
 const vvipNominal = ref(1000000);
-const selectedVvipSeats = ref<string[]>(['A1', 'A2']);
-
-function toggleVvipSeat(seat: string) {
-    if (takenStaticSeats.value.has(seat)) return;
-    if (selectedVvipSeats.value.includes(seat)) {
-        selectedVvipSeats.value = selectedVvipSeats.value.filter((s) => s !== seat);
-        return;
-    }
-    if (selectedVvipSeats.value.length >= 2) {
-        selectedVvipSeats.value = [selectedVvipSeats.value[1], seat];
-        return;
-    }
-    selectedVvipSeats.value = [...selectedVvipSeats.value, seat];
-}
 
 const page = usePage<{
     auth?: {
@@ -740,7 +726,10 @@ void handleMobileCheckoutClick;
             </div>
 
             <!-- Segmented Switcher (Guest & explicit lookup only — logged-in users manage tickets in Beranda) -->
-            <div v-if="!isVisitorLoggedIn || hasSearchQuery" class="inline-flex w-full rounded-full bg-[#F2F5F4] p-1 ring-1 ring-black/[0.04] sm:w-auto">
+            <div
+                v-if="!isVisitorLoggedIn || hasSearchQuery"
+                class="inline-flex w-full rounded-full bg-[#F2F5F4] p-1 ring-1 ring-black/[0.04] sm:w-auto"
+            >
                 <button
                     type="button"
                     @click="activeTab = 'order'"
@@ -784,7 +773,9 @@ void handleMobileCheckoutClick;
                 <div class="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-[#69B1E0]/45 to-transparent" />
 
                 <!-- Floating Top Circular Navigation Buttons -->
-                <div class="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-4 pt-[max(1rem,calc(env(safe-area-inset-top)+0.5rem))]">
+                <div
+                    class="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-4 pt-[max(1rem,calc(env(safe-area-inset-top)+0.5rem))]"
+                >
                     <button
                         type="button"
                         @click="goBackFromTicket"
@@ -801,7 +792,7 @@ void handleMobileCheckoutClick;
                             aria-label="Bagikan halaman tiket"
                             class="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-white/95 text-[#1E242B] shadow-[0_6px_18px_rgba(15,23,42,0.14)] backdrop-blur-sm transition active:scale-95"
                         >
-                            <Check v-if="shareFeedback" class="h-5 w-5 text-[#1E8E5A] stroke-[2.4]" />
+                            <Check v-if="shareFeedback" class="h-5 w-5 stroke-[2.4] text-[#1E8E5A]" />
                             <Share2 v-else class="h-[19px] w-[19px] stroke-[2]" />
                         </button>
                         <button
@@ -874,9 +865,7 @@ void handleMobileCheckoutClick;
                         @click="selectedTierCode = tier.code"
                         :class="[
                             'relative flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold transition active:scale-95',
-                            selectedTierCode === tier.code
-                                ? 'bg-[#1E242B] text-white shadow-sm'
-                                : 'bg-[#F3F4F6] text-[#4B5563] hover:bg-[#E5E7EB]',
+                            selectedTierCode === tier.code ? 'bg-[#1E242B] text-white shadow-sm' : 'bg-[#F3F4F6] text-[#4B5563] hover:bg-[#E5E7EB]',
                         ]"
                     >
                         <span>{{ shortPillLabel(tier) }}</span>
@@ -995,9 +984,7 @@ void handleMobileCheckoutClick;
                             <Ticket class="h-[19px] w-[19px] shrink-0 text-[#E87122]" />
                             <span class="text-[#5C6570]">Jenis Tiket</span>
                             <span class="text-[#B8BFC7]">•</span>
-                            <strong class="font-bold text-[#1E242B]">{{
-                                selectedTier.code === 'VVIP' ? 'Paket 2 Kursi' : 'Per Kursi'
-                            }}</strong>
+                            <strong class="font-bold text-[#1E242B]">{{ selectedTier.code === 'VVIP' ? 'Paket 2 Kursi' : 'Per Kursi' }}</strong>
                         </div>
                         <div class="flex items-center gap-3.5 py-3.5 text-[14px]">
                             <Sparkles class="h-[19px] w-[19px] shrink-0 text-[#E87122]" />
@@ -1017,7 +1004,11 @@ void handleMobileCheckoutClick;
                             <span class="text-[#B8BFC7]">•</span>
                             <strong class="truncate font-bold text-[#1E242B]">{{ selectedTier.zoneLabel }}</strong>
                         </div>
-                        <div v-for="b in selectedTier.benefits" :key="`mob-b-${selectedTier.code}-${b}`" class="flex items-center gap-3.5 py-3.5 text-[14px]">
+                        <div
+                            v-for="b in selectedTier.benefits"
+                            :key="`mob-b-${selectedTier.code}-${b}`"
+                            class="flex items-center gap-3.5 py-3.5 text-[14px]"
+                        >
                             <CheckCircle2 class="h-[19px] w-[19px] shrink-0 text-[#1F9D5B]" />
                             <span class="font-medium text-[#2A323D]">{{ b }}</span>
                         </div>
@@ -1188,9 +1179,7 @@ void handleMobileCheckoutClick;
                                     :key="seat"
                                     :class="[
                                         'flex h-10 items-center justify-center rounded-xl text-xs font-extrabold',
-                                        takenStaticSeats.has(seat)
-                                            ? 'bg-[#EAECEB] text-[#A2ADA9]'
-                                            : 'bg-white text-[#14201E] ring-1 ring-[#D7E2DE]',
+                                        takenStaticSeats.has(seat) ? 'bg-[#EAECEB] text-[#A2ADA9]' : 'bg-white text-[#14201E] ring-1 ring-[#D7E2DE]',
                                     ]"
                                 >
                                     {{ seat }}
@@ -1232,9 +1221,10 @@ void handleMobileCheckoutClick;
                                 <div class="text-xs leading-relaxed text-[#4E4226]">
                                     <p class="font-bold text-[#14201E]">Kursi VVIP hanya tersedia untuk Wali Murid SAANS.</p>
                                     <p class="mt-1">
-                                        Sekali transaksi langsung mendapat <strong>2 tiket VVIP</strong> (posisi kursi terbaik ditentukan oleh panitia) dengan nominal total minimal
-                                        <strong>{{ formatRupiah(selectedTier.minPrice ?? 1000000) }}</strong> setelah menautkan
-                                        data siswa Wali Murid. Bonus <strong>2× Voucher Bazar Rp 25.000</strong>.
+                                        Sekali transaksi langsung mendapat <strong>2 tiket VVIP</strong> (posisi kursi terbaik ditentukan oleh
+                                        panitia) dengan nominal total minimal
+                                        <strong>{{ formatRupiah(selectedTier.minPrice ?? 1000000) }}</strong> setelah menautkan data siswa Wali Murid.
+                                        Bonus <strong>2× Voucher Bazar Rp 25.000</strong>.
                                     </p>
                                 </div>
                             </div>
@@ -1646,12 +1636,8 @@ void handleMobileCheckoutClick;
                 <template v-if="selectedTier.code === 'VVIP'">
                     {{ isParentAuth ? 'Pilih Kursi VVIP' : 'Masuk Wali Murid' }}
                 </template>
-                <template v-else-if="totalTicketQty > 0">
-                    Checkout • {{ formatRupiah(payableAmount) }}
-                </template>
-                <template v-else>
-                    Pesan {{ shortTierName(selectedTier) }}
-                </template>
+                <template v-else-if="totalTicketQty > 0"> Checkout • {{ formatRupiah(payableAmount) }} </template>
+                <template v-else> Pesan {{ shortTierName(selectedTier) }} </template>
             </button>
 
             <button

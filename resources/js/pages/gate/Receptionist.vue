@@ -1270,9 +1270,7 @@ function actionLabel(action: string): string {
                 role="status"
                 :class="[
                     'fixed inset-x-4 top-16 z-[95] flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs shadow-xl backdrop-blur-md transition sm:inset-x-auto sm:right-5 sm:top-5 sm:w-full sm:max-w-sm',
-                    actionFeedback.ok
-                        ? 'border-emerald-300/80 bg-[#EBF6F3]/95 text-[#005E50]'
-                        : 'border-rose-300/80 bg-rose-50/95 text-rose-800',
+                    actionFeedback.ok ? 'border-emerald-300/80 bg-[#EBF6F3]/95 text-[#005E50]' : 'border-rose-300/80 bg-rose-50/95 text-rose-800',
                 ]"
             >
                 <CheckCircle2 v-if="actionFeedback.ok" class="mt-0.5 h-4 w-4 shrink-0 text-[#007B69]" />

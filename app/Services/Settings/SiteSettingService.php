@@ -38,6 +38,7 @@ class SiteSettingService
             // Safe fallback if cache store is unavailable during bootstrap.
         }
     }
+
     /**
      * Secret setting keys that are masked in the Admin UI unless explicitly updated.
      */

@@ -287,7 +287,7 @@ function checkWinpayStatus() {
                                 <div class="flex items-center justify-between gap-2 border-b border-[#E4EFEA] pb-3">
                                     <div class="flex items-center gap-2.5">
                                         <span
-                                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white shadow-xs"
+                                            class="shadow-xs flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white"
                                             :style="{ backgroundColor: payment.va_channel_accent || '#005E50' }"
                                         >
                                             <Building2 class="h-4.5 w-4.5" />
@@ -296,17 +296,17 @@ function checkWinpayStatus() {
                                             <div class="text-xs font-extrabold text-[#14201E]">
                                                 {{ payment.va_channel_name || `Bank ${payment.va_channel}` }}
                                             </div>
-                                            <div class="text-[11px] font-medium text-[#60706D]">
-                                                Virtual Account Sekali Pakai (Close Payment)
-                                            </div>
+                                            <div class="text-[11px] font-medium text-[#60706D]">Virtual Account Sekali Pakai (Close Payment)</div>
                                         </div>
                                     </div>
                                 </div>
 
                                 <div class="mt-3.5">
                                     <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#60706D]">Nomor Virtual Account</div>
-                                    <div class="mt-1 flex items-center justify-between gap-2 rounded-xl bg-white px-3.5 py-2.5 ring-1 ring-black/[0.06]">
-                                        <span class="truncate font-mono text-lg font-black tracking-wider tabular-nums text-[#005E50] sm:text-xl">
+                                    <div
+                                        class="mt-1 flex items-center justify-between gap-2 rounded-xl bg-white px-3.5 py-2.5 ring-1 ring-black/[0.06]"
+                                    >
+                                        <span class="truncate font-mono text-lg font-black tabular-nums tracking-wider text-[#005E50] sm:text-xl">
                                             {{ payment.va_number || '-' }}
                                         </span>
                                         <button
@@ -340,13 +340,17 @@ function checkWinpayStatus() {
                                     </button>
                                 </div>
 
-                                <div v-if="payment.va_guide" class="mt-3 rounded-xl bg-white/80 px-3 py-2.5 text-[11px] leading-relaxed text-[#45615B] ring-1 ring-black/[0.04]">
+                                <div
+                                    v-if="payment.va_guide"
+                                    class="mt-3 rounded-xl bg-white/80 px-3 py-2.5 text-[11px] leading-relaxed text-[#45615B] ring-1 ring-black/[0.04]"
+                                >
                                     <strong class="text-[#14201E]">Cara Bayar:</strong> {{ payment.va_guide }}
                                 </div>
                             </div>
 
                             <p class="mt-3.5 max-w-xs text-xs leading-relaxed text-[#60706D]">
-                                Transfer sesuai nominal tagihan ke nomor Virtual Account di atas. Status transaksi otomatis lunas setelah transfer terkonfirmasi.
+                                Transfer sesuai nominal tagihan ke nomor Virtual Account di atas. Status transaksi otomatis lunas setelah transfer
+                                terkonfirmasi.
                             </p>
                         </template>
 
@@ -398,7 +402,8 @@ function checkWinpayStatus() {
                             </div>
 
                             <p class="mt-4 max-w-xs text-xs leading-relaxed text-[#60706D]">
-                                Pindai kode QRIS di atas via aplikasi mobile banking atau e-Wallet. Halaman otomatis terperbarui setelah pembayaran masuk.
+                                Pindai kode QRIS di atas via aplikasi mobile banking atau e-Wallet. Halaman otomatis terperbarui setelah pembayaran
+                                masuk.
                             </p>
                         </template>
 

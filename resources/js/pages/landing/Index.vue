@@ -3,15 +3,7 @@ import PwaInstallCard from '@/components/PwaInstallCard.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { formatRupiah } from '@/lib/galaksiFormat';
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import {
-    Camera,
-    ChevronRight,
-    Clock,
-    Crown,
-    MapPin,
-    QrCode,
-    Ticket,
-} from 'lucide-vue-next';
+import { Camera, ChevronRight, Clock, Crown, MapPin, QrCode, Ticket } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 defineOptions({ layout: PublicLayout });
@@ -221,109 +213,6 @@ const fallbackTiers: TierItem[] = [
 
 const tiersList = computed<TierItem[]>(() => (props.tiers && props.tiers.length > 0 ? props.tiers : fallbackTiers));
 
-const fallbackHub: HubItem = {
-    id: 1,
-    code: 'HUB-UTAMA',
-    name: 'Hub Bazar Utama',
-    zone_note: 'Lobby Selatan Graha Cakrawala',
-};
-
-const singleHub = computed<HubItem>(() => {
-    if (!props.hubs || props.hubs.length === 0) return fallbackHub;
-    return props.hubs.find((h) => h.code === 'HUB-UTAMA' || h.code === 'HUB-PLAZA') ?? props.hubs[props.hubs.length - 1] ?? fallbackHub;
-});
-
-const fallbackTenants: TenantPreview[] = [
-    {
-        id: 1,
-        name: 'Kopi & Matcha Bintang',
-        category: 'Minuman & Pastry',
-        booth_number: 'Booth A-01',
-        description: null,
-        is_open: true,
-        menu_preview: [
-            {
-                id: 1,
-                name: 'Es Kopi Susu Galaksi',
-                price: 22000,
-                image: '/images/galaksi/menu-kopi-susu.jpg',
-                note: 'Gula aren · Dingin',
-            },
-            {
-                id: 2,
-                name: 'Croissant Cokelat',
-                price: 25000,
-                image: '/images/galaksi/menu-croissant.jpg',
-                note: 'Hangat · Renyah',
-            },
-        ],
-    },
-    {
-        id: 2,
-        name: 'Dapur Bakmie Nusantara',
-        category: 'Makanan Berat',
-        booth_number: 'Booth B-04',
-        description: null,
-        is_open: true,
-        menu_preview: [
-            {
-                id: 3,
-                name: 'Rice Bowl Chicken Teriyaki',
-                price: 35000,
-                image: '/images/galaksi/menu-ricebowl.jpg',
-                note: 'Porsi lengkap · Favorit',
-            },
-            {
-                id: 4,
-                name: 'Dimsum Ayam Udang (4 pcs)',
-                price: 28000,
-                image: '/images/galaksi/menu-dimsum.jpg',
-                note: 'Kukus hangat · Saus spesial',
-            },
-        ],
-    },
-    {
-        id: 3,
-        name: 'Kantin Jajanan Anak Saleh',
-        category: 'Dessert & Camilan',
-        booth_number: 'Booth C-02',
-        description: null,
-        is_open: true,
-        menu_preview: [
-            {
-                id: 5,
-                name: 'Es Buah Segar Nusantara',
-                price: 18000,
-                image: '/images/galaksi/menu-es-buah.jpg',
-                note: 'Buah segar · Susu creamy',
-            },
-            {
-                id: 6,
-                name: 'Kue Lumpur & Risoles',
-                price: 15000,
-                image: '/images/galaksi/menu-kue-risoles.jpg',
-                note: 'Jajanan hangat keluarga',
-            },
-        ],
-    },
-];
-
-const tenantsList = computed<TenantPreview[]>(() => (props.tenants && props.tenants.length > 0 ? props.tenants.slice(0, 3) : fallbackTenants));
-
-function menuPhoto(menu: MenuPreviewItem, tenantName: string): string {
-    if (menu.image) return menu.image;
-    const lower = menu.name.toLowerCase();
-    if (lower.includes('kopi') || lower.includes('latte') || lower.includes('matcha')) return '/images/galaksi/menu-kopi-susu.jpg';
-    if (lower.includes('croissant') || lower.includes('pastry') || lower.includes('roti')) return '/images/galaksi/menu-croissant.jpg';
-    if (lower.includes('rice') || lower.includes('teriyaki') || lower.includes('bakmie') || lower.includes('nasi'))
-        return '/images/galaksi/menu-ricebowl.jpg';
-    if (lower.includes('dimsum') || lower.includes('siomay')) return '/images/galaksi/menu-dimsum.jpg';
-    if (lower.includes('buah') || lower.includes('jus') || lower.includes('es ')) return '/images/galaksi/menu-es-buah.jpg';
-    if (lower.includes('risol') || lower.includes('kue') || lower.includes('lumpur') || lower.includes('snack'))
-        return '/images/galaksi/menu-kue-risoles.jpg';
-    return tenantPhoto(tenantName);
-}
-
 const nowTick = ref(Date.now());
 let timerHandle: number | null = null;
 
@@ -407,19 +296,6 @@ function tierPillText(tier: TierItem): string {
     return `${tier.available_quota} sisa • ${formatCompactPrice(price)}`;
 }
 
-function tierIconColor(code: string): string {
-    switch (code) {
-        case 'VIP2':
-            return 'text-[#2563EB]';
-        case 'VIP1':
-            return 'text-[#DC4C3E]';
-        case 'VVIP':
-            return 'text-[#D9822B]';
-        default:
-            return 'text-[#1E8E5A]';
-    }
-}
-
 function tierIconBadgeClass(code: string): string {
     switch (code) {
         case 'VIP2':
@@ -495,9 +371,7 @@ const authUser = computed(() => (page.props as { auth?: { user?: { name?: string
 const authParentFamily = computed(
     () => (page.props as { auth?: { parentFamily?: { id?: number; parent_name?: string } | null } }).auth?.parentFamily ?? null,
 );
-const authBuyer = computed(
-    () => (page.props as { auth?: { buyer?: { name?: string; portal_token?: string } | null } }).auth?.buyer ?? null,
-);
+const authBuyer = computed(() => (page.props as { auth?: { buyer?: { name?: string; portal_token?: string } | null } }).auth?.buyer ?? null);
 
 const visibility = computed(() => {
     const raw =
@@ -633,17 +507,6 @@ const partnerSponsors = computed<SponsorItem[]>(() =>
               { name: 'Jeruk Bahagia', image_path: '/images/galaksi/sponsors/partner-jeruk-bahagia.png' },
           ],
 );
-
-function tenantPhoto(name: string): string {
-    const lower = name.toLowerCase();
-    if (lower.includes('kopi') || lower.includes('matcha') || lower.includes('cafe')) {
-        return '/images/galaksi/tenant-kopi.jpg';
-    }
-    if (lower.includes('bakmie') || lower.includes('dapur') || lower.includes('nasi') || lower.includes('dimsum')) {
-        return '/images/galaksi/tenant-bakmie.jpg';
-    }
-    return '/images/galaksi/promo-bazar.jpg';
-}
 </script>
 
 <template>
@@ -680,9 +543,7 @@ function tenantPhoto(name: string): string {
 
             <!-- Graha Cakrawala Illustration (seamlessly feathered into top sky) -->
             <div class="relative w-full">
-                <div
-                    class="pointer-events-none absolute inset-x-0 top-0 z-10 h-10 bg-gradient-to-b from-[#FBF0CE] via-[#FFF2D4]/70 to-transparent"
-                />
+                <div class="pointer-events-none absolute inset-x-0 top-0 z-10 h-10 bg-gradient-to-b from-[#FBF0CE] via-[#FFF2D4]/70 to-transparent" />
                 <img
                     src="/images/hero-graha-cakrawala.png"
                     alt="Ilustrasi Graha Cakrawala Universitas Negeri Malang"
@@ -706,10 +567,7 @@ function tenantPhoto(name: string): string {
 
         <!-- Upper Soft-White Zone: 4 Circular Scenic Icons -->
         <section class="bg-gradient-to-b from-white via-[#F9FBFE] to-[#F8F9FB] px-5 pb-6 pt-3">
-            <div
-                v-if="quickCircleItems.length > 0"
-                class="mx-auto grid max-w-[380px] grid-cols-4 items-start justify-items-center gap-2"
-            >
+            <div v-if="quickCircleItems.length > 0" class="mx-auto grid max-w-[380px] grid-cols-4 items-start justify-items-center gap-2">
                 <Link
                     v-for="item in quickCircleItems"
                     :key="item.key"
@@ -827,11 +685,7 @@ function tenantPhoto(name: string): string {
             <div
                 class="rounded-[22px] border border-slate-200/75 bg-gradient-to-br from-white via-white to-[#F8FAFC] p-4 shadow-[0_4px_20px_rgba(15,23,42,0.045),0_1px_2px_rgba(15,23,42,0.03)]"
             >
-                <div
-                    v-for="(item, idx) in rundownItems"
-                    :key="`mob-run-${item.time}`"
-                    class="relative flex gap-3.5 pb-4 last:pb-0"
-                >
+                <div v-for="(item, idx) in rundownItems" :key="`mob-run-${item.time}`" class="relative flex gap-3.5 pb-4 last:pb-0">
                     <span
                         v-if="idx < rundownItems.length - 1"
                         aria-hidden="true"
@@ -847,7 +701,10 @@ function tenantPhoto(name: string): string {
                     >
                         {{ idx + 1 }}
                     </span>
-                    <div class="min-w-0 flex-1 border-b border-slate-100 pb-4 last:border-b-0 last:pb-0" :class="idx === rundownItems.length - 1 ? 'border-b-0 pb-0' : ''">
+                    <div
+                        class="min-w-0 flex-1 border-b border-slate-100 pb-4 last:border-b-0 last:pb-0"
+                        :class="idx === rundownItems.length - 1 ? 'border-b-0 pb-0' : ''"
+                    >
                         <span
                             class="inline-flex items-center gap-1 rounded-full bg-slate-100/90 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#475569] ring-1 ring-inset ring-slate-200/70"
                         >
@@ -944,12 +801,8 @@ function tenantPhoto(name: string): string {
                     <div
                         class="pointer-events-none absolute inset-x-0 top-0 z-10 h-12 bg-gradient-to-b from-[#FBF0CE] via-[#FFF2D4]/70 to-transparent"
                     />
-                    <div
-                        class="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-[#FBF0CE] to-transparent"
-                    />
-                    <div
-                        class="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-[#FBF0CE] to-transparent"
-                    />
+                    <div class="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-[#FBF0CE] to-transparent" />
+                    <div class="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-[#FBF0CE] to-transparent" />
                     <img
                         src="/images/hero-graha-cakrawala.png"
                         alt="Ilustrasi Graha Cakrawala Universitas Negeri Malang"
@@ -1073,24 +926,24 @@ function tenantPhoto(name: string): string {
 
             <!-- Rundown & Panduan -->
             <section
-                v-if="(visibility.home_sections.rundown && rundownItems.length > 0) || (visibility.home_sections.venue_guides && venueGuides.length > 0)"
+                v-if="
+                    (visibility.home_sections.rundown && rundownItems.length > 0) || (visibility.home_sections.venue_guides && venueGuides.length > 0)
+                "
                 class="grid grid-cols-12 gap-8"
             >
                 <div v-if="visibility.home_sections.rundown && rundownItems.length > 0" class="col-span-7">
                     <div class="mb-4 flex items-center justify-between">
                         <h2 class="text-[20px] font-bold tracking-[-0.02em] text-[#1E242B]">Rangkaian Acara</h2>
-                        <span class="rounded-full bg-[#FFF5EC] px-3 py-1 text-[11.5px] font-semibold text-[#D96B27] ring-1 ring-inset ring-[#D96B27]/15">
+                        <span
+                            class="rounded-full bg-[#FFF5EC] px-3 py-1 text-[11.5px] font-semibold text-[#D96B27] ring-1 ring-inset ring-[#D96B27]/15"
+                        >
                             {{ rundownItems.length }} Agenda Utama
                         </span>
                     </div>
                     <div
                         class="rounded-[24px] border border-slate-200/75 bg-gradient-to-br from-white via-white to-[#F8FAFC] p-5 shadow-[0_4px_20px_rgba(15,23,42,0.045),0_1px_2px_rgba(15,23,42,0.03)]"
                     >
-                        <div
-                            v-for="(item, idx) in rundownItems"
-                            :key="`dt-run-${item.time}`"
-                            class="relative flex gap-4 pb-4 last:pb-0"
-                        >
+                        <div v-for="(item, idx) in rundownItems" :key="`dt-run-${item.time}`" class="relative flex gap-4 pb-4 last:pb-0">
                             <span
                                 v-if="idx < rundownItems.length - 1"
                                 aria-hidden="true"
@@ -1106,10 +959,7 @@ function tenantPhoto(name: string): string {
                             >
                                 {{ idx + 1 }}
                             </span>
-                            <div
-                                class="min-w-0 flex-1"
-                                :class="idx < rundownItems.length - 1 ? 'border-b border-slate-100 pb-4' : ''"
-                            >
+                            <div class="min-w-0 flex-1" :class="idx < rundownItems.length - 1 ? 'border-b border-slate-100 pb-4' : ''">
                                 <div class="flex flex-wrap items-center gap-2.5">
                                     <span
                                         class="inline-flex items-center gap-1 rounded-full bg-slate-100/90 px-2.5 py-0.5 text-[11.5px] font-semibold tabular-nums text-[#475569] ring-1 ring-inset ring-slate-200/70"

@@ -15,7 +15,6 @@ import {
     Download,
     ExternalLink,
     Home,
-    Info,
     KeyRound,
     LayoutDashboard,
     LayoutGrid,
@@ -949,12 +948,7 @@ function goMobileBack() {
         </Teleport>
 
         <!-- Content Area Only: Shows Tailored Skeleton During Navigation -->
-        <div
-            :class="[
-                'relative z-10 flex w-full flex-1 flex-col',
-                isAuthFocusedPage ? 'justify-center' : '',
-            ]"
-        >
+        <div :class="['relative z-10 flex w-full flex-1 flex-col', isAuthFocusedPage ? 'justify-center' : '']">
             <!-- Mobile Play-Store Style Skeleton (< 1024px) -->
             <main
                 v-if="isNavigating"
@@ -1313,7 +1307,12 @@ function goMobileBack() {
                             </Link>
 
                             <Link
-                                v-if="authSession.loggedIn && authSession.isParent && publicVisibility.pages.parent_portal && homeHref !== '/parent/dashboard'"
+                                v-if="
+                                    authSession.loggedIn &&
+                                    authSession.isParent &&
+                                    publicVisibility.pages.parent_portal &&
+                                    homeHref !== '/parent/dashboard'
+                                "
                                 href="/parent/vvip"
                                 @click="showMobileSheet = false"
                                 :class="[
@@ -1581,9 +1580,7 @@ function goMobileBack() {
                             isNavActive('/e-ticket') ? 'bg-[#FFEFE4] text-[#D96B27]' : 'text-[#5F6B7A]',
                         ]"
                     >
-                        <ReceiptText
-                            :class="['h-[21px] w-[21px]', isNavActive('/e-ticket') ? 'fill-[#F59256]/25 stroke-[2.2]' : 'stroke-[1.8]']"
-                        />
+                        <ReceiptText :class="['h-[21px] w-[21px]', isNavActive('/e-ticket') ? 'fill-[#F59256]/25 stroke-[2.2]' : 'stroke-[1.8]']" />
                         <span
                             :class="[
                                 'mt-1 text-[12px] leading-none',
@@ -1603,9 +1600,7 @@ function goMobileBack() {
                             isNavActive('/bazar') ? 'bg-[#FFEFE4] text-[#D96B27]' : 'text-[#5F6B7A]',
                         ]"
                     >
-                        <UtensilsCrossed
-                            :class="['h-[21px] w-[21px]', isNavActive('/bazar') ? 'fill-[#F59256]/25 stroke-[2.2]' : 'stroke-[1.8]']"
-                        />
+                        <UtensilsCrossed :class="['h-[21px] w-[21px]', isNavActive('/bazar') ? 'fill-[#F59256]/25 stroke-[2.2]' : 'stroke-[1.8]']" />
                         <span
                             :class="[
                                 'mt-1 text-[12px] leading-none',
@@ -1626,12 +1621,7 @@ function goMobileBack() {
                         ]"
                     >
                         <UserRound :class="['h-[21px] w-[21px]', showMobileSheet ? 'stroke-[2.2]' : 'stroke-[1.8]']" />
-                        <span
-                            :class="[
-                                'mt-1 text-[12px] leading-none',
-                                showMobileSheet ? 'font-bold text-[#1E242B]' : 'font-medium text-[#5F6B7A]',
-                            ]"
-                        >
+                        <span :class="['mt-1 text-[12px] leading-none', showMobileSheet ? 'font-bold text-[#1E242B]' : 'font-medium text-[#5F6B7A]']">
                             Profil
                         </span>
                     </button>

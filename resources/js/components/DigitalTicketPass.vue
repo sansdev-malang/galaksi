@@ -88,7 +88,9 @@ const showSeatBadge = computed(() => {
 </script>
 
 <template>
-    <div class="relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-3xl border border-black/[0.06] bg-white shadow-[0_12px_36px_rgba(16,42,35,0.06)]">
+    <div
+        class="relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-3xl border border-black/[0.06] bg-white shadow-[0_12px_36px_rgba(16,42,35,0.06)]"
+    >
         <!-- Compact Header Strip -->
         <div :class="['flex items-center justify-between gap-2 px-4 py-3', headerGradientClass]">
             <div class="flex min-w-0 items-center gap-2">
@@ -138,7 +140,9 @@ const showSeatBadge = computed(() => {
                                 }}
                             </span>
                         </span>
-                        <span class="inline-flex items-center gap-1.5 rounded-full bg-[#FAF9F4] px-2.5 py-0.5 text-[10.5px] font-bold text-[#465552] ring-1 ring-[#E7E5DE]">
+                        <span
+                            class="inline-flex items-center gap-1.5 rounded-full bg-[#FAF9F4] px-2.5 py-0.5 text-[10.5px] font-bold text-[#465552] ring-1 ring-[#E7E5DE]"
+                        >
                             <span :class="['h-2 w-2 rounded-full', wristbandDotClass]" />
                             <span>{{ wristbandLabel(wristbandColor) }}</span>
                         </span>

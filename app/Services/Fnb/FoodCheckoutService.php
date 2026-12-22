@@ -284,7 +284,7 @@ class FoodCheckoutService
                 'event_id' => $event->id,
                 'buyer_id' => $buyer->id,
                 'hub_id' => $hub->id,
-                'batch_number' => 'FNB-' . now()->format('ymd') . '-' . strtoupper(Str::random(5)),
+                'batch_number' => 'FNB-'.now()->format('ymd').'-'.strtoupper(Str::random(5)),
                 'gross_amount' => $grandTotal,
                 'voucher_discount_amount' => $discountAmount,
                 'runner_fee_amount' => $runnerFee,
@@ -316,7 +316,7 @@ class FoodCheckoutService
                     'buyer_id' => $buyer->id,
                     'tenant_id' => $tenantId,
                     'hub_id' => $hub->id,
-                    'order_number' => 'ORD-' . strtoupper(Str::random(6)),
+                    'order_number' => 'ORD-'.strtoupper(Str::random(6)),
                     'pickup_pin' => (string) random_int(1000, 9999),
                     'subtotal_amount' => $subtotal,
                     'commission_percent_snapshot' => $commissionPercent,
@@ -353,7 +353,7 @@ class FoodCheckoutService
 
             $gateway = PaymentFulfillmentService::resolveGateway();
             $payment = Payment::create([
-                'payment_code' => 'PAY-' . now()->format('ymd') . '-' . strtoupper(Str::random(6)),
+                'payment_code' => 'PAY-'.now()->format('ymd').'-'.strtoupper(Str::random(6)),
                 'payable_type' => FoodPaymentBatch::class,
                 'payable_id' => $batch->id,
                 'gateway' => $payableTotal === 0 ? 'voucher' : $gateway->gatewayName(),

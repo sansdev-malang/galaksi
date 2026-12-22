@@ -316,9 +316,7 @@ onBeforeUnmount(() => {
                             <CheckCircle2 class="h-3.5 w-3.5 text-emerald-600" />
                             <span>Sudah Check-in{{ activeTicket.checked_in_at ? ` · ${activeTicket.checked_in_at}` : '' }}</span>
                         </div>
-                        <p v-else class="text-xs font-semibold text-[#546460]">
-                            Arahkan QR ini ke petugas saat masuk gate
-                        </p>
+                        <p v-else class="text-xs font-semibold text-[#546460]">Arahkan QR ini ke petugas saat masuk gate</p>
                     </div>
 
                     <!-- Step Action for Multi-Ticket -->

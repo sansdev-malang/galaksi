@@ -29,7 +29,10 @@ const emit = defineEmits<{
 </script>
 
 <template>
-    <div v-if="mode !== 'qris_only' && vaChannels.length > 0" :class="['rounded-2xl border border-[#DCE6E2] bg-[#F8FBF9]', compact ? 'p-3' : 'p-3.5']">
+    <div
+        v-if="mode !== 'qris_only' && vaChannels.length > 0"
+        :class="['rounded-2xl border border-[#DCE6E2] bg-[#F8FBF9]', compact ? 'p-3' : 'p-3.5']"
+    >
         <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#005E50]">Pilih Metode Pembayaran</span>
             <span class="text-[10px] font-semibold text-[#60706D]">

@@ -7,8 +7,8 @@ import FloatingSelect from '@/components/FloatingSelect.vue';
 import InputError from '@/components/InputError.vue';
 import PaymentMethodSelector from '@/components/PaymentMethodSelector.vue';
 import PwaInstallCard from '@/components/PwaInstallCard.vue';
-import PublicLayout from '@/layouts/PublicLayout.vue';
 import { usePaymentMethodOptions } from '@/composables/usePaymentMethodOptions';
+import PublicLayout from '@/layouts/PublicLayout.vue';
 import { playAlertChime, showBrowserNotification } from '@/lib/galaksiAudio';
 import { formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
@@ -377,12 +377,6 @@ const countdownSummary = computed(() => {
     return { label: `Hari Ini · ${hours}j ${mins}m lagi`, isToday: true };
 });
 
-const highestTicketLabel = computed(() => {
-    if (props.tickets.length === 0) return 'Belum memiliki e-Ticket';
-    const sorted = [...props.tickets].sort((a, b) => (b.current_tier?.level ?? 0) - (a.current_tier?.level ?? 0));
-    return sorted[0]?.current_tier?.name || 'Tiket Aktif';
-});
-
 const availableVouchers = computed(() => (props.vouchers || []).filter((v) => v.status === 'available'));
 const availableVoucherTotal = computed(() => availableVouchers.value.reduce((acc, v) => acc + v.amount, 0));
 const arrivedHubOrder = computed(() => props.foodOrders.find((o) => o.status === 'arrived_at_hub') ?? null);
@@ -657,7 +651,9 @@ function stepReached(status: string, stepIndex: number): boolean {
                     <span class="font-medium">{{ buyer.phone }}</span>
                     <template v-if="linkedFamily?.children && linkedFamily.children.length > 0">
                         <span class="text-[#C7D0CD]">·</span>
-                        <span>Ananda: <strong class="font-bold text-[#14201E]">{{ formatChildLine(linkedFamily.children) }}</strong></span>
+                        <span
+                            >Ananda: <strong class="font-bold text-[#14201E]">{{ formatChildLine(linkedFamily.children) }}</strong></span
+                        >
                     </template>
                     <template v-if="linkedFamily && linkedFamily.remaining_quota > 0">
                         <span class="text-[#C7D0CD]">·</span>
@@ -683,9 +679,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                 v-if="countdownSummary"
                 :class="[
                     'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-extrabold ring-1',
-                    countdownSummary.isToday
-                        ? 'bg-[#E6F4F1] text-[#005E50] ring-[#007B69]/20'
-                        : 'bg-[#FAF6EC] text-[#9A6E14] ring-[#EAE0C8]',
+                    countdownSummary.isToday ? 'bg-[#E6F4F1] text-[#005E50] ring-[#007B69]/20' : 'bg-[#FAF6EC] text-[#9A6E14] ring-[#EAE0C8]',
                 ]"
             >
                 <Calendar class="h-3.5 w-3.5" />
@@ -871,9 +865,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                                             <span class="rounded-full bg-white/90 px-3 py-1 ring-1 ring-[#007B69]/15">
                                                 Kuota Gratis: {{ linkedFamily.remaining_quota }}/{{ linkedFamily.max_free_tickets }}
                                             </span>
-                                            <span class="rounded-full bg-white/90 px-3 py-1 ring-1 ring-[#007B69]/15">
-                                                Akses Kursi VVIP
-                                            </span>
+                                            <span class="rounded-full bg-white/90 px-3 py-1 ring-1 ring-[#007B69]/15"> Akses Kursi VVIP </span>
                                         </div>
                                     </div>
                                 </div>
@@ -885,9 +877,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                                     >
                                         <KeyRound class="h-4 w-4" />
                                         <span>{{
-                                            linkedFamily.is_parent_session
-                                                ? 'Klaim Tiket & Kursi VVIP →'
-                                                : 'Masuk Dashboard Wali Murid →'
+                                            linkedFamily.is_parent_session ? 'Klaim Tiket & Kursi VVIP →' : 'Masuk Dashboard Wali Murid →'
                                         }}</span>
                                     </Link>
                                 </div>
@@ -908,16 +898,16 @@ function stepReached(status: string, stepIndex: number): boolean {
                                         >
                                             e-Ticket GALAKSI
                                         </span>
-                                        <h2 class="mt-2 text-lg font-extrabold tracking-tight text-[#14201E] sm:text-xl">
-                                            Belum Ada e-Ticket Aktif
-                                        </h2>
+                                        <h2 class="mt-2 text-lg font-extrabold tracking-tight text-[#14201E] sm:text-xl">Belum Ada e-Ticket Aktif</h2>
                                         <p class="mt-1 max-w-xl text-xs leading-relaxed text-[#546460] sm:text-[13px]">
                                             Pesan tiket Festival, VIP 2, atau VIP 1 dengan mudah. QR check-in akan tampil otomatis di sini setelah
                                             pembayaran terkonfirmasi.
                                         </p>
                                         <div class="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-bold text-[#005E50]">
                                             <span class="rounded-full bg-white/90 px-3 py-1 ring-1 ring-[#007B69]/15">Check-in QR Instan</span>
-                                            <span class="rounded-full bg-white/90 px-3 py-1 ring-1 ring-[#007B69]/15">QRIS &amp; Virtual Account</span>
+                                            <span class="rounded-full bg-white/90 px-3 py-1 ring-1 ring-[#007B69]/15"
+                                                >QRIS &amp; Virtual Account</span
+                                            >
                                         </div>
                                     </div>
                                 </div>
@@ -945,27 +935,16 @@ function stepReached(status: string, stepIndex: number): boolean {
                     </div>
 
                     <!-- Integrated e-Ticket Header & Check-in Actions -->
-                    <div
-                        v-if="tickets.length > 0"
-                        class="flex flex-wrap items-center justify-between gap-2.5"
-                    >
+                    <div v-if="tickets.length > 0" class="flex flex-wrap items-center justify-between gap-2.5">
                         <div class="flex min-w-0 items-center gap-2.5">
-                            <h2 class="text-sm font-extrabold text-[#14201E] sm:text-base">
-                                e-Ticket Saya ({{ tickets.length }})
-                            </h2>
+                            <h2 class="text-sm font-extrabold text-[#14201E] sm:text-base">e-Ticket Saya ({{ tickets.length }})</h2>
                             <span
                                 :class="[
                                     'rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold',
-                                    pendingCheckinCount > 0
-                                        ? 'bg-[#E6F4F1] text-[#006858]'
-                                        : 'bg-emerald-100 text-emerald-700',
+                                    pendingCheckinCount > 0 ? 'bg-[#E6F4F1] text-[#006858]' : 'bg-emerald-100 text-emerald-700',
                                 ]"
                             >
-                                {{
-                                    pendingCheckinCount > 0
-                                        ? `${pendingCheckinCount} siap check-in`
-                                        : 'Semua sudah check-in ✓'
-                                }}
+                                {{ pendingCheckinCount > 0 ? `${pendingCheckinCount} siap check-in` : 'Semua sudah check-in ✓' }}
                             </span>
                         </div>
                         <div class="flex shrink-0 items-center gap-2">
@@ -979,7 +958,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                             <button
                                 type="button"
                                 @click="openCheckinModal(null, false)"
-                                class="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[#064E3B] px-4 py-1.5 text-[11px] font-extrabold text-[#F2C24E] shadow-xs transition hover:brightness-110 active:scale-95"
+                                class="shadow-xs inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[#064E3B] px-4 py-1.5 text-[11px] font-extrabold text-[#F2C24E] transition hover:brightness-110 active:scale-95"
                             >
                                 <QrCode class="h-3.5 w-3.5" />
                                 <span>Buka QR Gate →</span>
@@ -990,10 +969,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                     <!-- Display All Tickets Directly -->
                     <div
                         v-if="tickets.length > 0"
-                        :class="[
-                            'grid gap-4',
-                            tickets.length > 1 && !hasSidebar ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1',
-                        ]"
+                        :class="['grid gap-4', tickets.length > 1 && !hasSidebar ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1']"
                     >
                         <DigitalTicketPass
                             v-for="t in tickets"
@@ -1004,7 +980,9 @@ function stepReached(status: string, stepIndex: number): boolean {
                             :tier-code="t.current_tier.code"
                             :tier-name="t.current_tier.name"
                             :wristband-color="t.current_tier.wristband_color"
-                            :seat-label="t.seat_code ? `Kursi ${t.seat_code}` : (t.current_tier.code === 'VVIP' ? 'Kursi Diatur Panitia' : t.current_tier.name)"
+                            :seat-label="
+                                t.seat_code ? `Kursi ${t.seat_code}` : t.current_tier.code === 'VVIP' ? 'Kursi Diatur Panitia' : t.current_tier.name
+                            "
                             :gate-label="gateLabelForTier(t.current_tier.code)"
                             :status="t.status"
                             :checked-in-at="t.checked_in_at"
@@ -1101,13 +1079,8 @@ function stepReached(status: string, stepIndex: number): boolean {
 
                     <template v-else>
                         <div class="flex items-center justify-between gap-2">
-                            <h2 class="text-sm font-extrabold text-[#14201E] sm:text-base">
-                                Pesanan Bazar F&amp;B ({{ foodOrders.length }})
-                            </h2>
-                            <Link
-                                href="/bazar"
-                                class="text-xs font-extrabold text-[#007B69] transition hover:text-[#005E50] hover:underline"
-                            >
+                            <h2 class="text-sm font-extrabold text-[#14201E] sm:text-base">Pesanan Bazar F&amp;B ({{ foodOrders.length }})</h2>
+                            <Link href="/bazar" class="text-xs font-extrabold text-[#007B69] transition hover:text-[#005E50] hover:underline">
                                 Pesan Lagi →
                             </Link>
                         </div>
@@ -1118,135 +1091,137 @@ function stepReached(status: string, stepIndex: number): boolean {
                                 :key="o.id"
                                 class="p-4.5 shadow-2xs rounded-3xl border border-slate-200/80 bg-white sm:p-5 lg:border-0 lg:shadow-[0_14px_40px_rgba(16,42,35,0.06)] lg:ring-1 lg:ring-black/[0.06]"
                             >
-                        <div class="flex items-start justify-between gap-2 border-b border-[#F0EFEA] pb-3.5">
-                            <div>
-                                <div class="flex items-center gap-2">
-                                    <span class="font-mono text-xs font-extrabold text-[#007B69]">{{ o.order_number }}</span>
-                                    <span class="text-[11px] text-[#7D8A87]">· {{ o.created_at }}</span>
+                                <div class="flex items-start justify-between gap-2 border-b border-[#F0EFEA] pb-3.5">
+                                    <div>
+                                        <div class="flex items-center gap-2">
+                                            <span class="font-mono text-xs font-extrabold text-[#007B69]">{{ o.order_number }}</span>
+                                            <span class="text-[11px] text-[#7D8A87]">· {{ o.created_at }}</span>
+                                        </div>
+                                        <div class="mt-0.5 text-sm font-extrabold text-[#14201E]">{{ o.tenant_name }} ({{ o.booth_number }})</div>
+                                        <div class="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-[#546460]">
+                                            <MapPin class="h-3 w-3 text-[#007B69]" />
+                                            <span>{{ o.hub_name }}</span>
+                                        </div>
+                                    </div>
+                                    <div class="rounded-2xl bg-[#FAF6EC] px-3.5 py-1.5 text-center ring-1 ring-[#EAE0C8]">
+                                        <div class="text-[9px] font-extrabold uppercase text-[#9A6E14]">PIN Ambil</div>
+                                        <div class="font-mono text-base font-extrabold text-[#064E3B]">{{ o.pickup_pin }}</div>
+                                    </div>
                                 </div>
-                                <div class="mt-0.5 text-sm font-extrabold text-[#14201E]">{{ o.tenant_name }} ({{ o.booth_number }})</div>
-                                <div class="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-[#546460]">
-                                    <MapPin class="h-3 w-3 text-[#007B69]" />
-                                    <span>{{ o.hub_name }}</span>
-                                </div>
-                            </div>
-                            <div class="rounded-2xl bg-[#FAF6EC] px-3.5 py-1.5 text-center ring-1 ring-[#EAE0C8]">
-                                <div class="text-[9px] font-extrabold uppercase text-[#9A6E14]">PIN Ambil</div>
-                                <div class="font-mono text-base font-extrabold text-[#064E3B]">{{ o.pickup_pin }}</div>
-                            </div>
-                        </div>
 
-                        <!-- Rejection Alert -->
-                        <div
-                            v-if="o.status === 'rejected_by_tenant'"
-                            class="mt-3 rounded-2xl bg-rose-50 p-3 text-xs text-rose-700 ring-1 ring-rose-200"
-                        >
-                            <strong>Pesanan Ditolak Tenant:</strong> {{ o.rejection_reason || 'Stok habis' }}
-                        </div>
-
-                        <!-- 5-Step Progress Bar -->
-                        <div v-else class="mt-4 grid grid-cols-5 gap-1 text-center text-[9px] sm:text-[10px]">
-                            <div :class="stepReached(o.status, 1) ? 'font-bold text-[#007B69]' : 'text-[#8E9A97]'">
+                                <!-- Rejection Alert -->
                                 <div
-                                    :class="[
-                                        'mx-auto mb-1 flex h-7 w-7 items-center justify-center rounded-full border',
-                                        stepReached(o.status, 1) ? 'border-[#007B69] bg-[#E6F4F1]' : 'border-[#E2E7E5]',
-                                    ]"
+                                    v-if="o.status === 'rejected_by_tenant'"
+                                    class="mt-3 rounded-2xl bg-rose-50 p-3 text-xs text-rose-700 ring-1 ring-rose-200"
                                 >
-                                    <CheckCircle2 class="h-3.5 w-3.5" />
+                                    <strong>Pesanan Ditolak Tenant:</strong> {{ o.rejection_reason || 'Stok habis' }}
                                 </div>
-                                Dibayar
-                            </div>
-                            <div :class="stepReached(o.status, 2) ? 'font-bold text-[#007B69]' : 'text-[#8E9A97]'">
+
+                                <!-- 5-Step Progress Bar -->
+                                <div v-else class="mt-4 grid grid-cols-5 gap-1 text-center text-[9px] sm:text-[10px]">
+                                    <div :class="stepReached(o.status, 1) ? 'font-bold text-[#007B69]' : 'text-[#8E9A97]'">
+                                        <div
+                                            :class="[
+                                                'mx-auto mb-1 flex h-7 w-7 items-center justify-center rounded-full border',
+                                                stepReached(o.status, 1) ? 'border-[#007B69] bg-[#E6F4F1]' : 'border-[#E2E7E5]',
+                                            ]"
+                                        >
+                                            <CheckCircle2 class="h-3.5 w-3.5" />
+                                        </div>
+                                        Dibayar
+                                    </div>
+                                    <div :class="stepReached(o.status, 2) ? 'font-bold text-[#007B69]' : 'text-[#8E9A97]'">
+                                        <div
+                                            :class="[
+                                                'mx-auto mb-1 flex h-7 w-7 items-center justify-center rounded-full border',
+                                                stepReached(o.status, 2) ? 'border-[#007B69] bg-[#E6F4F1]' : 'border-[#E2E7E5]',
+                                            ]"
+                                        >
+                                            <UtensilsCrossed class="h-3.5 w-3.5" />
+                                        </div>
+                                        Dibuat
+                                    </div>
+                                    <div :class="stepReached(o.status, 3) ? 'font-bold text-[#155E95]' : 'text-[#8E9A97]'">
+                                        <div
+                                            :class="[
+                                                'mx-auto mb-1 flex h-7 w-7 items-center justify-center rounded-full border',
+                                                stepReached(o.status, 3) ? 'border-[#155E95] bg-[#E8F3FC]' : 'border-[#E2E7E5]',
+                                            ]"
+                                        >
+                                            <Truck class="h-3.5 w-3.5" />
+                                        </div>
+                                        Diantar
+                                    </div>
+                                    <div :class="stepReached(o.status, 4) ? 'font-bold text-[#9A6E14]' : 'text-[#8E9A97]'">
+                                        <div
+                                            :class="[
+                                                'mx-auto mb-1 flex h-7 w-7 items-center justify-center rounded-full border',
+                                                stepReached(o.status, 4) ? 'border-[#D4A024] bg-[#FCF2DC]' : 'border-[#E2E7E5]',
+                                            ]"
+                                        >
+                                            <PackageCheck class="h-3.5 w-3.5" />
+                                        </div>
+                                        Di Hub
+                                    </div>
+                                    <div :class="stepReached(o.status, 5) ? 'font-bold text-[#007B69]' : 'text-[#8E9A97]'">
+                                        <div
+                                            :class="[
+                                                'mx-auto mb-1 flex h-7 w-7 items-center justify-center rounded-full border',
+                                                stepReached(o.status, 5) ? 'border-[#007B69] bg-[#E6F4F1]' : 'border-[#E2E7E5]',
+                                            ]"
+                                        >
+                                            <CheckCircle2 class="h-3.5 w-3.5" />
+                                        </div>
+                                        Selesai
+                                    </div>
+                                </div>
+
                                 <div
-                                    :class="[
-                                        'mx-auto mb-1 flex h-7 w-7 items-center justify-center rounded-full border',
-                                        stepReached(o.status, 2) ? 'border-[#007B69] bg-[#E6F4F1]' : 'border-[#E2E7E5]',
-                                    ]"
+                                    class="mt-4 flex items-center justify-between rounded-xl bg-[#FAFBF9] px-3.5 py-2 text-xs ring-1 ring-black/[0.04]"
                                 >
-                                    <UtensilsCrossed class="h-3.5 w-3.5" />
+                                    <span class="font-bold text-[#2E3C39]">{{ o.status_label }}</span>
+                                    <span v-if="o.runner_name" class="text-[11px] font-bold text-[#007B69]">Runner: {{ o.runner_name }}</span>
                                 </div>
-                                Dibuat
-                            </div>
-                            <div :class="stepReached(o.status, 3) ? 'font-bold text-[#155E95]' : 'text-[#8E9A97]'">
-                                <div
-                                    :class="[
-                                        'mx-auto mb-1 flex h-7 w-7 items-center justify-center rounded-full border',
-                                        stepReached(o.status, 3) ? 'border-[#155E95] bg-[#E8F3FC]' : 'border-[#E2E7E5]',
-                                    ]"
-                                >
-                                    <Truck class="h-3.5 w-3.5" />
+
+                                <div class="mt-3 space-y-1.5 text-xs text-[#546460]">
+                                    <div v-for="item in o.items" :key="item.id" class="flex justify-between">
+                                        <span>{{ item.qty }}× {{ item.name }}</span>
+                                        <span class="font-semibold tabular-nums text-[#14201E]">{{ formatRupiah(item.line_total) }}</span>
+                                    </div>
+                                    <div class="flex justify-between border-t border-[#F0EFEA] pt-2 font-extrabold text-[#14201E]">
+                                        <span>Subtotal</span>
+                                        <span class="tabular-nums text-[#005E50]">{{ formatRupiah(o.subtotal_amount) }}</span>
+                                    </div>
                                 </div>
-                                Diantar
-                            </div>
-                            <div :class="stepReached(o.status, 4) ? 'font-bold text-[#9A6E14]' : 'text-[#8E9A97]'">
-                                <div
-                                    :class="[
-                                        'mx-auto mb-1 flex h-7 w-7 items-center justify-center rounded-full border',
-                                        stepReached(o.status, 4) ? 'border-[#D4A024] bg-[#FCF2DC]' : 'border-[#E2E7E5]',
-                                    ]"
-                                >
-                                    <PackageCheck class="h-3.5 w-3.5" />
+
+                                <!-- Pay pending or Confirm Arrived CTA -->
+                                <div class="mt-4">
+                                    <Link
+                                        v-if="o.pending_payment_code"
+                                        :href="`/payments/${o.pending_payment_code}`"
+                                        class="flex w-full items-center justify-center rounded-full bg-[#064E3B] px-4 py-2.5 text-xs font-extrabold text-[#F2C24E]"
+                                    >
+                                        Lanjutkan Pembayaran
+                                    </Link>
+
+                                    <button
+                                        v-else-if="o.status === 'arrived_at_hub'"
+                                        type="button"
+                                        @click="confirmFoodReceived(o.id)"
+                                        class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#007B69] px-4 py-3 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#006153]"
+                                    >
+                                        <CheckCircle2 class="h-4 w-4" />
+                                        <span>Pesanan Sudah Saya Ambil — Konfirmasi &amp; Selesai</span>
+                                    </button>
+
+                                    <div
+                                        v-else-if="o.status === 'completed'"
+                                        class="flex items-center justify-center gap-1.5 rounded-full bg-[#E6F4F1] py-2.5 text-xs font-bold text-[#007B69]"
+                                    >
+                                        <CheckCircle2 class="h-4 w-4" />
+                                        <span>Pesanan Selesai ({{ o.completed_at }})</span>
+                                    </div>
                                 </div>
-                                Di Hub
-                            </div>
-                            <div :class="stepReached(o.status, 5) ? 'font-bold text-[#007B69]' : 'text-[#8E9A97]'">
-                                <div
-                                    :class="[
-                                        'mx-auto mb-1 flex h-7 w-7 items-center justify-center rounded-full border',
-                                        stepReached(o.status, 5) ? 'border-[#007B69] bg-[#E6F4F1]' : 'border-[#E2E7E5]',
-                                    ]"
-                                >
-                                    <CheckCircle2 class="h-3.5 w-3.5" />
-                                </div>
-                                Selesai
-                            </div>
-                        </div>
-
-                        <div class="mt-4 flex items-center justify-between rounded-xl bg-[#FAFBF9] px-3.5 py-2 text-xs ring-1 ring-black/[0.04]">
-                            <span class="font-bold text-[#2E3C39]">{{ o.status_label }}</span>
-                            <span v-if="o.runner_name" class="text-[11px] font-bold text-[#007B69]">Runner: {{ o.runner_name }}</span>
-                        </div>
-
-                        <div class="mt-3 space-y-1.5 text-xs text-[#546460]">
-                            <div v-for="item in o.items" :key="item.id" class="flex justify-between">
-                                <span>{{ item.qty }}× {{ item.name }}</span>
-                                <span class="font-semibold tabular-nums text-[#14201E]">{{ formatRupiah(item.line_total) }}</span>
-                            </div>
-                            <div class="flex justify-between border-t border-[#F0EFEA] pt-2 font-extrabold text-[#14201E]">
-                                <span>Subtotal</span>
-                                <span class="tabular-nums text-[#005E50]">{{ formatRupiah(o.subtotal_amount) }}</span>
-                            </div>
-                        </div>
-
-                        <!-- Pay pending or Confirm Arrived CTA -->
-                        <div class="mt-4">
-                            <Link
-                                v-if="o.pending_payment_code"
-                                :href="`/payments/${o.pending_payment_code}`"
-                                class="flex w-full items-center justify-center rounded-full bg-[#064E3B] px-4 py-2.5 text-xs font-extrabold text-[#F2C24E]"
-                            >
-                                Lanjutkan Pembayaran
-                            </Link>
-
-                            <button
-                                v-else-if="o.status === 'arrived_at_hub'"
-                                type="button"
-                                @click="confirmFoodReceived(o.id)"
-                                class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#007B69] px-4 py-3 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#006153]"
-                            >
-                                <CheckCircle2 class="h-4 w-4" />
-                                <span>Pesanan Sudah Saya Ambil — Konfirmasi &amp; Selesai</span>
-                            </button>
-
-                            <div
-                                v-else-if="o.status === 'completed'"
-                                class="flex items-center justify-center gap-1.5 rounded-full bg-[#E6F4F1] py-2.5 text-xs font-bold text-[#007B69]"
-                            >
-                                <CheckCircle2 class="h-4 w-4" />
-                                <span>Pesanan Selesai ({{ o.completed_at }})</span>
-                            </div>
-                        </div>
                             </div>
                         </div>
                     </template>
@@ -1525,9 +1500,7 @@ function stepReached(status: string, stepIndex: number): boolean {
                         <!-- Auto-Detected Family Box (Matching Phone/Email) -->
                         <div v-if="selectedMatchingHint" class="rounded-2xl border border-[#007B69]/25 bg-[#EBF6F3] p-3.5 text-xs">
                             <div class="flex items-center justify-between gap-2">
-                                <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#007B69]">
-                                    Keluarga Terdeteksi
-                                </span>
+                                <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#007B69]"> Keluarga Terdeteksi </span>
                                 <span class="rounded-full bg-white px-2 py-0.5 text-[10px] font-extrabold text-[#005E50]">
                                     {{ selectedMatchingHint.units.join(' · ') }}
                                 </span>

@@ -1710,6 +1710,7 @@ class AdminController extends Controller
 
             if (! isset($byKey[$key])) {
                 $byKey[$key] = $child;
+
                 continue;
             }
 
@@ -2848,7 +2849,7 @@ class AdminController extends Controller
                 ->firstOrFail();
 
             if ($targetSeat->status !== 'AVAILABLE') {
-                throw \Illuminate\Validation\ValidationException::withMessages([
+                throw ValidationException::withMessages([
                     'vvip_seat_id' => "Kursi {$targetSeat->seat_code} sudah terisi. Silakan pilih kursi lain yang masih tersedia.",
                 ]);
             }

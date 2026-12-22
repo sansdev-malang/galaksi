@@ -582,7 +582,11 @@ function tierOccupancyPercent(t: TierSummary): number {
                                     {{ isSuperAdmin ? 'Status Integrasi & Operasional' : 'Status Operasional & Tim' }}
                                 </h2>
                                 <p class="mt-0.5 text-[11px] text-muted-foreground">
-                                    {{ isSuperAdmin ? 'Pengaturan gateway pembayaran & kesiapan layanan.' : 'Ringkasan kesiapan operasional & jumlah akun aktif.' }}
+                                    {{
+                                        isSuperAdmin
+                                            ? 'Pengaturan gateway pembayaran & kesiapan layanan.'
+                                            : 'Ringkasan kesiapan operasional & jumlah akun aktif.'
+                                    }}
                                 </p>
                             </div>
                             <Link

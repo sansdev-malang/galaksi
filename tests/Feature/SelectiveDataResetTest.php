@@ -15,6 +15,7 @@ use App\Models\FoodPaymentBatch;
 use App\Models\Hub;
 use App\Models\Payment;
 use App\Models\PaymentTest;
+use App\Models\Tenant;
 use App\Models\Ticket;
 use App\Models\TicketCheckinLog;
 use App\Models\TicketOrder;
@@ -90,7 +91,7 @@ class SelectiveDataResetTest extends TestCase
             'name' => $buyerUser->name,
             'email' => $buyerUser->email,
             'phone' => '081234560099',
-            'portal_token' => 'BYR-' . strtoupper(Str::random(8)),
+            'portal_token' => 'BYR-'.strtoupper(Str::random(8)),
             'default_hub_id' => $hub->id,
         ]);
 
@@ -179,7 +180,7 @@ class SelectiveDataResetTest extends TestCase
             'event_id' => $event->id,
             'buyer_id' => $buyer->id,
             'ticket_id' => $ticket->id,
-            'code' => 'VCR-' . strtoupper(Str::random(6)),
+            'code' => 'VCR-'.strtoupper(Str::random(6)),
             'amount' => 25000,
             'status' => 'used',
             'used_at' => now(),
@@ -202,7 +203,7 @@ class SelectiveDataResetTest extends TestCase
             'batch_id' => $batch->id,
             'event_id' => $event->id,
             'buyer_id' => $buyer->id,
-            'tenant_id' => \App\Models\Tenant::where('event_id', $event->id)->firstOrFail()->id,
+            'tenant_id' => Tenant::where('event_id', $event->id)->firstOrFail()->id,
             'hub_id' => $hub->id,
             'order_number' => 'ORD-RST-01',
             'pickup_pin' => '1234',

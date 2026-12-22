@@ -525,8 +525,8 @@ function menuPhoto(name: string, tenantName: string): string {
                             compact
                         />
 
-                        <p v-if="form.errors.items || form.errors.hub_id || (form.errors as Record<string, string>).payment_method" class="text-xs font-bold text-rose-600">
-                            {{ form.errors.items || form.errors.hub_id || (form.errors as Record<string, string>).payment_method }}
+                        <p v-if="form.errors.items || form.errors.hub_id || form.errors.payment_method" class="text-xs font-bold text-rose-600">
+                            {{ form.errors.items || form.errors.hub_id || form.errors.payment_method }}
                         </p>
 
                         <div class="space-y-1.5 border-t border-[#F0EFEA] pt-4">

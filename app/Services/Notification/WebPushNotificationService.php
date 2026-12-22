@@ -5,6 +5,7 @@ namespace App\Services\Notification;
 use App\Jobs\SendWebPushJob;
 use App\Models\NotificationLog;
 use App\Models\PushSubscription;
+use App\Services\Settings\SiteSettingService;
 use Illuminate\Database\Eloquent\Model;
 use Minishlink\WebPush\Subscription;
 use Minishlink\WebPush\WebPush;
@@ -62,7 +63,7 @@ class WebPushNotificationService
         $subject = (string) config('services.webpush.subject', 'mailto:panitia@galaksi.saans.sch.id');
 
         $vibrateMode = (string) data_get(
-            app(\App\Services\Settings\SiteSettingService::class)->getCmsContent(),
+            app(SiteSettingService::class)->getCmsContent(),
             'notification_sounds.vibrate_pattern',
             'standard'
         );
@@ -122,6 +123,7 @@ class WebPushNotificationService
                         'status' => 'logged_only',
                         'sent_at' => now(),
                     ]);
+
                     continue;
                 }
 

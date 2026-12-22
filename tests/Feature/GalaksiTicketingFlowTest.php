@@ -14,6 +14,7 @@ use App\Models\FoodOrder;
 use App\Models\Hub;
 use App\Models\MenuItem;
 use App\Models\Payment;
+use App\Models\Tenant;
 use App\Models\Ticket;
 use App\Models\TicketOrder;
 use App\Models\TicketTier;
@@ -715,7 +716,7 @@ class GalaksiTicketingFlowTest extends TestCase
 
         // Create 1 completed bazar order delivered by runner1
         $hub = Hub::where('is_active', true)->firstOrFail();
-        $tenant = \App\Models\Tenant::where('code', 'TNT-01')->firstOrFail();
+        $tenant = Tenant::where('code', 'TNT-01')->firstOrFail();
         $menu = MenuItem::where('tenant_id', $tenant->id)->firstOrFail();
         $menu->update(['stock_qty' => 10, 'is_available' => true]);
 

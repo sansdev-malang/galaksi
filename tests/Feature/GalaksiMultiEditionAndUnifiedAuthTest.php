@@ -6,10 +6,12 @@ use App\Enums\UserRole;
 use App\Models\Buyer;
 use App\Models\Event;
 use App\Models\Family;
+use App\Models\Ticket;
 use App\Models\TicketTier;
 use App\Models\User;
 use App\Models\VvipSeat;
 use App\Services\Settings\SiteSettingService;
+use App\Services\Ticketing\ParentTicketingService;
 use Database\Seeders\GalaksiSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -170,7 +172,7 @@ class GalaksiMultiEditionAndUnifiedAuthTest extends TestCase
 
         // Test partial remaining quota auto-claim on verification (1 claimed -> linking spouse auto-claims the last 1 with spouse's WA)
         $family2 = Family::where('kk_number', '!=', '3573011205120001')->firstOrFail();
-        app(\App\Services\Ticketing\ParentTicketingService::class)->redeemSlots($family2, ['FESTIVAL']);
+        app(ParentTicketingService::class)->redeemSlots($family2, ['FESTIVAL']);
         $this->assertSame(1, $family2->fresh()->claimed_count);
 
         $this->post('/logout');
@@ -189,7 +191,7 @@ class GalaksiMultiEditionAndUnifiedAuthTest extends TestCase
             'relationship_label' => 'Ibu',
         ])->assertRedirect()->assertSessionHas('success', fn ($msg) => str_contains($msg, '1 tiket Festival gratis otomatis diklaim'));
 
-        $momTicket = \App\Models\Ticket::where('buyer_id', $momBuyer2->id)->latest('id')->firstOrFail();
+        $momTicket = Ticket::where('buyer_id', $momBuyer2->id)->latest('id')->firstOrFail();
         $this->assertSame('081777666555', $momTicket->holder_phone);
 
         $this->assertSame(2, $family2->fresh()->claimed_count);

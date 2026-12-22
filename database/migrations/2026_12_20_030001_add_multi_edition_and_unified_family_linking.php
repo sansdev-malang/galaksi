@@ -9,34 +9,34 @@ return new class extends Migration
 {
     public function up(): void
     {
-            if (Schema::hasTable('events')) {
-                Schema::table('events', function (Blueprint $table) {
-                    if (! Schema::hasColumn('events', 'edition_year')) {
-                        $table->unsignedSmallInteger('edition_year')->nullable()->after('code');
-                    }
-                    if (! Schema::hasColumn('events', 'edition_label')) {
-                        $table->string('edition_label', 60)->nullable()->after('edition_year');
-                    }
-                });
-
-                $events = DB::table('events')->get();
-                foreach ($events as $event) {
-                    $year = null;
-                    if (preg_match('/(20\d{2})/', (string) ($event->name ?? ''), $m)) {
-                        $year = (int) $m[1];
-                    } elseif (! empty($event->start_at)) {
-                        $year = (int) date('Y', strtotime((string) $event->start_at));
-                    }
-                    $year = $year ?: (int) now()->format('Y');
-
-                    DB::table('events')
-                        ->where('id', $event->id)
-                        ->update([
-                            'edition_year' => $event->edition_year ?: $year,
-                            'edition_label' => $event->edition_label ?: ("Edisi {$year}"),
-                        ]);
+        if (Schema::hasTable('events')) {
+            Schema::table('events', function (Blueprint $table) {
+                if (! Schema::hasColumn('events', 'edition_year')) {
+                    $table->unsignedSmallInteger('edition_year')->nullable()->after('code');
                 }
+                if (! Schema::hasColumn('events', 'edition_label')) {
+                    $table->string('edition_label', 60)->nullable()->after('edition_year');
+                }
+            });
+
+            $events = DB::table('events')->get();
+            foreach ($events as $event) {
+                $year = null;
+                if (preg_match('/(20\d{2})/', (string) ($event->name ?? ''), $m)) {
+                    $year = (int) $m[1];
+                } elseif (! empty($event->start_at)) {
+                    $year = (int) date('Y', strtotime((string) $event->start_at));
+                }
+                $year = $year ?: (int) now()->format('Y');
+
+                DB::table('events')
+                    ->where('id', $event->id)
+                    ->update([
+                        'edition_year' => $event->edition_year ?: $year,
+                        'edition_label' => $event->edition_label ?: ("Edisi {$year}"),
+                    ]);
             }
+        }
 
         if (Schema::hasTable('site_settings') && ! Schema::hasColumn('site_settings', 'event_id')) {
             Schema::table('site_settings', function (Blueprint $table) {

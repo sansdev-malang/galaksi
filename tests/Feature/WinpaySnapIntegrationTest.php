@@ -13,6 +13,7 @@ use App\Models\TicketTier;
 use App\Models\User;
 use App\Services\Payment\WinpayDriver;
 use Database\Seeders\GalaksiSeeder;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -666,7 +667,7 @@ PEM;
         $festival = TicketTier::where('code', 'FESTIVAL')->firstOrFail();
 
         $originalEnv = app()->environment();
-        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        $this->withoutMiddleware(ValidateCsrfToken::class);
         app()->detectEnvironment(fn () => 'production');
 
         try {

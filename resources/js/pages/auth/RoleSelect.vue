@@ -16,7 +16,6 @@ import {
     ScanLine,
     ShieldCheck,
     Store,
-    Users,
 } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
 
@@ -144,7 +143,9 @@ const operatorRoles = [
         class="relative z-10 mx-auto w-full max-w-xl bg-white pb-28 lg:my-6 lg:max-w-[460px] lg:overflow-hidden lg:rounded-3xl lg:pb-8 lg:shadow-[0_20px_54px_rgba(16,42,35,0.09)] lg:ring-1 lg:ring-black/[0.06]"
     >
         <!-- Top Brand Logo Header -->
-        <div class="flex flex-col items-center justify-center bg-white px-5 pb-3 pt-[max(1.75rem,calc(env(safe-area-inset-top)+0.75rem))] text-center lg:pt-6">
+        <div
+            class="flex flex-col items-center justify-center bg-white px-5 pb-3 pt-[max(1.75rem,calc(env(safe-area-inset-top)+0.75rem))] text-center lg:pt-6"
+        >
             <img
                 src="/images/logo-galaksi.webp"
                 alt="Logo GALAKSI"
@@ -158,12 +159,7 @@ const operatorRoles = [
 
         <!-- Full-Bleed Wavy Illustration (Wandr-inspired) -->
         <div class="relative w-full overflow-hidden bg-[#FBF0CE]">
-            <svg
-                viewBox="0 0 390 22"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-                class="pointer-events-none relative z-10 -mb-4 block h-6 w-full"
-            >
+            <svg viewBox="0 0 390 22" preserveAspectRatio="none" aria-hidden="true" class="pointer-events-none relative z-10 -mb-4 block h-6 w-full">
                 <path d="M0 0H390V10C325 22 260 2 195 12C130 22 65 2 0 12V0Z" fill="#FFFFFF" />
             </svg>
             <img
@@ -175,21 +171,14 @@ const operatorRoles = [
                 fetchpriority="high"
                 class="block h-[220px] w-full object-cover object-center sm:h-[240px]"
             />
-            <svg
-                viewBox="0 0 390 26"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-                class="pointer-events-none relative z-10 -mt-5 block h-7 w-full"
-            >
+            <svg viewBox="0 0 390 26" preserveAspectRatio="none" aria-hidden="true" class="pointer-events-none relative z-10 -mt-5 block h-7 w-full">
                 <path d="M0 14C65 2 130 24 195 12C260 0 325 20 390 8V26H0Z" fill="#FFFFFF" />
             </svg>
         </div>
 
         <!-- Lower Clean Action Area -->
         <div class="px-6 pt-3 sm:px-8">
-            <h1 class="text-center text-[24px] font-extrabold tracking-[-0.025em] text-[#1E242B]">
-                Masuk ke GALAKSI
-            </h1>
+            <h1 class="text-center text-[24px] font-extrabold tracking-[-0.025em] text-[#1E242B]">Masuk ke GALAKSI</h1>
 
             <!-- Active Session Shortcut -->
             <div
@@ -293,7 +282,9 @@ const operatorRoles = [
                         v-if="(demoBuyerAccounts?.length || 0) > 0"
                         class="mt-3 rounded-2xl border border-dashed border-[#007B69]/25 bg-[#F4FAF8] p-2.5"
                     >
-                        <div class="mb-1.5 flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase tracking-wider text-[#006858]">
+                        <div
+                            class="mb-1.5 flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase tracking-wider text-[#006858]"
+                        >
                             <span>Akun Demo Pengunjung &amp; Wali Murid</span>
                             <span v-if="demoPasswordHint" class="font-mono lowercase text-[#60706D]">pass: {{ demoPasswordHint }}</span>
                         </div>
@@ -320,9 +311,7 @@ const operatorRoles = [
                 >
                     <KeyRound class="h-[18px] w-[18px] text-[#4B5563]" />
                     <span>Portal Tim &amp; Panitia</span>
-                    <ChevronDown
-                        :class="['h-4 w-4 text-[#6B7280] transition-transform duration-200', showStaffSection ? 'rotate-180' : '']"
-                    />
+                    <ChevronDown :class="['h-4 w-4 text-[#6B7280] transition-transform duration-200', showStaffSection ? 'rotate-180' : '']" />
                 </button>
 
                 <!-- Collapsible Staff, Tenant & Panitia List -->
@@ -335,10 +324,7 @@ const operatorRoles = [
                             class="group flex items-center justify-between gap-3.5 py-3 transition first:pt-1 last:pb-1"
                         >
                             <div class="flex min-w-0 items-start gap-3">
-                                <component
-                                    :is="role.icon"
-                                    class="mt-0.5 h-4 w-4 shrink-0 text-[#D96B27] transition group-hover:scale-110"
-                                />
+                                <component :is="role.icon" class="mt-0.5 h-4 w-4 shrink-0 text-[#D96B27] transition group-hover:scale-110" />
                                 <div class="min-w-0">
                                     <div class="text-xs font-extrabold text-[#14201E] transition group-hover:text-[#D96B27] sm:text-sm">
                                         {{ role.title }}

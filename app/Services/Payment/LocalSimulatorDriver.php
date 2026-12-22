@@ -57,7 +57,7 @@ class LocalSimulatorDriver implements PaymentGatewayInterface
 
     public function createQrisCharge(Payment $payment, array $meta = []): array
     {
-        $externalId = 'SIM-' . $payment->payment_code;
+        $externalId = 'SIM-'.$payment->payment_code;
         $qrString = sprintf(
             '00020101021226580014ID.GALAKSI.SIM0118936000000000000000215%s520459995303360540%d5802ID5912EVENT GALAKSI6006MALANG6304ABCD',
             substr($payment->payment_code, 0, 15),

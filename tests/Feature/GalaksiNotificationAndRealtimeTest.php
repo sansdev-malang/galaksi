@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Enums\FoodOrderStatus;
+use App\Enums\UserRole;
 use App\Events\FoodOrderUpdated;
 use App\Events\PaymentConfirmed;
 use App\Events\TicketUpgraded;
@@ -133,7 +135,7 @@ class GalaksiNotificationAndRealtimeTest extends TestCase
 
         // Ticket checkout + payment logs buyer WhatsApp ticket notification
         $buyerUser = User::factory()->create([
-            'role' => \App\Enums\UserRole::BUYER,
+            'role' => UserRole::BUYER,
             'phone' => '081288887777',
             'email' => 'notifbuyer@galaksi.test',
         ]);
@@ -175,7 +177,7 @@ class GalaksiNotificationAndRealtimeTest extends TestCase
             ->assertRedirect();
 
         $order = FoodOrder::latest('id')->firstOrFail();
-        $this->assertSame(\App\Enums\FoodOrderStatus::WAITING_TENANT, $order->status);
+        $this->assertSame(FoodOrderStatus::WAITING_TENANT, $order->status);
 
         $this->actingAs($tenantUser)->post("/tenant/orders/{$order->id}/confirm")->assertSessionHasNoErrors();
         $this->actingAs($tenantUser)->post("/tenant/orders/{$order->id}/ready")->assertSessionHasNoErrors();

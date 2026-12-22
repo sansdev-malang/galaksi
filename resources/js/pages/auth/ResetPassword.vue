@@ -49,9 +49,7 @@ const submit = () => {
                     <Lock class="h-5 w-5" />
                 </div>
                 <div class="min-w-0">
-                    <span class="hidden text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14] lg:block">
-                        Buat Kata Sandi Baru
-                    </span>
+                    <span class="hidden text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14] lg:block"> Buat Kata Sandi Baru </span>
                     <h1 class="text-galaksi-gold text-xl font-extrabold tracking-tight lg:mt-0.5 lg:inline-block lg:text-2xl">
                         Atur Ulang Kata Sandi
                     </h1>

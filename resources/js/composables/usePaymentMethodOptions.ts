@@ -89,9 +89,7 @@ export function usePaymentMethodOptions(
         return calculateQrisFee(activeBaseAmount.value, options.value.qris_fee_percent);
     });
 
-    const selectedVaChannelMeta = computed(
-        () => vaChannels.value.find((c) => c.code === paymentChannel.value) ?? vaChannels.value[0] ?? null,
-    );
+    const selectedVaChannelMeta = computed(() => vaChannels.value.find((c) => c.code === paymentChannel.value) ?? vaChannels.value[0] ?? null);
 
     const methodBadgeLabel = computed(() => {
         if (paymentMethod.value === 'va' && selectedVaChannelMeta.value) {

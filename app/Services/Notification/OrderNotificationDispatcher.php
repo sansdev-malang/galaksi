@@ -45,7 +45,7 @@ class OrderNotificationDispatcher
 
             if ($tenantUser->phone) {
                 $msg = "Halo {$order->tenant?->name}! Pesanan baru *{$order->order_number}* masuk (PIN *{$order->pickup_pin}*).\n"
-                    . "Tujuan: *{$order->hub?->name}*.\nSilakan konfirmasi di Portal Tenant: " . route('tenant.index');
+                    ."Tujuan: *{$order->hub?->name}*.\nSilakan konfirmasi di Portal Tenant: ".route('tenant.index');
 
                 $this->fonnte->send(
                     $tenantUser->phone,
@@ -86,8 +86,8 @@ class OrderNotificationDispatcher
                 continue;
             }
             $msg = "Order siap ambil *{$order->order_number}* (PIN *{$order->pickup_pin}*)\n"
-                . "Booth: *{$order->tenant?->name}* ({$order->tenant?->booth_number})\n"
-                . "Antar ke: *{$order->hub?->name}*\nBuka Portal Runner: " . route('runner.index');
+                ."Booth: *{$order->tenant?->name}* ({$order->tenant?->booth_number})\n"
+                ."Antar ke: *{$order->hub?->name}*\nBuka Portal Runner: ".route('runner.index');
 
             $this->fonnte->send(
                 $phone,
@@ -121,8 +121,8 @@ class OrderNotificationDispatcher
 
         if ($order->buyer->phone) {
             $msg = "Halo {$order->buyer->name}! Pesanan *{$order->order_number}* dari *{$order->tenant?->name}* sudah tiba di *{$order->hub?->name}*.\n\n"
-                . "PIN Ambil: *{$order->pickup_pin}*\n"
-                . "Silakan ambil pesanan & klik *Konfirmasi Pesanan Diterima* di:\n{$portalUrl}";
+                ."PIN Ambil: *{$order->pickup_pin}*\n"
+                ."Silakan ambil pesanan & klik *Konfirmasi Pesanan Diterima* di:\n{$portalUrl}";
 
             $this->fonnte->send(
                 $order->buyer->phone,
@@ -186,14 +186,14 @@ class OrderNotificationDispatcher
             $body = 'Pembayaran lunas. Buka portal untuk melihat QR Check-in Anda.';
             $eventKey = 'ticket_order.paid';
             $waMessage = "Terima kasih {$buyer->name}! Pembayaran *{$payment->payment_code}* untuk order tiket *{$payable->order_number}* telah lunas.\n\n"
-                . "Buka e-Ticket & QR Check-in Anda di:\n{$portalUrl}";
+                ."Buka e-Ticket & QR Check-in Anda di:\n{$portalUrl}";
         } elseif ($payable instanceof TicketUpgrade) {
             $payable->loadMissing(['ticket', 'toTier']);
             $title = "Upgrade {$payable->ticket?->ticket_code} Berhasil";
             $body = "Tiket Anda kini aktif di kelas {$payable->toTier?->name}.";
             $eventKey = 'ticket.upgraded';
             $waMessage = "Selamat {$buyer->name}! Upgrade tiket *{$payable->ticket?->ticket_code}* ke kelas *{$payable->toTier?->name}* berhasil.\n\n"
-                . "Cek gelang & QR terbaru di:\n{$portalUrl}";
+                ."Cek gelang & QR terbaru di:\n{$portalUrl}";
         } else {
             return;
         }

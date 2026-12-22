@@ -3,11 +3,25 @@ import CheckInPassModal from '@/components/CheckInPassModal.vue';
 import DigitalTicketPass from '@/components/DigitalTicketPass.vue';
 import PaymentMethodSelector from '@/components/PaymentMethodSelector.vue';
 import PwaInstallCard from '@/components/PwaInstallCard.vue';
-import PublicLayout from '@/layouts/PublicLayout.vue';
 import { usePaymentMethodOptions } from '@/composables/usePaymentMethodOptions';
+import PublicLayout from '@/layouts/PublicLayout.vue';
 import { formatRupiah } from '@/lib/galaksiFormat';
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ArrowUpCircle, Check, CheckCircle2, CreditCard, Crown, GraduationCap, KeyRound, QrCode, Sparkles, Ticket, UtensilsCrossed, Wallet, X } from 'lucide-vue-next';
+import {
+    ArrowUpCircle,
+    Check,
+    CheckCircle2,
+    CreditCard,
+    Crown,
+    GraduationCap,
+    KeyRound,
+    QrCode,
+    Sparkles,
+    Ticket,
+    UtensilsCrossed,
+    Wallet,
+    X,
+} from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 
 defineOptions({ layout: PublicLayout });
@@ -222,11 +236,7 @@ function scrollToTicketsSection() {
                     v-if="family.children && family.children.length > 0"
                     class="mt-3 divide-y divide-white/10 rounded-2xl bg-black/15 px-3 py-1 ring-1 ring-white/10"
                 >
-                    <div
-                        v-for="(child, idx) in family.children"
-                        :key="`mob-child-${idx}`"
-                        class="flex items-center gap-2.5 py-2"
-                    >
+                    <div v-for="(child, idx) in family.children" :key="`mob-child-${idx}`" class="flex items-center gap-2.5 py-2">
                         <span
                             class="inline-flex w-11 shrink-0 items-center justify-center rounded-lg bg-white/15 py-0.5 text-[9.5px] font-extrabold tracking-wide text-[#F2C24E]"
                         >
@@ -236,10 +246,7 @@ function scrollToTicketsSection() {
                             <div class="truncate text-xs font-bold leading-snug text-white">
                                 {{ formatChildDisplayName(child.name) }}
                             </div>
-                            <div
-                                v-if="child.class_name && child.class_name !== '-'"
-                                class="truncate text-[10px] font-medium text-emerald-100/80"
-                            >
+                            <div v-if="child.class_name && child.class_name !== '-'" class="truncate text-[10px] font-medium text-emerald-100/80">
                                 Kelas {{ child.class_name }}
                             </div>
                         </div>
@@ -334,9 +341,7 @@ function scrollToTicketsSection() {
                     >
                         <strong class="rounded-full bg-white px-2 py-0.5 text-[10px] font-extrabold text-[#007B69]">{{ child.unit }}</strong>
                         <span>{{ formatChildDisplayName(child.name) }}</span>
-                        <span v-if="child.class_name && child.class_name !== '-'" class="font-medium text-[#546460]">
-                            ({{ child.class_name }})
-                        </span>
+                        <span v-if="child.class_name && child.class_name !== '-'" class="font-medium text-[#546460]"> ({{ child.class_name }}) </span>
                     </span>
                 </div>
             </div>
@@ -391,16 +396,14 @@ function scrollToTicketsSection() {
             <!-- 1. Klaim 2 Tiket Festival / Pilih VIP -->
             <div
                 :class="[
-                    'shadow-2xs min-w-0 w-full rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-6 lg:col-span-7 lg:border-0 lg:shadow-[0_14px_40px_rgba(16,42,35,0.05)] lg:ring-1 lg:ring-black/[0.06]',
+                    'shadow-2xs w-full min-w-0 rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-6 lg:col-span-7 lg:border-0 lg:shadow-[0_14px_40px_rgba(16,42,35,0.05)] lg:ring-1 lg:ring-black/[0.06]',
                     activeMobileSection === 'claim' ? 'block' : 'hidden lg:block',
                 ]"
             >
                 <div class="flex items-start justify-between gap-3 border-b border-[#F0EFEA] pb-3.5">
                     <div class="min-w-0">
                         <span class="text-[10.5px] font-extrabold uppercase tracking-[0.16em] text-[#007B69]">Hak Wali Murid SAANS</span>
-                        <h2 class="mt-0.5 text-[16px] font-extrabold leading-snug text-[#14201E] sm:text-xl">
-                            Klaim Tiket Gratis / Pilih VIP
-                        </h2>
+                        <h2 class="mt-0.5 text-[16px] font-extrabold leading-snug text-[#14201E] sm:text-xl">Klaim Tiket Gratis / Pilih VIP</h2>
                     </div>
                     <span
                         :class="[
@@ -410,13 +413,17 @@ function scrollToTicketsSection() {
                                 : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200',
                         ]"
                     >
-                        {{ family.remaining_quota > 0 ? `Sisa ${family.remaining_quota}/${family.max_free_tickets} Tiket` : `${family.max_free_tickets}/${family.max_free_tickets} Terklaim` }}
+                        {{
+                            family.remaining_quota > 0
+                                ? `Sisa ${family.remaining_quota}/${family.max_free_tickets} Tiket`
+                                : `${family.max_free_tickets}/${family.max_free_tickets} Terklaim`
+                        }}
                     </span>
                 </div>
 
                 <p class="mt-3 text-xs leading-relaxed text-[#546460]">
-                    Setiap KK mendapat jatah <strong>{{ family.max_free_tickets }} tiket Festival gratis (Rp 0)</strong>, atau dapat langsung
-                    memilih kelas <strong>VIP 2 / VIP 1</strong> dengan tarif subsidi khusus wali murid.
+                    Setiap KK mendapat jatah <strong>{{ family.max_free_tickets }} tiket Festival gratis (Rp 0)</strong>, atau dapat langsung memilih
+                    kelas <strong>VIP 2 / VIP 1</strong> dengan tarif subsidi khusus wali murid.
                 </p>
 
                 <div
@@ -564,7 +571,7 @@ function scrollToTicketsSection() {
             </div>
 
             <!-- 2. Jalur Suporter VVIP + Dompet Voucher -->
-            <div :class="['min-w-0 w-full space-y-4 lg:col-span-5 lg:space-y-5', activeMobileSection === 'vvip' ? 'block' : 'hidden lg:block']">
+            <div :class="['w-full min-w-0 space-y-4 lg:col-span-5 lg:space-y-5', activeMobileSection === 'vvip' ? 'block' : 'hidden lg:block']">
                 <div
                     class="shadow-2xs rounded-3xl border border-[#EAE0C8] bg-white p-5 sm:p-7 lg:border-0 lg:shadow-[0_14px_40px_rgba(16,42,35,0.05)] lg:ring-1 lg:ring-[#EAE0C8]"
                 >
@@ -652,7 +659,7 @@ function scrollToTicketsSection() {
         <div
             id="family-tickets-section"
             :class="[
-                'shadow-2xs min-w-0 w-full rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-7 lg:border-0 lg:shadow-[0_14px_40px_rgba(16,42,35,0.05)] lg:ring-1 lg:ring-black/[0.06]',
+                'shadow-2xs w-full min-w-0 rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-7 lg:border-0 lg:shadow-[0_14px_40px_rgba(16,42,35,0.05)] lg:ring-1 lg:ring-black/[0.06]',
                 activeMobileSection === 'tickets' ? 'block' : 'hidden lg:block',
             ]"
         >
@@ -677,9 +684,7 @@ function scrollToTicketsSection() {
                         class="shadow-xs inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#064E3B] px-4 py-2 text-xs font-extrabold text-[#F2C24E] transition hover:brightness-110 active:scale-95 sm:flex-initial sm:rounded-full"
                     >
                         <QrCode class="h-3.5 w-3.5" />
-                        <span>{{
-                            pendingCheckinCount > 0 ? `Buka QR Gate (${tickets.length})` : `Semua Check-in ✓ (${tickets.length})`
-                        }}</span>
+                        <span>{{ pendingCheckinCount > 0 ? `Buka QR Gate (${tickets.length})` : `Semua Check-in ✓ (${tickets.length})` }}</span>
                     </button>
                     <Link
                         :href="`/my/${family.portal_token}`"
@@ -716,7 +721,7 @@ function scrollToTicketsSection() {
                     :tier-code="t.current_tier.code"
                     :tier-name="t.current_tier.name"
                     :wristband-color="t.current_tier.wristband_color"
-                    :seat-label="t.seat_code ? `Kursi ${t.seat_code}` : (t.current_tier.code === 'VVIP' ? 'Kursi Diatur Panitia' : t.current_tier.name)"
+                    :seat-label="t.seat_code ? `Kursi ${t.seat_code}` : t.current_tier.code === 'VVIP' ? 'Kursi Diatur Panitia' : t.current_tier.name"
                     :gate-label="gateLabelForTier(t.current_tier.code)"
                     :status="t.status"
                     :checked-in-at="t.checked_in_at"

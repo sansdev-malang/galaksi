@@ -111,9 +111,15 @@ const isBazarBottomActive = computed(() => ['bazar', 'logistics', 'finance', 'sp
 const isMoreBottomActive = computed(
     () =>
         showAdminMobileMenu.value ||
-        ['users', 'visibility', 'landing', 'info-pages', 'coverages', 'payment-tests', ...(isSuperAdmin.value ? ['data-reset', 'integrations'] : [])].includes(
-            currentAdminTab.value,
-        ),
+        [
+            'users',
+            'visibility',
+            'landing',
+            'info-pages',
+            'coverages',
+            'payment-tests',
+            ...(isSuperAdmin.value ? ['data-reset', 'integrations'] : []),
+        ].includes(currentAdminTab.value),
 );
 
 const adminMenuGroups = computed(() => [

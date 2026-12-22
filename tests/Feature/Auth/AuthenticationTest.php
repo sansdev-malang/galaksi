@@ -2,8 +2,18 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Enums\TicketStatus;
+use App\Enums\UserRole;
+use App\Models\Buyer;
+use App\Models\Family;
+use App\Models\Payment;
+use App\Models\Ticket;
+use App\Models\TicketTier;
 use App\Models\User;
+use App\Support\PhoneNumber;
+use Database\Seeders\GalaksiSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
@@ -19,7 +29,7 @@ class AuthenticationTest extends TestCase
 
     public function test_role_selector_page_and_role_specific_login_pages_render_and_redirect_properly()
     {
-        $this->seed(\Database\Seeders\GalaksiSeeder::class);
+        $this->seed(GalaksiSeeder::class);
 
         $this->get('/masuk')
             ->assertOk()
@@ -34,7 +44,7 @@ class AuthenticationTest extends TestCase
                 );
         }
 
-        $tenant = User::factory()->create(['name' => 'Kasir Kopi', 'role' => \App\Enums\UserRole::TENANT]);
+        $tenant = User::factory()->create(['name' => 'Kasir Kopi', 'role' => UserRole::TENANT]);
         $this->post('/login', [
             'email' => $tenant->email,
             'password' => 'password',
@@ -62,7 +72,7 @@ class AuthenticationTest extends TestCase
         $this->assertAuthenticated();
         $response->assertRedirect(route('dashboard', absolute: false));
 
-        \Illuminate\Support\Facades\Auth::guard('web')->logout();
+        Auth::guard('web')->logout();
 
         $phoneResponse = $this->post('/login', [
             'email' => '6281211223344',
@@ -92,13 +102,13 @@ class AuthenticationTest extends TestCase
 
     public function test_buyer_login_portal_lookup_and_public_registration_flow()
     {
-        $this->seed(\Database\Seeders\GalaksiSeeder::class);
+        $this->seed(GalaksiSeeder::class);
 
         $this->get('/buyer/login')
             ->assertRedirect(route('login.roles'));
 
-        $vip1 = \App\Models\TicketTier::where('code', 'VIP1')->firstOrFail();
-        $buyerUser = \App\Models\User::where('email', 'pengunjung@galaksi.test')->firstOrFail();
+        $vip1 = TicketTier::where('code', 'VIP1')->firstOrFail();
+        $buyerUser = User::where('email', 'pengunjung@galaksi.test')->firstOrFail();
         $this->actingAs($buyerUser)->post('/tickets/public/checkout', [
             'quantities' => [$vip1->id => 1],
             'name' => 'Pembeli Uji',
@@ -106,14 +116,14 @@ class AuthenticationTest extends TestCase
             'email' => 'uji@example.test',
         ])->assertRedirect();
 
-        $payment = \App\Models\Payment::latest('id')->firstOrFail();
+        $payment = Payment::latest('id')->firstOrFail();
         $this->actingAs($buyerUser)->post("/payments/{$payment->payment_code}/simulate-paid")
             ->assertRedirect();
 
-        \Illuminate\Support\Facades\Auth::guard('web')->logout();
+        Auth::guard('web')->logout();
 
-        $ticket = \App\Models\Ticket::query()
-            ->where('status', \App\Enums\TicketStatus::ACTIVE)
+        $ticket = Ticket::query()
+            ->where('status', TicketStatus::ACTIVE)
             ->with('buyer')
             ->firstOrFail();
 
@@ -143,9 +153,9 @@ class AuthenticationTest extends TestCase
         ])->assertRedirect(route('dashboard', absolute: false));
 
         $registered = User::query()->where('email', 'pembeli@example.com')->firstOrFail();
-        $this->assertSame(\App\Enums\UserRole::BUYER, $registered->role);
+        $this->assertSame(UserRole::BUYER, $registered->role);
 
-        $buyer = \App\Models\Buyer::query()->where('email', 'pembeli@example.com')->firstOrFail();
+        $buyer = Buyer::query()->where('email', 'pembeli@example.com')->firstOrFail();
         $this->actingAs($registered)
             ->get('/dashboard')
             ->assertRedirect(route('buyer.portal', $buyer->portal_token, false));
@@ -160,14 +170,14 @@ class AuthenticationTest extends TestCase
             );
 
         // /buyer/login demo list excludes Family (Wali Murid) phones
-        $family = \App\Models\Family::where('kk_number', '3573011205120001')->firstOrFail();
-        \Illuminate\Support\Facades\Auth::guard('web')->logout();
+        $family = Family::where('kk_number', '3573011205120001')->firstOrFail();
+        Auth::guard('web')->logout();
         $this->post('/parent/login', [
             'kk_number' => $family->kk_number,
             'access_code' => $family->access_code,
         ])->assertRedirect(route('parent.dashboard'));
 
-        $parentBuyer = \App\Models\Buyer::where('phone', $family->phone)->firstOrFail();
+        $parentBuyer = Buyer::where('phone', $family->phone)->firstOrFail();
         $this->get("/my/{$parentBuyer->portal_token}")
             ->assertOk()
             ->assertInertia(fn ($page) => $page
@@ -194,7 +204,7 @@ class AuthenticationTest extends TestCase
 
     public function test_phone_number_variants_work_consistently_across_register_login_reset_and_fonnte(): void
     {
-        $this->seed(\Database\Seeders\GalaksiSeeder::class);
+        $this->seed(GalaksiSeeder::class);
 
         // Register using +62 855-3038-777 format -> saved canonically as 08553038777
         $this->post('/register', [
@@ -230,8 +240,8 @@ class AuthenticationTest extends TestCase
         }
 
         // Fonnte normalizes all formats cleanly into 628...
-        $this->assertSame('628553038777', \App\Support\PhoneNumber::toInternational('+62 855-3038-777'));
-        $this->assertSame('628553038777', \App\Support\PhoneNumber::toInternational('8553038777'));
-        $this->assertSame('628553038777', \App\Support\PhoneNumber::toInternational('0855-3038-777'));
+        $this->assertSame('628553038777', PhoneNumber::toInternational('+62 855-3038-777'));
+        $this->assertSame('628553038777', PhoneNumber::toInternational('8553038777'));
+        $this->assertSame('628553038777', PhoneNumber::toInternational('0855-3038-777'));
     }
 }

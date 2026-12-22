@@ -20,8 +20,9 @@ use App\Models\Ticket;
 use App\Models\TicketOrder;
 use App\Models\TicketUpgrade;
 use App\Models\User;
-use App\Services\Fnb\FoodOrderWorkflowService;
 use App\Services\Fnb\FoodCheckoutService;
+use App\Services\Fnb\FoodOrderWorkflowService;
+use App\Services\Payment\WinpayVaChannels;
 use App\Services\Settings\SiteSettingService;
 use App\Services\Ticketing\ParentTicketingService;
 use App\Services\Ticketing\TicketPurchaseService;
@@ -31,7 +32,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -352,7 +352,7 @@ class BuyerPortalController extends Controller
                     'payment_code' => $p->payment_code,
                     'type_label' => $typeLabel,
                     'method' => $p->method,
-                    'method_label' => \App\Services\Payment\WinpayVaChannels::formatMethodLabel($p->method),
+                    'method_label' => WinpayVaChannels::formatMethodLabel($p->method),
                     'amount' => (int) ($p->amount ?? 0),
                     'status' => $isExpired ? PaymentStatus::EXPIRED->value : $p->status->value,
                     'expires_at' => $p->expires_at?->timezone('Asia/Jakarta')->format('d M Y, H:i').($p->expires_at ? ' WIB' : ''),

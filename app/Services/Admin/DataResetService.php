@@ -322,6 +322,7 @@ class DataResetService
                 foreach ($allFamilies as $fam) {
                     if ($allUnitsSelected) {
                         $matchingFamilyIds[] = $fam->id;
+
                         continue;
                     }
                     foreach ($fam->children ?? [] as $child) {

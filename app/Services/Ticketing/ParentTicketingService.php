@@ -37,9 +37,9 @@ class ParentTicketingService
         if (! $buyer) {
             $buyer = Buyer::create([
                 'name' => trim((string) $user->name),
-                'phone' => $phone !== '' ? $phone : ('0800' . str_pad((string) $user->id, 8, '0', STR_PAD_LEFT)),
+                'phone' => $phone !== '' ? $phone : ('0800'.str_pad((string) $user->id, 8, '0', STR_PAD_LEFT)),
                 'email' => $email !== '' ? $email : null,
-                'portal_token' => 'BYR-' . strtoupper(Str::random(12)),
+                'portal_token' => 'BYR-'.strtoupper(Str::random(12)),
                 'default_hub_id' => $defaultHubId,
             ]);
         } else {
@@ -73,7 +73,7 @@ class ParentTicketingService
         if (! $buyer) {
             $buyer = Buyer::create([
                 'name' => $family->parent_name,
-                'phone' => $phone ?: ('0800' . str_pad((string) $family->id, 6, '0', STR_PAD_LEFT)),
+                'phone' => $phone ?: ('0800'.str_pad((string) $family->id, 6, '0', STR_PAD_LEFT)),
                 'email' => $family->email,
                 'portal_token' => bin2hex(random_bytes(24)),
                 'default_hub_id' => $defaultHubId,
@@ -108,7 +108,7 @@ class ParentTicketingService
                 throw ValidationException::withMessages(['slots' => 'Klaim & penjualan tiket saat ini sedang ditutup.']);
             }
 
-        if ($lockedFamily->remainingQuota() < count($slotCodes)) {
+            if ($lockedFamily->remainingQuota() < count($slotCodes)) {
                 throw ValidationException::withMessages([
                     'slots' => "Sisa hak tiket KK Anda tinggal {$lockedFamily->remainingQuota()} tiket.",
                 ]);
@@ -156,7 +156,7 @@ class ParentTicketingService
                 'event_id' => $event->id,
                 'buyer_id' => $buyer->id,
                 'family_id' => $lockedFamily->id,
-                'order_number' => 'TKT-' . now()->format('ymd') . '-' . strtoupper(Str::random(5)),
+                'order_number' => 'TKT-'.now()->format('ymd').'-'.strtoupper(Str::random(5)),
                 'channel' => 'kk_claim',
                 'total_amount' => $totalAmount,
                 'qris_fee_amount' => $serviceFee,
@@ -183,9 +183,9 @@ class ParentTicketingService
                     'family_id' => $lockedFamily->id,
                     'initial_tier_id' => $tier->id,
                     'current_tier_id' => $tier->id,
-                    'ticket_code' => 'GLK-' . strtoupper(Str::random(6)),
+                    'ticket_code' => 'GLK-'.strtoupper(Str::random(6)),
                     'qr_token' => bin2hex(random_bytes(24)),
-                    'holder_name' => $holderBaseName . ' (#' . ($idx + 1) . ')',
+                    'holder_name' => $holderBaseName.' (#'.($idx + 1).')',
                     'holder_phone' => $buyer->phone,
                     'channel' => 'kk_claim',
                     'initial_paid_amount' => $unitPrice,
@@ -207,7 +207,7 @@ class ParentTicketingService
 
             $gateway = PaymentFulfillmentService::resolveGateway();
             $payment = Payment::create([
-                'payment_code' => 'PAY-' . now()->format('ymd') . '-' . strtoupper(Str::random(6)),
+                'payment_code' => 'PAY-'.now()->format('ymd').'-'.strtoupper(Str::random(6)),
                 'payable_type' => TicketOrder::class,
                 'payable_id' => $order->id,
                 'gateway' => $gateway->gatewayName(),
@@ -280,7 +280,7 @@ class ParentTicketingService
 
             if ($donationAmount < (int) $vvipTier->min_price) {
                 throw ValidationException::withMessages([
-                    'donation_amount' => 'Nominal minimal VVIP adalah Rp ' . number_format($vvipTier->min_price, 0, ',', '.'),
+                    'donation_amount' => 'Nominal minimal VVIP adalah Rp '.number_format($vvipTier->min_price, 0, ',', '.'),
                 ]);
             }
 
@@ -298,7 +298,7 @@ class ParentTicketingService
                 'event_id' => $event->id,
                 'buyer_id' => $buyer->id,
                 'family_id' => $lockedFamily->id,
-                'order_number' => 'VVIP-' . now()->format('ymd') . '-' . strtoupper(Str::random(5)),
+                'order_number' => 'VVIP-'.now()->format('ymd').'-'.strtoupper(Str::random(5)),
                 'channel' => 'kk_vvip',
                 'total_amount' => $donationAmount,
                 'qris_fee_amount' => $serviceFee,
@@ -321,9 +321,9 @@ class ParentTicketingService
                     'family_id' => $lockedFamily->id,
                     'initial_tier_id' => $vvipTier->id,
                     'current_tier_id' => $vvipTier->id,
-                    'ticket_code' => 'GLK-' . strtoupper(Str::random(6)),
+                    'ticket_code' => 'GLK-'.strtoupper(Str::random(6)),
                     'qr_token' => bin2hex(random_bytes(24)),
-                    'holder_name' => $holderBaseName . ' (VVIP #' . ($idx + 1) . ')',
+                    'holder_name' => $holderBaseName.' (VVIP #'.($idx + 1).')',
                     'holder_phone' => $buyer->phone,
                     'seat_code' => null,
                     'channel' => 'kk_vvip',
@@ -335,7 +335,7 @@ class ParentTicketingService
 
             $gateway = PaymentFulfillmentService::resolveGateway();
             $payment = Payment::create([
-                'payment_code' => 'PAY-' . now()->format('ymd') . '-' . strtoupper(Str::random(6)),
+                'payment_code' => 'PAY-'.now()->format('ymd').'-'.strtoupper(Str::random(6)),
                 'payable_type' => TicketOrder::class,
                 'payable_id' => $order->id,
                 'gateway' => $gateway->gatewayName(),

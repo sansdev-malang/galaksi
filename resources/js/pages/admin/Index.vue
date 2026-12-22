@@ -650,7 +650,8 @@ const sectionDescriptions: Record<string, string> = {
     sponsors: 'Kelola logo sponsor & mitra resmi serta tindak lanjut pengajuan sponsor masuk.',
     'payment-tests': 'Uji coba pembayaran QRIS (Sandbox/Production) nominal bebas tanpa mencampuri data transaksi riil, plus catatan reimburse.',
     editions: 'Buat edisi / tahun acara baru (mis. 2029), arsip data per periode, dan pindah edisi aktif tanpa menghapus data tahun sebelumnya.',
-    'data-reset': 'Kosongkan atau pulihkan data secara selektif per modul dan per unit (Ticketing, Wali Murid, Bazar F&B, Akun, Konten, Log) tanpa menghapus data lain.',
+    'data-reset':
+        'Kosongkan atau pulihkan data secara selektif per modul dan per unit (Ticketing, Wali Murid, Bazar F&B, Akun, Konten, Log) tanpa menghapus data lain.',
     integrations: 'Atur mode Sandbox/Production WINPAY SNAP API, WhatsApp Fonnte, Reverb, & .env.',
     finance: 'Rekap pemasukan & rincian transaksi Tenant/Booth, Runner Bazar, serta penjualan & upgrade Ticketing.',
     users: 'Kelola akun Super Admin, Admin Panitia, Resepsionis, Hub, Tenant, Runner & Pembeli.',
@@ -801,9 +802,7 @@ const filteredVvipSeats = computed(() => {
 });
 
 const vvipIssuedTickets = computed(() =>
-    props.issuedTickets.filter(
-        (t) => (t.tier_code === 'VVIP' || (t.tier_name || '').toUpperCase() === 'VVIP') && t.status !== 'cancelled',
-    ),
+    props.issuedTickets.filter((t) => (t.tier_code === 'VVIP' || (t.tier_name || '').toUpperCase() === 'VVIP') && t.status !== 'cancelled'),
 );
 
 const availableVvipSeatsForAssign = computed(() => props.vvipSeats.filter((s) => s.status === 'AVAILABLE'));
@@ -1265,7 +1264,11 @@ function toggleUserStatus(user: NonNullable<Props['users']>[number]) {
 }
 function unlinkUserFamilyRow(user: NonNullable<Props['users']>[number]) {
     const info = user.linked_family_label ? ` (${user.linked_family_label})` : '';
-    if (!window.confirm(`Lepas tautan Wali Murid dari akun ${user.name}${info}?\n\nAkun ini akan kembali ke status awal dan dapat memilih jenis akun / verifikasi ulang.`)) {
+    if (
+        !window.confirm(
+            `Lepas tautan Wali Murid dari akun ${user.name}${info}?\n\nAkun ini akan kembali ke status awal dan dapat memilih jenis akun / verifikasi ulang.`,
+        )
+    ) {
         return;
     }
     router.post(`/admin/users/${user.id}/unlink-family`, {}, { preserveScroll: true });
@@ -2425,7 +2428,9 @@ function toggleResetTarget(key: string) {
 
     // Mutually-exclusive helpers so intent stays crystal clear
     if (key === 'tickets_all') {
-        dataResetForm.targets = dataResetForm.targets.filter((t) => !['ticket_pending', 'ticket_upgrades', 'vvip_seats', 'ticket_checkins'].includes(t));
+        dataResetForm.targets = dataResetForm.targets.filter(
+            (t) => !['ticket_pending', 'ticket_upgrades', 'vvip_seats', 'ticket_checkins'].includes(t),
+        );
     } else if (['ticket_pending', 'ticket_upgrades', 'vvip_seats', 'ticket_checkins'].includes(key)) {
         dataResetForm.targets = dataResetForm.targets.filter((t) => t !== 'tickets_all');
     }
@@ -2473,7 +2478,11 @@ function submitSelectiveDataReset() {
             ? `\nUnit Wali Murid dipilih: ${dataResetForm.family_units.join(', ')}`
             : '';
     const listText = dataResetForm.targets.map((t) => `- ${resetTargetLabels[t] || t}`).join('\n');
-    if (!window.confirm(`Yakin ingin menjalankan reset untuk ${dataResetForm.targets.length} item berikut?${unitInfo}\n\n${listText}\n\nTindakan ini tidak dapat dibatalkan.`)) {
+    if (
+        !window.confirm(
+            `Yakin ingin menjalankan reset untuk ${dataResetForm.targets.length} item berikut?${unitInfo}\n\n${listText}\n\nTindakan ini tidak dapat dibatalkan.`,
+        )
+    ) {
         return;
     }
 
@@ -3016,7 +3025,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             </div>
                         </div>
 
-                        <div class="table-scrollbar hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
+                        <div
+                            class="table-scrollbar hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block"
+                        >
                             <table class="w-full text-left text-xs">
                                 <thead class="sticky top-0 z-10 border-b bg-slate-50 dark:bg-slate-900">
                                     <tr class="text-[11px] uppercase text-muted-foreground">
@@ -3136,7 +3147,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             </div>
                         </div>
 
-                        <div class="table-scrollbar hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
+                        <div
+                            class="table-scrollbar hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block"
+                        >
                             <table class="w-full text-left text-xs">
                                 <thead class="sticky top-0 z-10 border-b bg-slate-50 dark:bg-slate-900">
                                     <tr class="text-[11px] uppercase text-muted-foreground">
@@ -3237,7 +3250,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             </div>
                         </div>
 
-                        <div class="table-scrollbar hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
+                        <div
+                            class="table-scrollbar hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block"
+                        >
                             <table class="w-full text-left text-xs">
                                 <thead class="sticky top-0 z-10 border-b bg-slate-50 dark:bg-slate-900">
                                     <tr class="text-[11px] uppercase text-muted-foreground">
@@ -3386,7 +3401,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                             <td class="py-2 pr-3 text-muted-foreground">{{ idx + 1 }}</td>
                                             <td class="py-2 pr-3 font-mono font-bold">{{ vt.ticket_code }}</td>
                                             <td class="py-2 pr-3 font-semibold">{{ vt.holder_name }}</td>
-                                            <td class="py-2 pr-3 uppercase text-[10px] font-bold text-muted-foreground">{{ vt.status }}</td>
+                                            <td class="py-2 pr-3 text-[10px] font-bold uppercase text-muted-foreground">{{ vt.status }}</td>
                                             <td class="py-2 pr-3">
                                                 <span
                                                     v-if="vt.seat_code"
@@ -3394,10 +3409,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                                 >
                                                     {{ vt.seat_code }}
                                                 </span>
-                                                <span
-                                                    v-else
-                                                    class="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-700"
-                                                >
+                                                <span v-else class="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-700">
                                                     Belum Ditentukan
                                                 </span>
                                             </td>
@@ -3408,8 +3420,13 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                                     @change="assignTicketVvipSeat(vt.id, ($event.target as HTMLSelectElement).value)"
                                                     class="rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold outline-none focus:border-primary disabled:opacity-50"
                                                 >
-                                                    <option value="">{{ vt.seat_code ? 'Lepas Kursi (Kosongkan)' : '-- Pilih Kursi VVIP --' }}</option>
-                                                    <option v-if="vt.seat_code" :value="props.vvipSeats.find((s) => s.seat_code === vt.seat_code)?.id">
+                                                    <option value="">
+                                                        {{ vt.seat_code ? 'Lepas Kursi (Kosongkan)' : '-- Pilih Kursi VVIP --' }}
+                                                    </option>
+                                                    <option
+                                                        v-if="vt.seat_code"
+                                                        :value="props.vvipSeats.find((s) => s.seat_code === vt.seat_code)?.id"
+                                                    >
                                                         {{ vt.seat_code }} (Saat Ini)
                                                     </option>
                                                     <option v-for="av in availableVvipSeatsForAssign" :key="av.id" :value="av.id">
@@ -3769,19 +3786,21 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                     <div class="flex flex-col justify-between gap-3 border-b bg-emerald-500/[0.04] px-5 py-4 sm:flex-row sm:items-center">
                         <div>
                             <h2 class="flex items-center gap-2 text-sm font-black text-foreground">
-                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                                <span
+                                    class="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                >
                                     <FileSpreadsheet class="h-4 w-4" />
                                 </span>
                                 <span>Import Data Wali Murid &amp; Siswa (CSV / Excel XLSX)</span>
                             </h2>
                             <p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                                Pengelompokan otomatis berdasarkan <strong>Nomor KK</strong>. Jika 1 wali memiliki &gt;1 anak (di 1 unit yang sama atau
-                                lintas PAUD/SD/SMP), gunakan Nomor KK yang sama agar otomatis tergabung dalam 1 akun keluarga.
+                                Pengelompokan otomatis berdasarkan <strong>Nomor KK</strong>. Jika 1 wali memiliki &gt;1 anak (di 1 unit yang sama
+                                atau lintas PAUD/SD/SMP), gunakan Nomor KK yang sama agar otomatis tergabung dalam 1 akun keluarga.
                             </p>
                         </div>
                         <a
                             href="/admin/families/template"
-                            class="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/35 bg-background px-3.5 text-xs font-extrabold text-emerald-700 shadow-2xs transition hover:bg-emerald-500/10 dark:text-emerald-300"
+                            class="shadow-2xs inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/35 bg-background px-3.5 text-xs font-extrabold text-emerald-700 transition hover:bg-emerald-500/10 dark:text-emerald-300"
                         >
                             <Download class="h-3.5 w-3.5" />
                             <span>Unduh Template CSV</span>
@@ -3791,26 +3810,20 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                     <div class="space-y-4 p-5">
                         <div class="grid grid-cols-1 gap-4 md:grid-cols-12 md:items-start">
                             <div class="md:col-span-6">
-                                <label class="mb-1.5 block text-[11px] font-bold text-foreground">
-                                    Pilih File (.csv, .txt, atau .xlsx)
-                                </label>
+                                <label class="mb-1.5 block text-[11px] font-bold text-foreground"> Pilih File (.csv, .txt, atau .xlsx) </label>
                                 <label
                                     class="flex h-10 w-full cursor-pointer items-center gap-3 rounded-xl border border-dashed border-emerald-500/45 bg-emerald-500/[0.03] px-3 transition hover:border-emerald-500 hover:bg-emerald-500/[0.07]"
                                 >
-                                    <span class="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-emerald-600/15 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700 dark:text-emerald-300">
+                                    <span
+                                        class="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-emerald-600/15 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700 dark:text-emerald-300"
+                                    >
                                         <Upload class="h-3 w-3" />
                                         <span>Pilih File</span>
                                     </span>
                                     <span class="truncate text-xs font-medium text-foreground">
                                         {{ familyImportForm.file ? familyImportForm.file.name : 'Belum ada file dipilih (.xlsx / .csv)' }}
                                     </span>
-                                    <input
-                                        type="file"
-                                        accept=".csv,.txt,.xlsx"
-                                        @change="onFamilyImportFileChange"
-                                        required
-                                        class="sr-only"
-                                    />
+                                    <input type="file" accept=".csv,.txt,.xlsx" @change="onFamilyImportFileChange" required class="sr-only" />
                                 </label>
                             </div>
 
@@ -4004,9 +4017,12 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         </div>
                     </div>
 
-                    <div v-if="editingFamilyKk" class="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] font-medium text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
-                        Jika <strong>Nomor KK</strong> diubah menjadi nomor KK yang sudah terdaftar di edisi ini, sistem akan otomatis
-                        menggabungkan daftar siswa &amp; akun tertaut ke data wali murid tujuan tersebut.
+                    <div
+                        v-if="editingFamilyKk"
+                        class="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] font-medium text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300"
+                    >
+                        Jika <strong>Nomor KK</strong> diubah menjadi nomor KK yang sudah terdaftar di edisi ini, sistem akan otomatis menggabungkan
+                        daftar siswa &amp; akun tertaut ke data wali murid tujuan tersebut.
                     </div>
 
                     <div
@@ -4080,7 +4096,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             <div class="flex items-start justify-between gap-2">
                                 <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-1.5">
-                                        <span class="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] font-bold text-muted-foreground">#{{ idx + 1 }}</span>
+                                        <span class="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] font-bold text-muted-foreground"
+                                            >#{{ idx + 1 }}</span
+                                        >
                                         <span class="font-bold">{{ fam.parent_name }}</span>
                                         <span
                                             v-if="!fam.is_active"
@@ -4159,7 +4177,11 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                 </tr>
                             </thead>
                             <tbody class="divide-y">
-                                <tr v-for="(fam, idx) in filteredFamilies" :key="fam.id" :class="['hover:bg-muted/25', { 'opacity-60': !fam.is_active }]">
+                                <tr
+                                    v-for="(fam, idx) in filteredFamilies"
+                                    :key="fam.id"
+                                    :class="['hover:bg-muted/25', { 'opacity-60': !fam.is_active }]"
+                                >
                                     <td class="py-2.5 pl-3 pr-2 font-mono text-[11px] tabular-nums text-muted-foreground">{{ idx + 1 }}</td>
                                     <td class="py-2.5 pr-3 font-mono font-bold">{{ fam.kk_number }}</td>
                                     <td class="py-2.5 pr-3 font-semibold">
@@ -4192,7 +4214,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                             <span v-if="fam.children.length === 0" class="text-muted-foreground">-</span>
                                         </div>
                                     </td>
-                                    <td class="whitespace-nowrap py-2.5 pr-3 font-bold">{{ fam.claimed_count }} / {{ fam.max_free_tickets }} terpakai</td>
+                                    <td class="whitespace-nowrap py-2.5 pr-3 font-bold">
+                                        {{ fam.claimed_count }} / {{ fam.max_free_tickets }} terpakai
+                                    </td>
                                     <td class="whitespace-nowrap py-2.5 pl-2 pr-3 text-right">
                                         <div class="inline-flex items-center gap-1.5">
                                             <button
@@ -7055,9 +7079,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             :disabled="paymentTestForm.processing"
                             :class="[
                                 'inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-black text-white shadow-sm transition active:scale-[0.99] disabled:opacity-60',
-                                paymentTestForm.payment_method === 'va'
-                                    ? 'bg-indigo-600 hover:bg-indigo-500'
-                                    : 'bg-emerald-600 hover:bg-emerald-500',
+                                paymentTestForm.payment_method === 'va' ? 'bg-indigo-600 hover:bg-indigo-500' : 'bg-emerald-600 hover:bg-emerald-500',
                             ]"
                         >
                             <Loader2 v-if="paymentTestForm.processing" class="h-4 w-4 animate-spin" />
@@ -7172,7 +7194,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                     v-else-if="activePaymentTest.is_va && activePaymentTest.va_number"
                                     class="w-full max-w-md space-y-3 rounded-2xl border border-indigo-500/30 bg-indigo-500/5 p-5 text-center"
                                 >
-                                    <div class="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-3 py-1 text-[11px] font-black text-white">
+                                    <div
+                                        class="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-3 py-1 text-[11px] font-black text-white"
+                                    >
                                         <Building2 class="h-3.5 w-3.5" />
                                         <span>{{ activePaymentTest.method_label || `VA ${activePaymentTest.va_channel}` }}</span>
                                     </div>
@@ -7356,7 +7380,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                     </div>
                     <div v-else class="table-scrollbar max-h-[62vh] overflow-auto">
                         <table class="w-full text-left text-xs">
-                            <thead class="sticky top-0 z-10 border-b bg-slate-50 text-[10px] font-bold uppercase text-muted-foreground dark:bg-slate-900">
+                            <thead
+                                class="sticky top-0 z-10 border-b bg-slate-50 text-[10px] font-bold uppercase text-muted-foreground dark:bg-slate-900"
+                            >
                                 <tr>
                                     <th class="w-12 py-2.5 pl-4 pr-2">No</th>
                                     <th class="px-4 py-2.5">Kode &amp; Catatan</th>
@@ -7739,7 +7765,8 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             </h2>
                             <p class="mt-1 text-xs leading-relaxed text-amber-900/80 dark:text-amber-200/80">
                                 Centang hanya modul atau komponen data yang benar-benar ingin dikosongkan/dipulihkan pada edisi aktif ini.
-                                <strong>Daftar Uji Pembayaran &amp; Status Reimburse</strong> tidak akan tersentuh kecuali Anda mencentangnya secara eksplisit di bagian Log &amp; Lab Uji Bayar.
+                                <strong>Daftar Uji Pembayaran &amp; Status Reimburse</strong> tidak akan tersentuh kecuali Anda mencentangnya secara
+                                eksplisit di bagian Log &amp; Lab Uji Bayar.
                             </p>
                         </div>
                         <button
@@ -7768,54 +7795,118 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                 </span>
                             </div>
                             <div class="space-y-2 text-xs">
-                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('tickets_all') ? 'border-rose-500/50 bg-rose-500/5' : ''">
-                                    <input type="checkbox" :checked="hasResetTarget('tickets_all')" @change="toggleResetTarget('tickets_all')" class="mt-0.5 rounded" />
+                                <label
+                                    class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40"
+                                    :class="hasResetTarget('tickets_all') ? 'border-rose-500/50 bg-rose-500/5' : ''"
+                                >
+                                    <input
+                                        type="checkbox"
+                                        :checked="hasResetTarget('tickets_all')"
+                                        @change="toggleResetTarget('tickets_all')"
+                                        class="mt-0.5 rounded"
+                                    />
                                     <div class="min-w-0 flex-1">
                                         <div class="flex items-center justify-between gap-2 font-bold">
                                             <span>Reset Penuh Semua Order &amp; E-Ticket</span>
-                                            <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.ticketing?.ticket_orders ?? 0 }} order / {{ resetStats?.ticketing?.tickets_all ?? 0 }} tiket</span>
+                                            <span class="font-mono text-[11px] text-muted-foreground"
+                                                >{{ resetStats?.ticketing?.ticket_orders ?? 0 }} order /
+                                                {{ resetStats?.ticketing?.tickets_all ?? 0 }} tiket</span
+                                            >
                                         </div>
-                                        <p class="mt-0.5 text-[11px] text-muted-foreground">Menghapus semua order tiket, e-ticket, upgrade, log scan gate, mereset kuota tier &amp; klaim KK ke 0, serta melepaskan kursi VVIP.</p>
+                                        <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                            Menghapus semua order tiket, e-ticket, upgrade, log scan gate, mereset kuota tier &amp; klaim KK ke 0,
+                                            serta melepaskan kursi VVIP.
+                                        </p>
                                     </div>
                                 </label>
-                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('ticket_pending') ? 'border-amber-500/50 bg-amber-500/5' : ''">
-                                    <input type="checkbox" :checked="hasResetTarget('ticket_pending')" @change="toggleResetTarget('ticket_pending')" class="mt-0.5 rounded" />
+                                <label
+                                    class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40"
+                                    :class="hasResetTarget('ticket_pending') ? 'border-amber-500/50 bg-amber-500/5' : ''"
+                                >
+                                    <input
+                                        type="checkbox"
+                                        :checked="hasResetTarget('ticket_pending')"
+                                        @change="toggleResetTarget('ticket_pending')"
+                                        class="mt-0.5 rounded"
+                                    />
                                     <div class="min-w-0 flex-1">
                                         <div class="flex items-center justify-between gap-2 font-bold">
                                             <span>Bersihkan Order &amp; Upgrade Pending / Kedaluwarsa Saja</span>
-                                            <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.ticketing?.ticket_pending ?? 0 }} pending</span>
+                                            <span class="font-mono text-[11px] text-muted-foreground"
+                                                >{{ resetStats?.ticketing?.ticket_pending ?? 0 }} pending</span
+                                            >
                                         </div>
-                                        <p class="mt-0.5 text-[11px] text-muted-foreground">Tiket yang sudah LUNAS tetap aman. Hanya menghapus antrean belum bayar/batal/expired &amp; melepas kursi VVIP yang tertahan.</p>
+                                        <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                            Tiket yang sudah LUNAS tetap aman. Hanya menghapus antrean belum bayar/batal/expired &amp; melepas kursi
+                                            VVIP yang tertahan.
+                                        </p>
                                     </div>
                                 </label>
-                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('ticket_upgrades') ? 'border-amber-500/50 bg-amber-500/5' : ''">
-                                    <input type="checkbox" :checked="hasResetTarget('ticket_upgrades')" @change="toggleResetTarget('ticket_upgrades')" class="mt-0.5 rounded" />
+                                <label
+                                    class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40"
+                                    :class="hasResetTarget('ticket_upgrades') ? 'border-amber-500/50 bg-amber-500/5' : ''"
+                                >
+                                    <input
+                                        type="checkbox"
+                                        :checked="hasResetTarget('ticket_upgrades')"
+                                        @change="toggleResetTarget('ticket_upgrades')"
+                                        class="mt-0.5 rounded"
+                                    />
                                     <div class="min-w-0 flex-1">
                                         <div class="flex items-center justify-between gap-2 font-bold">
                                             <span>Reset Riwayat Upgrade Kelas Tiket</span>
-                                            <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.ticketing?.ticket_upgrades ?? 0 }} upgrade</span>
+                                            <span class="font-mono text-[11px] text-muted-foreground"
+                                                >{{ resetStats?.ticketing?.ticket_upgrades ?? 0 }} upgrade</span
+                                            >
                                         </div>
-                                        <p class="mt-0.5 text-[11px] text-muted-foreground">Mengembalikan tiket yang di-upgrade ke kelas awal dan menghitung ulang kuota kelas tiket.</p>
+                                        <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                            Mengembalikan tiket yang di-upgrade ke kelas awal dan menghitung ulang kuota kelas tiket.
+                                        </p>
                                     </div>
                                 </label>
-                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('vvip_seats') ? 'border-amber-500/50 bg-amber-500/5' : ''">
-                                    <input type="checkbox" :checked="hasResetTarget('vvip_seats')" @change="toggleResetTarget('vvip_seats')" class="mt-0.5 rounded" />
+                                <label
+                                    class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40"
+                                    :class="hasResetTarget('vvip_seats') ? 'border-amber-500/50 bg-amber-500/5' : ''"
+                                >
+                                    <input
+                                        type="checkbox"
+                                        :checked="hasResetTarget('vvip_seats')"
+                                        @change="toggleResetTarget('vvip_seats')"
+                                        class="mt-0.5 rounded"
+                                    />
                                     <div class="min-w-0 flex-1">
                                         <div class="flex items-center justify-between gap-2 font-bold">
                                             <span>Kosongkan Kunci &amp; Kepemilikan Kursi VVIP</span>
-                                            <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.ticketing?.vvip_seats_occupied ?? 0 }} terisi/hold</span>
+                                            <span class="font-mono text-[11px] text-muted-foreground"
+                                                >{{ resetStats?.ticketing?.vvip_seats_occupied ?? 0 }} terisi/hold</span
+                                            >
                                         </div>
-                                        <p class="mt-0.5 text-[11px] text-muted-foreground">Mengembalikan status seluruh kursi VVIP (104 kursi) ke <code>AVAILABLE</code>.</p>
+                                        <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                            Mengembalikan status seluruh kursi VVIP (104 kursi) ke <code>AVAILABLE</code>.
+                                        </p>
                                     </div>
                                 </label>
-                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('ticket_checkins') ? 'border-sky-500/50 bg-sky-500/5' : ''">
-                                    <input type="checkbox" :checked="hasResetTarget('ticket_checkins')" @change="toggleResetTarget('ticket_checkins')" class="mt-0.5 rounded" />
+                                <label
+                                    class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40"
+                                    :class="hasResetTarget('ticket_checkins') ? 'border-sky-500/50 bg-sky-500/5' : ''"
+                                >
+                                    <input
+                                        type="checkbox"
+                                        :checked="hasResetTarget('ticket_checkins')"
+                                        @change="toggleResetTarget('ticket_checkins')"
+                                        class="mt-0.5 rounded"
+                                    />
                                     <div class="min-w-0 flex-1">
                                         <div class="flex items-center justify-between gap-2 font-bold">
                                             <span>Reset Status Check-in Gate &amp; Log Scan (Setelah Gladi)</span>
-                                            <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.ticketing?.ticket_checkins ?? 0 }} sudah scan</span>
+                                            <span class="font-mono text-[11px] text-muted-foreground"
+                                                >{{ resetStats?.ticketing?.ticket_checkins ?? 0 }} sudah scan</span
+                                            >
                                         </div>
-                                        <p class="mt-0.5 text-[11px] text-muted-foreground">Tiket tidak dihapus, hanya statusnya dikembalikan menjadi <code>ACTIVE</code> agar siap discan lagi di hari-H.</p>
+                                        <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                            Tiket tidak dihapus, hanya statusnya dikembalikan menjadi <code>ACTIVE</code> agar siap discan lagi di
+                                            hari-H.
+                                        </p>
                                     </div>
                                 </label>
                             </div>
@@ -7836,9 +7927,15 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             <!-- Unit Selector -->
                             <div class="rounded-xl border bg-muted/25 p-3">
                                 <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-                                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">Target Unit Wali Murid</span>
+                                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground"
+                                        >Target Unit Wali Murid</span
+                                    >
                                     <span class="text-[10px] font-semibold text-muted-foreground">
-                                        {{ dataResetForm.family_units.length === 0 ? 'Semua Unit (PAUD, SD, SMP)' : `Khusus unit: ${dataResetForm.family_units.join(', ')}` }}
+                                        {{
+                                            dataResetForm.family_units.length === 0
+                                                ? 'Semua Unit (PAUD, SD, SMP)'
+                                                : `Khusus unit: ${dataResetForm.family_units.join(', ')}`
+                                        }}
                                     </span>
                                 </div>
                                 <div class="flex flex-wrap gap-2">
@@ -7855,7 +7952,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                         Semua Unit ({{ resetStats?.families?.total_families ?? 0 }} KK)
                                     </button>
                                     <button
-                                        v-for="u in (['PAUD', 'SD', 'SMP'] as const)"
+                                        v-for="u in ['PAUD', 'SD', 'SMP'] as const"
                                         :key="u"
                                         type="button"
                                         @click="toggleResetFamilyUnit(u)"
@@ -7866,40 +7963,76 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                                 : 'bg-background text-muted-foreground hover:bg-muted',
                                         ]"
                                     >
-                                        {{ u }} ({{ resetStats?.families?.unit_students?.[u] ?? 0 }} siswa / {{ resetStats?.families?.unit_families?.[u] ?? 0 }} KK)
+                                        {{ u }} ({{ resetStats?.families?.unit_students?.[u] ?? 0 }} siswa /
+                                        {{ resetStats?.families?.unit_families?.[u] ?? 0 }} KK)
                                     </button>
                                 </div>
                             </div>
 
                             <div class="space-y-2 text-xs">
-                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('family_links') ? 'border-amber-500/50 bg-amber-500/5' : ''">
-                                    <input type="checkbox" :checked="hasResetTarget('family_links')" @change="toggleResetTarget('family_links')" class="mt-0.5 rounded" />
+                                <label
+                                    class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40"
+                                    :class="hasResetTarget('family_links') ? 'border-amber-500/50 bg-amber-500/5' : ''"
+                                >
+                                    <input
+                                        type="checkbox"
+                                        :checked="hasResetTarget('family_links')"
+                                        @change="toggleResetTarget('family_links')"
+                                        class="mt-0.5 rounded"
+                                    />
                                     <div class="min-w-0 flex-1">
                                         <div class="flex items-center justify-between gap-2 font-bold">
                                             <span>Lepas Tautan Akun Orang Tua ↔ KK</span>
-                                            <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.families?.linked_accounts ?? 0 }} tautan</span>
+                                            <span class="font-mono text-[11px] text-muted-foreground"
+                                                >{{ resetStats?.families?.linked_accounts ?? 0 }} tautan</span
+                                            >
                                         </div>
-                                        <p class="mt-0.5 text-[11px] text-muted-foreground">Akun login user tetap ada, tetapi orang tua harus verifikasi ulang NIS/KK &amp; tanggal lahir saat masuk.</p>
+                                        <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                            Akun login user tetap ada, tetapi orang tua harus verifikasi ulang NIS/KK &amp; tanggal lahir saat masuk.
+                                        </p>
                                     </div>
                                 </label>
-                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('family_claimed_quota') ? 'border-amber-500/50 bg-amber-500/5' : ''">
-                                    <input type="checkbox" :checked="hasResetTarget('family_claimed_quota')" @change="toggleResetTarget('family_claimed_quota')" class="mt-0.5 rounded" />
+                                <label
+                                    class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40"
+                                    :class="hasResetTarget('family_claimed_quota') ? 'border-amber-500/50 bg-amber-500/5' : ''"
+                                >
+                                    <input
+                                        type="checkbox"
+                                        :checked="hasResetTarget('family_claimed_quota')"
+                                        @change="toggleResetTarget('family_claimed_quota')"
+                                        class="mt-0.5 rounded"
+                                    />
                                     <div class="min-w-0 flex-1">
                                         <div class="flex items-center justify-between gap-2 font-bold">
                                             <span>Reset Kuota Klaim Tiket Gratis (jadi 0)</span>
-                                            <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.families?.claimed_families ?? 0 }} KK sudah klaim</span>
-                                        </div>
-                                        <p class="mt-0.5 text-[11px] text-muted-foreground">Data siswa &amp; KK tetap ada, hanya <code>claimed_count</code> dikembalikan ke 0.</p>
-                                    </div>
-                                </label>
-                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('family_records') ? 'border-rose-500/50 bg-rose-500/5' : ''">
-                                    <input type="checkbox" :checked="hasResetTarget('family_records')" @change="toggleResetTarget('family_records')" class="mt-0.5 rounded" />
-                                    <div class="min-w-0 flex-1">
-                                        <div class="font-bold text-rose-700 dark:text-rose-400">
-                                            Hapus Data Siswa &amp; KK Wali Murid ({{ dataResetForm.family_units.length === 0 ? 'Semua Unit' : dataResetForm.family_units.join(', ') }})
+                                            <span class="font-mono text-[11px] text-muted-foreground"
+                                                >{{ resetStats?.families?.claimed_families ?? 0 }} KK sudah klaim</span
+                                            >
                                         </div>
                                         <p class="mt-0.5 text-[11px] text-muted-foreground">
-                                            Jika memilih 1 unit (mis. PAUD saja), hanya anak unit tersebut yang dihapus; KK lintas unit (yang masih punya anak SD/SMP) tetap aman dipertahankan.
+                                            Data siswa &amp; KK tetap ada, hanya <code>claimed_count</code> dikembalikan ke 0.
+                                        </p>
+                                    </div>
+                                </label>
+                                <label
+                                    class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40"
+                                    :class="hasResetTarget('family_records') ? 'border-rose-500/50 bg-rose-500/5' : ''"
+                                >
+                                    <input
+                                        type="checkbox"
+                                        :checked="hasResetTarget('family_records')"
+                                        @change="toggleResetTarget('family_records')"
+                                        class="mt-0.5 rounded"
+                                    />
+                                    <div class="min-w-0 flex-1">
+                                        <div class="font-bold text-rose-700 dark:text-rose-400">
+                                            Hapus Data Siswa &amp; KK Wali Murid ({{
+                                                dataResetForm.family_units.length === 0 ? 'Semua Unit' : dataResetForm.family_units.join(', ')
+                                            }})
+                                        </div>
+                                        <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                            Jika memilih 1 unit (mis. PAUD saja), hanya anak unit tersebut yang dihapus; KK lintas unit (yang masih
+                                            punya anak SD/SMP) tetap aman dipertahankan.
                                         </p>
                                     </div>
                                 </label>
@@ -7918,59 +8051,125 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                 </span>
                             </div>
                             <div class="space-y-2 text-xs">
-                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('food_orders') ? 'border-rose-500/50 bg-rose-500/5' : ''">
-                                    <input type="checkbox" :checked="hasResetTarget('food_orders')" @change="toggleResetTarget('food_orders')" class="mt-0.5 rounded" />
+                                <label
+                                    class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40"
+                                    :class="hasResetTarget('food_orders') ? 'border-rose-500/50 bg-rose-500/5' : ''"
+                                >
+                                    <input
+                                        type="checkbox"
+                                        :checked="hasResetTarget('food_orders')"
+                                        @change="toggleResetTarget('food_orders')"
+                                        class="mt-0.5 rounded"
+                                    />
                                     <div class="min-w-0 flex-1">
                                         <div class="flex items-center justify-between gap-2 font-bold">
                                             <span>Kosongkan Order, Batch Bayar &amp; Keuangan F&amp;B</span>
-                                            <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.bazar?.food_orders ?? 0 }} order / {{ resetStats?.bazar?.food_batches ?? 0 }} batch</span>
+                                            <span class="font-mono text-[11px] text-muted-foreground"
+                                                >{{ resetStats?.bazar?.food_orders ?? 0 }} order /
+                                                {{ resetStats?.bazar?.food_batches ?? 0 }} batch</span
+                                            >
                                         </div>
-                                        <p class="mt-0.5 text-[11px] text-muted-foreground">Tenant, menu &amp; runner tetap aman; hanya transaksi order &amp; pembayaran F&amp;B yang dihapus + hold stok dikembalikan.</p>
+                                        <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                            Tenant, menu &amp; runner tetap aman; hanya transaksi order &amp; pembayaran F&amp;B yang dihapus + hold
+                                            stok dikembalikan.
+                                        </p>
                                     </div>
                                 </label>
-                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('bazar_vouchers_reset') ? 'border-sky-500/50 bg-sky-500/5' : ''">
-                                    <input type="checkbox" :checked="hasResetTarget('bazar_vouchers_reset')" @change="toggleResetTarget('bazar_vouchers_reset')" class="mt-0.5 rounded" />
+                                <label
+                                    class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40"
+                                    :class="hasResetTarget('bazar_vouchers_reset') ? 'border-sky-500/50 bg-sky-500/5' : ''"
+                                >
+                                    <input
+                                        type="checkbox"
+                                        :checked="hasResetTarget('bazar_vouchers_reset')"
+                                        @change="toggleResetTarget('bazar_vouchers_reset')"
+                                        class="mt-0.5 rounded"
+                                    />
                                     <div class="min-w-0 flex-1">
                                         <div class="flex items-center justify-between gap-2 font-bold">
                                             <span>Pulihkan Status Voucher Bazar Terpakai Jadi Aktif</span>
-                                            <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.bazar?.bazar_vouchers_used ?? 0 }} terpakai</span>
+                                            <span class="font-mono text-[11px] text-muted-foreground"
+                                                >{{ resetStats?.bazar?.bazar_vouchers_used ?? 0 }} terpakai</span
+                                            >
                                         </div>
-                                        <p class="mt-0.5 text-[11px] text-muted-foreground">Voucher VVIP yang sudah dipakai dikembalikan menjadi aktif lagi tanpa menghapus vouchernya.</p>
+                                        <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                            Voucher VVIP yang sudah dipakai dikembalikan menjadi aktif lagi tanpa menghapus vouchernya.
+                                        </p>
                                     </div>
                                 </label>
-                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('bazar_vouchers_delete') ? 'border-rose-500/50 bg-rose-500/5' : ''">
-                                    <input type="checkbox" :checked="hasResetTarget('bazar_vouchers_delete')" @change="toggleResetTarget('bazar_vouchers_delete')" class="mt-0.5 rounded" />
+                                <label
+                                    class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40"
+                                    :class="hasResetTarget('bazar_vouchers_delete') ? 'border-rose-500/50 bg-rose-500/5' : ''"
+                                >
+                                    <input
+                                        type="checkbox"
+                                        :checked="hasResetTarget('bazar_vouchers_delete')"
+                                        @change="toggleResetTarget('bazar_vouchers_delete')"
+                                        class="mt-0.5 rounded"
+                                    />
                                     <div class="min-w-0 flex-1">
                                         <div class="flex items-center justify-between gap-2 font-bold">
                                             <span>Hapus Seluruh Voucher Bazar VVIP</span>
-                                            <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.bazar?.bazar_vouchers_all ?? 0 }} voucher</span>
+                                            <span class="font-mono text-[11px] text-muted-foreground"
+                                                >{{ resetStats?.bazar?.bazar_vouchers_all ?? 0 }} voucher</span
+                                            >
                                         </div>
                                     </div>
                                 </label>
-                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('menu_stock_restore') ? 'border-emerald-500/50 bg-emerald-500/5' : ''">
-                                    <input type="checkbox" :checked="hasResetTarget('menu_stock_restore')" @change="toggleResetTarget('menu_stock_restore')" class="mt-0.5 rounded" />
+                                <label
+                                    class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40"
+                                    :class="hasResetTarget('menu_stock_restore') ? 'border-emerald-500/50 bg-emerald-500/5' : ''"
+                                >
+                                    <input
+                                        type="checkbox"
+                                        :checked="hasResetTarget('menu_stock_restore')"
+                                        @change="toggleResetTarget('menu_stock_restore')"
+                                        class="mt-0.5 rounded"
+                                    />
                                     <div class="min-w-0 flex-1">
                                         <div class="flex items-center justify-between gap-2 font-bold">
                                             <span>Pulihkan Status Tersedia &amp; Stok Tertahan Menu</span>
-                                            <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.bazar?.menu_unavailable_or_reserved ?? 0 }} menu perlu pulih</span>
+                                            <span class="font-mono text-[11px] text-muted-foreground"
+                                                >{{ resetStats?.bazar?.menu_unavailable_or_reserved ?? 0 }} menu perlu pulih</span
+                                            >
                                         </div>
                                     </div>
                                 </label>
-                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('tenants_and_menus') ? 'border-rose-500/50 bg-rose-500/5' : ''">
-                                    <input type="checkbox" :checked="hasResetTarget('tenants_and_menus')" @change="toggleResetTarget('tenants_and_menus')" class="mt-0.5 rounded" />
+                                <label
+                                    class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40"
+                                    :class="hasResetTarget('tenants_and_menus') ? 'border-rose-500/50 bg-rose-500/5' : ''"
+                                >
+                                    <input
+                                        type="checkbox"
+                                        :checked="hasResetTarget('tenants_and_menus')"
+                                        @change="toggleResetTarget('tenants_and_menus')"
+                                        class="mt-0.5 rounded"
+                                    />
                                     <div class="min-w-0 flex-1">
                                         <div class="flex items-center justify-between gap-2 font-bold text-rose-700 dark:text-rose-400">
                                             <span>Hapus Semua Tenant, Menu &amp; Order F&amp;B Terkait</span>
-                                            <span class="font-mono text-[11px]">{{ resetStats?.bazar?.tenants ?? 0 }} tenant / {{ resetStats?.bazar?.menu_items ?? 0 }} menu</span>
+                                            <span class="font-mono text-[11px]"
+                                                >{{ resetStats?.bazar?.tenants ?? 0 }} tenant / {{ resetStats?.bazar?.menu_items ?? 0 }} menu</span
+                                            >
                                         </div>
                                     </div>
                                 </label>
-                                <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('runners') ? 'border-rose-500/50 bg-rose-500/5' : ''">
-                                    <input type="checkbox" :checked="hasResetTarget('runners')" @change="toggleResetTarget('runners')" class="mt-0.5 rounded" />
+                                <label
+                                    class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40"
+                                    :class="hasResetTarget('runners') ? 'border-rose-500/50 bg-rose-500/5' : ''"
+                                >
+                                    <input
+                                        type="checkbox"
+                                        :checked="hasResetTarget('runners')"
+                                        @change="toggleResetTarget('runners')"
+                                        class="mt-0.5 rounded"
+                                    />
                                     <div class="min-w-0 flex-1">
                                         <div class="flex items-center justify-between gap-2 font-bold">
                                             <span>Hapus Data Kurir / Runner Bazar</span>
-                                            <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.bazar?.runners ?? 0 }} runner</span>
+                                            <span class="font-mono text-[11px] text-muted-foreground"
+                                                >{{ resetStats?.bazar?.runners ?? 0 }} runner</span
+                                            >
                                         </div>
                                     </div>
                                 </label>
@@ -7985,22 +8184,44 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                     <h3 class="text-sm font-black">4. Akun Pengguna (Admin Tetap Aman)</h3>
                                 </div>
                                 <div class="space-y-2 text-xs">
-                                    <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('buyer_accounts') ? 'border-rose-500/50 bg-rose-500/5' : ''">
-                                        <input type="checkbox" :checked="hasResetTarget('buyer_accounts')" @change="toggleResetTarget('buyer_accounts')" class="mt-0.5 rounded" />
+                                    <label
+                                        class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40"
+                                        :class="hasResetTarget('buyer_accounts') ? 'border-rose-500/50 bg-rose-500/5' : ''"
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            :checked="hasResetTarget('buyer_accounts')"
+                                            @change="toggleResetTarget('buyer_accounts')"
+                                            class="mt-0.5 rounded"
+                                        />
                                         <div class="min-w-0 flex-1">
                                             <div class="flex items-center justify-between gap-2 font-bold">
                                                 <span>Hapus Akun Pembeli / Wali Murid (<code>buyer</code>)</span>
-                                                <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.users?.buyer_accounts ?? 0 }} akun</span>
+                                                <span class="font-mono text-[11px] text-muted-foreground"
+                                                    >{{ resetStats?.users?.buyer_accounts ?? 0 }} akun</span
+                                                >
                                             </div>
-                                            <p class="mt-0.5 text-[11px] text-muted-foreground">Akun Super Admin, Admin Panitia, &amp; Petugas tidak ikut terhapus.</p>
+                                            <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                                Akun Super Admin, Admin Panitia, &amp; Petugas tidak ikut terhapus.
+                                            </p>
                                         </div>
                                     </label>
-                                    <label class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40" :class="hasResetTarget('operator_accounts') ? 'border-rose-500/50 bg-rose-500/5' : ''">
-                                        <input type="checkbox" :checked="hasResetTarget('operator_accounts')" @change="toggleResetTarget('operator_accounts')" class="mt-0.5 rounded" />
+                                    <label
+                                        class="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition hover:bg-muted/40"
+                                        :class="hasResetTarget('operator_accounts') ? 'border-rose-500/50 bg-rose-500/5' : ''"
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            :checked="hasResetTarget('operator_accounts')"
+                                            @change="toggleResetTarget('operator_accounts')"
+                                            class="mt-0.5 rounded"
+                                        />
                                         <div class="min-w-0 flex-1">
                                             <div class="flex items-center justify-between gap-2 font-bold">
                                                 <span>Hapus Akun Petugas Lapangan (Gate/Hub/Tenant/Runner)</span>
-                                                <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.users?.operator_accounts ?? 0 }} akun</span>
+                                                <span class="font-mono text-[11px] text-muted-foreground"
+                                                    >{{ resetStats?.users?.operator_accounts ?? 0 }} akun</span
+                                                >
                                             </div>
                                         </div>
                                     </label>
@@ -8013,23 +8234,46 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                     <h3 class="text-sm font-black">5. Konten, Sponsor &amp; Liputan</h3>
                                 </div>
                                 <div class="space-y-2 text-xs">
-                                    <label class="flex cursor-pointer items-center justify-between gap-2 rounded-xl border p-2.5 transition hover:bg-muted/40">
+                                    <label
+                                        class="flex cursor-pointer items-center justify-between gap-2 rounded-xl border p-2.5 transition hover:bg-muted/40"
+                                    >
                                         <span class="flex items-center gap-2.5 font-bold">
-                                            <input type="checkbox" :checked="hasResetTarget('sponsor_inquiries')" @change="toggleResetTarget('sponsor_inquiries')" class="rounded" />
+                                            <input
+                                                type="checkbox"
+                                                :checked="hasResetTarget('sponsor_inquiries')"
+                                                @change="toggleResetTarget('sponsor_inquiries')"
+                                                class="rounded"
+                                            />
                                             <span>Hapus Pengajuan / Inquiry Sponsor Masuk</span>
                                         </span>
-                                        <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.content?.sponsor_inquiries ?? 0 }}</span>
+                                        <span class="font-mono text-[11px] text-muted-foreground">{{
+                                            resetStats?.content?.sponsor_inquiries ?? 0
+                                        }}</span>
                                     </label>
-                                    <label class="flex cursor-pointer items-center justify-between gap-2 rounded-xl border p-2.5 transition hover:bg-muted/40">
+                                    <label
+                                        class="flex cursor-pointer items-center justify-between gap-2 rounded-xl border p-2.5 transition hover:bg-muted/40"
+                                    >
                                         <span class="flex items-center gap-2.5 font-bold">
-                                            <input type="checkbox" :checked="hasResetTarget('sponsors')" @change="toggleResetTarget('sponsors')" class="rounded" />
+                                            <input
+                                                type="checkbox"
+                                                :checked="hasResetTarget('sponsors')"
+                                                @change="toggleResetTarget('sponsors')"
+                                                class="rounded"
+                                            />
                                             <span>Hapus Daftar Logo Sponsor Resmi</span>
                                         </span>
                                         <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.content?.sponsors ?? 0 }}</span>
                                     </label>
-                                    <label class="flex cursor-pointer items-center justify-between gap-2 rounded-xl border p-2.5 transition hover:bg-muted/40">
+                                    <label
+                                        class="flex cursor-pointer items-center justify-between gap-2 rounded-xl border p-2.5 transition hover:bg-muted/40"
+                                    >
                                         <span class="flex items-center gap-2.5 font-bold">
-                                            <input type="checkbox" :checked="hasResetTarget('coverages')" @change="toggleResetTarget('coverages')" class="rounded" />
+                                            <input
+                                                type="checkbox"
+                                                :checked="hasResetTarget('coverages')"
+                                                @change="toggleResetTarget('coverages')"
+                                                class="rounded"
+                                            />
                                             <span>Hapus Item Liputan Acara</span>
                                         </span>
                                         <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.content?.coverages ?? 0 }}</span>
@@ -8043,32 +8287,63 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                     <h3 class="text-sm font-black">6. Log Notifikasi &amp; Lab Uji Bayar</h3>
                                 </div>
                                 <div class="space-y-2 text-xs">
-                                    <label class="flex cursor-pointer items-center justify-between gap-2 rounded-xl border p-2.5 transition hover:bg-muted/40">
+                                    <label
+                                        class="flex cursor-pointer items-center justify-between gap-2 rounded-xl border p-2.5 transition hover:bg-muted/40"
+                                    >
                                         <span class="flex items-center gap-2.5 font-bold">
-                                            <input type="checkbox" :checked="hasResetTarget('notification_logs')" @change="toggleResetTarget('notification_logs')" class="rounded" />
+                                            <input
+                                                type="checkbox"
+                                                :checked="hasResetTarget('notification_logs')"
+                                                @change="toggleResetTarget('notification_logs')"
+                                                class="rounded"
+                                            />
                                             <span>Kosongkan Log Notifikasi WA / Email</span>
                                         </span>
-                                        <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.logs_and_tests?.notification_logs ?? 0 }}</span>
+                                        <span class="font-mono text-[11px] text-muted-foreground">{{
+                                            resetStats?.logs_and_tests?.notification_logs ?? 0
+                                        }}</span>
                                     </label>
-                                    <label class="flex cursor-pointer items-start justify-between gap-2 rounded-xl border p-2.5 transition hover:bg-muted/40">
+                                    <label
+                                        class="flex cursor-pointer items-start justify-between gap-2 rounded-xl border p-2.5 transition hover:bg-muted/40"
+                                    >
                                         <span class="flex items-start gap-2.5 font-bold">
-                                            <input type="checkbox" :checked="hasResetTarget('payment_tests_pending')" @change="toggleResetTarget('payment_tests_pending')" class="mt-0.5 rounded" />
+                                            <input
+                                                type="checkbox"
+                                                :checked="hasResetTarget('payment_tests_pending')"
+                                                @change="toggleResetTarget('payment_tests_pending')"
+                                                class="mt-0.5 rounded"
+                                            />
                                             <span>
                                                 Hapus Uji Bayar Pending / Expired / Batal Saja
-                                                <span class="block text-[10px] font-normal text-muted-foreground">Catatan Uji Bayar yang sudah Lunas &amp; Reimburse tetap aman.</span>
+                                                <span class="block text-[10px] font-normal text-muted-foreground"
+                                                    >Catatan Uji Bayar yang sudah Lunas &amp; Reimburse tetap aman.</span
+                                                >
                                             </span>
                                         </span>
-                                        <span class="font-mono text-[11px] text-muted-foreground">{{ resetStats?.logs_and_tests?.payment_tests_pending ?? 0 }}</span>
+                                        <span class="font-mono text-[11px] text-muted-foreground">{{
+                                            resetStats?.logs_and_tests?.payment_tests_pending ?? 0
+                                        }}</span>
                                     </label>
-                                    <label class="flex cursor-pointer items-start justify-between gap-2 rounded-xl border border-rose-500/25 p-2.5 transition hover:bg-rose-500/5">
+                                    <label
+                                        class="flex cursor-pointer items-start justify-between gap-2 rounded-xl border border-rose-500/25 p-2.5 transition hover:bg-rose-500/5"
+                                    >
                                         <span class="flex items-start gap-2.5 font-bold text-rose-700 dark:text-rose-400">
-                                            <input type="checkbox" :checked="hasResetTarget('payment_tests_all')" @change="toggleResetTarget('payment_tests_all')" class="mt-0.5 rounded" />
+                                            <input
+                                                type="checkbox"
+                                                :checked="hasResetTarget('payment_tests_all')"
+                                                @change="toggleResetTarget('payment_tests_all')"
+                                                class="mt-0.5 rounded"
+                                            />
                                             <span>
                                                 Hapus SELURUH Daftar Uji Pembayaran &amp; Status Reimburse
-                                                <span class="block text-[10px] font-normal text-muted-foreground">Kosongkan seluruh tabel <code>payment_tests</code> (termasuk catatan talangan/reimburse).</span>
+                                                <span class="block text-[10px] font-normal text-muted-foreground"
+                                                    >Kosongkan seluruh tabel <code>payment_tests</code> (termasuk catatan talangan/reimburse).</span
+                                                >
                                             </span>
                                         </span>
-                                        <span class="font-mono text-[11px] text-rose-700 dark:text-rose-400">{{ resetStats?.logs_and_tests?.payment_tests_all ?? 0 }}</span>
+                                        <span class="font-mono text-[11px] text-rose-700 dark:text-rose-400">{{
+                                            resetStats?.logs_and_tests?.payment_tests_all ?? 0
+                                        }}</span>
                                     </label>
                                 </div>
                             </div>
@@ -8105,7 +8380,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                 />
                                 <button
                                     type="submit"
-                                    :disabled="dataResetForm.processing || dataResetForm.targets.length === 0 || dataResetForm.confirm_text !== 'RESET'"
+                                    :disabled="
+                                        dataResetForm.processing || dataResetForm.targets.length === 0 || dataResetForm.confirm_text !== 'RESET'
+                                    "
                                     class="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-5 py-2.5 text-xs font-black text-white shadow-sm transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                     <Loader2 v-if="dataResetForm.processing" class="h-3.5 w-3.5 animate-spin" />
@@ -8570,8 +8847,11 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                 class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-[11px]"
                             />
                             <p class="text-[11px] leading-relaxed text-muted-foreground">
-                                Mendukung callback QRIS (<code class="font-mono">/v1.0/qr/qr-mpm-notify</code>) &amp; Virtual Account (<code class="font-mono">/v1.0/transfer-va/payment</code>) maupun
-                                <code class="font-mono">/webhooks/winpay</code> (<code class="font-mono">SHA256withRSA</code>), serta query status &amp; pembatalan.
+                                Mendukung callback QRIS (<code class="font-mono">/v1.0/qr/qr-mpm-notify</code>) &amp; Virtual Account (<code
+                                    class="font-mono"
+                                    >/v1.0/transfer-va/payment</code
+                                >) maupun <code class="font-mono">/webhooks/winpay</code> (<code class="font-mono">SHA256withRSA</code>), serta query
+                                status &amp; pembatalan.
                             </p>
                         </div>
                     </div>
@@ -8586,8 +8866,8 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                 <span>Metode Pembayaran &amp; Channel Virtual Account (QRIS / VA)</span>
                             </h3>
                             <p class="mt-0.5 text-[11px] text-muted-foreground">
-                                Tentukan metode pembayaran untuk transaksi Ticketing &amp; Bazar F&amp;B secara independen, dan pilih channel VA mana saja
-                                yang ingin ditampilkan kepada pembeli.
+                                Tentukan metode pembayaran untuk transaksi Ticketing &amp; Bazar F&amp;B secara independen, dan pilih channel VA mana
+                                saja yang ingin ditampilkan kepada pembeli.
                             </p>
                         </div>
                         <div class="flex items-center gap-2">
@@ -8612,7 +8892,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                     <!-- Mode per Scope -->
                     <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                         <div class="rounded-xl border bg-muted/20 p-4">
-                            <label class="mb-2 block text-xs font-black text-foreground">Mode Pembayaran Ticketing (Publik, VVIP &amp; Upgrade)</label>
+                            <label class="mb-2 block text-xs font-black text-foreground"
+                                >Mode Pembayaran Ticketing (Publik, VVIP &amp; Upgrade)</label
+                            >
                             <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
                                 <button
                                     v-for="opt in [
@@ -8675,7 +8957,8 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                 class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-black tabular-nums"
                             />
                             <p class="mt-1 text-[10px] text-muted-foreground">
-                                Standar dokumentasi WINPAY: Rp 4.000 per transaksi VA lunas. (Biaya QRIS tetap menggunakan % QRIS di pengaturan di atas).
+                                Standar dokumentasi WINPAY: Rp 4.000 per transaksi VA lunas. (Biaya QRIS tetap menggunakan % QRIS di pengaturan di
+                                atas).
                             </p>
                         </div>
                         <div>
@@ -8722,8 +9005,8 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                     {{ (paymentChannelSettings?.available_va_channels || []).length }} Aktif)
                                 </div>
                                 <p class="text-[11px] text-muted-foreground">
-                                    Daftar lengkap 16 channel VA resmi dokumentasi WINPAY SNAP. Aktifkan hanya bank yang sudah di-approve tim WINPAY untuk
-                                    merchant Anda.
+                                    Daftar lengkap 16 channel VA resmi dokumentasi WINPAY SNAP. Aktifkan hanya bank yang sudah di-approve tim WINPAY
+                                    untuk merchant Anda.
                                 </p>
                             </div>
                             <div class="flex flex-wrap gap-1.5">
@@ -8758,7 +9041,8 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             "
                             class="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs font-bold text-amber-800 dark:text-amber-300"
                         >
-                            Mode VA aktif di Ticketing atau Bazar, namun belum ada channel bank VA yang dicentang. Pilih minimal 1 bank agar pembeli dapat memilih VA.
+                            Mode VA aktif di Ticketing atau Bazar, namun belum ada channel bank VA yang dicentang. Pilih minimal 1 bank agar pembeli
+                            dapat memilih VA.
                         </div>
 
                         <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
@@ -9213,7 +9497,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             </div>
 
                             <!-- Desktop Accordion Table -->
-                            <div class="table-scrollbar hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
+                            <div
+                                class="table-scrollbar hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block"
+                            >
                                 <table class="w-full text-left text-xs">
                                     <thead class="sticky top-0 z-10 border-b bg-slate-50 dark:bg-slate-900">
                                         <tr class="text-[11px] uppercase text-muted-foreground">
@@ -9233,7 +9519,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                                 @click="expandedTenantId = expandedTenantId === row.tenant_id ? null : row.tenant_id"
                                                 class="cursor-pointer transition hover:bg-muted/40"
                                             >
-                                                <td class="py-3 pl-3 pr-1 font-mono text-[11px] tabular-nums text-muted-foreground">{{ rowIdx + 1 }}</td>
+                                                <td class="py-3 pl-3 pr-1 font-mono text-[11px] tabular-nums text-muted-foreground">
+                                                    {{ rowIdx + 1 }}
+                                                </td>
                                                 <td class="py-3 pr-2 text-muted-foreground">
                                                     <ChevronRight
                                                         :class="[
@@ -9279,10 +9567,16 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                                                 </thead>
                                                                 <tbody class="divide-y">
                                                                     <tr v-for="(o, oIdx) in row.orders || []" :key="`dsk-ord-${o.id}`">
-                                                                        <td class="py-2 pl-2.5 pr-2 font-mono text-[10px] tabular-nums text-muted-foreground">{{ oIdx + 1 }}</td>
+                                                                        <td
+                                                                            class="py-2 pl-2.5 pr-2 font-mono text-[10px] tabular-nums text-muted-foreground"
+                                                                        >
+                                                                            {{ oIdx + 1 }}
+                                                                        </td>
                                                                         <td class="py-2 pr-3">
                                                                             <div class="font-mono font-bold">{{ o.order_number }}</div>
-                                                                            <div class="text-[10px] text-muted-foreground">{{ o.paid_at || '-' }}</div>
+                                                                            <div class="text-[10px] text-muted-foreground">
+                                                                                {{ o.paid_at || '-' }}
+                                                                            </div>
                                                                         </td>
                                                                         <td class="py-2 pr-3">
                                                                             <div class="font-semibold">{{ o.buyer_name }}</div>
@@ -9427,7 +9721,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             </div>
 
                             <!-- Desktop Accordion Table -->
-                            <div class="table-scrollbar hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
+                            <div
+                                class="table-scrollbar hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block"
+                            >
                                 <table class="w-full text-left text-xs">
                                     <thead class="sticky top-0 z-10 border-b bg-slate-50 dark:bg-slate-900">
                                         <tr class="text-[11px] uppercase text-muted-foreground">
@@ -9447,7 +9743,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                                 @click="expandedRunnerId = expandedRunnerId === r.runner_id ? null : r.runner_id"
                                                 class="cursor-pointer transition hover:bg-muted/40"
                                             >
-                                                <td class="py-3 pl-3 pr-1 font-mono text-[11px] tabular-nums text-muted-foreground">{{ rIdx + 1 }}</td>
+                                                <td class="py-3 pl-3 pr-1 font-mono text-[11px] tabular-nums text-muted-foreground">
+                                                    {{ rIdx + 1 }}
+                                                </td>
                                                 <td class="py-3 pr-2 text-muted-foreground">
                                                     <ChevronRight
                                                         :class="[
@@ -9500,7 +9798,11 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                                                 </thead>
                                                                 <tbody class="divide-y">
                                                                     <tr v-for="(d, dIdx) in r.deliveries" :key="`dsk-del-${d.id}`">
-                                                                        <td class="py-2 pl-2.5 pr-2 font-mono text-[10px] tabular-nums text-muted-foreground">{{ dIdx + 1 }}</td>
+                                                                        <td
+                                                                            class="py-2 pl-2.5 pr-2 font-mono text-[10px] tabular-nums text-muted-foreground"
+                                                                        >
+                                                                            {{ dIdx + 1 }}
+                                                                        </td>
                                                                         <td class="py-2 pr-3">
                                                                             <div class="font-mono font-bold">{{ d.order_number }}</div>
                                                                             <div class="font-mono text-[10px] text-muted-foreground">
@@ -9516,7 +9818,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                                                             <div class="text-[10px] text-muted-foreground">{{ d.items_summary }}</div>
                                                                         </td>
                                                                         <td class="py-2 pr-3 text-muted-foreground">{{ d.arrived_at || '-' }}</td>
-                                                                        <td class="py-2 pl-2 pr-2.5 text-right font-black tabular-nums text-amber-600">
+                                                                        <td
+                                                                            class="py-2 pl-2 pr-2.5 text-right font-black tabular-nums text-amber-600"
+                                                                        >
                                                                             {{ d.fee_counted > 0 ? formatRupiah(d.fee_counted) : 'Gabung 1 Batch' }}
                                                                         </td>
                                                                     </tr>
@@ -9660,7 +9964,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         </div>
 
                         <!-- Desktop Table -->
-                        <div class="table-scrollbar hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
+                        <div
+                            class="table-scrollbar hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block"
+                        >
                             <table class="w-full text-left text-xs">
                                 <thead class="sticky top-0 z-10 border-b bg-slate-50 dark:bg-slate-900">
                                     <tr class="text-[11px] uppercase text-muted-foreground">
@@ -9711,7 +10017,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                                     ({{ tr.upgrade_in_count }}×)
                                                 </span>
                                             </td>
-                                            <td class="py-3 pl-2 pr-3 text-right font-black tabular-nums text-primary">{{ formatRupiah(tr.total_revenue) }}</td>
+                                            <td class="py-3 pl-2 pr-3 text-right font-black tabular-nums text-primary">
+                                                {{ formatRupiah(tr.total_revenue) }}
+                                            </td>
                                         </tr>
                                         <tr v-if="expandedTierId === tr.tier_id" class="bg-muted/20">
                                             <td colspan="8" class="p-3.5">
@@ -9741,7 +10049,11 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                                             </thead>
                                                             <tbody class="divide-y">
                                                                 <tr v-for="(tx, txIdx) in tr.transactions" :key="`dsk-tx-${tx.id}`">
-                                                                    <td class="py-2 pl-2.5 pr-2 font-mono text-[10px] tabular-nums text-muted-foreground">{{ txIdx + 1 }}</td>
+                                                                    <td
+                                                                        class="py-2 pl-2.5 pr-2 font-mono text-[10px] tabular-nums text-muted-foreground"
+                                                                    >
+                                                                        {{ txIdx + 1 }}
+                                                                    </td>
                                                                     <td class="py-2 pr-3">
                                                                         <div class="font-mono font-bold">{{ tx.ref_number }}</div>
                                                                         <div class="text-[10px] text-muted-foreground">{{ tx.paid_at || '-' }}</div>
@@ -10226,7 +10538,9 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         </div>
 
                         <!-- Desktop User Table -->
-                        <div class="table-scrollbar hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block">
+                        <div
+                            class="table-scrollbar hidden max-h-[62vh] overflow-auto rounded-xl border border-slate-200/80 dark:border-border md:block"
+                        >
                             <table class="w-full text-left text-xs">
                                 <thead class="sticky top-0 z-10 border-b bg-slate-50 dark:bg-slate-900">
                                     <tr class="text-[11px] uppercase text-muted-foreground">

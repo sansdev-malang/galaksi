@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -71,7 +72,7 @@ class PasswordResetTest extends TestCase
         });
 
         $buyer = User::factory()->create([
-            'role' => \App\Enums\UserRole::BUYER,
+            'role' => UserRole::BUYER,
             'phone' => '081244445555',
         ]);
 

@@ -123,7 +123,7 @@ class TicketUpgradeService
                 $finalAmount = $customAmount !== null ? $customAmount : $minTotal;
                 if ($finalAmount < $minTotal) {
                     throw ValidationException::withMessages([
-                        'custom_amount' => 'Nominal upgrade ke VVIP minimal Rp ' . number_format($minTotal, 0, ',', '.'),
+                        'custom_amount' => 'Nominal upgrade ke VVIP minimal Rp '.number_format($minTotal, 0, ',', '.'),
                     ]);
                 }
                 $extraDonation = max(0, $finalAmount - $minTotal);
@@ -172,7 +172,7 @@ class TicketUpgradeService
                 'ticket_id' => $lockedTicket->id,
                 'from_tier_id' => $lockedTicket->current_tier_id,
                 'to_tier_id' => $toTier->id,
-                'upgrade_number' => 'UPG-' . now()->format('ymd') . '-' . strtoupper(Str::random(5)),
+                'upgrade_number' => 'UPG-'.now()->format('ymd').'-'.strtoupper(Str::random(5)),
                 'base_diff_amount' => $calc['base_diff'],
                 'upgrade_fee_amount' => $calc['upgrade_fee'],
                 'extra_donation_amount' => $extraDonation,
@@ -184,7 +184,7 @@ class TicketUpgradeService
 
             $gateway = PaymentFulfillmentService::resolveGateway();
             $payment = Payment::create([
-                'payment_code' => 'PAY-' . now()->format('ymd') . '-' . strtoupper(Str::random(6)),
+                'payment_code' => 'PAY-'.now()->format('ymd').'-'.strtoupper(Str::random(6)),
                 'payable_type' => TicketUpgrade::class,
                 'payable_id' => $upgrade->id,
                 'gateway' => $gateway->gatewayName(),
@@ -239,6 +239,7 @@ class TicketUpgradeService
 
         if ($alreadyLockedToTier && (int) $alreadyLockedToTier->id === (int) $upgrade->to_tier_id) {
             $alreadyLockedToTier->update(['reserved_count' => max(0, (int) $alreadyLockedToTier->reserved_count - 1)]);
+
             return;
         }
 

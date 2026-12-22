@@ -80,7 +80,7 @@ class BazarController extends Controller
             if ($end >= $start && ($end - $start) <= 50) {
                 $codes = [];
                 for ($i = $start; $i <= $end; $i++) {
-                    $codes[] = $prefix . '-' . str_pad((string) $i, $pad, '0', STR_PAD_LEFT);
+                    $codes[] = $prefix.'-'.str_pad((string) $i, $pad, '0', STR_PAD_LEFT);
                 }
 
                 return $codes;
@@ -89,7 +89,7 @@ class BazarController extends Controller
 
         $letter = chr(65 + $fallbackIndex);
 
-        return array_map(fn ($n) => $letter . '-' . str_pad((string) $n, 2, '0', STR_PAD_LEFT), range(1, 6));
+        return array_map(fn ($n) => $letter.'-'.str_pad((string) $n, 2, '0', STR_PAD_LEFT), range(1, 6));
     }
 
     private function extractBoothCode(?string $boothNumber): ?string
@@ -152,7 +152,7 @@ class BazarController extends Controller
                     $zoneAvailable++;
                     $availableBooths[] = [
                         'code' => $code,
-                        'zone' => $zone['code'] ?? ('Zona ' . chr(65 + $idx)),
+                        'zone' => $zone['code'] ?? ('Zona '.chr(65 + $idx)),
                         'zone_title' => $zone['title'] ?? 'Area Bazar',
                     ];
                 }
@@ -168,9 +168,9 @@ class BazarController extends Controller
             }
 
             $boothZones[] = [
-                'code' => $zone['code'] ?? ('Zona ' . chr(65 + $idx)),
+                'code' => $zone['code'] ?? ('Zona '.chr(65 + $idx)),
                 'title' => $zone['title'] ?? 'Area Bazar',
-                'booths' => $zone['booths'] ?? ($codes[0] . ' s/d ' . end($codes)),
+                'booths' => $zone['booths'] ?? ($codes[0].' s/d '.end($codes)),
                 'dotClass' => $zone['dotClass'] ?? 'bg-[#007B69]',
                 'available_count' => $zoneAvailable,
                 'occupied_count' => $zoneOccupied,
@@ -280,7 +280,7 @@ class BazarController extends Controller
             $tenant = Tenant::create([
                 'event_id' => $event->id,
                 'user_id' => $user->id,
-                'code' => 'TNT-' . strtoupper(Str::random(4)),
+                'code' => 'TNT-'.strtoupper(Str::random(4)),
                 'name' => trim($validated['name']),
                 'category' => trim($validated['category']),
                 'booth_number' => $boothLabel,

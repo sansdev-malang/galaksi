@@ -3,6 +3,7 @@
 namespace App\Services\Payment;
 
 use App\Models\Payment;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -719,7 +720,7 @@ class WinpayDriver implements PaymentGatewayInterface
         }
 
         try {
-            $parsedTs = \Carbon\Carbon::parse($timestamp);
+            $parsedTs = Carbon::parse($timestamp);
             if (abs(now()->diffInSeconds($parsedTs, false)) > 900) {
                 return false;
             }

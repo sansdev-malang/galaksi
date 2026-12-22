@@ -42,9 +42,7 @@ const submit = () => {
                     <span class="hidden text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14] lg:block">
                         Pemulihan Akun GALAKSI
                     </span>
-                    <h1 class="text-galaksi-gold text-xl font-extrabold tracking-tight lg:mt-0.5 lg:inline-block lg:text-2xl">
-                        Lupa Kata Sandi
-                    </h1>
+                    <h1 class="text-galaksi-gold text-xl font-extrabold tracking-tight lg:mt-0.5 lg:inline-block lg:text-2xl">Lupa Kata Sandi</h1>
                     <p class="mt-0.5 text-[11px] leading-snug text-[#546460]">
                         Masukkan <strong>Email</strong> atau <strong>Nomor WhatsApp</strong> terdaftar untuk menerima tautan atur ulang sandi via
                         WhatsApp &amp; Email.

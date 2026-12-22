@@ -8,7 +8,6 @@ use App\Models\Family;
 use App\Services\Settings\SiteSettingService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Schema;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
