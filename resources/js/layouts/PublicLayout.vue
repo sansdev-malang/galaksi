@@ -235,7 +235,8 @@ const activePath = computed(() => {
 
 const isHomePage = computed(() => activePath.value === '/');
 const isTicketDetailPage = computed(() => activePath.value === '/e-ticket' || activePath.value === '/tickets/public');
-const isLoginHeroPage = computed(() => activePath.value === '/masuk');
+const isBazarPage = computed(() => activePath.value === '/bazar');
+const isLoginHeroPage = computed(() => activePath.value === '/masuk' || activePath.value === '/register' || activePath.value === '/login');
 
 function syncThemeColor() {
     if (typeof document === 'undefined' || !document.head) return;
@@ -666,7 +667,7 @@ function goMobileBack() {
     <div
         :class="[
             'galaksi-public-shell relative w-full overflow-x-clip text-[#1E242B] selection:bg-[#FFEFE4] selection:text-[#C85A17]',
-            isHomePage ? 'bg-[#F8F9FB] lg:bg-white' : isTicketDetailPage || isLoginHeroPage ? 'bg-white' : 'bg-[#f3f6f4] lg:bg-white',
+            isHomePage || isBazarPage ? 'bg-[#F8F9FB] lg:bg-white' : isTicketDetailPage || isLoginHeroPage ? 'bg-white' : 'bg-[#f3f6f4] lg:bg-white',
             isAuthFocusedPage ? 'flex min-h-dvh flex-col' : 'min-h-screen',
         ]"
     >
@@ -683,9 +684,9 @@ function goMobileBack() {
             />
         </template>
 
-        <!-- NATIVE TOP APP BAR (Mobile & Tablet Subpages Only — Home, e-Ticket, & Login use full-bleed hero) -->
+        <!-- NATIVE TOP APP BAR (Mobile & Tablet Subpages Only — Home, e-Ticket, Bazar, & Auth use full-bleed hero) -->
         <header
-            v-if="!isHomePage && !isTicketDetailPage && !isLoginHeroPage"
+            v-if="!isHomePage && !isTicketDetailPage && !isLoginHeroPage && !isBazarPage"
             class="sticky top-0 z-40 flex h-14 w-full items-center justify-between gap-3 border-b border-slate-200/70 bg-white/95 px-4 backdrop-blur-md lg:hidden"
         >
             <div class="flex min-w-0 items-center gap-2.5">
@@ -1573,9 +1574,9 @@ function goMobileBack() {
             </div>
         </Teleport>
 
-        <!-- Mobile & Tablet Floating Pill Bottom Navigation Bar (hidden on focused ticket detail screen) -->
+        <!-- Mobile & Tablet Floating Pill Bottom Navigation Bar (hidden on focused ticket detail & register screens) -->
         <div
-            v-if="!isTicketDetailPage"
+            v-if="!isTicketDetailPage && activePath !== '/register'"
             class="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden"
         >
             <nav

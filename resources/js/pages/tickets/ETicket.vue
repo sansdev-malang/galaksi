@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import DigitalTicketPass from '@/components/DigitalTicketPass.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
+import QrCodeCanvas from '@/components/QrCodeCanvas.vue';
 import { calculateQrisFee, formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import {
@@ -17,7 +18,6 @@ import {
     Plus,
     QrCode,
     Search,
-    Share2,
     ShoppingBag,
     Sparkles,
     Ticket,
@@ -570,8 +570,8 @@ function tierDotColor(color: string | null | undefined): string {
 }
 
 const showMobileCheckoutSheet = ref(false);
+const showMobileTicketSheet = ref(props.initialTab === 'my');
 const descExpanded = ref(false);
-const shareFeedback = ref(false);
 
 watch(selectedTierCode, () => {
     descExpanded.value = false;
@@ -618,34 +618,7 @@ function tierCategoryPill(tier: StaticTier): string {
 }
 
 function goBackFromTicket() {
-    if (typeof window !== 'undefined' && window.history.length > 1) {
-        window.history.back();
-        return;
-    }
     router.visit('/');
-}
-
-async function shareTicketPage() {
-    const shareUrl = typeof window !== 'undefined' ? window.location.href : '';
-    try {
-        if (typeof navigator !== 'undefined' && navigator.share) {
-            await navigator.share({
-                title: `${shortTierName(selectedTier.value)} - ${eventMeta.value.name}`,
-                text: `${selectedTier.value.subtitle}`,
-                url: shareUrl,
-            });
-            return;
-        }
-        if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText && shareUrl) {
-            await navigator.clipboard.writeText(shareUrl);
-        }
-    } catch {
-        // Ignore cancelled share dialog
-    }
-    shareFeedback.value = true;
-    window.setTimeout(() => {
-        shareFeedback.value = false;
-    }, 1800);
 }
 
 function handlePrimaryMobileCta() {
@@ -677,30 +650,6 @@ void handleMobileCheckoutClick;
     <Head title="e-Ticket GALAKSI 2027 - SAANS" />
 
     <main class="relative z-10 mx-auto w-full max-w-xl bg-white lg:max-w-[1520px] lg:bg-transparent lg:px-14 lg:pb-16 lg:pt-8">
-        <!-- Mobile Compact Back Header when viewing 'e-Ticket Saya' (< 1024px) -->
-        <header
-            v-if="activeTab === 'my'"
-            class="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-black/[0.06] bg-white/95 px-4 backdrop-blur-md lg:hidden"
-        >
-            <button
-                type="button"
-                @click="activeTab = 'order'"
-                aria-label="Kembali ke Pesan Tiket"
-                class="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-[#F5F5F5] text-[#1E242B] transition active:scale-95"
-            >
-                <ArrowLeft class="h-5 w-5" />
-            </button>
-            <h1 class="text-[16px] font-bold text-[#1E242B]">e-Ticket Saya</h1>
-            <button
-                type="button"
-                @click="goBackFromTicket"
-                aria-label="Kembali ke Home"
-                class="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-xs font-bold text-[#D96B27]"
-            >
-                Home
-            </button>
-        </header>
-
         <!-- Desktop Hero Intro & Mode Switcher (>= 1024px) -->
         <div class="hidden flex-row items-end justify-between gap-6 border-b border-[#EFECE4] pb-7 lg:flex">
             <div>
@@ -754,7 +703,7 @@ void handleMobileCheckoutClick;
         </div>
 
         <!-- TAB 1: PESAN TIKET — MOBILE DETAIL VIEW (< 1024px, Wandr-inspired) -->
-        <div v-if="activeTab === 'order'" class="min-h-dvh bg-white pb-28 lg:hidden">
+        <div class="min-h-dvh bg-white pb-28 lg:hidden">
             <!-- Full-Bleed Illustrated Hero -->
             <section class="relative h-[272px] w-full overflow-hidden bg-[#83C2E8] sm:h-[300px]">
                 <img
@@ -768,40 +717,15 @@ void handleMobileCheckoutClick;
                 />
                 <div class="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-[#69B1E0]/45 to-transparent" />
 
-                <!-- Floating Top Circular Navigation Buttons -->
-                <div class="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-4 pt-[max(1rem,calc(env(safe-area-inset-top)+0.5rem))]">
-                    <button
-                        type="button"
-                        @click="goBackFromTicket"
-                        aria-label="Kembali"
-                        class="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-white/95 text-[#1E242B] shadow-[0_6px_18px_rgba(15,23,42,0.14)] backdrop-blur-sm transition active:scale-95"
+                <!-- Floating Top Circular Navigation Button -->
+                <div class="absolute inset-x-0 top-0 z-10 flex items-center justify-start px-4 pt-[max(1rem,calc(env(safe-area-inset-top)+0.5rem))]">
+                    <Link
+                        href="/"
+                        aria-label="Kembali ke Beranda"
+                        class="flex h-11 w-11 items-center justify-center rounded-full bg-white/95 text-[#1E242B] shadow-[0_6px_18px_rgba(15,23,42,0.14)] backdrop-blur-sm transition active:scale-95"
                     >
                         <ArrowLeft class="h-5 w-5 stroke-[2.2]" />
-                    </button>
-
-                    <div class="flex items-center gap-2.5">
-                        <button
-                            type="button"
-                            @click="shareTicketPage"
-                            aria-label="Bagikan halaman tiket"
-                            class="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-white/95 text-[#1E242B] shadow-[0_6px_18px_rgba(15,23,42,0.14)] backdrop-blur-sm transition active:scale-95"
-                        >
-                            <Check v-if="shareFeedback" class="h-5 w-5 text-[#1E8E5A] stroke-[2.4]" />
-                            <Share2 v-else class="h-[19px] w-[19px] stroke-[2]" />
-                        </button>
-                        <button
-                            type="button"
-                            @click="activeTab = 'my'"
-                            aria-label="e-Ticket Saya"
-                            class="relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-white/95 text-[#1E242B] shadow-[0_6px_18px_rgba(15,23,42,0.14)] backdrop-blur-sm transition active:scale-95"
-                        >
-                            <QrCode class="h-[19px] w-[19px] stroke-[2]" />
-                            <span
-                                v-if="displayedTickets.length > 0 || activeCartCount > 0"
-                                class="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-[#F47B25] ring-2 ring-white"
-                            />
-                        </button>
-                    </div>
+                    </Link>
                 </div>
             </section>
 
@@ -1427,8 +1351,8 @@ void handleMobileCheckoutClick;
             </div>
         </div>
 
-        <!-- TAB 2: E-TICKET SAYA (QR DIGITAL PASS) -->
-        <div v-else class="px-4 pb-16 pt-4 lg:mt-8 lg:px-0 lg:pb-0 lg:pt-0">
+        <!-- TAB 2: E-TICKET SAYA (QR DIGITAL PASS — Desktop View) -->
+        <div v-else class="hidden px-4 pb-16 pt-4 lg:mt-8 lg:block lg:px-0 lg:pb-0 lg:pt-0">
             <div class="mx-auto max-w-3xl">
                 <!-- Lookup Bar -->
                 <form @submit.prevent="submitLookup">
@@ -1613,7 +1537,6 @@ void handleMobileCheckoutClick;
 
     <!-- Mobile Sticky Bottom Primary CTA Dock (< 1024px, matching Wandr "Add to Plan") -->
     <div
-        v-if="activeTab === 'order'"
         class="fixed inset-x-0 bottom-0 z-30 border-t border-black/[0.04] bg-white/95 px-5 pb-[max(0.9rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md lg:hidden"
     >
         <div class="mx-auto flex w-full max-w-xl items-center gap-3">
@@ -1636,7 +1559,7 @@ void handleMobileCheckoutClick;
 
             <button
                 type="button"
-                @click="activeTab = 'my'"
+                @click="showMobileTicketSheet = true"
                 aria-label="Lihat e-Ticket Saya"
                 class="relative flex h-[52px] w-[52px] shrink-0 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-[#F47B25]/45 bg-white text-[#F47B25] shadow-sm transition hover:bg-[#FFF5EC] active:scale-95"
             >
@@ -1954,4 +1877,128 @@ void handleMobileCheckoutClick;
             </div>
         </div>
     </div>
+
+    <!-- Mobile e-Ticket Bottom Sheet (< 1024px, replaces separate e-Ticket page) -->
+    <Teleport to="body">
+        <div
+            v-if="showMobileTicketSheet"
+            class="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] lg:hidden"
+            @click.self="showMobileTicketSheet = false"
+        >
+            <div
+                class="galaksi-sheet-enter max-h-[88dvh] w-full max-w-xl overflow-y-auto rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-6 text-center text-[#1E242B] shadow-2xl"
+            >
+                <!-- Title -->
+                <h2 class="text-[20px] font-bold tracking-[-0.02em] text-[#1E242B]">
+                    {{ currentTicket ? currentTicket.tierName : 'e-Ticket Saya' }}
+                </h2>
+
+                <!-- Multi-ticket selector if user has > 1 ticket -->
+                <div v-if="displayedTickets.length > 1" class="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+                    <button
+                        v-for="(t, idx) in displayedTickets"
+                        :key="`mob-sheet-t-${t.code}`"
+                        type="button"
+                        @click="activeTicketCode = t.code"
+                        :class="[
+                            'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold transition',
+                            currentTicket?.code === t.code
+                                ? 'bg-[#1E242B] text-white'
+                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200',
+                        ]"
+                    >
+                        <span :class="['h-1.5 w-1.5 rounded-full', tierDotColor(t.wristbandColor)]" />
+                        <span>#{{ idx + 1 }} · {{ t.tierCode }}</span>
+                    </button>
+                </div>
+
+                <!-- Centered e-Ticket QR / Illustration -->
+                <div class="mt-5 flex flex-col items-center">
+                    <template v-if="currentTicket">
+                        <div class="rounded-3xl border border-slate-200/80 bg-[#F8FAFC] p-3.5 shadow-[0_6px_22px_rgba(15,23,42,0.06)]">
+                            <QrCodeCanvas
+                                :value="currentTicket.qrToken || currentTicket.code"
+                                :size="172"
+                                :with-logo="true"
+                                :zoomable="true"
+                                :zoom-title="currentTicket.code"
+                            />
+                        </div>
+
+                        <div class="mt-3.5 flex flex-wrap items-center justify-center gap-2">
+                            <span class="rounded-full bg-[#F1F5F9] px-3 py-1 font-mono text-[12px] font-bold text-[#1E242B]">
+                                {{ currentTicket.code }}
+                            </span>
+                            <span
+                                :class="[
+                                    'rounded-full px-2.5 py-1 text-[11px] font-bold',
+                                    currentTicket.status === 'checked_in'
+                                        ? 'bg-[#DCF4DD] text-[#236B2F]'
+                                        : 'bg-[#FFF5EC] text-[#D96B27]',
+                                ]"
+                            >
+                                {{ currentTicket.status === 'checked_in' ? 'Sudah Check-in' : 'Aktif' }}
+                            </span>
+                        </div>
+
+                        <p class="mt-2.5 text-[13.5px] font-medium text-[#5F6B7A]">
+                            {{ currentTicket.holderName }} · {{ currentTicket.gateLabel || 'Gate Utama' }}
+                        </p>
+                    </template>
+
+                    <template v-else>
+                        <div
+                            class="flex h-28 w-28 items-center justify-center rounded-full bg-gradient-to-br from-[#FFF5EC] to-[#FFE7D1] text-[#F47B25] ring-4 ring-[#FFF9F4]"
+                        >
+                            <QrCode class="h-12 w-12 stroke-[1.8]" />
+                        </div>
+                        <p class="mt-4 max-w-[280px] text-[13.5px] leading-relaxed text-[#5F6B7A]">
+                            Belum ada e-Ticket aktif di akun Anda. Pesan tiket atau masuk akun untuk menampilkan QR Gate Pass.
+                        </p>
+                    </template>
+                </div>
+
+                <!-- Stacked Pill Action Buttons (matching screenshot) -->
+                <div class="mt-6 space-y-3">
+                    <Link
+                        v-if="currentTicket && portalUrl"
+                        :href="portalUrl"
+                        class="flex h-12 w-full items-center justify-center rounded-full bg-[#F47B25] px-6 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(244,123,37,0.26)] transition hover:bg-[#E06A18] active:scale-[0.985]"
+                    >
+                        Buka Portal e-Ticket
+                    </Link>
+                    <Link
+                        v-else-if="!currentTicket && isVisitorLoggedIn && activeCartCount > 0 && portalUrl"
+                        :href="portalUrl"
+                        class="flex h-12 w-full items-center justify-center rounded-full bg-[#F47B25] px-6 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(244,123,37,0.26)] transition hover:bg-[#E06A18] active:scale-[0.985]"
+                    >
+                        Buka Keranjang di Portal
+                    </Link>
+                    <Link
+                        v-else-if="!currentTicket && !isVisitorLoggedIn"
+                        href="/masuk"
+                        class="flex h-12 w-full items-center justify-center rounded-full bg-[#F47B25] px-6 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(244,123,37,0.26)] transition hover:bg-[#E06A18] active:scale-[0.985]"
+                    >
+                        Masuk Akun GALAKSI
+                    </Link>
+                    <button
+                        v-else
+                        type="button"
+                        @click="showMobileTicketSheet = false"
+                        class="flex h-12 w-full cursor-pointer items-center justify-center rounded-full bg-[#F47B25] px-6 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(244,123,37,0.26)] transition hover:bg-[#E06A18] active:scale-[0.985]"
+                    >
+                        Pesan Tiket Sekarang
+                    </button>
+
+                    <button
+                        type="button"
+                        @click="showMobileTicketSheet = false"
+                        class="flex h-12 w-full cursor-pointer items-center justify-center rounded-full border border-[#F47B25]/45 bg-white px-6 text-[15px] font-bold text-[#F47B25] transition hover:bg-[#FFF5EC] active:scale-[0.985]"
+                    >
+                        Tutup
+                    </button>
+                </div>
+            </div>
+        </div>
+    </Teleport>
 </template>

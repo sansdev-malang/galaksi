@@ -3,7 +3,7 @@ import FloatingInput from '@/components/FloatingInput.vue';
 import InputError from '@/components/InputError.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import { ChevronRight, LoaderCircle, Lock, Mail, Phone, Store, User, UserPlus } from 'lucide-vue-next';
+import { ChevronLeft, ChevronRight, LoaderCircle, Lock, Mail, Phone, Store, User } from 'lucide-vue-next';
 import { computed } from 'vue';
 
 defineOptions({ layout: PublicLayout });
@@ -36,140 +36,148 @@ const submit = () => {
 <template>
     <Head title="Daftar Akun — GALAKSI 2027" />
 
-    <main class="relative z-10 mx-auto w-full max-w-xl px-4 pb-20 pt-2.5 sm:pt-4 lg:max-w-[540px] lg:py-3">
-        <div class="lg:rounded-3xl lg:bg-white lg:p-6 lg:shadow-[0_20px_54px_rgba(16,42,35,0.09)] lg:ring-1 lg:ring-black/[0.06]">
-            <!-- Compact Header -->
-            <div class="mb-3 flex items-center gap-3 px-0.5 lg:mb-4 lg:justify-center lg:text-center">
-                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#E3F4F0] text-[#007B69] lg:hidden">
-                    <UserPlus class="h-5 w-5" />
+    <main
+        class="relative z-10 flex min-h-dvh w-full items-end justify-center bg-black/45 backdrop-blur-[2px] lg:items-center lg:p-4"
+    >
+        <div
+            class="galaksi-sheet-enter flex h-[92dvh] max-h-[92dvh] w-full max-w-xl flex-col overflow-y-auto rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 text-[#1E242B] shadow-2xl lg:h-auto lg:max-h-[90dvh] lg:max-w-[460px] lg:rounded-3xl lg:p-8"
+        >
+            <!-- Top-Left Circular Back Button -->
+            <div>
+                <Link
+                    href="/masuk"
+                    aria-label="Kembali ke Masuk"
+                    class="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#F3F4F6] text-[#1E242B] transition hover:bg-[#E5E7EB] active:scale-95"
+                >
+                    <ChevronLeft class="h-5 w-5 stroke-[2.2]" />
+                </Link>
+            </div>
+
+            <!-- Left-Aligned Circular Illustration Badge + Heading -->
+            <div class="mt-5">
+                <div class="h-16 w-16 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white">
+                    <img
+                        src="/images/hero-graha-cakrawala.png"
+                        alt="GALAKSI 2027"
+                        width="64"
+                        height="64"
+                        class="h-full w-full object-cover object-center"
+                    />
                 </div>
-                <div class="min-w-0">
-                    <span class="hidden text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14] lg:block">Registrasi Akun Baru</span>
-                    <h1 class="text-galaksi-gold text-xl font-extrabold tracking-tight lg:inline-block lg:text-2xl">Buat Akun GALAKSI</h1>
-                    <p class="mt-0.5 text-[11px] leading-snug text-[#546460]">
-                        Satu akun untuk pesan e-Ticket, Bazar Kuliner, &amp; klaim hak Wali Murid.
-                    </p>
-                </div>
+                <h1 class="mt-4 text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1E242B]">Buat akun</h1>
+                <p class="mt-1.5 text-[14px] leading-relaxed text-[#6B7280]">
+                    Sepertinya ini pertama kalinya kamu di sini!<br />
+                    Buat akun baru untuk melanjutkan
+                </p>
             </div>
 
             <!-- Quick Shortcut for Tenant Booth Registration (hidden when Info Booth is disabled) -->
             <Link
                 v-if="showInfoBooth"
                 href="/info-booth#form-daftar-tenant"
-                class="mb-3 flex items-center justify-between gap-2 rounded-2xl bg-[#FAF6EC] px-3.5 py-2 text-[11px] ring-1 ring-[#EAE0C8] transition hover:bg-[#F5ECD5]"
+                class="mt-4 flex items-center justify-between gap-2 rounded-2xl bg-[#FFF7EF] px-3.5 py-2.5 text-[12px] ring-1 ring-[#F47B25]/20 transition hover:bg-[#FFEFE0]"
             >
-                <div class="flex min-w-0 items-center gap-2">
-                    <Store class="h-3.5 w-3.5 shrink-0 text-[#9A6E14]" />
+                <div class="flex min-w-0 items-center gap-2 text-[#4B5563]">
+                    <Store class="h-3.5 w-3.5 shrink-0 text-[#D96B27]" />
                     <span class="truncate">Mendaftar sebagai <strong>Tenant Booth Bazar</strong>?</span>
                 </div>
-                <span class="inline-flex shrink-0 items-center gap-0.5 font-extrabold text-[#9A6E14]">
+                <span class="inline-flex shrink-0 items-center gap-0.5 font-bold text-[#D96B27]">
                     Daftar Booth
                     <ChevronRight class="h-3.5 w-3.5" />
                 </span>
             </Link>
 
-            <form
-                @submit.prevent="submit"
-                class="shadow-2xs space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
-            >
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                        <FloatingInput
-                            id="name"
-                            v-model="form.name"
-                            label="Nama Lengkap"
-                            type="text"
-                            required
-                            autofocus
-                            autocomplete="name"
-                            :icon="User"
-                            :has-error="Boolean(form.errors.name)"
-                        />
-                        <InputError class="mt-1 px-1" :message="form.errors.name" />
+            <form @submit.prevent="submit" class="galaksi-auth-orange mt-5 flex flex-1 flex-col justify-between gap-6">
+                <div class="space-y-3.5">
+                    <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                        <div>
+                            <FloatingInput
+                                id="name"
+                                v-model="form.name"
+                                label="Nama Lengkap"
+                                type="text"
+                                required
+                                autofocus
+                                autocomplete="name"
+                                :icon="User"
+                                :has-error="Boolean(form.errors.name)"
+                            />
+                            <InputError class="mt-1 px-1" :message="form.errors.name" />
+                        </div>
+
+                        <div>
+                            <FloatingInput
+                                id="phone"
+                                v-model="form.phone"
+                                label="Nomor WhatsApp"
+                                type="tel"
+                                required
+                                autocomplete="tel"
+                                inputmode="tel"
+                                :icon="Phone"
+                                :has-error="Boolean(form.errors.phone)"
+                            />
+                            <InputError class="mt-1 px-1" :message="form.errors.phone" />
+                        </div>
                     </div>
 
                     <div>
                         <FloatingInput
-                            id="phone"
-                            v-model="form.phone"
-                            label="Nomor WhatsApp Aktif"
-                            type="tel"
+                            id="email"
+                            v-model="form.email"
+                            label="Alamat Email"
+                            type="email"
                             required
-                            autocomplete="tel"
-                            inputmode="tel"
-                            :icon="Phone"
-                            :has-error="Boolean(form.errors.phone)"
+                            autocomplete="email"
+                            inputmode="email"
+                            :icon="Mail"
+                            :has-error="Boolean(form.errors.email)"
                         />
-                        <InputError class="mt-1 px-1" :message="form.errors.phone" />
+                        <InputError class="mt-1 px-1" :message="form.errors.email" />
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                        <div>
+                            <FloatingInput
+                                id="password"
+                                v-model="form.password"
+                                label="Kata Sandi"
+                                type="password"
+                                required
+                                autocomplete="new-password"
+                                :icon="Lock"
+                                :has-error="Boolean(form.errors.password)"
+                            />
+                            <InputError class="mt-1 px-1" :message="form.errors.password" />
+                        </div>
+
+                        <div>
+                            <FloatingInput
+                                id="password_confirmation"
+                                v-model="form.password_confirmation"
+                                label="Konfirmasi Sandi"
+                                type="password"
+                                required
+                                autocomplete="new-password"
+                                :icon="Lock"
+                                :has-error="Boolean(form.errors.password_confirmation)"
+                            />
+                            <InputError class="mt-1 px-1" :message="form.errors.password_confirmation" />
+                        </div>
                     </div>
                 </div>
 
-                <div>
-                    <FloatingInput
-                        id="email"
-                        v-model="form.email"
-                        label="Alamat Email"
-                        type="email"
-                        required
-                        autocomplete="email"
-                        inputmode="email"
-                        :icon="Mail"
-                        :has-error="Boolean(form.errors.email)"
-                    />
-                    <InputError class="mt-1 px-1" :message="form.errors.email" />
-                </div>
-
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                        <FloatingInput
-                            id="password"
-                            v-model="form.password"
-                            label="Kata Sandi (Min. 8)"
-                            type="password"
-                            required
-                            autocomplete="new-password"
-                            :icon="Lock"
-                            :has-error="Boolean(form.errors.password)"
-                        />
-                        <InputError class="mt-1 px-1" :message="form.errors.password" />
-                    </div>
-
-                    <div>
-                        <FloatingInput
-                            id="password_confirmation"
-                            v-model="form.password_confirmation"
-                            label="Konfirmasi Kata Sandi"
-                            type="password"
-                            required
-                            autocomplete="new-password"
-                            :icon="Lock"
-                            :has-error="Boolean(form.errors.password_confirmation)"
-                        />
-                        <InputError class="mt-1 px-1" :message="form.errors.password_confirmation" />
-                    </div>
-                </div>
-
-                <div class="pt-0.5">
+                <div class="pt-2">
                     <button
                         type="submit"
                         :disabled="form.processing"
-                        class="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#007B69] px-5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] active:scale-[0.99] disabled:opacity-50 lg:rounded-full"
+                        class="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#F47B25] px-6 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(244,123,37,0.26)] transition hover:bg-[#E06A18] active:scale-[0.985] disabled:opacity-50"
                     >
                         <LoaderCircle v-if="form.processing" class="h-4 w-4 animate-spin" />
-                        <span>{{ form.processing ? 'Membuat Akun...' : 'Daftar Sekarang' }}</span>
+                        <span>{{ form.processing ? 'Membuat Akun...' : 'Daftar' }}</span>
                     </button>
                 </div>
             </form>
-
-            <div class="mt-3.5 hidden text-center text-xs text-[#6E7C79] lg:block">
-                Sudah punya akun?
-                <Link href="/masuk" class="font-bold text-[#007B69] hover:underline">Login di sini →</Link>
-            </div>
-        </div>
-
-        <div class="mt-3 text-center text-xs text-[#6E7C79] lg:hidden">
-            Sudah punya akun?
-            <Link href="/masuk" class="font-bold text-[#007B69] hover:underline">Login di sini →</Link>
         </div>
     </main>
 </template>

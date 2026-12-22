@@ -7,6 +7,7 @@ import {
     ArrowRight,
     Bike,
     ChevronDown,
+    ChevronLeft,
     ChevronRight,
     KeyRound,
     LoaderCircle,
@@ -220,97 +221,12 @@ const operatorRoles = [
             <div class="mt-5 space-y-3">
                 <button
                     type="button"
-                    @click="showEmailForm = !showEmailForm"
+                    @click="showEmailForm = true"
                     class="flex h-12 w-full cursor-pointer items-center justify-center gap-2.5 rounded-full bg-[#231915] px-5 text-[14px] font-semibold text-white shadow-sm transition hover:bg-[#140E0C] active:scale-[0.985]"
                 >
                     <Mail class="h-[18px] w-[18px]" />
                     <span>Masuk dengan Email / WhatsApp</span>
                 </button>
-
-                <!-- Expandable Email & Password Form -->
-                <div
-                    v-if="showEmailForm || form.errors.email || form.errors.password"
-                    class="rounded-3xl border border-slate-200/80 bg-[#FAFAFA] p-4"
-                >
-                    <form @submit.prevent="submitLogin" class="space-y-3">
-                        <div>
-                            <FloatingInput
-                                id="unified-login-email"
-                                v-model="form.email"
-                                label="Email atau Nomor WhatsApp"
-                                type="text"
-                                inputmode="email"
-                                autocomplete="username"
-                                required
-                                autofocus
-                                :icon="Mail"
-                                :has-error="Boolean(form.errors.email)"
-                            />
-                            <InputError class="mt-1 px-1" :message="form.errors.email" />
-                        </div>
-
-                        <div>
-                            <FloatingInput
-                                id="unified-login-password"
-                                v-model="form.password"
-                                label="Kata Sandi"
-                                type="password"
-                                autocomplete="current-password"
-                                required
-                                :icon="Lock"
-                                :has-error="Boolean(form.errors.password)"
-                            />
-                            <InputError class="mt-1 px-1" :message="form.errors.password" />
-                        </div>
-
-                        <div class="flex items-center justify-between text-xs">
-                            <label class="flex cursor-pointer items-center gap-2 font-medium text-[#4D5E5A]">
-                                <input
-                                    v-model="form.remember"
-                                    type="checkbox"
-                                    class="h-4 w-4 rounded border-slate-300 text-[#D96B27] focus:ring-[#D96B27]/30"
-                                />
-                                <span>Ingat saya</span>
-                            </label>
-                            <Link v-if="canResetPassword" :href="route('password.request')" class="font-bold text-[#D96B27] hover:underline">
-                                Lupa sandi?
-                            </Link>
-                        </div>
-
-                        <button
-                            type="submit"
-                            :disabled="form.processing"
-                            class="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#D96B27] text-sm font-bold text-white shadow-sm transition hover:bg-[#C25C1E] active:scale-[0.985] disabled:opacity-60"
-                        >
-                            <LoaderCircle v-if="form.processing" class="h-4 w-4 animate-spin" />
-                            <span>Masuk Sekarang</span>
-                            <ArrowRight v-if="!form.processing" class="h-4 w-4" />
-                        </button>
-                    </form>
-
-                    <!-- Demo Quick-Fill (Pengunjung & Wali Murid) -->
-                    <div
-                        v-if="(demoBuyerAccounts?.length || 0) > 0"
-                        class="mt-3 rounded-2xl border border-dashed border-[#007B69]/25 bg-[#F4FAF8] p-2.5"
-                    >
-                        <div class="mb-1.5 flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase tracking-wider text-[#006858]">
-                            <span>Akun Demo Pengunjung &amp; Wali Murid</span>
-                            <span v-if="demoPasswordHint" class="font-mono lowercase text-[#60706D]">pass: {{ demoPasswordHint }}</span>
-                        </div>
-                        <div class="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
-                            <button
-                                v-for="acc in demoBuyerAccounts"
-                                :key="acc.email"
-                                type="button"
-                                @click="fillDemo(acc.phone || acc.email)"
-                                class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#005E50] ring-1 ring-[#007B69]/20 transition hover:bg-[#007B69] hover:text-white"
-                            >
-                                <span>{{ acc.name }}</span>
-                                <span class="rounded bg-[#EBF6F3] px-1.5 py-0.5 text-[9px] font-extrabold text-[#007B69]">{{ acc.role }}</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
 
                 <!-- Secondary Pill: Portal Tim & Panitia -->
                 <button
@@ -373,4 +289,142 @@ const operatorRoles = [
             </p>
         </div>
     </main>
+
+    <!-- Login Bottom Sheet Modal (matches QR-Code e-Ticket sheet style) -->
+    <Teleport to="body">
+        <div
+            v-if="showEmailForm || form.errors.email || form.errors.password"
+            class="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] lg:items-center lg:p-4"
+            @click.self="
+                showEmailForm = false;
+                form.clearErrors();
+            "
+        >
+            <div
+                class="galaksi-sheet-enter flex h-[92dvh] max-h-[92dvh] w-full max-w-xl flex-col overflow-y-auto rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 text-[#1E242B] shadow-2xl lg:h-auto lg:max-h-[90dvh] lg:max-w-[440px] lg:rounded-3xl lg:p-8"
+            >
+                <!-- Top-Left Circular Back Button -->
+                <div>
+                    <button
+                        type="button"
+                        @click="
+                            showEmailForm = false;
+                            form.clearErrors();
+                        "
+                        aria-label="Kembali"
+                        class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-[#F3F4F6] text-[#1E242B] transition hover:bg-[#E5E7EB] active:scale-95"
+                    >
+                        <ChevronLeft class="h-5 w-5 stroke-[2.2]" />
+                    </button>
+                </div>
+
+                <!-- Left-Aligned Circular Illustration Badge + Heading -->
+                <div class="mt-5">
+                    <div class="h-16 w-16 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white">
+                        <img
+                            src="/images/hero-graha-cakrawala.png"
+                            alt="GALAKSI 2027"
+                            width="64"
+                            height="64"
+                            class="h-full w-full object-cover object-center"
+                        />
+                    </div>
+                    <h2 class="mt-4 text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1E242B]">Masuk ke akun</h2>
+                    <p class="mt-1.5 text-[14px] leading-relaxed text-[#6B7280]">
+                        Selamat datang kembali di GALAKSI!<br />
+                        Masukkan email atau WhatsApp untuk melanjutkan
+                    </p>
+                </div>
+
+                <div
+                    v-if="status"
+                    class="mt-4 rounded-2xl bg-[#EBF6F3] px-4 py-2.5 text-center text-xs font-bold text-[#005E50] ring-1 ring-[#007B69]/20"
+                >
+                    {{ status }}
+                </div>
+
+                <form @submit.prevent="submitLogin" class="galaksi-auth-orange mt-5 flex flex-1 flex-col justify-between gap-6">
+                    <div class="space-y-3.5">
+                        <div>
+                            <FloatingInput
+                                id="unified-login-email"
+                                v-model="form.email"
+                                label="Email atau Nomor WhatsApp"
+                                type="text"
+                                inputmode="email"
+                                autocomplete="username"
+                                required
+                                autofocus
+                                :icon="Mail"
+                                :has-error="Boolean(form.errors.email)"
+                            />
+                            <InputError class="mt-1 px-1" :message="form.errors.email" />
+                        </div>
+
+                        <div>
+                            <FloatingInput
+                                id="unified-login-password"
+                                v-model="form.password"
+                                label="Kata Sandi"
+                                type="password"
+                                autocomplete="current-password"
+                                required
+                                :icon="Lock"
+                                :has-error="Boolean(form.errors.password)"
+                            />
+                            <InputError class="mt-1 px-1" :message="form.errors.password" />
+                        </div>
+
+                        <div class="flex items-center justify-between pt-0.5 text-xs">
+                            <label class="flex cursor-pointer items-center gap-2 font-medium text-[#4D5E5A]">
+                                <input
+                                    v-model="form.remember"
+                                    type="checkbox"
+                                    class="h-4 w-4 rounded border-slate-300 text-[#F47B25] focus:ring-[#F47B25]/30"
+                                />
+                                <span>Ingat saya</span>
+                            </label>
+                            <Link v-if="canResetPassword" :href="route('password.request')" class="font-bold text-[#D96B27] hover:underline">
+                                Lupa sandi?
+                            </Link>
+                        </div>
+
+                        <!-- Demo Quick-Fill (Pengunjung & Wali Murid) -->
+                        <div
+                            v-if="(demoBuyerAccounts?.length || 0) > 0"
+                            class="rounded-2xl border border-dashed border-[#007B69]/25 bg-[#F4FAF8] p-2.5"
+                        >
+                            <div class="mb-1.5 flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase tracking-wider text-[#006858]">
+                                <span>Akun Demo Pengunjung &amp; Wali Murid</span>
+                                <span v-if="demoPasswordHint" class="font-mono lowercase text-[#60706D]">pass: {{ demoPasswordHint }}</span>
+                            </div>
+                            <div class="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
+                                <button
+                                    v-for="acc in demoBuyerAccounts"
+                                    :key="acc.email"
+                                    type="button"
+                                    @click="fillDemo(acc.phone || acc.email)"
+                                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#005E50] ring-1 ring-[#007B69]/20 transition hover:bg-[#007B69] hover:text-white"
+                                >
+                                    <span>{{ acc.name }}</span>
+                                    <span class="rounded bg-[#EBF6F3] px-1.5 py-0.5 text-[9px] font-extrabold text-[#007B69]">{{ acc.role }}</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-2">
+                        <button
+                            type="submit"
+                            :disabled="form.processing"
+                            class="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#F47B25] px-6 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(244,123,37,0.26)] transition hover:bg-[#E06A18] active:scale-[0.985] disabled:opacity-60"
+                        >
+                            <LoaderCircle v-if="form.processing" class="h-4 w-4 animate-spin" />
+                            <span>{{ form.processing ? 'Memverifikasi...' : 'Masuk' }}</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </Teleport>
 </template>
