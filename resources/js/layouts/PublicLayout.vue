@@ -19,9 +19,9 @@ import {
     KeyRound,
     LayoutDashboard,
     LayoutGrid,
+    LogIn,
     LogOut,
     MapPin,
-    Menu,
     ReceiptText,
     Settings,
     Smartphone,
@@ -229,6 +229,7 @@ const activePath = computed(() => {
 
 const isHomePage = computed(() => activePath.value === '/');
 const isTicketDetailPage = computed(() => activePath.value === '/e-ticket' || activePath.value === '/tickets/public');
+const isLoginHeroPage = computed(() => activePath.value === '/masuk');
 
 function syncThemeColor() {
     if (typeof document === 'undefined' || !document.head) return;
@@ -661,7 +662,7 @@ function goMobileBack() {
     <div
         :class="[
             'galaksi-public-shell relative flex min-h-dvh w-full flex-col overflow-x-clip text-[#1E242B] selection:bg-[#FFEFE4] selection:text-[#C85A17]',
-            isHomePage ? 'bg-[#F8F9FB] lg:bg-white' : isTicketDetailPage ? 'bg-white' : 'bg-[#f3f6f4] lg:bg-white',
+            isHomePage ? 'bg-[#F8F9FB] lg:bg-white' : isTicketDetailPage || isLoginHeroPage ? 'bg-white' : 'bg-[#f3f6f4] lg:bg-white',
         ]"
     >
         <!-- Continuous Soft Atmospheric Top Glow (Subpages on Desktop Only) -->
@@ -677,9 +678,9 @@ function goMobileBack() {
             />
         </template>
 
-        <!-- NATIVE TOP APP BAR (Mobile & Tablet Subpages Only — Home & e-Ticket use full-bleed hero) -->
+        <!-- NATIVE TOP APP BAR (Mobile & Tablet Subpages Only — Home, e-Ticket, & Login use full-bleed hero) -->
         <header
-            v-if="!isHomePage && !isTicketDetailPage"
+            v-if="!isHomePage && !isTicketDetailPage && !isLoginHeroPage"
             class="sticky top-0 z-40 flex h-14 w-full items-center justify-between gap-3 border-b border-slate-200/70 bg-white/95 px-4 backdrop-blur-md lg:hidden"
         >
             <div class="flex min-w-0 items-center gap-2.5">
@@ -1549,7 +1550,7 @@ function goMobileBack() {
         >
             <nav
                 aria-label="Navigasi utama"
-                class="pointer-events-auto mx-auto max-w-[396px] rounded-full bg-white/95 p-1.5 shadow-[0_10px_34px_rgba(15,23,42,0.12)] ring-1 ring-black/[0.04] backdrop-blur-xl"
+                class="pointer-events-auto mx-auto max-w-[396px] rounded-full border border-white/60 bg-white/65 p-1.5 shadow-[0_10px_34px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.85)] ring-1 ring-black/[0.05] backdrop-blur-2xl backdrop-saturate-150"
             >
                 <div :class="['grid items-center gap-1', bottomNavGridClass]">
                     <Link
@@ -1616,6 +1617,7 @@ function goMobileBack() {
                     </Link>
 
                     <button
+                        v-if="authSession.loggedIn"
                         type="button"
                         @click="showMobileSheet = true"
                         :class="[
@@ -1623,20 +1625,47 @@ function goMobileBack() {
                             showMobileSheet ? 'bg-[#FFEFE4] text-[#D96B27]' : 'text-[#5F6B7A]',
                         ]"
                     >
-                        <UserRound
-                            v-if="authSession.loggedIn"
-                            :class="['h-[21px] w-[21px]', showMobileSheet ? 'stroke-[2.2]' : 'stroke-[1.8]']"
-                        />
-                        <Menu v-else :class="['h-[21px] w-[21px]', showMobileSheet ? 'stroke-[2.2]' : 'stroke-[1.8]']" />
+                        <UserRound :class="['h-[21px] w-[21px]', showMobileSheet ? 'stroke-[2.2]' : 'stroke-[1.8]']" />
                         <span
                             :class="[
                                 'mt-1 text-[12px] leading-none',
                                 showMobileSheet ? 'font-bold text-[#1E242B]' : 'font-medium text-[#5F6B7A]',
                             ]"
                         >
-                            {{ authSession.loggedIn ? 'Profil' : 'Menu' }}
+                            Profil
                         </span>
                     </button>
+
+                    <Link
+                        v-else
+                        href="/masuk"
+                        prefetch
+                        :class="[
+                            'flex flex-col items-center justify-center rounded-full py-2.5 transition-all active:scale-95',
+                            isNavActive('/masuk') || isNavActive('/login') || isNavActive('/parent/login') || isNavActive('/buyer/login')
+                                ? 'bg-[#FFEFE4] text-[#D96B27]'
+                                : 'text-[#5F6B7A]',
+                        ]"
+                    >
+                        <LogIn
+                            :class="[
+                                'h-[21px] w-[21px]',
+                                isNavActive('/masuk') || isNavActive('/login') || isNavActive('/parent/login') || isNavActive('/buyer/login')
+                                    ? 'stroke-[2.2]'
+                                    : 'stroke-[1.8]',
+                            ]"
+                        />
+                        <span
+                            :class="[
+                                'mt-1 text-[12px] leading-none',
+                                isNavActive('/masuk') || isNavActive('/login') || isNavActive('/parent/login') || isNavActive('/buyer/login')
+                                    ? 'font-bold text-[#1E242B]'
+                                    : 'font-medium text-[#5F6B7A]',
+                            ]"
+                        >
+                            Login
+                        </span>
+                    </Link>
                 </div>
             </nav>
         </div>

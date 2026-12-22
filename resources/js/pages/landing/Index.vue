@@ -2,7 +2,7 @@
 import PwaInstallCard from '@/components/PwaInstallCard.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { formatRupiah } from '@/lib/galaksiFormat';
-import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import {
     Camera,
     ChevronRight,
@@ -10,10 +10,7 @@ import {
     Crown,
     MapPin,
     QrCode,
-    Search,
     Ticket,
-    TriangleAlert,
-    X,
 } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
@@ -363,19 +360,6 @@ const daysUntilEvent = computed(() => {
     return Math.ceil(diff / 86400000);
 });
 
-const lookupForm = useForm({
-    query: '',
-});
-
-function submitLookup() {
-    lookupForm.post('/tickets/lookup');
-}
-
-function resetLookup() {
-    lookupForm.query = '';
-    lookupForm.clearErrors();
-}
-
 function formatCompactPrice(amount: number): string {
     if (amount >= 1000000) return `Rp${(amount / 1000000).toFixed(amount % 1000000 === 0 ? 0 : 1)}jt`;
     if (amount >= 1000) return `Rp${Math.round(amount / 1000)}rb`;
@@ -436,6 +420,32 @@ function tierIconColor(code: string): string {
     }
 }
 
+function tierIconBadgeClass(code: string): string {
+    switch (code) {
+        case 'VIP2':
+            return 'bg-[#EFF6FF] text-[#2563EB] ring-[#2563EB]/15';
+        case 'VIP1':
+            return 'bg-[#FEF2F2] text-[#DC4C3E] ring-[#DC4C3E]/15';
+        case 'VVIP':
+            return 'bg-[#FFFBEB] text-[#D9822B] ring-[#D9822B]/20';
+        default:
+            return 'bg-[#ECFDF5] text-[#1E8E5A] ring-[#1E8E5A]/15';
+    }
+}
+
+function tierGlowClass(code: string): string {
+    switch (code) {
+        case 'VIP2':
+            return 'bg-[#3B82F6]/10';
+        case 'VIP1':
+            return 'bg-[#EF4444]/10';
+        case 'VVIP':
+            return 'bg-[#F59E0B]/12';
+        default:
+            return 'bg-[#10B981]/10';
+    }
+}
+
 const defaultPromoCards: PromoCardItem[] = [
     {
         slug: 'pentas-seni-tiket-festival',
@@ -488,20 +498,6 @@ const authParentFamily = computed(
 const authBuyer = computed(
     () => (page.props as { auth?: { buyer?: { name?: string; portal_token?: string } | null } }).auth?.buyer ?? null,
 );
-
-const waliMuridHref = computed(() => {
-    if (authParentFamily.value) return '/parent/dashboard';
-    if (authUser.value?.role === 'buyer' && authBuyer.value?.portal_token) {
-        return `/my/${authBuyer.value.portal_token}?link_family=1`;
-    }
-    return '/masuk';
-});
-
-const waliMuridCtaLabel = computed(() => {
-    if (authParentFamily.value) return 'Buka Portal';
-    if (authUser.value?.role === 'buyer' && authBuyer.value?.portal_token) return 'Tautkan KK';
-    return props.cms?.parent_dialog_button || 'Klaim Sekarang';
-});
 
 const visibility = computed(() => {
     const raw =
@@ -660,7 +656,16 @@ function tenantPhoto(name: string): string {
         <!-- Full-Bleed Graha Cakrawala Hero -->
         <section class="relative w-full overflow-hidden bg-[#FBF0CE]">
             <!-- Greeting centered in the sunlit sky -->
-            <div class="relative z-10 px-5 pb-2 pt-[max(2.75rem,calc(env(safe-area-inset-top)+1.5rem))] text-center">
+            <div class="relative z-10 px-5 pb-2 pt-[max(2rem,calc(env(safe-area-inset-top)+1.15rem))] text-center">
+                <img
+                    src="/images/logo-galaksi.webp"
+                    alt="Logo GALAKSI"
+                    width="56"
+                    height="56"
+                    decoding="sync"
+                    fetchpriority="high"
+                    class="mx-auto mb-2.5 h-14 w-14 object-contain drop-shadow-[0_4px_12px_rgba(34,40,49,0.08)]"
+                />
                 <h1 class="text-[22px] font-bold leading-tight tracking-[-0.02em] text-[#222831]">
                     {{ greetingText }}
                 </h1>
@@ -692,9 +697,9 @@ function tenantPhoto(name: string): string {
                     viewBox="0 0 390 36"
                     preserveAspectRatio="none"
                     aria-hidden="true"
-                    class="pointer-events-none relative z-20 -mt-7 block h-8 w-full"
+                    class="pointer-events-none relative z-20 -mt-10 block h-10 w-full"
                 >
-                    <path d="M0 36C88 2 302 2 390 36V36H0Z" fill="#FFFFFF" />
+                    <path d="M0 30C88 2 302 2 390 30V36H0Z" fill="#FFFFFF" />
                 </svg>
             </div>
         </section>
@@ -743,22 +748,33 @@ function tenantPhoto(name: string): string {
                     v-for="tier in tiersList"
                     :key="`live-tier-${tier.id}`"
                     v-bind="visibility.pages.eticket ? { href: tierHref(tier.code) } : {}"
-                    class="flex min-w-[208px] shrink-0 snap-start flex-col rounded-[20px] border border-black/[0.03] bg-white px-4 py-3.5 shadow-[0_3px_14px_rgba(15,23,42,0.05)] transition-transform active:scale-[0.98]"
+                    class="group relative flex min-w-[208px] shrink-0 snap-start flex-col overflow-hidden rounded-[20px] border border-slate-200/75 bg-gradient-to-br from-white via-white to-[#F8FAFC] px-4 py-3.5 shadow-[0_4px_20px_rgba(15,23,42,0.05),0_1px_2px_rgba(15,23,42,0.03)] transition-all active:scale-[0.98]"
                 >
-                    <div class="flex items-center">
-                        <Crown v-if="tier.code === 'VVIP'" :class="['h-5 w-5', tierIconColor(tier.code)]" />
-                        <Ticket v-else :class="['h-5 w-5', tierIconColor(tier.code)]" />
+                    <span
+                        aria-hidden="true"
+                        :class="['pointer-events-none absolute -right-5 -top-5 h-16 w-16 rounded-full blur-xl', tierGlowClass(tier.code)]"
+                    />
+                    <div class="relative flex items-center justify-between">
+                        <span :class="['flex h-8 w-8 items-center justify-center rounded-xl ring-1 ring-inset', tierIconBadgeClass(tier.code)]">
+                            <Crown v-if="tier.code === 'VVIP'" class="h-4 w-4" />
+                            <Ticket v-else class="h-4 w-4" />
+                        </span>
+                        <ChevronRight
+                            v-if="visibility.pages.eticket"
+                            class="h-4 w-4 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-[#D96B27]"
+                        />
                     </div>
-                    <div class="mt-2.5 text-[14.5px] font-semibold leading-snug text-[#1E242B]">
+                    <div class="relative mt-2 text-[14.5px] font-bold leading-snug tracking-[-0.01em] text-[#1E242B]">
                         {{ tierDisplayName(tier) }}
                     </div>
-                    <div class="mt-2.5">
+                    <div class="relative mt-2">
                         <span
                             :class="[
-                                'inline-flex items-center rounded-full px-3 py-1 text-[12px] font-semibold tabular-nums',
+                                'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-semibold tabular-nums ring-1 ring-inset ring-black/[0.04]',
                                 tierPillClass(tier),
                             ]"
                         >
+                            <span class="h-1.5 w-1.5 rounded-full bg-current opacity-80" />
                             {{ tierPillText(tier) }}
                         </span>
                     </div>
@@ -800,131 +816,46 @@ function tenantPhoto(name: string): string {
             </div>
         </section>
 
-        <!-- Clean Search Ticket Bar -->
-        <section v-if="visibility.home_sections.ticket_lookup" class="mt-6 px-5">
-            <form @submit.prevent="submitLookup" class="space-y-2">
-                <div
-                    class="flex h-12 items-center gap-2 rounded-full border border-black/[0.05] bg-white pl-3.5 pr-1.5 shadow-[0_3px_14px_rgba(15,23,42,0.04)] transition focus-within:border-[#D96B27]/40 focus-within:ring-2 focus-within:ring-[#FFEFE4]"
-                >
-                    <Search class="h-4 w-4 shrink-0 text-[#86919E]" />
-                    <input
-                        v-model="lookupForm.query"
-                        type="text"
-                        @input="lookupForm.clearErrors('query')"
-                        placeholder="Cek kode tiket, No. HP, atau email"
-                        class="h-full min-w-0 flex-1 border-0 bg-transparent px-1 text-[13px] font-medium text-[#1E242B] placeholder-[#86919E] outline-none focus:ring-0"
-                    />
-                    <button
-                        v-if="lookupForm.query.length > 0 || lookupForm.errors.query"
-                        type="button"
-                        @click="resetLookup"
-                        aria-label="Reset pencarian"
-                        class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-500"
-                    >
-                        <X class="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                        type="submit"
-                        :disabled="lookupForm.processing || lookupForm.query.trim().length === 0"
-                        class="flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#1E242B] px-4 text-[12px] font-semibold text-white transition active:scale-95 disabled:bg-slate-100 disabled:text-slate-400"
-                    >
-                        Cari
-                    </button>
-                </div>
-                <div
-                    v-if="lookupForm.errors.query"
-                    class="flex items-center justify-between gap-2 rounded-2xl bg-[#FFF2E8] px-3.5 py-2 text-[12px] font-medium text-[#9A4D10]"
-                >
-                    <span class="flex items-center gap-1.5 truncate">
-                        <TriangleAlert class="h-3.5 w-3.5 shrink-0" />
-                        <span class="truncate">{{ lookupForm.errors.query }}</span>
-                    </span>
-                    <button type="button" @click="lookupForm.clearErrors('query')" class="shrink-0 cursor-pointer p-0.5 text-[#9A4D10]">
-                        <X class="h-3.5 w-3.5" />
-                    </button>
-                </div>
-            </form>
-        </section>
-
-        <!-- Wali Murid Compact Invite -->
-        <section v-if="visibility.home_sections.parent_banner && visibility.pages.parent_portal" class="mt-5 px-5">
-            <Link
-                :href="waliMuridHref"
-                class="flex items-center justify-between gap-3 rounded-[20px] bg-[#FFF5EC] px-4 py-3.5 transition active:scale-[0.985]"
-            >
-                <div class="flex min-w-0 items-center gap-3">
-                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#D96B27] shadow-sm">
-                        <Crown class="h-[18px] w-[18px]" />
-                    </span>
-                    <div class="min-w-0">
-                        <div class="truncate text-[13.5px] font-bold text-[#1E242B]">
-                            {{ cms?.parent_dialog_title || 'Wali Murid SAANS?' }}
-                        </div>
-                        <p class="mt-0.5 line-clamp-1 text-[12px] text-[#6B5A4C]">Gratis 2 tiket Festival &amp; akses kursi VVIP</p>
-                    </div>
-                </div>
-                <span class="shrink-0 rounded-full bg-[#D96B27] px-3 py-1.5 text-[11.5px] font-semibold text-white">
-                    {{ waliMuridCtaLabel }}
-                </span>
-            </Link>
-        </section>
-
-        <!-- Bazar F&B Strip -->
-        <section v-if="visibility.home_sections.bazar_showcase && tenantsList.length > 0" class="mt-7">
-            <div class="mb-3 flex items-center justify-between px-5">
-                <div>
-                    <h2 class="text-[17px] font-bold tracking-[-0.015em] text-[#1E242B]">Bazar Kuliner</h2>
-                    <p class="text-[12px] text-[#6E7A88]">{{ singleHub.name }} · {{ singleHub.zone_note }}</p>
-                </div>
-                <Link v-if="visibility.pages.bazar" href="/bazar" class="text-[12.5px] font-semibold text-[#D96B27]"> Semua menu </Link>
-            </div>
-
-            <div class="no-scrollbar flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 pb-2">
-                <component
-                    :is="visibility.pages.bazar ? Link : 'div'"
-                    v-for="tenant in tenantsList"
-                    :key="`mob-bazar-${tenant.id}`"
-                    v-bind="visibility.pages.bazar ? { href: '/bazar' } : {}"
-                    class="w-[238px] shrink-0 snap-start overflow-hidden rounded-[20px] border border-black/[0.03] bg-white shadow-[0_3px_14px_rgba(15,23,42,0.05)] transition-transform active:scale-[0.985]"
-                >
-                    <div class="relative h-28 w-full overflow-hidden bg-slate-100">
-                        <img :src="tenantPhoto(tenant.name)" :alt="tenant.name" loading="lazy" class="h-full w-full object-cover" />
-                    </div>
-                    <div class="p-3.5">
-                        <div class="truncate text-[14px] font-semibold text-[#1E242B]">{{ tenant.name }}</div>
-                        <div class="mt-0.5 truncate text-[12px] text-[#6E7A88]">{{ tenant.booth_number }} · {{ tenant.category }}</div>
-                        <div class="mt-2.5 flex items-center justify-between">
-                            <span
-                                :class="[
-                                    'rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
-                                    tenant.is_open ? 'bg-[#DCF4DD] text-[#236B2F]' : 'bg-[#FBE5E5] text-[#A23535]',
-                                ]"
-                            >
-                                {{ tenant.is_open ? 'Buka' : 'Tutup' }}
-                            </span>
-                            <span v-if="tenant.menu_preview[0]" class="text-[12px] font-semibold tabular-nums text-[#1E242B]">
-                                Mulai {{ formatCompactPrice(tenant.menu_preview[0].price) }}
-                            </span>
-                        </div>
-                    </div>
-                </component>
-                <div class="w-2 shrink-0" aria-hidden="true" />
-            </div>
-        </section>
-
         <!-- Rangkaian Acara -->
         <section v-if="visibility.home_sections.rundown && rundownItems.length > 0" class="mt-7 px-5">
-            <h2 class="mb-3 text-[17px] font-bold tracking-[-0.015em] text-[#1E242B]">Rangkaian Acara</h2>
-            <div class="space-y-2.5">
+            <div class="mb-3 flex items-center justify-between">
+                <h2 class="text-[17px] font-bold tracking-[-0.015em] text-[#1E242B]">Rangkaian Acara</h2>
+                <span class="rounded-full bg-[#FFF5EC] px-2.5 py-0.5 text-[11px] font-semibold text-[#D96B27] ring-1 ring-inset ring-[#D96B27]/15">
+                    {{ rundownItems.length }} Agenda
+                </span>
+            </div>
+            <div
+                class="rounded-[22px] border border-slate-200/75 bg-gradient-to-br from-white via-white to-[#F8FAFC] p-4 shadow-[0_4px_20px_rgba(15,23,42,0.045),0_1px_2px_rgba(15,23,42,0.03)]"
+            >
                 <div
-                    v-for="item in rundownItems"
+                    v-for="(item, idx) in rundownItems"
                     :key="`mob-run-${item.time}`"
-                    class="flex items-start gap-3.5 rounded-[18px] bg-white px-4 py-3.5 shadow-[0_2px_10px_rgba(15,23,42,0.035)]"
+                    class="relative flex gap-3.5 pb-4 last:pb-0"
                 >
-                    <span class="mt-0.5 w-[72px] shrink-0 text-[12px] font-bold tabular-nums text-[#D96B27]">{{ item.time }}</span>
-                    <div class="min-w-0">
-                        <div class="text-[13.5px] font-semibold text-[#1E242B]">{{ item.title }}</div>
-                        <p class="mt-0.5 text-[12px] leading-relaxed text-[#6E7A88]">{{ item.desc }}</p>
+                    <span
+                        v-if="idx < rundownItems.length - 1"
+                        aria-hidden="true"
+                        class="absolute bottom-0 left-[11px] top-6 w-px bg-gradient-to-b from-[#D96B27]/35 via-slate-200 to-slate-200/60"
+                    />
+                    <span
+                        :class="[
+                            'relative z-10 mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold tabular-nums',
+                            idx === 0
+                                ? 'bg-[#D96B27] text-white shadow-[0_2px_8px_rgba(217,107,39,0.28)]'
+                                : 'border border-[#D96B27]/25 bg-[#FFF5EC] text-[#D96B27]',
+                        ]"
+                    >
+                        {{ idx + 1 }}
+                    </span>
+                    <div class="min-w-0 flex-1 border-b border-slate-100 pb-4 last:border-b-0 last:pb-0" :class="idx === rundownItems.length - 1 ? 'border-b-0 pb-0' : ''">
+                        <span
+                            class="inline-flex items-center gap-1 rounded-full bg-slate-100/90 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#475569] ring-1 ring-inset ring-slate-200/70"
+                        >
+                            <Clock class="h-3 w-3 text-[#D96B27]" />
+                            {{ item.time }}
+                        </span>
+                        <div class="mt-1.5 text-[14px] font-bold tracking-[-0.01em] text-[#1E242B]">{{ item.title }}</div>
+                        <p class="mt-0.5 text-[12px] leading-relaxed text-[#64748B]">{{ item.desc }}</p>
                     </div>
                 </div>
             </div>
@@ -991,7 +922,16 @@ function tenantPhoto(name: string): string {
     <main class="relative z-10 hidden w-full bg-[#F8F9FB] lg:block">
         <!-- Hero Banner -->
         <section class="relative w-full overflow-hidden bg-[#FBF0CE]">
-            <div class="mx-auto max-w-[1160px] px-10 pt-10 text-center">
+            <div class="mx-auto max-w-[1160px] px-10 pt-8 text-center">
+                <img
+                    src="/images/logo-galaksi.webp"
+                    alt="Logo GALAKSI"
+                    width="64"
+                    height="64"
+                    decoding="sync"
+                    fetchpriority="high"
+                    class="mx-auto mb-3 h-16 w-16 object-contain drop-shadow-[0_4px_12px_rgba(34,40,49,0.08)]"
+                />
                 <h1 class="text-[36px] font-bold tracking-[-0.025em] text-[#222831]">
                     {{ greetingText }}
                 </h1>
@@ -1023,8 +963,8 @@ function tenantPhoto(name: string): string {
             </div>
 
             <!-- Concave arch transitioning smoothly into white icon row -->
-            <svg viewBox="0 0 1440 56" preserveAspectRatio="none" aria-hidden="true" class="relative z-20 -mt-10 block h-14 w-full">
-                <path d="M0 56C380 4 1060 4 1440 56V56H0Z" fill="#FFFFFF" />
+            <svg viewBox="0 0 1440 56" preserveAspectRatio="none" aria-hidden="true" class="relative z-20 -mt-14 block h-14 w-full">
+                <path d="M0 44C380 4 1060 4 1440 44V56H0Z" fill="#FFFFFF" />
             </svg>
         </section>
 
@@ -1058,67 +998,6 @@ function tenantPhoto(name: string): string {
 
         <!-- Main Desktop Content -->
         <div class="mx-auto max-w-[1160px] space-y-12 px-10 pb-16">
-            <!-- Ticket Lookup + Wali Murid Bar -->
-            <div
-                v-if="visibility.home_sections.ticket_lookup || (visibility.home_sections.parent_banner && visibility.pages.parent_portal)"
-                class="grid grid-cols-1 items-center gap-4 lg:grid-cols-12"
-            >
-                <form
-                    v-if="visibility.home_sections.ticket_lookup"
-                    @submit.prevent="submitLookup"
-                    :class="visibility.home_sections.parent_banner && visibility.pages.parent_portal ? 'lg:col-span-7' : 'lg:col-span-12'"
-                >
-                    <div
-                        class="flex h-12 items-center gap-2 rounded-full border border-black/[0.06] bg-white pl-4 pr-1.5 shadow-[0_4px_16px_rgba(15,23,42,0.04)] transition focus-within:border-[#D96B27]/50 focus-within:ring-2 focus-within:ring-[#FFEFE4]"
-                    >
-                        <Search class="h-4 w-4 shrink-0 text-[#86919E]" />
-                        <input
-                            v-model="lookupForm.query"
-                            type="text"
-                            @input="lookupForm.clearErrors('query')"
-                            placeholder="Cek kode tiket, No. HP, atau email..."
-                            class="h-full min-w-0 flex-1 border-0 bg-transparent px-1 text-[13.5px] font-medium text-[#1E242B] placeholder-[#86919E] outline-none focus:ring-0"
-                        />
-                        <button
-                            v-if="lookupForm.query.length > 0 || lookupForm.errors.query"
-                            type="button"
-                            @click="resetLookup"
-                            aria-label="Reset pencarian"
-                            class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-500"
-                        >
-                            <X class="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                            type="submit"
-                            :disabled="lookupForm.processing || lookupForm.query.trim().length === 0"
-                            class="flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#1E242B] px-5 text-[12.5px] font-semibold text-white transition hover:bg-black disabled:bg-slate-100 disabled:text-slate-400"
-                        >
-                            Cari
-                        </button>
-                    </div>
-                    <p v-if="lookupForm.errors.query" class="mt-2 pl-4 text-xs font-medium text-[#A23535]">{{ lookupForm.errors.query }}</p>
-                </form>
-
-                <Link
-                    v-if="visibility.home_sections.parent_banner && visibility.pages.parent_portal"
-                    :href="waliMuridHref"
-                    :class="[
-                        'flex items-center justify-between gap-3 rounded-full bg-[#FFF5EC] py-2 pl-3 pr-2 transition hover:bg-[#FFECDC]',
-                        visibility.home_sections.ticket_lookup ? 'lg:col-span-5' : 'lg:col-span-12',
-                    ]"
-                >
-                    <span class="flex min-w-0 items-center gap-2.5">
-                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[#D96B27] shadow-sm">
-                            <Crown class="h-4 w-4" />
-                        </span>
-                        <span class="truncate text-[13px] font-semibold text-[#1E242B]">Wali Murid SAANS? Gratis 2 tiket Festival</span>
-                    </span>
-                    <span class="shrink-0 rounded-full bg-[#D96B27] px-3.5 py-1.5 text-[12px] font-semibold text-white">
-                        {{ waliMuridCtaLabel }}
-                    </span>
-                </Link>
-            </div>
-
             <!-- Status Tiket Live Grid -->
             <section v-if="visibility.home_sections.tiers">
                 <div class="mb-4 flex items-center justify-between">
@@ -1133,18 +1012,31 @@ function tenantPhoto(name: string): string {
                         v-for="tier in tiersList"
                         :key="`dt-tier-${tier.id}`"
                         v-bind="visibility.pages.eticket ? { href: tierHref(tier.code) } : {}"
-                        class="flex flex-col rounded-[22px] border border-black/[0.03] bg-white p-5 shadow-[0_4px_18px_rgba(15,23,42,0.045)] transition hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(15,23,42,0.08)]"
+                        class="group relative flex flex-col overflow-hidden rounded-[22px] border border-slate-200/75 bg-gradient-to-br from-white via-white to-[#F8FAFC] p-5 shadow-[0_4px_20px_rgba(15,23,42,0.045),0_1px_2px_rgba(15,23,42,0.03)] transition-all hover:-translate-y-0.5 hover:border-slate-300/80 hover:shadow-[0_10px_28px_rgba(15,23,42,0.08)]"
                     >
-                        <Crown v-if="tier.code === 'VVIP'" :class="['h-5 w-5', tierIconColor(tier.code)]" />
-                        <Ticket v-else :class="['h-5 w-5', tierIconColor(tier.code)]" />
-                        <div class="mt-3 text-[16px] font-semibold text-[#1E242B]">{{ tierDisplayName(tier) }}</div>
-                        <div class="mt-3">
+                        <span
+                            aria-hidden="true"
+                            :class="['pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full blur-xl', tierGlowClass(tier.code)]"
+                        />
+                        <div class="relative flex items-center justify-between">
+                            <span :class="['flex h-9 w-9 items-center justify-center rounded-xl ring-1 ring-inset', tierIconBadgeClass(tier.code)]">
+                                <Crown v-if="tier.code === 'VVIP'" class="h-[18px] w-[18px]" />
+                                <Ticket v-else class="h-[18px] w-[18px]" />
+                            </span>
+                            <ChevronRight
+                                v-if="visibility.pages.eticket"
+                                class="h-4 w-4 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-[#D96B27]"
+                            />
+                        </div>
+                        <div class="relative mt-2.5 text-[16px] font-bold tracking-[-0.01em] text-[#1E242B]">{{ tierDisplayName(tier) }}</div>
+                        <div class="relative mt-2.5">
                             <span
                                 :class="[
-                                    'inline-flex items-center rounded-full px-3 py-1 text-[12.5px] font-semibold tabular-nums',
+                                    'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold tabular-nums ring-1 ring-inset ring-black/[0.04]',
                                     tierPillClass(tier),
                                 ]"
                             >
+                                <span class="h-1.5 w-1.5 rounded-full bg-current opacity-80" />
                                 {{ tierPillText(tier) }}
                             </span>
                         </div>
@@ -1179,73 +1071,55 @@ function tenantPhoto(name: string): string {
                 </div>
             </section>
 
-            <!-- Bazar Kuliner -->
-            <section v-if="visibility.home_sections.bazar_showcase && tenantsList.length > 0">
-                <div class="mb-4 flex items-end justify-between">
-                    <div>
-                        <h2 class="text-[20px] font-bold tracking-[-0.02em] text-[#1E242B]">Bazar Kuliner</h2>
-                        <p class="mt-0.5 text-[13px] text-[#6E7A88]">{{ singleHub.name }} · {{ singleHub.zone_note }}</p>
-                    </div>
-                    <Link v-if="visibility.pages.bazar" href="/bazar" class="text-[13px] font-semibold text-[#D96B27] hover:underline">
-                        Lihat semua menu
-                    </Link>
-                </div>
-                <div class="grid grid-cols-3 gap-5">
-                    <component
-                        :is="visibility.pages.bazar ? Link : 'div'"
-                        v-for="tenant in tenantsList"
-                        :key="`dt-tenant-${tenant.id}`"
-                        v-bind="visibility.pages.bazar ? { href: '/bazar' } : {}"
-                        class="overflow-hidden rounded-[22px] border border-black/[0.03] bg-white shadow-[0_4px_18px_rgba(15,23,42,0.045)] transition hover:-translate-y-0.5"
-                    >
-                        <div class="h-40 w-full overflow-hidden bg-slate-100">
-                            <img :src="tenantPhoto(tenant.name)" :alt="tenant.name" class="h-full w-full object-cover" />
-                        </div>
-                        <div class="p-4">
-                            <div class="flex items-center justify-between gap-2">
-                                <div class="truncate text-[15px] font-semibold text-[#1E242B]">{{ tenant.name }}</div>
-                                <span
-                                    :class="[
-                                        'shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
-                                        tenant.is_open ? 'bg-[#DCF4DD] text-[#236B2F]' : 'bg-[#FBE5E5] text-[#A23535]',
-                                    ]"
-                                >
-                                    {{ tenant.is_open ? 'Buka' : 'Tutup' }}
-                                </span>
-                            </div>
-                            <div class="mt-0.5 text-[12.5px] text-[#6E7A88]">{{ tenant.booth_number }} · {{ tenant.category }}</div>
-                            <div v-if="tenant.menu_preview.length > 0" class="mt-3 space-y-1.5 border-t border-black/[0.05] pt-3">
-                                <div
-                                    v-for="menu in tenant.menu_preview.slice(0, 2)"
-                                    :key="`dt-menu-${menu.id}`"
-                                    class="flex items-center justify-between gap-2 text-[12.5px]"
-                                >
-                                    <span class="truncate text-[#45505C]">{{ menu.name }}</span>
-                                    <span class="shrink-0 font-semibold tabular-nums text-[#1E242B]">{{ formatRupiah(menu.price) }}</span>
-                                </div>
-                            </div>
-                        </div>
-                    </component>
-                </div>
-            </section>
-
             <!-- Rundown & Panduan -->
             <section
                 v-if="(visibility.home_sections.rundown && rundownItems.length > 0) || (visibility.home_sections.venue_guides && venueGuides.length > 0)"
                 class="grid grid-cols-12 gap-8"
             >
                 <div v-if="visibility.home_sections.rundown && rundownItems.length > 0" class="col-span-7">
-                    <h2 class="mb-4 text-[20px] font-bold tracking-[-0.02em] text-[#1E242B]">Rangkaian Acara</h2>
-                    <div class="space-y-3">
+                    <div class="mb-4 flex items-center justify-between">
+                        <h2 class="text-[20px] font-bold tracking-[-0.02em] text-[#1E242B]">Rangkaian Acara</h2>
+                        <span class="rounded-full bg-[#FFF5EC] px-3 py-1 text-[11.5px] font-semibold text-[#D96B27] ring-1 ring-inset ring-[#D96B27]/15">
+                            {{ rundownItems.length }} Agenda Utama
+                        </span>
+                    </div>
+                    <div
+                        class="rounded-[24px] border border-slate-200/75 bg-gradient-to-br from-white via-white to-[#F8FAFC] p-5 shadow-[0_4px_20px_rgba(15,23,42,0.045),0_1px_2px_rgba(15,23,42,0.03)]"
+                    >
                         <div
-                            v-for="item in rundownItems"
+                            v-for="(item, idx) in rundownItems"
                             :key="`dt-run-${item.time}`"
-                            class="flex items-start gap-4 rounded-[20px] bg-white px-5 py-4 shadow-[0_3px_14px_rgba(15,23,42,0.04)]"
+                            class="relative flex gap-4 pb-4 last:pb-0"
                         >
-                            <span class="mt-0.5 w-20 shrink-0 text-[13px] font-bold tabular-nums text-[#D96B27]">{{ item.time }}</span>
-                            <div>
-                                <div class="text-[14.5px] font-semibold text-[#1E242B]">{{ item.title }}</div>
-                                <p class="mt-0.5 text-[13px] text-[#6E7A88]">{{ item.desc }}</p>
+                            <span
+                                v-if="idx < rundownItems.length - 1"
+                                aria-hidden="true"
+                                class="absolute bottom-0 left-[13px] top-7 w-px bg-gradient-to-b from-[#D96B27]/35 via-slate-200 to-slate-200/60"
+                            />
+                            <span
+                                :class="[
+                                    'relative z-10 mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11.5px] font-bold tabular-nums',
+                                    idx === 0
+                                        ? 'bg-[#D96B27] text-white shadow-[0_2px_8px_rgba(217,107,39,0.28)]'
+                                        : 'border border-[#D96B27]/25 bg-[#FFF5EC] text-[#D96B27]',
+                                ]"
+                            >
+                                {{ idx + 1 }}
+                            </span>
+                            <div
+                                class="min-w-0 flex-1"
+                                :class="idx < rundownItems.length - 1 ? 'border-b border-slate-100 pb-4' : ''"
+                            >
+                                <div class="flex flex-wrap items-center gap-2.5">
+                                    <span
+                                        class="inline-flex items-center gap-1 rounded-full bg-slate-100/90 px-2.5 py-0.5 text-[11.5px] font-semibold tabular-nums text-[#475569] ring-1 ring-inset ring-slate-200/70"
+                                    >
+                                        <Clock class="h-3 w-3 text-[#D96B27]" />
+                                        {{ item.time }}
+                                    </span>
+                                    <div class="text-[15px] font-bold tracking-[-0.01em] text-[#1E242B]">{{ item.title }}</div>
+                                </div>
+                                <p class="mt-1 text-[13px] leading-relaxed text-[#64748B]">{{ item.desc }}</p>
                             </div>
                         </div>
                     </div>
