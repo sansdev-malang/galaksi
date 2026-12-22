@@ -512,6 +512,7 @@ interface Props {
     };
     paymentChannelSettings?: {
         ticketing_mode: 'qris_only' | 'va_only' | 'both';
+        vvip_ticketing_mode: 'qris_only' | 'va_only' | 'both';
         bazar_mode: 'qris_only' | 'va_only' | 'both';
         enabled_va_channels: string[];
         va_fee_amount: number;
@@ -2130,9 +2131,10 @@ function saveWinpayEnv() {
 
 const paymentChannelForm = useForm({
     ticketing_mode: (props.paymentChannelSettings?.ticketing_mode ?? 'qris_only') as 'qris_only' | 'va_only' | 'both',
+    vvip_ticketing_mode: (props.paymentChannelSettings?.vvip_ticketing_mode ?? 'qris_only') as 'qris_only' | 'va_only' | 'both',
     bazar_mode: (props.paymentChannelSettings?.bazar_mode ?? 'qris_only') as 'qris_only' | 'va_only' | 'both',
     enabled_va_channels: [...(props.paymentChannelSettings?.enabled_va_channels ?? ['BRI', 'BNI', 'MANDIRI', 'BCA', 'BSI', 'PERMATA'])],
-    va_fee_amount: Number(props.paymentChannelSettings?.va_fee_amount ?? 4000),
+    va_fee_amount: Number(props.paymentChannelSettings?.va_fee_amount ?? 4500),
     va_fee_charged_to_buyer: Boolean(props.paymentChannelSettings?.va_fee_charged_to_buyer ?? true),
 });
 
@@ -2141,9 +2143,10 @@ watch(
     (next) => {
         if (!next) return;
         paymentChannelForm.ticketing_mode = next.ticketing_mode;
+        paymentChannelForm.vvip_ticketing_mode = next.vvip_ticketing_mode ?? next.ticketing_mode;
         paymentChannelForm.bazar_mode = next.bazar_mode;
         paymentChannelForm.enabled_va_channels = [...(next.enabled_va_channels || [])];
-        paymentChannelForm.va_fee_amount = Number(next.va_fee_amount ?? 4000);
+        paymentChannelForm.va_fee_amount = Number(next.va_fee_amount ?? 4500);
         paymentChannelForm.va_fee_charged_to_buyer = Boolean(next.va_fee_charged_to_buyer ?? true);
     },
 );
@@ -9077,11 +9080,9 @@ const { roleTheme } = useRoleTheme();
                     </div>
 
                     <!-- Mode per Scope -->
-                    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
                         <div class="rounded-xl border bg-muted/20 p-4">
-                            <label class="mb-2 block text-xs font-black text-foreground"
-                                >Mode Pembayaran Ticketing (Publik, VVIP &amp; Upgrade)</label
-                            >
+                            <label class="mb-2 block text-xs font-black text-foreground">Mode Pembayaran Tiket (Festival, VIP 1 &amp; VIP 2)</label>
                             <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
                                 <button
                                     v-for="opt in [
@@ -9096,6 +9097,31 @@ const { roleTheme } = useRoleTheme();
                                         'cursor-pointer rounded-xl border p-2.5 text-left transition',
                                         paymentChannelForm.ticketing_mode === opt.id
                                             ? 'border-emerald-600 bg-emerald-500/10 ring-1 ring-emerald-600'
+                                            : 'bg-background hover:bg-muted',
+                                    ]"
+                                >
+                                    <div class="text-xs font-black">{{ opt.title }}</div>
+                                    <div class="mt-0.5 text-[10px] text-muted-foreground">{{ opt.desc }}</div>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="rounded-xl border bg-muted/20 p-4">
+                            <label class="mb-2 block text-xs font-black text-foreground">Mode Pembayaran Kursi VVIP</label>
+                            <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                                <button
+                                    v-for="opt in [
+                                        { id: 'qris_only', title: 'QRIS Saja', desc: 'Instan semua e-Wallet' },
+                                        { id: 'va_only', title: 'VA Saja', desc: 'Transfer Bank VA' },
+                                        { id: 'both', title: 'QRIS + VA', desc: 'Pembeli bebas pilih' },
+                                    ]"
+                                    :key="opt.id"
+                                    type="button"
+                                    @click="paymentChannelForm.vvip_ticketing_mode = opt.id as 'qris_only' | 'va_only' | 'both'"
+                                    :class="[
+                                        'cursor-pointer rounded-xl border p-2.5 text-left transition',
+                                        paymentChannelForm.vvip_ticketing_mode === opt.id
+                                            ? 'border-amber-600 bg-amber-500/10 ring-1 ring-amber-600'
                                             : 'bg-background hover:bg-muted',
                                     ]"
                                 >
@@ -9144,8 +9170,7 @@ const { roleTheme } = useRoleTheme();
                                 class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-black tabular-nums"
                             />
                             <p class="mt-1 text-[10px] text-muted-foreground">
-                                Standar dokumentasi WINPAY: Rp 4.000 per transaksi VA lunas. (Biaya QRIS tetap menggunakan % QRIS di pengaturan di
-                                atas).
+                                Standar tarif VA WINPAY: Rp 4.500 per transaksi VA lunas. (Biaya QRIS tetap menggunakan % QRIS di pengaturan di atas).
                             </p>
                         </div>
                         <div>
@@ -9223,13 +9248,15 @@ const { roleTheme } = useRoleTheme();
 
                         <div
                             v-if="
-                                (paymentChannelForm.ticketing_mode !== 'qris_only' || paymentChannelForm.bazar_mode !== 'qris_only') &&
+                                (paymentChannelForm.ticketing_mode !== 'qris_only' ||
+                                    paymentChannelForm.vvip_ticketing_mode !== 'qris_only' ||
+                                    paymentChannelForm.bazar_mode !== 'qris_only') &&
                                 paymentChannelForm.enabled_va_channels.length === 0
                             "
                             class="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs font-bold text-amber-800 dark:text-amber-300"
                         >
-                            Mode VA aktif di Ticketing atau Bazar, namun belum ada channel bank VA yang dicentang. Pilih minimal 1 bank agar pembeli
-                            dapat memilih VA.
+                            Mode VA aktif di Tiket, VVIP, atau Bazar, namun belum ada channel bank VA yang dicentang. Pilih minimal 1 bank agar
+                            pembeli dapat memilih VA.
                         </div>
 
                         <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">

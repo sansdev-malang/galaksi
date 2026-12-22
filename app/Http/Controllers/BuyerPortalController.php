@@ -317,6 +317,7 @@ class BuyerPortalController extends Controller
         $upgradeIds = TicketUpgrade::whereHas('ticket', fn ($q) => $q->where('buyer_id', $buyer->id))->pluck('id');
 
         $buyerPayments = Payment::query()
+            ->whereIn('status', [PaymentStatus::PENDING->value, PaymentStatus::PAID->value])
             ->where(function ($q) use ($ticketOrderIds, $foodBatchIds, $upgradeIds) {
                 $hasCondition = false;
                 if ($ticketOrderIds->isNotEmpty()) {
@@ -363,7 +364,7 @@ class BuyerPortalController extends Controller
             });
 
         $pendingPayments = $buyerPayments->where('status', PaymentStatus::PENDING->value)->values();
-        $recentPayments = $buyerPayments->take(5)->values();
+        $recentPayments = $buyerPayments->where('status', PaymentStatus::PAID->value)->take(5)->values();
 
         $cartOrders = TicketOrder::where('buyer_id', $buyer->id)
             ->where('status', 'in_cart')

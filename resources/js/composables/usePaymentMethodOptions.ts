@@ -10,8 +10,11 @@ export interface VaChannelOption {
     guide: string;
 }
 
+export type PaymentScope = 'ticketing' | 'vvip_ticketing' | 'bazar';
+
 export interface PublicPaymentOptions {
     ticketing_mode: 'qris_only' | 'va_only' | 'both';
+    vvip_ticketing_mode: 'qris_only' | 'va_only' | 'both';
     bazar_mode: 'qris_only' | 'va_only' | 'both';
     va_channels: VaChannelOption[];
     va_fee_amount: number;
@@ -20,7 +23,7 @@ export interface PublicPaymentOptions {
 }
 
 export function usePaymentMethodOptions(
-    scope: 'ticketing' | 'bazar',
+    scope: PaymentScope | Ref<PaymentScope> | (() => PaymentScope),
     baseAmount: Ref<number> | (() => number),
     fallbackQrisPercent?: Ref<number> | (() => number),
 ) {
@@ -41,17 +44,24 @@ export function usePaymentMethodOptions(
 
         return {
             ticketing_mode: raw?.ticketing_mode ?? 'qris_only',
+            vvip_ticketing_mode: raw?.vvip_ticketing_mode ?? raw?.ticketing_mode ?? 'qris_only',
             bazar_mode: raw?.bazar_mode ?? 'qris_only',
             va_channels: raw?.va_channels ?? [],
-            va_fee_amount: Number(raw?.va_fee_amount ?? 4000),
+            va_fee_amount: Number(raw?.va_fee_amount ?? 4500),
             va_fee_charged_to_buyer: raw?.va_fee_charged_to_buyer ?? true,
             qris_fee_percent: qrisPercent,
         };
     });
 
+    const activeScope = computed<PaymentScope>(() => (typeof scope === 'function' ? scope() : typeof scope === 'string' ? scope : scope.value));
     const vaChannels = computed(() => options.value.va_channels);
     const mode = computed<'qris_only' | 'va_only' | 'both'>(() => {
-        const configured = scope === 'bazar' ? options.value.bazar_mode : options.value.ticketing_mode;
+        const configured =
+            activeScope.value === 'bazar'
+                ? options.value.bazar_mode
+                : activeScope.value === 'vvip_ticketing'
+                  ? options.value.vvip_ticketing_mode
+                  : options.value.ticketing_mode;
         if (vaChannels.value.length === 0) {
             return 'qris_only';
         }

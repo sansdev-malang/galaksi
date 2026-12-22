@@ -873,7 +873,7 @@ function submitOrder() {
                                                 : `Subtotal (${cartTotalQty} item)`
                                         }}
                                     </span>
-                                    <span class="text-lg font-extrabold tabular-nums text-[#005E50]">
+                                    <span class="text-lg font-extrabold tabular-nums text-[var(--galaksi-soft-text)]">
                                         {{ cartPayableTotal === 0 && activeVoucherDiscount > 0 ? 'Rp 0 (Gratis)' : formatRupiah(cartPayableTotal) }}
                                     </span>
                                 </div>
@@ -882,7 +882,7 @@ function submitOrder() {
                             <button
                                 type="submit"
                                 :disabled="checkoutForm.processing"
-                                class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#007B69] px-5 py-3 text-xs font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] disabled:opacity-50 sm:text-sm"
+                                class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--galaksi-accent)] px-5 py-3 text-xs font-extrabold text-white shadow-md transition hover:bg-[var(--galaksi-accent-hover)] disabled:opacity-50 sm:text-sm"
                             >
                                 <Sparkles class="h-4 w-4 text-[#F2C24E]" />
                                 <span>

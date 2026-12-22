@@ -4,7 +4,7 @@ namespace App\Services\Payment;
 
 class WinpayVaChannels
 {
-    public const DEFAULT_FEE_AMOUNT = 4000;
+    public const DEFAULT_FEE_AMOUNT = 4500;
 
     /**
      * All Virtual Account channels officially documented under WINPAY SNAP BI

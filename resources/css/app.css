@@ -214,6 +214,15 @@ html {
         --sidebar-accent-foreground: 36 78% 28%;
         --sidebar-border: 214 22% 91%;
         --sidebar-ring: 38 78% 46%;
+        --galaksi-accent: #007b69;
+        --galaksi-accent-hover: #006153;
+        --galaksi-deep: #064e3b;
+        --galaksi-deep-text: #f2c24e;
+        --galaksi-soft-bg: #ebf6f3;
+        --galaksi-soft-bg-alt: #f3faf8;
+        --galaksi-soft-text: #005e50;
+        --galaksi-soft-border: rgba(0, 123, 105, 0.25);
+        --galaksi-shadow: rgba(0, 123, 105, 0.2);
     }
 
     .dark {
@@ -266,6 +275,15 @@ html {
         --sidebar-accent-foreground: 243 70% 34%;
         --sidebar-border: 236 32% 89%;
         --sidebar-ring: 243 75% 52%;
+        --galaksi-accent: #4338ca;
+        --galaksi-accent-hover: #3730a3;
+        --galaksi-deep: #312e81;
+        --galaksi-deep-text: #fcd34d;
+        --galaksi-soft-bg: #eef2ff;
+        --galaksi-soft-bg-alt: #f5f7ff;
+        --galaksi-soft-text: #3730a3;
+        --galaksi-soft-border: rgba(67, 56, 202, 0.25);
+        --galaksi-shadow: rgba(67, 56, 202, 0.2);
     }
     .dark[data-role-theme='super_admin'] {
         --background: 236 32% 8%;
@@ -297,6 +315,15 @@ html {
         --sidebar-accent-foreground: 165 82% 20%;
         --sidebar-border: 162 24% 89%;
         --sidebar-ring: 168 85% 28%;
+        --galaksi-accent: #007b69;
+        --galaksi-accent-hover: #006153;
+        --galaksi-deep: #064e3b;
+        --galaksi-deep-text: #f2c24e;
+        --galaksi-soft-bg: #ebf6f3;
+        --galaksi-soft-bg-alt: #f3faf8;
+        --galaksi-soft-text: #005e50;
+        --galaksi-soft-border: rgba(0, 123, 105, 0.25);
+        --galaksi-shadow: rgba(0, 123, 105, 0.2);
     }
     .dark[data-role-theme='admin'] {
         --background: 166 26% 7%;
@@ -328,6 +355,15 @@ html {
         --sidebar-accent-foreground: 201 85% 26%;
         --sidebar-border: 201 35% 89%;
         --sidebar-ring: 200 92% 42%;
+        --galaksi-accent: #0284c7;
+        --galaksi-accent-hover: #0369a1;
+        --galaksi-deep: #0c4a6e;
+        --galaksi-deep-text: #fde047;
+        --galaksi-soft-bg: #f0f9ff;
+        --galaksi-soft-bg-alt: #f7fbff;
+        --galaksi-soft-text: #0369a1;
+        --galaksi-soft-border: rgba(2, 132, 199, 0.25);
+        --galaksi-shadow: rgba(2, 132, 199, 0.2);
     }
     .dark[data-role-theme='gate_officer'] {
         --background: 204 34% 8%;
@@ -359,6 +395,15 @@ html {
         --sidebar-accent-foreground: 263 72% 32%;
         --sidebar-border: 262 30% 89%;
         --sidebar-ring: 262 80% 55%;
+        --galaksi-accent: #7c3aed;
+        --galaksi-accent-hover: #6d28d9;
+        --galaksi-deep: #4c1d95;
+        --galaksi-deep-text: #fde047;
+        --galaksi-soft-bg: #f5f3ff;
+        --galaksi-soft-bg-alt: #faf8ff;
+        --galaksi-soft-text: #5b21b6;
+        --galaksi-soft-border: rgba(124, 58, 237, 0.25);
+        --galaksi-shadow: rgba(124, 58, 237, 0.2);
     }
     .dark[data-role-theme='hub_officer'] {
         --background: 264 30% 8%;
@@ -390,6 +435,15 @@ html {
         --sidebar-accent-foreground: 345 78% 28%;
         --sidebar-border: 348 30% 89%;
         --sidebar-ring: 345 80% 46%;
+        --galaksi-accent: #be123c;
+        --galaksi-accent-hover: #9f1239;
+        --galaksi-deep: #881337;
+        --galaksi-deep-text: #fde68a;
+        --galaksi-soft-bg: #fff1f2;
+        --galaksi-soft-bg-alt: #fff7f8;
+        --galaksi-soft-text: #9f1239;
+        --galaksi-soft-border: rgba(190, 18, 60, 0.25);
+        --galaksi-shadow: rgba(190, 18, 60, 0.2);
     }
     .dark[data-role-theme='tenant'] {
         --background: 348 28% 8%;
@@ -421,6 +475,15 @@ html {
         --sidebar-accent-foreground: 20 82% 26%;
         --sidebar-border: 28 35% 89%;
         --sidebar-ring: 21 88% 48%;
+        --galaksi-accent: #ea580c;
+        --galaksi-accent-hover: #c2410c;
+        --galaksi-deep: #9a3412;
+        --galaksi-deep-text: #fde68a;
+        --galaksi-soft-bg: #fff7ed;
+        --galaksi-soft-bg-alt: #fffaf5;
+        --galaksi-soft-text: #c2410c;
+        --galaksi-soft-border: rgba(234, 88, 12, 0.25);
+        --galaksi-shadow: rgba(234, 88, 12, 0.2);
     }
     .dark[data-role-theme='runner'] {
         --background: 24 30% 8%;
@@ -438,10 +501,31 @@ html {
         --sidebar-ring: 27 95% 62%;
     }
 
+    :root[data-role-theme='parent'] {
+        --galaksi-accent: #007b69;
+        --galaksi-accent-hover: #006153;
+        --galaksi-deep: #064e3b;
+        --galaksi-deep-text: #f2c24e;
+        --galaksi-soft-bg: #ebf6f3;
+        --galaksi-soft-bg-alt: #f3faf8;
+        --galaksi-soft-text: #005e50;
+        --galaksi-soft-border: rgba(0, 123, 105, 0.25);
+        --galaksi-shadow: rgba(0, 123, 105, 0.2);
+    }
+
     :root[data-role-theme='buyer'] {
         --primary: 221 83% 46%;
         --primary-foreground: 0 0% 100%;
         --ring: 221 83% 53%;
+        --galaksi-accent: #1d4ed8;
+        --galaksi-accent-hover: #1e40af;
+        --galaksi-deep: #1e3a8a;
+        --galaksi-deep-text: #bae6fd;
+        --galaksi-soft-bg: #eff6ff;
+        --galaksi-soft-bg-alt: #f5f9ff;
+        --galaksi-soft-text: #1e40af;
+        --galaksi-soft-border: rgba(29, 78, 216, 0.25);
+        --galaksi-shadow: rgba(29, 78, 216, 0.2);
     }
 }
 
@@ -524,8 +608,8 @@ html {
 }
 
 .galaksi-float-input:focus:not([readonly]) {
-    border-color: #007b69;
-    box-shadow: 0 0 0 1px #007b69;
+    border-color: var(--galaksi-accent, #007b69);
+    box-shadow: 0 0 0 1px var(--galaksi-accent, #007b69);
 }
 
 .galaksi-float-input.has-error:focus:not([readonly]) {
@@ -577,7 +661,7 @@ html {
 }
 
 .galaksi-float-input:focus:not([readonly]) ~ .galaksi-float-label {
-    color: #007b69;
+    color: var(--galaksi-accent, #007b69);
 }
 
 .galaksi-float-input.has-error ~ .galaksi-float-label,
@@ -586,7 +670,7 @@ html {
 }
 
 .galaksi-float-group:focus-within .galaksi-float-icon {
-    color: #007b69;
+    color: var(--galaksi-accent, #007b69);
 }
 
 .dark .galaksi-float-icon {
@@ -642,8 +726,8 @@ html {
 }
 
 .dark .galaksi-public-shell .galaksi-float-input:focus:not([readonly]) {
-    border-color: #007b69;
-    box-shadow: 0 0 0 1px #007b69;
+    border-color: var(--galaksi-accent, #007b69);
+    box-shadow: 0 0 0 1px var(--galaksi-accent, #007b69);
 }
 
 .dark .galaksi-public-shell .galaksi-float-input.has-error:focus:not([readonly]) {
@@ -664,7 +748,7 @@ html {
 
 .dark .galaksi-public-shell .galaksi-float-input:focus:not([readonly]) ~ .galaksi-float-label,
 .dark .galaksi-public-shell .galaksi-float-group:focus-within .galaksi-float-icon {
-    color: #007b69;
+    color: var(--galaksi-accent, #007b69);
 }
 
 .dark .galaksi-public-shell .galaksi-float-input.has-error ~ .galaksi-float-label,

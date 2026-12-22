@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import QrCodeCanvas from '@/components/QrCodeCanvas.vue';
+import { useRoleTheme } from '@/composables/useRoleTheme';
 import { formatRupiah } from '@/lib/galaksiFormat';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { useConnectionStatus, useEchoPublic } from '@laravel/echo-vue';
 import { AlertCircle, ArrowLeft, Building2, Check, CheckCircle2, Clock, Copy, QrCode, XCircle, Zap } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+
+const { roleTheme } = useRoleTheme();
 
 interface Props {
     payment: {
@@ -167,10 +170,8 @@ function cancelPendingPayment() {
 
     <div class="relative min-h-screen w-full overflow-x-clip bg-white text-[#14201E] selection:bg-[#007B69]/15 selection:text-[#005E50]">
         <!-- Continuous Soft Atmospheric Top Glow -->
-        <div class="pointer-events-none absolute inset-x-0 top-0 h-[540px] bg-gradient-to-b from-[#EAF5F2] via-[#FBF7EE]/85 to-white" />
-        <div
-            class="pointer-events-none absolute -top-24 left-1/4 h-[340px] w-[480px] rounded-full bg-[radial-gradient(closest-side,rgba(212,160,36,0.14),transparent_75%)]"
-        />
+        <div :class="['pointer-events-none absolute inset-x-0 top-0 h-[540px] bg-gradient-to-b', roleTheme.publicGlowTopClass]" />
+        <div :class="['pointer-events-none absolute -top-24 left-1/4 h-[340px] w-[480px] rounded-full', roleTheme.publicGlowLeftStyle]" />
 
         <!-- Minimal Top Header -->
         <header
@@ -193,7 +194,7 @@ function cancelPendingPayment() {
                     decoding="async"
                     class="h-7 w-7 object-contain lg:h-8 lg:w-8"
                 />
-                <span class="text-sm font-extrabold tracking-tight text-[#005E50]">
+                <span :class="['text-sm font-extrabold tracking-tight', roleTheme.publicBrandTitleClass]">
                     {{ payment.is_va ? 'Pembayaran Virtual Account' : 'Pembayaran QRIS' }}
                 </span>
             </Link>
@@ -209,10 +210,10 @@ function cancelPendingPayment() {
         <main class="relative z-10 mx-auto max-w-xl px-4 pb-16 pt-4 lg:max-w-lg lg:pt-2">
             <!-- Invoice & QRIS Pass Card -->
             <div class="overflow-hidden rounded-3xl bg-white shadow-[0_24px_64px_rgba(16,42,35,0.10)] ring-1 ring-black/[0.06]">
-                <!-- Emerald Header -->
-                <div class="bg-gradient-to-r from-[#045245] to-[#007B69] px-5 py-4 text-white sm:px-6 sm:py-5">
+                <!-- Role-Themed Header -->
+                <div :class="['bg-gradient-to-r px-5 py-4 text-white sm:px-6 sm:py-5', roleTheme.heroGradient]">
                     <div class="flex items-center justify-between gap-2">
-                        <span class="truncate text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#F2C24E]">
+                        <span :class="['truncate text-[10px] font-extrabold uppercase tracking-[0.18em]', roleTheme.heroAccentTextClass]">
                             {{ payment.is_va ? `${payment.va_channel_name || 'Virtual Account'} · WINPAY` : 'Pembayaran QRIS WINPAY' }}
                         </span>
                         <span
@@ -235,15 +236,18 @@ function cancelPendingPayment() {
 
                 <!-- QRIS or Paid State -->
                 <div class="px-6 py-6 sm:px-7">
-                    <div v-if="payment.status === 'paid'" class="rounded-2xl bg-[#EBF6F3] p-6 text-center ring-1 ring-[#007B69]/15">
-                        <CheckCircle2 class="mx-auto h-11 w-11 text-[#007B69]" />
+                    <div
+                        v-if="payment.status === 'paid'"
+                        class="rounded-2xl bg-[var(--galaksi-soft-bg)] p-6 text-center ring-1 ring-[var(--galaksi-soft-border)]"
+                    >
+                        <CheckCircle2 class="mx-auto h-11 w-11 text-[var(--galaksi-accent)]" />
                         <div class="mt-2.5 text-base font-extrabold text-[#14201E]">Pembayaran Diterima!</div>
                         <p class="mt-1 text-xs leading-relaxed text-[#546460]">
                             Transaksi Anda telah lunas. e-Ticket atau pesanan bazar Anda sudah aktif.
                         </p>
                         <Link
                             :href="portalUrl"
-                            class="mt-5 inline-flex w-full items-center justify-center rounded-full bg-[#007B69] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#006153]"
+                            class="mt-5 inline-flex w-full items-center justify-center rounded-full bg-[var(--galaksi-accent)] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[var(--galaksi-accent-hover)]"
                         >
                             Buka Portal Saya →
                         </Link>
@@ -282,7 +286,7 @@ function cancelPendingPayment() {
                             </button>
                             <Link
                                 :href="portalUrl"
-                                class="inline-flex w-full items-center justify-center rounded-full bg-[#007B69] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#006153]"
+                                class="inline-flex w-full items-center justify-center rounded-full bg-[var(--galaksi-accent)] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[var(--galaksi-accent-hover)]"
                             >
                                 Kembali ke Portal Saya →
                             </Link>

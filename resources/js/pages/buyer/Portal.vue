@@ -26,7 +26,6 @@ import {
     LoaderCircle,
     MapPin,
     PackageCheck,
-    QrCode,
     ReceiptText,
     ShoppingBag,
     Ticket,
@@ -391,7 +390,8 @@ const countdownSummary = computed(() => {
 const availableVouchers = computed(() => (props.vouchers || []).filter((v) => v.status === 'available'));
 const availableVoucherTotal = computed(() => availableVouchers.value.reduce((acc, v) => acc + v.amount, 0));
 const arrivedHubOrder = computed(() => props.foodOrders.find((o) => o.status === 'arrived_at_hub') ?? null);
-const hasSidebar = computed(() => (props.vouchers?.length ?? 0) > 0 || (props.recentPayments?.length ?? 0) > 0);
+const visibleRecentPayments = computed(() => (props.recentPayments || []).filter((p) => p.status === 'paid'));
+const hasSidebar = computed(() => (props.vouchers?.length ?? 0) > 0 || visibleRecentPayments.value.length > 0);
 
 function paymentStatusBadge(status: string): { label: string; classes: string } {
     if (status === 'paid') return { label: 'Lunas', classes: 'bg-[#E6F4F1] text-[#006858]' };
@@ -543,10 +543,15 @@ const {
 void cartPaymentFeePreview;
 
 const {
+    mode: upgradePaymentMode,
     paymentMethod: upgradePaymentMethod,
     paymentChannel: upgradePaymentChannel,
     serviceFee: upgradeQrisFee,
-} = usePaymentMethodOptions('ticketing', finalUpgradePay, upgradeQrisFeePercent);
+} = usePaymentMethodOptions(
+    () => (selectedTarget.value?.is_donation || selectedTarget.value?.to_tier_code === 'VVIP' ? 'vvip_ticketing' : 'ticketing'),
+    finalUpgradePay,
+    upgradeQrisFeePercent,
+);
 const upgradeGrandTotal = computed(() => finalUpgradePay.value + upgradeQrisFee.value);
 
 function submitUpgrade() {
@@ -805,16 +810,18 @@ const { roleTheme } = useRoleTheme();
             <div
                 v-for="cart in cartOrders"
                 :key="cart.id"
-                class="shadow-2xs rounded-3xl border border-[#007B69]/30 bg-white p-4 sm:p-6 lg:border-0 lg:shadow-[0_16px_44px_rgba(6,78,59,0.08)] lg:ring-2 lg:ring-[#007B69]/25"
+                class="shadow-2xs rounded-3xl border border-[var(--galaksi-soft-border)] bg-white p-4 sm:p-6 lg:border-0 lg:shadow-[0_16px_44px_rgba(15,23,42,0.08)] lg:ring-2 lg:ring-[var(--galaksi-soft-border)]"
             >
                 <div class="flex flex-col justify-between gap-4 border-b border-[#F0EFEA] pb-4 sm:flex-row sm:items-center">
                     <div class="flex items-start gap-3">
-                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#EBF6F3] text-[#007B69]">
+                        <div
+                            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--galaksi-soft-bg)] text-[var(--galaksi-accent)]"
+                        >
                             <ShoppingBag class="h-5 w-5" />
                         </div>
                         <div>
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#007B69]">
+                                <span class="text-[11px] font-extrabold uppercase tracking-wider text-[var(--galaksi-accent)]">
                                     Keranjang Tiket Siap Checkout
                                 </span>
                                 <span class="rounded-full bg-[#FAF3DF] px-2.5 py-0.5 font-mono text-[11px] font-extrabold text-[#9A6E14]">
@@ -867,11 +874,13 @@ const { roleTheme } = useRoleTheme();
                     </div>
 
                     <div
-                        class="flex w-full flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#F4F8F6] px-4 py-3 lg:w-auto lg:min-w-[330px]"
+                        class="flex w-full flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--galaksi-soft-bg-alt)] px-4 py-3 lg:w-auto lg:min-w-[330px]"
                     >
                         <div>
                             <div class="text-[10px] font-bold uppercase tracking-wider text-[#60706D]">Total Bayar</div>
-                            <div class="text-lg font-extrabold tabular-nums text-[#005E50]">{{ formatRupiah(cart.payable_amount) }}</div>
+                            <div class="text-lg font-extrabold tabular-nums text-[var(--galaksi-soft-text)]">
+                                {{ formatRupiah(cart.payable_amount) }}
+                            </div>
                         </div>
                         <div class="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
                             <button
@@ -887,7 +896,10 @@ const { roleTheme } = useRoleTheme();
                                 type="button"
                                 :disabled="cartBusyId === cart.id"
                                 @click="checkoutCartOrder(cart.id)"
-                                class="shadow-xs inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-[#007B69] px-5 text-xs font-extrabold text-white transition hover:bg-[#006153] active:scale-95 disabled:opacity-50 lg:h-auto lg:rounded-full lg:py-2"
+                                :class="[
+                                    'shadow-xs inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-5 text-xs font-extrabold transition active:scale-95 disabled:opacity-50 lg:h-auto lg:rounded-full lg:py-2',
+                                    roleTheme.publicHeaderBtnClass,
+                                ]"
                             >
                                 <span>{{ cartBusyId === cart.id ? 'Memproses...' : `${cartPaymentActionLabel} →` }}</span>
                             </button>
@@ -905,9 +917,9 @@ const { roleTheme } = useRoleTheme();
                 <section class="space-y-3">
                     <div
                         v-if="tickets.length === 0"
-                        class="relative overflow-hidden rounded-3xl border border-[#007B69]/15 bg-gradient-to-br from-white via-[#FAFDFB] to-[#EFF7F4] p-6 shadow-[0_18px_48px_rgba(6,78,59,0.06)] sm:p-8"
+                        class="relative overflow-hidden rounded-3xl border border-[var(--galaksi-soft-border)] bg-gradient-to-br from-white via-[#FAFDFB] to-[var(--galaksi-soft-bg)] p-6 shadow-[0_18px_48px_rgba(15,23,42,0.06)] sm:p-8"
                     >
-                        <div class="pointer-events-none absolute -right-14 -top-14 h-44 w-44 rounded-full bg-[#007B69]/[0.06]" />
+                        <div class="pointer-events-none absolute -right-14 -top-14 h-44 w-44 rounded-full bg-[var(--galaksi-soft-bg)] opacity-70" />
                         <div class="pointer-events-none absolute -bottom-16 -left-12 h-40 w-40 rounded-full bg-[#D4A024]/[0.08]" />
 
                         <template v-if="linkedFamily">
@@ -1035,7 +1047,7 @@ const { roleTheme } = useRoleTheme();
                             <span
                                 :class="[
                                     'rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold',
-                                    pendingCheckinCount > 0 ? 'bg-[#E6F4F1] text-[#006858]' : 'bg-emerald-100 text-emerald-700',
+                                    pendingCheckinCount > 0 ? roleTheme.badgeClass : 'bg-emerald-100 text-emerald-700',
                                 ]"
                             >
                                 {{ pendingCheckinCount > 0 ? `${pendingCheckinCount} siap check-in` : 'Semua sudah check-in ✓' }}
@@ -1048,14 +1060,6 @@ const { roleTheme } = useRoleTheme();
                                 class="cursor-pointer whitespace-nowrap rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-[11px] font-bold text-[#3F514E] transition hover:bg-slate-50 active:scale-95"
                             >
                                 Cara Check-in
-                            </button>
-                            <button
-                                type="button"
-                                @click="openCheckinModal(null, false)"
-                                class="shadow-xs inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[#064E3B] px-4 py-1.5 text-[11px] font-extrabold text-[#F2C24E] transition hover:brightness-110 active:scale-95"
-                            >
-                                <QrCode class="h-3.5 w-3.5" />
-                                <span>Buka QR Gate →</span>
                             </button>
                         </div>
                     </div>
@@ -1086,6 +1090,8 @@ const { roleTheme } = useRoleTheme();
                             :event-date-label="event?.event_date_label || '16 Jan 2027'"
                             :open-gate-label="event?.open_gate_label || '07.30 WIB'"
                             :venue-name="event?.venue_name || 'Graha Cakrawala UM'"
+                            :show-checkin-action="Boolean(t.qr_token) && (t.status !== 'checked_in' || t.paid_upgrades.some((u) => !u.fulfilled_at))"
+                            @checkin="openCheckinModal(t.id, false)"
                         >
                             <template #callout>
                                 <div
@@ -1174,7 +1180,10 @@ const { roleTheme } = useRoleTheme();
                         </div>
                         <Link
                             href="/bazar"
-                            class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#007B69] px-4 py-1.5 text-[11px] font-extrabold text-white transition hover:bg-[#006153] active:scale-95"
+                            :class="[
+                                'inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-1.5 text-[11px] font-extrabold transition active:scale-95',
+                                roleTheme.publicHeaderBtnClass,
+                            ]"
                         >
                             <span>Pesan Menu →</span>
                         </Link>
@@ -1183,7 +1192,7 @@ const { roleTheme } = useRoleTheme();
                     <template v-else>
                         <div class="flex items-center justify-between gap-2">
                             <h2 class="text-sm font-extrabold text-[#14201E] sm:text-base">Pesanan Bazar F&amp;B ({{ foodOrders.length }})</h2>
-                            <Link href="/bazar" class="text-xs font-extrabold text-[#007B69] transition hover:text-[#005E50] hover:underline">
+                            <Link href="/bazar" :class="['text-xs font-extrabold transition hover:underline', roleTheme.publicSoftTextClass]">
                                 Pesan Lagi →
                             </Link>
                         </div>
@@ -1197,18 +1206,20 @@ const { roleTheme } = useRoleTheme();
                                 <div class="flex items-start justify-between gap-2 border-b border-[#F0EFEA] pb-3.5">
                                     <div>
                                         <div class="flex items-center gap-2">
-                                            <span class="font-mono text-xs font-extrabold text-[#007B69]">{{ o.order_number }}</span>
+                                            <span :class="['font-mono text-xs font-extrabold', roleTheme.publicSoftTextClass]">{{
+                                                o.order_number
+                                            }}</span>
                                             <span class="text-[11px] text-[#7D8A87]">· {{ o.created_at }}</span>
                                         </div>
                                         <div class="mt-0.5 text-sm font-extrabold text-[#14201E]">{{ o.tenant_name }} ({{ o.booth_number }})</div>
                                         <div class="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-[#546460]">
-                                            <MapPin class="h-3 w-3 text-[#007B69]" />
+                                            <MapPin :class="['h-3 w-3', roleTheme.publicSoftTextClass]" />
                                             <span>{{ o.hub_name }}</span>
                                         </div>
                                     </div>
-                                    <div class="rounded-2xl bg-[#FAF6EC] px-3.5 py-1.5 text-center ring-1 ring-[#EAE0C8]">
-                                        <div class="text-[9px] font-extrabold uppercase text-[#9A6E14]">PIN Ambil</div>
-                                        <div class="font-mono text-base font-extrabold text-[#064E3B]">{{ o.pickup_pin }}</div>
+                                    <div :class="['rounded-2xl px-3.5 py-1.5 text-center ring-1 ring-black/[0.06]', roleTheme.badgeClass]">
+                                        <div class="text-[9px] font-extrabold uppercase opacity-80">PIN Ambil</div>
+                                        <div class="font-mono text-base font-extrabold">{{ o.pickup_pin }}</div>
                                     </div>
                                 </div>
 
@@ -1293,7 +1304,7 @@ const { roleTheme } = useRoleTheme();
                                     </div>
                                     <div class="flex justify-between border-t border-[#F0EFEA] pt-2 font-extrabold text-[#14201E]">
                                         <span>Subtotal</span>
-                                        <span class="tabular-nums text-[#005E50]">{{ formatRupiah(o.subtotal_amount) }}</span>
+                                        <span class="tabular-nums text-[var(--galaksi-soft-text)]">{{ formatRupiah(o.subtotal_amount) }}</span>
                                     </div>
                                 </div>
 
@@ -1302,7 +1313,10 @@ const { roleTheme } = useRoleTheme();
                                     <Link
                                         v-if="o.pending_payment_code"
                                         :href="`/payments/${o.pending_payment_code}`"
-                                        class="flex w-full items-center justify-center rounded-full bg-[#064E3B] px-4 py-2.5 text-xs font-extrabold text-[#F2C24E]"
+                                        :class="[
+                                            'flex w-full items-center justify-center rounded-full px-4 py-2.5 text-xs font-extrabold transition',
+                                            roleTheme.pillBgClass,
+                                        ]"
                                     >
                                         Lanjutkan Pembayaran
                                     </Link>
@@ -1311,7 +1325,10 @@ const { roleTheme } = useRoleTheme();
                                         v-else-if="o.status === 'arrived_at_hub'"
                                         type="button"
                                         @click="confirmFoodReceived(o.id)"
-                                        class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#007B69] px-4 py-3 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#006153]"
+                                        :class="[
+                                            'flex w-full cursor-pointer items-center justify-center gap-2 rounded-full px-4 py-3 text-xs font-extrabold shadow-sm transition',
+                                            roleTheme.publicHeaderBtnClass,
+                                        ]"
                                     >
                                         <CheckCircle2 class="h-4 w-4" />
                                         <span>Pesanan Sudah Saya Ambil — Konfirmasi &amp; Selesai</span>
@@ -1319,7 +1336,7 @@ const { roleTheme } = useRoleTheme();
 
                                     <div
                                         v-else-if="o.status === 'completed'"
-                                        class="flex items-center justify-center gap-1.5 rounded-full bg-[#E6F4F1] py-2.5 text-xs font-bold text-[#007B69]"
+                                        class="flex items-center justify-center gap-1.5 rounded-full bg-[var(--galaksi-soft-bg)] py-2.5 text-xs font-bold text-[var(--galaksi-accent)]"
                                     >
                                         <CheckCircle2 class="h-4 w-4" />
                                         <span>Pesanan Selesai ({{ o.completed_at }})</span>
@@ -1382,7 +1399,7 @@ const { roleTheme } = useRoleTheme();
 
                 <!-- 2. Riwayat Transaksi Terakhir -->
                 <div
-                    v-if="recentPayments.length > 0"
+                    v-if="visibleRecentPayments.length > 0"
                     class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 lg:border-0 lg:shadow-[0_12px_32px_rgba(16,42,35,0.04)] lg:ring-1 lg:ring-black/[0.06]"
                 >
                     <div class="flex items-center gap-2.5 border-b border-[#F0EFEA] pb-3">
@@ -1391,13 +1408,13 @@ const { roleTheme } = useRoleTheme();
                         </span>
                         <div class="min-w-0">
                             <div class="truncate text-xs font-extrabold text-[#14201E]">Riwayat Transaksi</div>
-                            <div class="text-[11px] text-[#60706D]">5 transaksi terbaru</div>
+                            <div class="text-[11px] text-[#60706D]">5 transaksi berhasil terbaru</div>
                         </div>
                     </div>
 
                     <div class="mt-3.5 space-y-2">
                         <div
-                            v-for="p in recentPayments"
+                            v-for="p in visibleRecentPayments"
                             :key="p.id"
                             class="flex items-center justify-between gap-2 rounded-2xl bg-[#FAFBF9] px-3.5 py-2.5 text-xs ring-1 ring-black/[0.04]"
                         >
@@ -1460,7 +1477,7 @@ const { roleTheme } = useRoleTheme();
                         </button>
                     </div>
 
-                    <p class="mt-3 rounded-2xl bg-[#EBF6F3] px-3.5 py-2.5 text-[11px] font-medium text-[#005E50]">
+                    <p class="mt-3 rounded-2xl bg-[var(--galaksi-soft-bg)] px-3.5 py-2.5 text-[11px] font-medium text-[var(--galaksi-soft-text)]">
                         Setelah pembayaran lunas, kursi kelas <strong>{{ upgradingTicket.current_tier.name }}</strong> Anda sebelumnya akan otomatis
                         tersedia kembali untuk peserta lain.
                     </p>
@@ -1483,8 +1500,8 @@ const { roleTheme } = useRoleTheme();
                             :class="[
                                 'flex w-full cursor-pointer items-center justify-between rounded-2xl p-3.5 text-left ring-1 transition disabled:opacity-40',
                                 selectedTarget?.to_tier_id === target.to_tier_id
-                                    ? 'bg-[#EBF6F3] ring-2 ring-[#007B69]'
-                                    : 'bg-[#FAFBF9] ring-black/[0.06] hover:bg-[#F3FAF8]',
+                                    ? 'bg-[var(--galaksi-soft-bg)] ring-2 ring-[var(--galaksi-accent)]'
+                                    : 'bg-[#FAFBF9] ring-black/[0.06] hover:bg-[var(--galaksi-soft-bg-alt)]',
                             ]"
                         >
                             <div>
@@ -1494,7 +1511,7 @@ const { roleTheme } = useRoleTheme();
                                 </div>
                             </div>
                             <div class="text-right">
-                                <div class="text-sm font-extrabold tabular-nums text-[#005E50]">
+                                <div class="text-sm font-extrabold tabular-nums text-[var(--galaksi-soft-text)]">
                                     {{ target.is_donation ? 'Min. ' : '' }}{{ formatRupiah(target.min_total) }}
                                 </div>
                                 <div v-if="target.upgrade_fee > 0" class="text-[10px] text-[#7D8A87]">
@@ -1538,7 +1555,7 @@ const { roleTheme } = useRoleTheme();
                         </div>
 
                         <PaymentMethodSelector
-                            :mode="ticketingPaymentMode"
+                            :mode="upgradePaymentMode"
                             :va-channels="ticketingVaChannels"
                             v-model:payment-method="upgradePaymentMethod"
                             v-model:payment-channel="upgradePaymentChannel"
@@ -1564,7 +1581,10 @@ const { roleTheme } = useRoleTheme();
                                 selectedTarget.available_quota < 1 ||
                                 (upgradeTargetNeedsSeat && !upgradeForm.seat_code)
                             "
-                            class="w-full cursor-pointer rounded-2xl bg-[#007B69] px-4 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#006153] disabled:cursor-not-allowed disabled:opacity-50 lg:rounded-full"
+                            :class="[
+                                'w-full cursor-pointer rounded-2xl px-4 py-3 text-sm font-extrabold shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50 lg:rounded-full',
+                                roleTheme.publicHeaderBtnClass,
+                            ]"
                         >
                             {{
                                 !ticketPurchaseStatus.is_open

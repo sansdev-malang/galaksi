@@ -1254,13 +1254,14 @@ class SiteSettingService
     }
 
     /**
-     * @return array{ticketing_mode: string, bazar_mode: string, enabled_va_channels: array<int, string>, va_fee_amount: int, va_fee_charged_to_buyer: bool}
+     * @return array{ticketing_mode: string, vvip_ticketing_mode: string, bazar_mode: string, enabled_va_channels: array<int, string>, va_fee_amount: int, va_fee_charged_to_buyer: bool}
      */
     public static function defaultPaymentChannelSettings(): array
     {
         return [
-            'ticketing_mode' => 'qris_only', // qris_only | va_only | both
-            'bazar_mode' => 'qris_only',     // qris_only | va_only | both
+            'ticketing_mode' => 'qris_only',      // qris_only | va_only | both (Festival, VIP 1, VIP 2)
+            'vvip_ticketing_mode' => 'qris_only', // qris_only | va_only | both (Khusus Kursi VVIP)
+            'bazar_mode' => 'qris_only',          // qris_only | va_only | both (Bazar F&B)
             'enabled_va_channels' => WinpayVaChannels::defaultEnabledCodes(),
             'va_fee_amount' => WinpayVaChannels::DEFAULT_FEE_AMOUNT,
             'va_fee_charged_to_buyer' => true,
@@ -1268,7 +1269,7 @@ class SiteSettingService
     }
 
     /**
-     * @return array{ticketing_mode: string, bazar_mode: string, enabled_va_channels: array<int, string>, va_fee_amount: int, va_fee_charged_to_buyer: bool, available_va_channels: array<int, array<string, mixed>>, active_va_channels: array<int, array<string, mixed>>}
+     * @return array{ticketing_mode: string, vvip_ticketing_mode: string, bazar_mode: string, enabled_va_channels: array<int, string>, va_fee_amount: int, va_fee_charged_to_buyer: bool, available_va_channels: array<int, array<string, mixed>>, active_va_channels: array<int, array<string, mixed>>}
      */
     public function getPaymentChannelSettings(): array
     {
@@ -1297,6 +1298,9 @@ class SiteSettingService
         $ticketingMode = in_array((string) ($decoded['ticketing_mode'] ?? ''), $allowedModes, true)
             ? (string) $decoded['ticketing_mode']
             : $defaults['ticketing_mode'];
+        $vvipTicketingMode = array_key_exists('vvip_ticketing_mode', $decoded) && in_array((string) $decoded['vvip_ticketing_mode'], $allowedModes, true)
+            ? (string) $decoded['vvip_ticketing_mode']
+            : ($decoded !== [] ? $ticketingMode : $defaults['vvip_ticketing_mode']);
         $bazarMode = in_array((string) ($decoded['bazar_mode'] ?? ''), $allowedModes, true)
             ? (string) $decoded['bazar_mode']
             : $defaults['bazar_mode'];
@@ -1324,6 +1328,7 @@ class SiteSettingService
 
         return [
             'ticketing_mode' => $ticketingMode,
+            'vvip_ticketing_mode' => $vvipTicketingMode,
             'bazar_mode' => $bazarMode,
             'enabled_va_channels' => $enabledChannels,
             'va_fee_amount' => $vaFeeAmount,
@@ -1341,6 +1346,9 @@ class SiteSettingService
         $ticketingMode = in_array((string) ($input['ticketing_mode'] ?? ''), $allowedModes, true)
             ? (string) $input['ticketing_mode']
             : $defaults['ticketing_mode'];
+        $vvipTicketingMode = in_array((string) ($input['vvip_ticketing_mode'] ?? ''), $allowedModes, true)
+            ? (string) $input['vvip_ticketing_mode']
+            : $defaults['vvip_ticketing_mode'];
         $bazarMode = in_array((string) ($input['bazar_mode'] ?? ''), $allowedModes, true)
             ? (string) $input['bazar_mode']
             : $defaults['bazar_mode'];
@@ -1351,7 +1359,7 @@ class SiteSettingService
             $rawChannels
         ))));
 
-        if (($ticketingMode !== 'qris_only' || $bazarMode !== 'qris_only') && empty($enabledChannels)) {
+        if (($ticketingMode !== 'qris_only' || $vvipTicketingMode !== 'qris_only' || $bazarMode !== 'qris_only') && empty($enabledChannels)) {
             throw ValidationException::withMessages([
                 'enabled_va_channels' => 'Pilih minimal 1 channel Virtual Account WINPAY jika metode VA diaktifkan.',
             ]);
@@ -1359,6 +1367,7 @@ class SiteSettingService
 
         $normalized = [
             'ticketing_mode' => $ticketingMode,
+            'vvip_ticketing_mode' => $vvipTicketingMode,
             'bazar_mode' => $bazarMode,
             'enabled_va_channels' => $enabledChannels,
             'va_fee_amount' => max(0, (int) ($input['va_fee_amount'] ?? $defaults['va_fee_amount'])),
@@ -1405,14 +1414,18 @@ class SiteSettingService
 
     /**
      * Resolve and validate the chosen payment method (`qris` or `va`) and optional VA channel
-     * for a given checkout scope (`ticketing` or `bazar`).
+     * for a given checkout scope (`ticketing`, `vvip_ticketing`, or `bazar`).
      *
      * @return array{method_type: 'qris'|'va', method: string, channel: ?string, channel_label: string}
      */
     public function resolvePaymentSelection(string $scope, ?string $requestedMethod = null, ?string $requestedChannel = null): array
     {
         $settings = $this->getPaymentChannelSettings();
-        $mode = $scope === 'bazar' ? $settings['bazar_mode'] : $settings['ticketing_mode'];
+        $mode = match ($scope) {
+            'bazar' => $settings['bazar_mode'],
+            'vvip_ticketing' => $settings['vvip_ticketing_mode'],
+            default => $settings['ticketing_mode'],
+        };
         $enabledChannels = $settings['enabled_va_channels'];
 
         // Safety fallback if somehow VA was selected globally without any active VA channel.
@@ -1516,6 +1529,9 @@ class SiteSettingService
             'ticketing_mode' => empty($activeChannels) && $settings['ticketing_mode'] === 'va_only'
                 ? 'qris_only'
                 : $settings['ticketing_mode'],
+            'vvip_ticketing_mode' => empty($activeChannels) && $settings['vvip_ticketing_mode'] === 'va_only'
+                ? 'qris_only'
+                : $settings['vvip_ticketing_mode'],
             'bazar_mode' => empty($activeChannels) && $settings['bazar_mode'] === 'va_only'
                 ? 'qris_only'
                 : $settings['bazar_mode'],

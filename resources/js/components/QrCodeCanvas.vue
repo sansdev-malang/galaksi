@@ -195,7 +195,7 @@ watch(() => [props.value, props.withLogo, props.downloadLabel, props.fitCover], 
             v-if="downloadFileName && dataUrl"
             type="button"
             @click="downloadQr"
-            class="shadow-2xs inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[11px] font-extrabold text-[#005E50] ring-1 ring-[#D7E2DE] transition hover:bg-[#007B69] hover:text-white hover:ring-[#007B69]"
+            class="shadow-2xs inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[11px] font-extrabold text-[var(--galaksi-soft-text)] ring-1 ring-[#D7E2DE] transition hover:bg-[var(--galaksi-accent)] hover:text-white hover:ring-[var(--galaksi-accent)]"
         >
             <Download class="h-3.5 w-3.5" />
             <span>Unduh QR</span>
@@ -239,7 +239,7 @@ watch(() => [props.value, props.withLogo, props.downloadLabel, props.fitCover], 
                             v-if="downloadFileName"
                             type="button"
                             @click="downloadQr"
-                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#007B69] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#006153]"
+                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--galaksi-accent)] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[var(--galaksi-accent-hover)]"
                         >
                             <Download class="h-3.5 w-3.5" />
                             <span>Unduh PNG</span>

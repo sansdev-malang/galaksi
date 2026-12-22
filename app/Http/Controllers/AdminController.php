@@ -2503,22 +2503,27 @@ class AdminController extends Controller
 
         $validated = $request->validate([
             'ticketing_mode' => 'required|string|in:qris_only,va_only,both',
+            'vvip_ticketing_mode' => 'nullable|string|in:qris_only,va_only,both',
             'bazar_mode' => 'required|string|in:qris_only,va_only,both',
             'enabled_va_channels' => 'nullable|array',
             'enabled_va_channels.*' => ['string', Rule::in(WinpayVaChannels::codes())],
             'va_fee_amount' => 'required|integer|min:0|max:50000',
             'va_fee_charged_to_buyer' => 'required|boolean',
         ], [
-            'ticketing_mode.required' => 'Pilih metode pembayaran untuk Ticketing.',
+            'ticketing_mode.required' => 'Pilih metode pembayaran untuk Tiket Reguler (Festival, VIP 1 & VIP 2).',
             'bazar_mode.required' => 'Pilih metode pembayaran untuk Bazar F&B.',
         ]);
+
+        if (empty($validated['vvip_ticketing_mode'])) {
+            $validated['vvip_ticketing_mode'] = 'qris_only';
+        }
 
         $saved = $siteSettings->savePaymentChannelSettings($validated);
         $count = count($saved['enabled_va_channels']);
 
         return back()->with(
             'success',
-            "Pengaturan metode pembayaran (QRIS / VA) diperbarui! Ticketing: {$saved['ticketing_mode']}, Bazar: {$saved['bazar_mode']}, {$count} channel VA aktif."
+            "Pengaturan metode pembayaran (QRIS / VA) diperbarui! Tiket Reguler: {$saved['ticketing_mode']}, VVIP: {$saved['vvip_ticketing_mode']}, Bazar: {$saved['bazar_mode']}, {$count} channel VA aktif."
         );
     }
 

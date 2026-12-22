@@ -7,25 +7,20 @@ import { openPwaInstallSheet, usePwaInstallState } from '@/lib/galaksiPwa';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import {
     ArrowLeft,
-    Award,
     BellOff,
     BellRing,
-    Camera,
     CheckCircle2,
     ChevronDown,
     Download,
     ExternalLink,
     Home,
-    KeyRound,
     LayoutDashboard,
-    LayoutGrid,
     LogIn,
     LogOut,
     MapPin,
     ReceiptText,
     Settings,
     Smartphone,
-    Store,
     TriangleAlert,
     UserPlus,
     UserRound,
@@ -39,7 +34,6 @@ const { roleTheme } = useRoleTheme();
 
 const notifMuted = ref(typeof window !== 'undefined' && window.localStorage.getItem('galaksi_notif_muted') === '1');
 const browserNotifGranted = ref(typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted');
-const notifBlocked = ref(typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'denied');
 const notifEnabled = computed(() => browserNotifGranted.value && !notifMuted.value);
 const notifBusy = ref(false);
 const notifToast = ref<{ tone: 'success' | 'warn'; text: string } | null>(null);
@@ -71,12 +65,6 @@ async function activateNavbarNotif() {
         const vapidKey = (page.props as { vapidPublicKey?: string | null }).vapidPublicKey ?? null;
         const res = await subscribeToWebPush(vapidKey, portalToken);
         browserNotifGranted.value = res.granted;
-        notifBlocked.value =
-            !res.granted &&
-            res.reason !== 'unsupported' &&
-            typeof window !== 'undefined' &&
-            'Notification' in window &&
-            Notification.permission === 'denied';
 
         if (res.reason === 'unsupported') {
             pushNotifToast('warn', 'Browser tidak mendukung pop-up notifikasi.');
@@ -580,7 +568,7 @@ const mobileHeaderMeta = computed<{ showBack: boolean; title: string; subtitle: 
     }
     if (p === '/profil') {
         return {
-            showBack: true,
+            showBack: false,
             title: 'Profil Akun',
             subtitle: authSession.value.roleLabel || 'Pengaturan Akun',
         };
@@ -715,9 +703,7 @@ function goMobileBack() {
                 </Link>
 
                 <div class="min-w-0 leading-tight">
-                    <div
-                        class="truncate bg-gradient-to-r from-[#005E50] via-[#007B69] to-teal-700 bg-clip-text text-[15.5px] font-extrabold tracking-tight text-transparent"
-                    >
+                    <div :class="['truncate text-[15.5px] font-extrabold tracking-tight', roleTheme.publicBrandTitleClass]">
                         {{ mobileHeaderMeta.title }}
                     </div>
                     <p class="truncate text-[11px] font-medium text-slate-500">
@@ -747,10 +733,12 @@ function goMobileBack() {
                     aria-label="Notifikasi"
                     :class="[
                         'relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-all active:scale-90 disabled:opacity-60',
-                        notifEnabled ? 'bg-[#E6F4F0] text-[#007B69] ring-1 ring-[#007B69]/30' : 'bg-slate-100/90 text-slate-500',
+                        notifEnabled
+                            ? 'bg-[var(--galaksi-soft-bg)] text-[var(--galaksi-accent)] ring-1 ring-[var(--galaksi-soft-border)]'
+                            : 'bg-slate-100/90 text-slate-500',
                     ]"
                 >
-                    <BellRing v-if="notifEnabled" class="h-[18px] w-[18px] text-[#007B69]" />
+                    <BellRing v-if="notifEnabled" class="h-[18px] w-[18px] text-[var(--galaksi-accent)]" />
                     <BellOff v-else class="h-[18px] w-[18px] text-slate-500" />
                     <span v-if="notifEnabled" class="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white" />
                 </button>
@@ -854,11 +842,11 @@ function goMobileBack() {
                         class="shadow-2xs inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-bold backdrop-blur-sm transition disabled:opacity-70"
                         :class="
                             notifEnabled
-                                ? 'bg-[#007B69] text-white ring-1 ring-[#006153] hover:bg-[#006153]'
+                                ? 'bg-[var(--galaksi-accent)] text-white ring-1 ring-[var(--galaksi-accent-hover)] hover:bg-[var(--galaksi-accent-hover)]'
                                 : 'bg-slate-100 text-slate-600 ring-1 ring-slate-200 hover:bg-slate-200/80'
                         "
                     >
-                        <BellRing v-if="notifEnabled" class="h-3.5 w-3.5 shrink-0 text-[#F2C24E]" />
+                        <BellRing v-if="notifEnabled" :class="['h-3.5 w-3.5 shrink-0', roleTheme.pillIconClass]" />
                         <BellOff v-else class="h-3.5 w-3.5 shrink-0 text-slate-400" />
                         <span>{{ notifBusy ? 'Mengaktifkan...' : notifEnabled ? 'Notifikasi Aktif' : 'Notifikasi Mati' }}</span>
                     </button>
@@ -1234,18 +1222,9 @@ function goMobileBack() {
 
                     <!-- Account Status / Quick Auth Card -->
                     <div v-if="authSession.loggedIn" :class="['mt-4 rounded-2xl border p-4', roleTheme.publicSoftBannerClass]">
-                        <div class="flex items-center justify-between gap-3">
-                            <div class="min-w-0">
-                                <div :class="['truncate text-sm font-extrabold', roleTheme.publicBrandTitleClass]">{{ authSession.name }}</div>
-                                <div class="truncate text-[11px] font-semibold text-[#3F514E]">{{ authSession.roleLabel }}</div>
-                            </div>
-                            <Link
-                                :href="authSession.portalHref"
-                                @click="showMobileSheet = false"
-                                :class="['shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-extrabold active:scale-95', roleTheme.pillBgClass]"
-                            >
-                                Buka Portal
-                            </Link>
+                        <div class="min-w-0">
+                            <div :class="['truncate text-sm font-extrabold', roleTheme.publicBrandTitleClass]">{{ authSession.name }}</div>
+                            <div class="truncate text-[11px] font-semibold text-[#3F514E]">{{ authSession.roleLabel }}</div>
                         </div>
                         <div class="mt-3 grid grid-cols-3 gap-2">
                             <Link
@@ -1302,156 +1281,6 @@ function goMobileBack() {
                         </div>
                     </div>
 
-                    <!-- Explore Menus Grid -->
-                    <div class="mt-4">
-                        <div class="mb-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#7D8A87]">
-                            {{ authSession.loggedIn ? 'Halaman Acara & Informasi' : 'Semua Menu Acara' }}
-                        </div>
-                        <div class="grid grid-cols-2 gap-2.5">
-                            <Link
-                                v-if="authSession.loggedIn"
-                                href="/"
-                                @click="showMobileSheet = false"
-                                :class="[
-                                    'flex items-center gap-3 rounded-2xl p-3.5 ring-1 transition active:scale-95',
-                                    activePath === '/' ? 'bg-[#EBF6F3] ring-[#007B69]/35' : 'bg-[#FAFBF9] ring-black/[0.06]',
-                                ]"
-                            >
-                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EBF6F3] text-[#007B69]">
-                                    <Home class="h-4 w-4" />
-                                </span>
-                                <div class="min-w-0">
-                                    <div class="truncate text-xs font-extrabold text-[#14201E]">Beranda Publik</div>
-                                    <div class="truncate text-[10px] text-[#60706D]">Rundown &amp; Acara</div>
-                                </div>
-                            </Link>
-
-                            <Link
-                                v-if="
-                                    authSession.loggedIn &&
-                                    authSession.isParent &&
-                                    publicVisibility.pages.parent_portal &&
-                                    homeHref !== '/parent/dashboard'
-                                "
-                                href="/parent/vvip"
-                                @click="showMobileSheet = false"
-                                :class="[
-                                    'flex items-center gap-3 rounded-2xl p-3.5 ring-1 transition active:scale-95',
-                                    isNavActive('/parent/vvip') ? 'bg-[#EBF6F3] ring-[#007B69]/35' : 'bg-[#FAFBF9] ring-black/[0.06]',
-                                ]"
-                            >
-                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FAF3DF] text-[#9A6E14]">
-                                    <KeyRound class="h-4 w-4" />
-                                </span>
-                                <div class="min-w-0">
-                                    <div class="truncate text-xs font-extrabold text-[#14201E]">Kursi VVIP</div>
-                                    <div class="truncate text-[10px] text-[#60706D]">Pilih 2 Kursi Nomor</div>
-                                </div>
-                            </Link>
-
-                            <Link
-                                v-if="publicVisibility.pages.informasi"
-                                href="/informasi"
-                                @click="showMobileSheet = false"
-                                :class="[
-                                    'flex items-center gap-3 rounded-2xl p-3.5 ring-1 transition active:scale-95',
-                                    activePath.startsWith('/informasi') ? 'bg-[#EBF6F3] ring-[#007B69]/35' : 'bg-[#FAFBF9] ring-black/[0.06]',
-                                ]"
-                            >
-                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EBF6F3] text-[#007B69]">
-                                    <LayoutGrid class="h-4 w-4" />
-                                </span>
-                                <div class="min-w-0">
-                                    <div class="truncate text-xs font-extrabold text-[#14201E]">Info Acara</div>
-                                    <div class="truncate text-[10px] text-[#60706D]">Venue &amp; Zona</div>
-                                </div>
-                            </Link>
-
-                            <Link
-                                v-if="publicVisibility.pages.liputan"
-                                href="/liputan"
-                                @click="showMobileSheet = false"
-                                :class="[
-                                    'flex items-center gap-3 rounded-2xl p-3.5 ring-1 transition active:scale-95',
-                                    isNavActive('/liputan') ? 'bg-[#EBF6F3] ring-[#007B69]/35' : 'bg-[#FAFBF9] ring-black/[0.06]',
-                                ]"
-                            >
-                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E6F4F1] text-[#007B69]">
-                                    <Camera class="h-4 w-4" />
-                                </span>
-                                <div class="min-w-0">
-                                    <div class="truncate text-xs font-extrabold text-[#14201E]">Liputan</div>
-                                    <div class="truncate text-[10px] text-[#60706D]">Live &amp; Galeri</div>
-                                </div>
-                            </Link>
-
-                            <Link
-                                v-if="publicVisibility.pages.sponsor"
-                                href="/sponsor"
-                                @click="showMobileSheet = false"
-                                :class="[
-                                    'flex items-center gap-3 rounded-2xl p-3.5 ring-1 transition active:scale-95',
-                                    isNavActive('/sponsor') ? 'bg-[#EBF6F3] ring-[#007B69]/35' : 'bg-[#FAFBF9] ring-black/[0.06]',
-                                ]"
-                            >
-                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FAF3DF] text-[#9A6E14]">
-                                    <Award class="h-4 w-4" />
-                                </span>
-                                <div class="min-w-0">
-                                    <div class="truncate text-xs font-extrabold text-[#14201E]">Sponsor</div>
-                                    <div class="truncate text-[10px] text-[#60706D]">Mitra &amp; Dukungan</div>
-                                </div>
-                            </Link>
-
-                            <Link
-                                v-if="authSession.loggedIn && publicVisibility.pages.info_booth"
-                                href="/info-booth"
-                                @click="showMobileSheet = false"
-                                :class="[
-                                    'flex items-center gap-3 rounded-2xl p-3.5 ring-1 transition active:scale-95',
-                                    isNavActive('/info-booth') ? 'bg-[#EBF6F3] ring-[#007B69]/35' : 'bg-[#FAFBF9] ring-black/[0.06]',
-                                ]"
-                            >
-                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E8F3FC] text-[#155E95]">
-                                    <Store class="h-4 w-4" />
-                                </span>
-                                <div class="min-w-0">
-                                    <div class="truncate text-xs font-extrabold text-[#14201E]">Info Booth</div>
-                                    <div class="truncate text-[10px] text-[#60706D]">Tenan &amp; Daftar</div>
-                                </div>
-                            </Link>
-                            <Link
-                                v-else-if="publicVisibility.pages.info_booth"
-                                href="/info-booth#form-daftar-tenant"
-                                @click="showMobileSheet = false"
-                                class="flex items-center gap-3 rounded-2xl bg-[#FAFBF9] p-3.5 ring-1 ring-black/[0.06] transition active:scale-95"
-                            >
-                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E8F3FC] text-[#155E95]">
-                                    <Store class="h-4 w-4" />
-                                </span>
-                                <div class="min-w-0">
-                                    <div class="truncate text-xs font-extrabold text-[#14201E]">Daftar Tenant</div>
-                                    <div class="truncate text-[10px] text-[#60706D]">Buka Booth Bazar</div>
-                                </div>
-                            </Link>
-
-                            <a
-                                :href="eventMeta.venueMapsUrl"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="flex items-center gap-3 rounded-2xl bg-[#FAFBF9] p-3.5 ring-1 ring-black/[0.06] transition active:scale-95"
-                            >
-                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FDECEC] text-[#B91C1C]">
-                                    <MapPin class="h-4 w-4" />
-                                </span>
-                                <div class="min-w-0">
-                                    <div class="truncate text-xs font-extrabold text-[#14201E]">Peta Lokasi</div>
-                                    <div class="truncate text-[10px] text-[#60706D]">Google Maps</div>
-                                </div>
-                            </a>
-                        </div>
-                    </div>
-
                     <div v-if="eventMeta.socialLinks.length > 0" class="mt-4 border-t border-[#F0EFEA] pt-3">
                         <div class="mb-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#7D8A87]">Kanal Resmi</div>
                         <div class="grid grid-cols-2 gap-2">
@@ -1475,10 +1304,9 @@ function goMobileBack() {
                         </div>
                     </div>
 
-                    <!-- App Utilities: PWA Install & Notifications -->
-                    <div class="mt-4 divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-[#FAFBF9]">
+                    <!-- App Utilities: PWA Install -->
+                    <div v-if="shouldShowPwaTriggers" class="mt-4 overflow-hidden rounded-2xl border border-slate-200/80 bg-[#FAFBF9]">
                         <button
-                            v-if="shouldShowPwaTriggers"
                             type="button"
                             @click="
                                 showMobileSheet = false;
@@ -1493,68 +1321,6 @@ function goMobileBack() {
                             <span class="bg-[#007B69]/12 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold">
                                 <Download class="h-3 w-3" />
                                 <span>Install</span>
-                            </span>
-                        </button>
-                        <button
-                            type="button"
-                            role="switch"
-                            :aria-checked="notifEnabled"
-                            :disabled="notifBusy"
-                            @click="toggleNavbarNotif"
-                            :class="[
-                                'flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition active:scale-[0.99] disabled:opacity-60',
-                                notifEnabled ? 'bg-[#EBF6F3]' : 'bg-[#FAFBF9]',
-                            ]"
-                        >
-                            <span class="flex min-w-0 items-center gap-3">
-                                <span
-                                    :class="[
-                                        'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors',
-                                        notifEnabled ? 'shadow-xs bg-[#007B69] text-white' : 'bg-slate-200/80 text-slate-500',
-                                    ]"
-                                >
-                                    <BellRing v-if="notifEnabled" class="h-4 w-4 text-[#F2C24E]" />
-                                    <BellOff v-else class="h-4 w-4" />
-                                </span>
-                                <span class="min-w-0">
-                                    <span class="flex items-center gap-2">
-                                        <span :class="['text-xs font-extrabold', notifEnabled ? 'text-[#005E50]' : 'text-slate-700']">
-                                            {{ notifBusy ? 'Mengaktifkan...' : notifEnabled ? 'Notifikasi Aktif' : 'Notifikasi Nonaktif' }}
-                                        </span>
-                                        <span
-                                            :class="[
-                                                'rounded-full px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider',
-                                                notifEnabled ? 'bg-[#007B69] text-white' : 'bg-slate-200 text-slate-600',
-                                            ]"
-                                        >
-                                            {{ notifEnabled ? 'ON' : 'OFF' }}
-                                        </span>
-                                    </span>
-                                    <span class="mt-0.5 block truncate text-[10px] text-slate-500">
-                                        {{
-                                            notifEnabled
-                                                ? 'Info e-Ticket & pesanan menyala · ketuk untuk matikan'
-                                                : notifBlocked
-                                                  ? 'Izin diblokir browser — cek pengaturan situs'
-                                                  : 'Ketuk switch untuk menerima info e-Ticket & bazar'
-                                        }}
-                                    </span>
-                                </span>
-                            </span>
-
-                            <!-- Tactile ON/OFF Toggle Switch -->
-                            <span
-                                :class="[
-                                    'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200',
-                                    notifEnabled ? 'bg-[#007B69]' : 'bg-slate-300',
-                                ]"
-                            >
-                                <span
-                                    :class="[
-                                        'inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform duration-200',
-                                        notifEnabled ? 'translate-x-5' : 'translate-x-0',
-                                    ]"
-                                />
                             </span>
                         </button>
                     </div>

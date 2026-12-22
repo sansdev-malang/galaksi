@@ -716,8 +716,9 @@ class TicketPurchaseService
             $this->assertBuyerWithinActiveHoldLimit($event, $buyer);
 
             $siteSettings = app(SiteSettingService::class);
+            $paymentScope = ($tier->isDonation() || $tier->code === 'VVIP') ? 'vvip_ticketing' : 'ticketing';
             $selection = $siteSettings->resolvePaymentSelection(
-                'ticketing',
+                $paymentScope,
                 $data['payment_method'] ?? null,
                 $data['payment_channel'] ?? null
             );

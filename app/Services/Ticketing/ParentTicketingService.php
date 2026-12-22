@@ -368,7 +368,7 @@ class ParentTicketingService
             $holderBaseName = trim((string) ($actingBuyer?->name ?: $lockedFamily->parent_name));
             $holdUntil = now()->addMinutes(10);
             $siteSettings = app(SiteSettingService::class);
-            $selection = $siteSettings->resolvePaymentSelection('ticketing', $paymentMethod, $paymentChannel);
+            $selection = $siteSettings->resolvePaymentSelection('vvip_ticketing', $paymentMethod, $paymentChannel);
             $serviceFee = $siteSettings->calculateServiceFee($event, $donationAmount, $selection['method_type']);
             $payableTotal = $donationAmount + $serviceFee;
 

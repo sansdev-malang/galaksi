@@ -144,7 +144,8 @@ class TicketUpgradeService
             }
 
             $siteSettings = app(SiteSettingService::class);
-            $selection = $siteSettings->resolvePaymentSelection('ticketing', $paymentMethod, $paymentChannel);
+            $paymentScope = ($toTier->isDonation() || $toTier->code === 'VVIP') ? 'vvip_ticketing' : 'ticketing';
+            $selection = $siteSettings->resolvePaymentSelection($paymentScope, $paymentMethod, $paymentChannel);
             $needsVipSeat = in_array($toTier->code, ['VIP1', 'VIP2'], true);
             $normalizedSeatCode = $seatCode !== null ? strtoupper(trim($seatCode)) : '';
 

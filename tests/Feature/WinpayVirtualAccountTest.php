@@ -7,6 +7,7 @@ use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Models\Buyer;
 use App\Models\Event;
+use App\Models\Family;
 use App\Models\FoodOrder;
 use App\Models\Hub;
 use App\Models\MenuItem;
@@ -90,6 +91,7 @@ PEM;
         $this->assertSame('Virtual Account BSI', WinpayVaChannels::formatMethodLabel('va_bsi'));
         $this->assertTrue(WinpayVaChannels::isVaMethod('va_bca'));
         $this->assertFalse(WinpayVaChannels::isVaMethod('qris'));
+        $this->assertSame(4500, WinpayVaChannels::DEFAULT_FEE_AMOUNT);
     }
 
     public function test_only_super_admin_can_configure_payment_modes_and_va_channels(): void
@@ -99,6 +101,7 @@ PEM;
 
         $payload = [
             'ticketing_mode' => 'va_only',
+            'vvip_ticketing_mode' => 'both',
             'bazar_mode' => 'both',
             'enabled_va_channels' => ['BRI', 'BSI', 'DANAMON', 'MANDIRIPC'],
             'va_fee_amount' => 4500,
@@ -119,6 +122,7 @@ PEM;
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->where('paymentChannelSettings.ticketing_mode', 'va_only')
+                ->where('paymentChannelSettings.vvip_ticketing_mode', 'both')
                 ->where('paymentChannelSettings.bazar_mode', 'both')
                 ->where('paymentChannelSettings.enabled_va_channels', ['BRI', 'BSI', 'DANAMON', 'MANDIRIPC'])
                 ->where('paymentChannelSettings.va_fee_amount', 4500)
@@ -386,5 +390,81 @@ PEM;
                 ->where('paymentTests.0.is_va', true)
                 ->where('paymentTests.0.va_channel', 'MANDIRI')
                 ->where('paymentTests.0.va_number', $test->raw_payload['va_number']));
+    }
+
+    public function test_vvip_ticketing_mode_is_independent_from_regular_ticketing_mode(): void
+    {
+        $superAdmin = User::where('role', UserRole::SUPER_ADMIN)->firstOrFail();
+        $family = Family::where('kk_number', '3573011205120001')->firstOrFail();
+        $vip1 = TicketTier::where('code', 'VIP1')->firstOrFail();
+
+        // 1. Regular tickets (Festival/VIP1/VIP2) = va_only, while VVIP = qris_only
+        $this->actingAs($superAdmin)
+            ->post('/admin/env-settings/payment-channels', [
+                'ticketing_mode' => 'va_only',
+                'vvip_ticketing_mode' => 'qris_only',
+                'bazar_mode' => 'qris_only',
+                'enabled_va_channels' => ['BRI', 'BSI'],
+                'va_fee_amount' => 4500,
+                'va_fee_charged_to_buyer' => true,
+            ])->assertRedirect();
+
+        $this->post('/parent/login', [
+            'kk_number' => $family->kk_number,
+            'access_code' => $family->access_code,
+        ])->assertRedirect();
+
+        // VVIP rejects VA when vvip_ticketing_mode = qris_only
+        $this->post('/parent/vvip/hold', [
+            'donation_amount' => 1100000,
+            'payment_method' => 'va',
+            'payment_channel' => 'BRI',
+        ])->assertSessionHasErrors('payment_method');
+
+        // VVIP succeeds with QRIS
+        $this->post('/parent/vvip/hold', [
+            'donation_amount' => 1100000,
+            'payment_method' => 'qris',
+        ])->assertRedirect();
+
+        $vvipQrisPayment = Payment::latest('id')->firstOrFail();
+        $this->assertSame('qris', $vvipQrisPayment->method);
+        $this->post("/payments/{$vvipQrisPayment->payment_code}/simulate-paid")->assertRedirect();
+
+        // 2. Flip: Regular tickets = qris_only, VVIP = va_only with default Rp 4.500 VA fee
+        $this->actingAs($superAdmin)
+            ->post('/admin/env-settings/payment-channels', [
+                'ticketing_mode' => 'qris_only',
+                'vvip_ticketing_mode' => 'va_only',
+                'bazar_mode' => 'qris_only',
+                'enabled_va_channels' => ['BRI', 'BSI'],
+                'va_fee_amount' => 4500,
+                'va_fee_charged_to_buyer' => true,
+            ])->assertRedirect();
+
+        $buyerUser = User::factory()->create(['role' => UserRole::BUYER]);
+        $this->actingAs($buyerUser)->post('/tickets/public/checkout', [
+            'quantities' => [$vip1->id => 1],
+            'name' => 'Pembeli VIP1 Reguler',
+            'phone' => '081234560077',
+            'payment_method' => 'va',
+            'payment_channel' => 'BRI',
+        ])->assertSessionHasErrors('payment_method');
+
+        $this->post('/parent/vvip/hold', [
+            'donation_amount' => 1200000,
+            'payment_method' => 'qris',
+        ])->assertSessionHasErrors('payment_method');
+
+        $this->post('/parent/vvip/hold', [
+            'donation_amount' => 1200000,
+            'payment_method' => 'va',
+            'payment_channel' => 'BRI',
+        ])->assertRedirect();
+
+        $vvipVaPayment = Payment::latest('id')->firstOrFail();
+        $this->assertSame('va_bri', $vvipVaPayment->method);
+        $this->assertSame(4500, (int) $vvipVaPayment->qris_fee_amount);
+        $this->assertSame(1204500, (int) $vvipVaPayment->amount);
     }
 }

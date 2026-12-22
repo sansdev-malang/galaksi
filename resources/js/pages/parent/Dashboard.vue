@@ -18,7 +18,6 @@ import {
     Crown,
     GraduationCap,
     KeyRound,
-    QrCode,
     Sparkles,
     Ticket,
     UtensilsCrossed,
@@ -256,9 +255,6 @@ const activeMobileSection = ref<'claim' | 'tickets' | 'vvip'>(
 const showCheckinModal = ref(false);
 const checkinInitialTicketId = ref<number | null>(null);
 const checkinInitialShowGuide = ref(false);
-const pendingCheckinCount = computed(
-    () => props.tickets.filter((t) => t.status !== 'checked_in' || t.paid_upgrades.some((u) => !u.fulfilled_at)).length,
-);
 
 function openCheckinModal(ticketId: number | null = null, withGuide = false) {
     checkinInitialTicketId.value = ticketId;
@@ -272,10 +268,15 @@ const upgradeBaseAmount = computed(() => {
 });
 
 const {
+    mode: upgradePaymentModeOption,
     paymentMethod: upgradePaymentMethod,
     paymentChannel: upgradePaymentChannel,
     serviceFee: upgradeQrisFee,
-} = usePaymentMethodOptions('ticketing', upgradeBaseAmount, qrisFeePercent);
+} = usePaymentMethodOptions(
+    () => (selectedTarget.value?.is_donation || selectedTarget.value?.to_tier_code === 'VVIP' ? 'vvip_ticketing' : 'ticketing'),
+    upgradeBaseAmount,
+    qrisFeePercent,
+);
 
 const upgradeGrandTotal = computed(() => upgradeBaseAmount.value + upgradeQrisFee.value);
 
@@ -812,15 +813,6 @@ const parentTheme = ROLE_THEMES.parent;
                     >
                         <span>Cara Check-in</span>
                     </button>
-                    <button
-                        v-if="tickets.length > 0"
-                        type="button"
-                        @click="openCheckinModal(null, false)"
-                        class="shadow-xs inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#064E3B] px-4 py-2 text-xs font-extrabold text-[#F2C24E] transition hover:brightness-110 active:scale-95 sm:flex-initial sm:rounded-full"
-                    >
-                        <QrCode class="h-3.5 w-3.5" />
-                        <span>{{ pendingCheckinCount > 0 ? `Buka QR Gate (${tickets.length})` : `Semua Check-in ✓ (${tickets.length})` }}</span>
-                    </button>
                     <Link
                         :href="`/my/${family.portal_token}`"
                         class="hidden items-center gap-1.5 rounded-full bg-[#EBF6F3] px-4 py-2 text-xs font-extrabold text-[#005E50] transition hover:bg-[#D9EFE8] lg:inline-flex"
@@ -862,6 +854,8 @@ const parentTheme = ROLE_THEMES.parent;
                     :checked-in-at="t.checked_in_at"
                     :paid-amount="t.total_paid_amount"
                     :purchased-at="t.purchased_at"
+                    :show-checkin-action="Boolean(t.qr_token) && (t.status !== 'checked_in' || t.paid_upgrades.some((u) => !u.fulfilled_at))"
+                    @checkin="openCheckinModal(t.id, false)"
                 >
                     <template #callout>
                         <div
@@ -1013,7 +1007,7 @@ const parentTheme = ROLE_THEMES.parent;
                         </div>
 
                         <PaymentMethodSelector
-                            :mode="paymentModeOption"
+                            :mode="upgradePaymentModeOption"
                             :va-channels="vaChannels"
                             v-model:payment-method="upgradePaymentMethod"
                             v-model:payment-channel="upgradePaymentChannel"

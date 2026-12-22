@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import QrCodeCanvas from '@/components/QrCodeCanvas.vue';
+import { useRoleTheme } from '@/composables/useRoleTheme';
 import { formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
-import { Calendar, CheckCircle2, Copy, Crown, Lock } from 'lucide-vue-next';
+import { Calendar, CheckCircle2, Copy, Crown, Lock, QrCode } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+
+const { roleTheme } = useRoleTheme();
 
 interface Props {
     ticketCode: string;
@@ -22,6 +25,8 @@ interface Props {
     openGateLabel?: string;
     venueName?: string;
     showVvipVoucherNote?: boolean;
+    showCheckinAction?: boolean;
+    checkinActionLabel?: string;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -33,7 +38,13 @@ const props = withDefaults(defineProps<Props>(), {
     openGateLabel: '07.30 WIB',
     venueName: 'Graha Cakrawala UM',
     showVvipVoucherNote: false,
+    showCheckinAction: false,
+    checkinActionLabel: 'Buka QR Check-in',
 });
+
+defineEmits<{
+    (e: 'checkin'): void;
+}>();
 
 const copiedCode = ref(false);
 
@@ -201,6 +212,18 @@ const showSeatBadge = computed(() => {
                     <p class="mt-1.5 text-[10.5px] font-extrabold text-[#14201E]">QR Tersembunyi</p>
                     <p class="mt-0.5 text-[9.5px] leading-snug text-[#6E7C79]">Login akun pemilik untuk buka QR.</p>
                 </div>
+                <button
+                    v-if="qrToken && showCheckinAction"
+                    type="button"
+                    @click="$emit('checkin')"
+                    :class="[
+                        'shadow-2xs mt-2 inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-extrabold transition active:scale-95',
+                        roleTheme.pillBgClass,
+                    ]"
+                >
+                    <QrCode :class="['h-3.5 w-3.5', roleTheme.pillIconClass]" />
+                    <span>{{ checkinActionLabel }}</span>
+                </button>
             </div>
         </div>
 

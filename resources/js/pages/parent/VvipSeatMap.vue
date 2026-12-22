@@ -309,7 +309,7 @@ const {
     paymentChannel,
     serviceFee: qrisFeeAmount,
     methodBadgeLabel,
-} = usePaymentMethodOptions('ticketing', () => Number(form.donation_amount || 0), qrisFeePercent);
+} = usePaymentMethodOptions('vvip_ticketing', () => Number(form.donation_amount || 0), qrisFeePercent);
 const totalPayable = computed(() => Number(form.donation_amount || 0) + qrisFeeAmount.value);
 const formattedDonationAmount = computed(() => {
     const val = Number(form.donation_amount || 0);

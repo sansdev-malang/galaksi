@@ -555,7 +555,7 @@ function menuPhoto(name: string, tenantName: string): string {
                                         voucherDiscount > 0 || runnerFeeAmount > 0 || qrisFeeAmount > 0 ? 'Total Bayar' : `Total (${cartCount} item)`
                                     }}
                                 </span>
-                                <span class="text-lg font-extrabold tabular-nums text-[#005E50]">
+                                <span class="text-lg font-extrabold tabular-nums text-[var(--galaksi-soft-text)]">
                                     {{ payableTotal === 0 && voucherDiscount > 0 ? 'Rp 0 (Gratis)' : formatRupiah(payableTotal) }}
                                 </span>
                             </div>
@@ -564,7 +564,7 @@ function menuPhoto(name: string, tenantName: string): string {
                         <button
                             type="submit"
                             :disabled="form.processing"
-                            class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#007B69] px-6 py-3.5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] disabled:opacity-50"
+                            class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--galaksi-accent)] px-6 py-3.5 text-sm font-extrabold text-white shadow-md transition hover:bg-[var(--galaksi-accent-hover)] disabled:opacity-50"
                         >
                             <Sparkles class="h-4 w-4 text-[#F2C24E]" />
                             <span>

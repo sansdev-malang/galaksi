@@ -487,7 +487,7 @@ const {
     serviceFee: qrisFeeAmount,
     methodBadgeLabel,
     paymentActionLabel,
-} = usePaymentMethodOptions('ticketing', totalAmount, qrisFeePercent);
+} = usePaymentMethodOptions(() => (selectedTier.value.code === 'VVIP' ? 'vvip_ticketing' : 'ticketing'), totalAmount, qrisFeePercent);
 const payableAmount = computed(() => totalAmount.value + qrisFeeAmount.value);
 
 const hasSearchQuery = computed(() => props.initialQuery.trim() !== '');
@@ -1474,7 +1474,7 @@ void handleMobileCheckoutClick;
 
                         <Link
                             :href="vvipHref"
-                            class="flex w-full items-center justify-center gap-2 rounded-full bg-[#007B69] px-6 py-3.5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.22)] transition hover:bg-[#006153]"
+                            class="flex w-full items-center justify-center gap-2 rounded-full bg-[var(--galaksi-accent)] px-6 py-3.5 text-sm font-extrabold text-white shadow-md transition hover:bg-[var(--galaksi-accent-hover)]"
                         >
                             <KeyRound class="h-4 w-4" />
                             <span>{{
@@ -1760,7 +1760,7 @@ void handleMobileCheckoutClick;
                         <button
                             type="submit"
                             :disabled="!eventMeta.ticketSalesOpen || isSubmittingOrder || totalTicketQty < 1"
-                            class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#007B69] px-6 py-3.5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] disabled:cursor-not-allowed disabled:opacity-50"
+                            class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--galaksi-accent)] px-6 py-3.5 text-sm font-extrabold text-white shadow-md transition hover:bg-[var(--galaksi-accent-hover)] disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             <Sparkles class="h-4 w-4 text-[#F2C24E]" />
                             <span>{{ isSubmittingOrder ? 'Menyiapkan Pembayaran...' : `Lanjut ${paymentActionLabel}` }}</span>
@@ -1810,7 +1810,7 @@ void handleMobileCheckoutClick;
                         <button
                             type="submit"
                             :disabled="lookupForm.processing || lookupForm.query.trim().length === 0"
-                            class="shadow-xs flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#007B69] px-4 text-xs font-extrabold text-white transition hover:bg-[#006153] active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 disabled:shadow-none sm:px-5"
+                            class="shadow-xs flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[var(--galaksi-accent)] px-4 text-xs font-extrabold text-white transition hover:bg-[var(--galaksi-accent-hover)] active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 disabled:shadow-none sm:px-5"
                         >
                             Cari
                         </button>

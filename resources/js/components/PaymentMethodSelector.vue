@@ -16,7 +16,7 @@ withDefaults(
     }>(),
     {
         qrisFeePercent: 0.7,
-        vaFeeAmount: 4000,
+        vaFeeAmount: 4500,
         vaFeeChargedToBuyer: true,
         compact: false,
     },
@@ -34,7 +34,7 @@ const emit = defineEmits<{
         :class="['rounded-2xl border border-[#DCE6E2] bg-[#F8FBF9]', compact ? 'p-3' : 'p-3.5']"
     >
         <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#005E50]">Pilih Metode Pembayaran</span>
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-[var(--galaksi-soft-text)]">Pilih Metode Pembayaran</span>
             <span class="text-[10px] font-semibold text-[#60706D]">
                 {{
                     paymentMethod === 'va'
@@ -53,11 +53,11 @@ const emit = defineEmits<{
                 :class="[
                     'flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs transition',
                     paymentMethod === 'qris'
-                        ? 'border-[#007B69] bg-white font-extrabold text-[#005E50] ring-2 ring-[#007B69]/20'
+                        ? 'border-[var(--galaksi-accent)] bg-white font-extrabold text-[var(--galaksi-soft-text)] ring-2 ring-[var(--galaksi-soft-border)]'
                         : 'border-transparent bg-white/70 font-semibold text-[#4D5E5A] hover:bg-white',
                 ]"
             >
-                <QrCode class="h-4 w-4 shrink-0 text-[#007B69]" />
+                <QrCode class="h-4 w-4 shrink-0 text-[var(--galaksi-accent)]" />
                 <div class="min-w-0">
                     <div class="truncate">QRIS Instan</div>
                     <div class="truncate text-[10px] font-medium text-[#60706D]">Scan semua e-Wallet/Bank</div>
@@ -70,7 +70,7 @@ const emit = defineEmits<{
                 :class="[
                     'flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs transition',
                     paymentMethod === 'va'
-                        ? 'border-[#007B69] bg-white font-extrabold text-[#005E50] ring-2 ring-[#007B69]/20'
+                        ? 'border-[var(--galaksi-accent)] bg-white font-extrabold text-[var(--galaksi-soft-text)] ring-2 ring-[var(--galaksi-soft-border)]'
                         : 'border-transparent bg-white/70 font-semibold text-[#4D5E5A] hover:bg-white',
                 ]"
             >
@@ -93,7 +93,7 @@ const emit = defineEmits<{
                     :class="[
                         'flex cursor-pointer items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-left transition',
                         paymentChannel === ch.code
-                            ? 'border-[#007B69] bg-white ring-2 ring-[#007B69]/20'
+                            ? 'border-[var(--galaksi-accent)] bg-white ring-2 ring-[var(--galaksi-soft-border)]'
                             : 'border-black/[0.06] bg-white/80 hover:bg-white',
                     ]"
                 >
@@ -101,7 +101,7 @@ const emit = defineEmits<{
                         <span class="h-2.5 w-2.5 shrink-0 rounded-full" :style="{ backgroundColor: ch.accent }" />
                         <span class="truncate text-[11px] font-extrabold text-[#14201E]">{{ ch.short }}</span>
                     </div>
-                    <Check v-if="paymentChannel === ch.code" class="h-3.5 w-3.5 shrink-0 text-[#007B69]" />
+                    <Check v-if="paymentChannel === ch.code" class="h-3.5 w-3.5 shrink-0 text-[var(--galaksi-accent)]" />
                 </button>
             </div>
         </div>
