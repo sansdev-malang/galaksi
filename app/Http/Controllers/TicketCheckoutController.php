@@ -18,6 +18,7 @@ use App\Models\VvipSeat;
 use App\Services\Fnb\FoodCheckoutService;
 use App\Services\Payment\PaymentFulfillmentService;
 use App\Services\Payment\WinpayDriver;
+use App\Services\Payment\WinpayVaChannels;
 use App\Services\Settings\SiteSettingService;
 use App\Services\Ticketing\TicketPurchaseService;
 use App\Services\Ticketing\TicketUpgradeService;
@@ -232,6 +233,8 @@ class TicketCheckoutController extends Controller
             'name' => 'required|string|max:120',
             'phone' => 'required|string|min:9|max:30',
             'email' => 'nullable|email|max:150',
+            'payment_method' => 'nullable|string|in:qris,va',
+            'payment_channel' => 'nullable|string|max:30',
         ]);
 
         $event = Event::where('is_active', true)->firstOrFail();
@@ -281,6 +284,8 @@ class TicketCheckoutController extends Controller
             'name' => 'required|string|max:120',
             'phone' => 'required|string|min:9|max:30',
             'email' => 'nullable|email|max:150',
+            'payment_method' => 'nullable|string|in:qris,va',
+            'payment_channel' => 'nullable|string|max:30',
         ]);
 
         $event = Event::where('is_active', true)->firstOrFail();
@@ -294,6 +299,19 @@ class TicketCheckoutController extends Controller
         $request->session()->put('buyer_portal_id', $result['buyer']->id);
 
         return redirect()->route('payments.show', $result['payment']->payment_code);
+    }
+
+    private function canSimulatePayment(Request $request, Payment $payment): bool
+    {
+        if ($payment->gateway !== 'manual_sim' || $payment->status !== PaymentStatus::PENDING) {
+            return false;
+        }
+
+        $activeDriver = strtolower(trim((string) config('services.winpay.driver', 'manual_sim')));
+
+        return $activeDriver === 'manual_sim'
+            || app()->environment('local', 'testing')
+            || ($request->user()?->isAdmin() ?? false);
     }
 
     private function assertCanAccessPayment(Request $request, Payment $payment): void
@@ -368,7 +386,7 @@ class TicketCheckoutController extends Controller
                 'No. Order' => $payable->order_number,
                 'Pemesan' => $payable->family?->parent_name ?? $payable->buyer?->name,
                 'Jumlah Tiket' => $payable->tickets->count().' tiket',
-                'Kursi VVIP' => $seatList ?: null,
+                'Kursi VVIP' => $seatList ?: ($payable->channel === 'kk_vvip' ? 'Ditentukan Panitia' : null),
                 'Harga Tiket' => $qrisFeeFormatted ? 'Rp '.number_format((int) $payable->total_amount, 0, ',', '.') : null,
                 'Biaya Layanan' => $qrisFeeFormatted,
             ]);
@@ -403,11 +421,23 @@ class TicketCheckoutController extends Controller
             ? route('parent.dashboard')
             : ($portalToken ? route('buyer.portal', $portalToken) : route('home'));
 
+        $vaChannelCode = WinpayVaChannels::extractChannelFromMethod($payment->method);
+        $vaChannelMeta = WinpayVaChannels::find($vaChannelCode);
+        $rawPayload = is_array($payment->raw_payload) ? $payment->raw_payload : [];
+
         return Inertia::render('payment/Show', [
             'payment' => [
                 'payment_code' => $payment->payment_code,
                 'gateway' => $payment->gateway,
                 'method' => $payment->method,
+                'method_label' => WinpayVaChannels::formatMethodLabel($payment->method),
+                'is_va' => $vaChannelCode !== null,
+                'va_channel' => $vaChannelCode,
+                'va_channel_name' => $vaChannelMeta['name'] ?? ($vaChannelCode ? "Bank {$vaChannelCode}" : null),
+                'va_channel_accent' => $vaChannelMeta['accent'] ?? '#005E50',
+                'va_number' => $rawPayload['va_number'] ?? trim((string) ($rawPayload['virtualAccountData']['virtualAccountNo'] ?? '')) ?: null,
+                'va_name' => $rawPayload['va_name'] ?? ($rawPayload['virtualAccountData']['virtualAccountName'] ?? null),
+                'va_guide' => $vaChannelMeta['guide'] ?? null,
                 'amount' => $payment->amount,
                 'status' => $payment->status->value,
                 'qr_string' => $payment->qr_string,
@@ -420,22 +450,19 @@ class TicketCheckoutController extends Controller
                 'lines' => $summaryLines,
             ],
             'portalUrl' => $portalUrl,
-            'canSimulate' => (app()->environment('local', 'testing') || ($request->user()?->isAdmin() ?? false))
-                && $payment->gateway === 'manual_sim'
-                && $payment->status === PaymentStatus::PENDING,
+            'canSimulate' => $this->canSimulatePayment($request, $payment),
         ]);
     }
 
     public function simulatePaid(Request $request, string $paymentCode, PaymentFulfillmentService $fulfillment): RedirectResponse
     {
-        $canSimulate = app()->environment('local', 'testing') || ($request->user()?->isAdmin() ?? false);
-        abort_unless($canSimulate, 403);
-
         $payment = Payment::where('payment_code', $paymentCode)->with('payable')->firstOrFail();
         $this->assertCanAccessPayment($request, $payment);
         if ($payment->gateway !== 'manual_sim') {
             abort(403, 'Simulasi hanya tersedia untuk gateway manual_sim.');
         }
+
+        abort_unless($this->canSimulatePayment($request, $payment), 403);
 
         $paidPayment = $fulfillment->markPaid($payment, ['simulated_at' => now()->toIso8601String()]);
         $payable = $paidPayment->payable;
@@ -467,8 +494,10 @@ class TicketCheckoutController extends Controller
 
         if ($payment->status === PaymentStatus::PENDING && $payment->gateway === 'winpay') {
             $driver = PaymentFulfillmentService::resolveGateway('winpay');
-            if (method_exists($driver, 'queryQrisStatus')) {
-                $status = $driver->queryQrisStatus($payment);
+            $status = method_exists($driver, 'queryPaymentStatus')
+                ? $driver->queryPaymentStatus($payment)
+                : (method_exists($driver, 'queryQrisStatus') ? $driver->queryQrisStatus($payment) : null);
+            if ($status !== null || method_exists($driver, 'queryPaymentStatus')) {
                 if ($status && ! empty($status['is_paid'])) {
                     $fulfillment->markPaid($payment, $status['raw_payload'] ?? []);
 
@@ -484,8 +513,8 @@ class TicketCheckoutController extends Controller
                             $payable,
                             $targetStatus,
                             $latestCode === '02'
-                                ? 'Pembayaran QRIS melewati batas waktu — stok menu dikembalikan.'
-                                : 'Pembayaran QRIS dibatalkan — stok menu dikembalikan.'
+                                ? 'Pembayaran melewati batas waktu — stok menu dikembalikan.'
+                                : 'Pembayaran dibatalkan — stok menu dikembalikan.'
                         );
                     } elseif ($payable instanceof TicketOrder) {
                         app(TicketPurchaseService::class)->cancelPendingOrder($payable, $targetStatus);
@@ -511,9 +540,13 @@ class TicketCheckoutController extends Controller
     {
         $driver = PaymentFulfillmentService::resolveGateway('winpay');
         $parsed = $driver->parseWebhook($request);
+        $isVa = ! empty($parsed['is_va']);
 
         if (! $parsed['valid']) {
-            return response()->json(['responseCode' => '4015200', 'responseMessage' => 'Invalid Signature'], 401);
+            return response()->json([
+                'responseCode' => $isVa ? '4012500' : '4015200',
+                'responseMessage' => 'Invalid Signature',
+            ], 401);
         }
 
         $payment = Payment::query()
@@ -522,20 +555,29 @@ class TicketCheckoutController extends Controller
             ->first();
 
         if (! $payment) {
-            return response()->json(['responseCode' => '4045200', 'responseMessage' => 'Transaction Not Found'], 404);
+            return response()->json([
+                'responseCode' => $isVa ? '4042500' : '4045200',
+                'responseMessage' => 'Transaction Not Found',
+            ], 404);
         }
 
         if ($parsed['is_paid']) {
             if ($parsed['callback_amount'] !== null && (int) $payment->amount > 0) {
                 $minAccepted = max(1, (int) $payment->amount - max(5000, (int) $payment->qris_fee_amount));
                 if ((float) $parsed['callback_amount'] < $minAccepted) {
-                    return response()->json(['responseCode' => '4005200', 'responseMessage' => 'Amount Mismatch'], 400);
+                    return response()->json([
+                        'responseCode' => $isVa ? '4002500' : '4005200',
+                        'responseMessage' => 'Amount Mismatch',
+                    ], 400);
                 }
             }
 
             $fulfillment->markPaid($payment, $parsed['raw_payload']);
         }
 
-        return response()->json(['responseCode' => '2005200', 'responseMessage' => 'success']);
+        return response()->json([
+            'responseCode' => $isVa ? '2002500' : '2005200',
+            'responseMessage' => $isVa ? 'Successful' : 'success',
+        ]);
     }
 }

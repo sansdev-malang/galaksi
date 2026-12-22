@@ -113,21 +113,25 @@ class GalaksiMultiEditionAndUnifiedAuthTest extends TestCase
             'birth_date' => '2015-01-01',
         ])->assertSessionHasErrors('birth_date');
 
-        // Dad verifies using NIS of second child (SD) + child's DOB
+        // Dad verifies using NIS of second child (SD) + child's DOB -> 2 free Festival tickets are auto-claimed immediately!
         $this->post('/portal/link-family', [
             'identifier' => '20241002',
             'birth_date' => '2017-08-19',
             'relationship_label' => 'Ayah',
-        ])->assertRedirect();
-
-        // Dad claims 1 free festival ticket via /parent/redeem-festival
-        $this->post('/parent/redeem-festival', [
-            'slots' => ['FESTIVAL'],
-        ])->assertRedirect();
+        ])->assertRedirect()->assertSessionHas('success', fn ($msg) => str_contains($msg, '2 tiket Festival gratis otomatis diklaim'));
 
         $family = Family::where('kk_number', '3573011205120001')->firstOrFail();
-        $this->assertSame(1, $family->claimed_count);
-        $this->assertSame(1, $family->remainingQuota());
+        $this->assertSame(2, $family->claimed_count);
+        $this->assertSame(0, $family->remainingQuota());
+
+        // Dad already received 2 active Festival tickets in his Beranda portal
+        $this->get(route('buyer.portal', $dadBuyer->portal_token))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('linkedFamily.remaining_quota', 0)
+                ->where('linkedFamily.max_free_tickets', 2)
+                ->has('tickets', 2)
+            );
 
         // Logout Dad, register Mom using a DIFFERENT phone/email (not in school CSV!)
         $this->post('/logout');
@@ -142,38 +146,54 @@ class GalaksiMultiEditionAndUnifiedAuthTest extends TestCase
 
         $momBuyer = Buyer::where('email', 'ibu.fauzi@example.test')->firstOrFail();
 
-        // Mom links to same KK using KK number + first child's DOB
+        // Mom links to same KK using KK number + first child's DOB -> shares the already claimed 2 Festival tickets cleanly
         $this->post('/portal/link-family', [
             'identifier' => '3573011205120001',
             'birth_date' => '2021-05-12',
             'relationship_label' => 'Ibu',
         ])->assertRedirect();
 
-        // Mom opens her portal and sees shared remaining quota (1/2) & Dad's claimed ticket!
+        // Mom opens her portal and sees shared quota (0/2) & Dad's 2 claimed tickets!
         $this->get(route('buyer.portal', $momBuyer->portal_token))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('linkedFamily.remaining_quota', 1)
+                ->where('linkedFamily.remaining_quota', 0)
                 ->where('linkedFamily.max_free_tickets', 2)
                 ->has('linkedFamily.children', 2)
-                ->has('tickets', 1)
+                ->has('tickets', 2)
             );
 
-        // Trying to claim 2 more slots from Mom's account fails because total quota per KK is strictly 2!
-        $this->post('/parent/redeem-festival', [
-            'slots' => ['FESTIVAL', 'FESTIVAL'],
-        ])->assertSessionHasErrors('slots');
-
-        // Mom claims the last remaining 1 free slot cleanly — her ticket & phone must use Mom's registered WA, NOT school CSV Dad phone
+        // Trying to claim more slots from Mom's account fails because total quota per KK is strictly 2!
         $this->post('/parent/redeem-festival', [
             'slots' => ['FESTIVAL'],
+        ])->assertSessionHasErrors('slots');
+
+        // Test partial remaining quota auto-claim on verification (1 claimed -> linking spouse auto-claims the last 1 with spouse's WA)
+        $family2 = Family::where('kk_number', '!=', '3573011205120001')->firstOrFail();
+        app(\App\Services\Ticketing\ParentTicketingService::class)->redeemSlots($family2, ['FESTIVAL']);
+        $this->assertSame(1, $family2->fresh()->claimed_count);
+
+        $this->post('/logout');
+        $this->post('/register', [
+            'name' => 'Ibu Keluarga Dua',
+            'phone' => '081777666555',
+            'email' => 'ibu.dua@example.test',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
         ])->assertRedirect();
+        $momBuyer2 = Buyer::where('email', 'ibu.dua@example.test')->firstOrFail();
 
-        $momTicket = \App\Models\Ticket::where('buyer_id', $momBuyer->id)->latest('id')->firstOrFail();
-        $this->assertSame('081999888777', $momTicket->holder_phone);
+        $this->post('/portal/link-family', [
+            'identifier' => $family2->kk_number,
+            'birth_date' => $family2->children[0]['birth_date'],
+            'relationship_label' => 'Ibu',
+        ])->assertRedirect()->assertSessionHas('success', fn ($msg) => str_contains($msg, '1 tiket Festival gratis otomatis diklaim'));
 
-        $this->assertSame(2, $family->fresh()->claimed_count);
-        $this->assertSame(0, $family->fresh()->remainingQuota());
+        $momTicket = \App\Models\Ticket::where('buyer_id', $momBuyer2->id)->latest('id')->firstOrFail();
+        $this->assertSame('081777666555', $momTicket->holder_phone);
+
+        $this->assertSame(2, $family2->fresh()->claimed_count);
+        $this->assertSame(0, $family2->fresh()->remainingQuota());
 
         // Logout Mom and log back in via Unified single login form (/masuk -> POST /login without intended_role)
         $this->post('/logout');
@@ -183,13 +203,13 @@ class GalaksiMultiEditionAndUnifiedAuthTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->component('auth/RoleSelect'));
 
         $this->post('/login', [
-            'email' => '081999888777',
+            'email' => '081777666555',
             'password' => 'password123',
         ])->assertRedirect(route('dashboard', absolute: false));
 
         // Linked family session is automatically restored on /dashboard -> /my/{token}
-        $this->get('/dashboard')->assertRedirect(route('buyer.portal', $momBuyer->portal_token));
-        $this->assertSame($family->id, session('parent_family_id'));
+        $this->get('/dashboard')->assertRedirect(route('buyer.portal', $momBuyer2->portal_token));
+        $this->assertSame($family2->id, session('parent_family_id'));
     }
 
     public function test_unified_login_routes_staff_accounts_directly_without_role_selector(): void
@@ -354,5 +374,59 @@ class GalaksiMultiEditionAndUnifiedAuthTest extends TestCase
         $this->get(route('buyer.portal', $buyer->portal_token))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('showParentPrompt', false));
+    }
+
+    public function test_admin_can_unlink_parent_family_from_user_row_in_user_management(): void
+    {
+        $admin = User::where('role', UserRole::ADMIN)->firstOrFail();
+        $family = Family::where('kk_number', '3573011205120001')->firstOrFail();
+
+        $this->post('/register', [
+            'name' => 'Wali Uji Unlink',
+            'phone' => '081211110001',
+            'email' => 'wali.unlink@example.test',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])->assertRedirect();
+
+        $user = User::where('email', 'wali.unlink@example.test')->firstOrFail();
+        $buyer = Buyer::where('email', 'wali.unlink@example.test')->firstOrFail();
+
+        $this->post('/portal/link-family', [
+            'identifier' => $family->kk_number,
+            'birth_date' => '2021-05-12',
+        ])->assertRedirect();
+
+        $this->assertNotNull($user->fresh()->linkedFamilyForEvent($family->event_id));
+        $this->assertSame('parent', $user->fresh()->buyer_account_type);
+
+        // Non-admin buyer cannot call admin unlink endpoint
+        $this->actingAs($user)
+            ->post("/admin/users/{$user->id}/unlink-family")
+            ->assertForbidden();
+
+        // Admin unlinks user from family
+        $this->actingAs($admin)
+            ->post("/admin/users/{$user->id}/unlink-family")
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertNull($user->fresh()->linkedFamilyForEvent($family->event_id));
+        $this->assertNull($user->fresh()->buyer_account_type);
+
+        // Logging back in as the unlinked buyer restores the account prompt & clears stale linked family
+        $this->post('/logout');
+        $this->post('/login', [
+            'email' => 'wali.unlink@example.test',
+            'password' => 'password123',
+        ])->assertRedirect(route('dashboard', absolute: false));
+
+        $this->get(route('buyer.portal', $buyer->portal_token))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('linkedFamily', null)
+                ->where('canLinkFamily', true)
+                ->where('showParentPrompt', true)
+            );
     }
 }

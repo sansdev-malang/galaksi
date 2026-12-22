@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import FloatingInput from '@/components/FloatingInput.vue';
 import FloatingSelect, { type SelectOption } from '@/components/FloatingSelect.vue';
-import { calculateQrisFee, formatRupiah } from '@/lib/galaksiFormat';
+import PaymentMethodSelector from '@/components/PaymentMethodSelector.vue';
+import { usePaymentMethodOptions } from '@/composables/usePaymentMethodOptions';
+import { formatRupiah } from '@/lib/galaksiFormat';
 import { useForm } from '@inertiajs/vue3';
 import {
     Clock,
@@ -88,6 +90,8 @@ const form = useForm({
     phone: '',
     email: '',
     buyer_note: '',
+    payment_method: 'qris' as 'qris' | 'va',
+    payment_channel: '',
     items: [] as Array<{ menu_item_id: number; qty: number }>,
 });
 
@@ -177,7 +181,15 @@ const voucherDiscount = computed(() => {
 });
 const basePayable = computed(() => Math.max(0, cartTotal.value + runnerFeeAmount.value - voucherDiscount.value));
 const qrisFeePercent = computed(() => Number(props.feeSettings?.qris_fee_percent ?? 0.7));
-const qrisFeeAmount = computed(() => (basePayable.value > 0 ? calculateQrisFee(basePayable.value, qrisFeePercent.value) : 0));
+const {
+    mode: paymentModeOption,
+    vaChannels,
+    options: paymentOptionsConfig,
+    paymentMethod,
+    paymentChannel,
+    serviceFee: qrisFeeAmount,
+    paymentActionLabel,
+} = usePaymentMethodOptions('bazar', basePayable, qrisFeePercent);
 const payableTotal = computed(() => basePayable.value + qrisFeeAmount.value);
 const activeHub = computed(() => props.hubs.find((h) => h.id === selectedHubId.value) ?? props.hubs[0]);
 
@@ -185,6 +197,8 @@ function submitOrder() {
     form.portal_token = props.portalToken || '';
     form.hub_id = selectedHubId.value;
     form.voucher_code = voucherInput.value.trim().toUpperCase();
+    form.payment_method = paymentMethod.value;
+    form.payment_channel = paymentMethod.value === 'va' ? paymentChannel.value : '';
     form.items = cartItemsList.value.map((i) => ({ menu_item_id: i.menu_item_id, qty: i.qty }));
     form.post('/bazar/checkout');
 }
@@ -499,8 +513,20 @@ function menuPhoto(name: string, tenantName: string): string {
                             </div>
                         </div>
 
-                        <p v-if="form.errors.items || form.errors.hub_id" class="text-xs font-bold text-rose-600">
-                            {{ form.errors.items || form.errors.hub_id }}
+                        <PaymentMethodSelector
+                            v-if="basePayable > 0"
+                            :mode="paymentModeOption"
+                            :va-channels="vaChannels"
+                            v-model:payment-method="paymentMethod"
+                            v-model:payment-channel="paymentChannel"
+                            :qris-fee-percent="paymentOptionsConfig.qris_fee_percent"
+                            :va-fee-amount="paymentOptionsConfig.va_fee_amount"
+                            :va-fee-charged-to-buyer="paymentOptionsConfig.va_fee_charged_to_buyer"
+                            compact
+                        />
+
+                        <p v-if="form.errors.items || form.errors.hub_id || (form.errors as Record<string, string>).payment_method" class="text-xs font-bold text-rose-600">
+                            {{ form.errors.items || form.errors.hub_id || (form.errors as Record<string, string>).payment_method }}
                         </p>
 
                         <div class="space-y-1.5 border-t border-[#F0EFEA] pt-4">
@@ -547,7 +573,7 @@ function menuPhoto(name: string, tenantName: string): string {
                                         ? 'Memproses Pesanan...'
                                         : payableTotal === 0 && voucherDiscount > 0
                                           ? 'Pesan Sekarang (Lunas Voucher)'
-                                          : `Checkout ${formatRupiah(payableTotal)}`
+                                          : `${paymentActionLabel} · ${formatRupiah(payableTotal)}`
                                 }}
                             </span>
                         </button>
@@ -682,6 +708,18 @@ function menuPhoto(name: string, tenantName: string): string {
                         label="Catatan Tambahan (Opsional)"
                         type="text"
                         :icon="MessageSquare"
+                    />
+
+                    <PaymentMethodSelector
+                        v-if="basePayable > 0"
+                        :mode="paymentModeOption"
+                        :va-channels="vaChannels"
+                        v-model:payment-method="paymentMethod"
+                        v-model:payment-channel="paymentChannel"
+                        :qris-fee-percent="paymentOptionsConfig.qris_fee_percent"
+                        :va-fee-amount="paymentOptionsConfig.va_fee_amount"
+                        :va-fee-charged-to-buyer="paymentOptionsConfig.va_fee_charged_to_buyer"
+                        compact
                     />
 
                     <p v-if="form.errors.items || form.errors.hub_id" class="text-xs font-bold text-rose-600">

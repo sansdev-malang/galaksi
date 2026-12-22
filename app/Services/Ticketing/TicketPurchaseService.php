@@ -16,6 +16,7 @@ use App\Models\TicketTier;
 use App\Models\TicketUpgrade;
 use App\Models\VvipSeat;
 use App\Services\Payment\PaymentFulfillmentService;
+use App\Services\Settings\SiteSettingService;
 use App\Support\PhoneNumber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -260,11 +261,11 @@ class TicketPurchaseService
         });
     }
 
-    public function checkoutCartHold(TicketOrder $order): array
+    public function checkoutCartHold(TicketOrder $order, ?string $paymentMethod = null, ?string $paymentChannel = null): array
     {
         $this->releaseExpiredTicketHolds($order->event_id);
 
-        return DB::transaction(function () use ($order) {
+        return DB::transaction(function () use ($order, $paymentMethod, $paymentChannel) {
             /** @var TicketOrder|null $lockedOrder */
             $lockedOrder = TicketOrder::whereKey($order->id)
                 ->with(['event', 'buyer', 'tickets.currentTier'])
@@ -288,12 +289,14 @@ class TicketPurchaseService
             }
 
             $event = $lockedOrder->event;
-            $qrisFee = $event->calculateQrisFee((int) $lockedOrder->total_amount);
-            $payableTotal = (int) $lockedOrder->total_amount + $qrisFee;
+            $siteSettings = app(SiteSettingService::class);
+            $selection = $siteSettings->resolvePaymentSelection('ticketing', $paymentMethod, $paymentChannel);
+            $serviceFee = $siteSettings->calculateServiceFee($event, (int) $lockedOrder->total_amount, $selection['method_type']);
+            $payableTotal = (int) $lockedOrder->total_amount + $serviceFee;
             $paymentExpiresAt = now()->addMinutes($event->payment_expiry_minutes ?: 15);
 
             $lockedOrder->update([
-                'qris_fee_amount' => $qrisFee,
+                'qris_fee_amount' => $serviceFee,
                 'status' => 'pending_payment',
                 'expires_at' => $paymentExpiresAt,
             ]);
@@ -304,23 +307,18 @@ class TicketPurchaseService
                 'payable_type' => TicketOrder::class,
                 'payable_id' => $lockedOrder->id,
                 'gateway' => $gateway->gatewayName(),
-                'method' => 'qris',
+                'method' => $selection['method'],
                 'amount' => $payableTotal,
-                'qris_fee_amount' => $qrisFee,
+                'qris_fee_amount' => $serviceFee,
                 'status' => PaymentStatus::PENDING,
                 'expires_at' => $paymentExpiresAt,
             ]);
 
             $qty = $lockedOrder->tickets->count();
-            $charge = $gateway->createQrisCharge($payment, [
+            PaymentFulfillmentService::initializeGatewayCharge($gateway, $payment, [
                 'description' => "Tiket Umum ({$qty} tiket) - GALAKSI",
-            ]);
-
-            $payment->update([
-                'external_id' => $charge['external_id'],
-                'qr_string' => $charge['qr_string'],
-                'payment_url' => $charge['payment_url'],
-                'raw_payload' => $charge['raw_payload'],
+                'customer_name' => $lockedOrder->buyer?->name ?? 'Pengunjung GALAKSI',
+                'customer_phone' => $lockedOrder->buyer?->phone,
             ]);
 
             return [
@@ -457,8 +455,14 @@ class TicketPurchaseService
 
             $this->assertBuyerWithinActiveHoldLimit($event, $buyer);
 
-            $qrisFee = $event->calculateQrisFee($totalAmount);
-            $payableTotal = $totalAmount + $qrisFee;
+            $siteSettings = app(SiteSettingService::class);
+            $selection = $siteSettings->resolvePaymentSelection(
+                'ticketing',
+                $buyerData['payment_method'] ?? null,
+                $buyerData['payment_channel'] ?? null
+            );
+            $serviceFee = $siteSettings->calculateServiceFee($event, $totalAmount, $selection['method_type']);
+            $payableTotal = $totalAmount + $serviceFee;
 
             $expiresAt = now()->addMinutes($event->payment_expiry_minutes ?: 15);
             $order = TicketOrder::create([
@@ -467,7 +471,7 @@ class TicketPurchaseService
                 'order_number' => 'TKT-'.now()->format('ymd').'-'.strtoupper(Str::random(5)),
                 'channel' => 'public',
                 'total_amount' => $totalAmount,
-                'qris_fee_amount' => $qrisFee,
+                'qris_fee_amount' => $serviceFee,
                 'status' => 'pending_payment',
                 'expires_at' => $expiresAt,
             ]);
@@ -505,22 +509,17 @@ class TicketPurchaseService
                 'payable_type' => TicketOrder::class,
                 'payable_id' => $order->id,
                 'gateway' => $gateway->gatewayName(),
-                'method' => 'qris',
+                'method' => $selection['method'],
                 'amount' => $payableTotal,
-                'qris_fee_amount' => $qrisFee,
+                'qris_fee_amount' => $serviceFee,
                 'status' => PaymentStatus::PENDING,
                 'expires_at' => $expiresAt,
             ]);
 
-            $charge = $gateway->createQrisCharge($payment, [
+            PaymentFulfillmentService::initializeGatewayCharge($gateway, $payment, [
                 'description' => "Tiket Umum ({$totalQty} tiket) - GALAKSI",
-            ]);
-
-            $payment->update([
-                'external_id' => $charge['external_id'],
-                'qr_string' => $charge['qr_string'],
-                'payment_url' => $charge['payment_url'],
-                'raw_payload' => $charge['raw_payload'],
+                'customer_name' => $holderName,
+                'customer_phone' => $phone ?: $buyer->phone,
             ]);
 
             return [
@@ -600,9 +599,16 @@ class TicketPurchaseService
 
             $this->assertBuyerWithinActiveHoldLimit($event, $buyer);
 
+            $siteSettings = app(SiteSettingService::class);
+            $selection = $siteSettings->resolvePaymentSelection(
+                'ticketing',
+                $data['payment_method'] ?? null,
+                $data['payment_channel'] ?? null
+            );
+
             $tier->increment('reserved_count', $qty);
-            $qrisFee = $event->calculateQrisFee($totalAmount);
-            $payableTotal = $totalAmount + $qrisFee;
+            $serviceFee = $siteSettings->calculateServiceFee($event, $totalAmount, $selection['method_type']);
+            $payableTotal = $totalAmount + $serviceFee;
 
             $expiresAt = now()->addMinutes($event->payment_expiry_minutes ?: 15);
             $order = TicketOrder::create([
@@ -611,7 +617,7 @@ class TicketPurchaseService
                 'order_number' => 'TKT-'.now()->format('ymd').'-'.strtoupper(Str::random(5)),
                 'channel' => 'public',
                 'total_amount' => $totalAmount,
-                'qris_fee_amount' => $qrisFee,
+                'qris_fee_amount' => $serviceFee,
                 'status' => 'pending_payment',
                 'expires_at' => $expiresAt,
             ]);
@@ -640,22 +646,17 @@ class TicketPurchaseService
                 'payable_type' => TicketOrder::class,
                 'payable_id' => $order->id,
                 'gateway' => $gateway->gatewayName(),
-                'method' => 'qris',
+                'method' => $selection['method'],
                 'amount' => $payableTotal,
-                'qris_fee_amount' => $qrisFee,
+                'qris_fee_amount' => $serviceFee,
                 'status' => PaymentStatus::PENDING,
                 'expires_at' => $expiresAt,
             ]);
 
-            $charge = $gateway->createQrisCharge($payment, [
+            PaymentFulfillmentService::initializeGatewayCharge($gateway, $payment, [
                 'description' => "Tiket {$tier->name} ({$qty}x) - GALAKSI",
-            ]);
-
-            $payment->update([
-                'external_id' => $charge['external_id'],
-                'qr_string' => $charge['qr_string'],
-                'payment_url' => $charge['payment_url'],
-                'raw_payload' => $charge['raw_payload'],
+                'customer_name' => $holderName,
+                'customer_phone' => $phone ?: $buyer->phone,
             ]);
 
             return [

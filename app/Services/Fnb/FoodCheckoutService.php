@@ -16,6 +16,7 @@ use App\Models\MenuItem;
 use App\Models\Payment;
 use App\Models\Tenant;
 use App\Services\Payment\PaymentFulfillmentService;
+use App\Services\Settings\SiteSettingService;
 use App\Support\PhoneNumber;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -254,8 +255,14 @@ class FoodCheckoutService
             }
 
             $basePayable = max(0, $grandTotal + $runnerFee - $discountAmount);
-            $qrisFee = $basePayable > 0 ? $event->calculateQrisFee($basePayable) : 0;
-            $payableTotal = $basePayable + $qrisFee;
+            $siteSettings = app(SiteSettingService::class);
+            $selection = $basePayable > 0
+                ? $siteSettings->resolvePaymentSelection('bazar', $data['payment_method'] ?? null, $data['payment_channel'] ?? null)
+                : ['method_type' => 'voucher', 'method' => 'voucher', 'channel' => null, 'channel_label' => 'Voucher'];
+            $serviceFee = $basePayable > 0
+                ? $siteSettings->calculateServiceFee($event, $basePayable, $selection['method_type'])
+                : 0;
+            $payableTotal = $basePayable + $serviceFee;
 
             $buyer = $this->resolveBuyer($data, $hub);
 
@@ -267,7 +274,7 @@ class FoodCheckoutService
 
             if ($activePendingBatches >= 3) {
                 throw ValidationException::withMessages([
-                    'items' => 'Anda masih memiliki 3 pesanan bazar yang menunggu pembayaran QRIS. Selesaikan pembayaran yang aktif terlebih dahulu.',
+                    'items' => 'Anda masih memiliki 3 pesanan bazar yang menunggu pembayaran. Selesaikan pembayaran yang aktif terlebih dahulu.',
                 ]);
             }
 
@@ -281,7 +288,7 @@ class FoodCheckoutService
                 'gross_amount' => $grandTotal,
                 'voucher_discount_amount' => $discountAmount,
                 'runner_fee_amount' => $runnerFee,
-                'qris_fee_amount' => $qrisFee,
+                'qris_fee_amount' => $serviceFee,
                 'voucher_id' => $voucher?->id,
                 'total_amount' => $payableTotal,
                 'status' => 'pending_payment',
@@ -350,9 +357,9 @@ class FoodCheckoutService
                 'payable_type' => FoodPaymentBatch::class,
                 'payable_id' => $batch->id,
                 'gateway' => $payableTotal === 0 ? 'voucher' : $gateway->gatewayName(),
-                'method' => $payableTotal === 0 ? 'voucher' : 'qris',
+                'method' => $payableTotal === 0 ? 'voucher' : $selection['method'],
                 'amount' => $payableTotal,
-                'qris_fee_amount' => $qrisFee,
+                'qris_fee_amount' => $serviceFee,
                 'status' => $payableTotal === 0 ? PaymentStatus::PAID : PaymentStatus::PENDING,
                 'paid_at' => $payableTotal === 0 ? now() : null,
                 'expires_at' => $expiresAt,
@@ -360,15 +367,10 @@ class FoodCheckoutService
 
             if ($payableTotal > 0) {
                 $tenantCount = count($groupedByTenant);
-                $charge = $gateway->createQrisCharge($payment, [
+                PaymentFulfillmentService::initializeGatewayCharge($gateway, $payment, [
                     'description' => "Order Bazar F&B ({$tenantCount} tenant -> {$hub->name}) - GALAKSI",
-                ]);
-
-                $payment->update([
-                    'external_id' => $charge['external_id'],
-                    'qr_string' => $charge['qr_string'],
-                    'payment_url' => $charge['payment_url'],
-                    'raw_payload' => $charge['raw_payload'],
+                    'customer_name' => $buyer->name,
+                    'customer_phone' => $buyer->phone,
                 ]);
             }
 

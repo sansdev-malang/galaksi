@@ -26,6 +26,7 @@ import {
     Ban,
     Bike,
     BookOpenText,
+    Building2,
     Calendar,
     Camera,
     Check,
@@ -218,6 +219,7 @@ interface Props {
         holder_phone: string | null;
         portal_token: string | null;
         channel: string;
+        tier_code?: string | null;
         tier_name: string | null;
         initial_tier_name: string | null;
         wristband_color: string | null;
@@ -501,12 +503,45 @@ interface Props {
         sandbox_missing: string[];
         production_missing: string[];
     };
+    paymentChannelSettings?: {
+        ticketing_mode: 'qris_only' | 'va_only' | 'both';
+        bazar_mode: 'qris_only' | 'va_only' | 'both';
+        enabled_va_channels: string[];
+        va_fee_amount: number;
+        va_fee_charged_to_buyer: boolean;
+        available_va_channels: Array<{
+            code: string;
+            name: string;
+            short: string;
+            tier: string;
+            supports_open_recurring: boolean;
+            group: string;
+            accent: string;
+            guide: string;
+        }>;
+        active_va_channels: Array<{
+            code: string;
+            name: string;
+            short: string;
+            tier: string;
+            supports_open_recurring: boolean;
+            group: string;
+            accent: string;
+            guide: string;
+        }>;
+    };
     paymentTests?: Array<{
         id: number;
         test_code: string;
         tester_name: string;
         mode: string;
         gateway: string;
+        method?: string | null;
+        method_label?: string | null;
+        is_va?: boolean;
+        va_channel?: string | null;
+        va_number?: string | null;
+        va_name?: string | null;
         amount: number;
         status: 'pending' | 'paid' | 'expired' | 'cancelled' | string;
         external_id?: string | null;
@@ -764,6 +799,30 @@ const filteredVvipSeats = computed(() => {
     if (vvipSeatStatusFilter.value === 'ALL') return props.vvipSeats;
     return props.vvipSeats.filter((s) => s.status === vvipSeatStatusFilter.value);
 });
+
+const vvipIssuedTickets = computed(() =>
+    props.issuedTickets.filter(
+        (t) => (t.tier_code === 'VVIP' || (t.tier_name || '').toUpperCase() === 'VVIP') && t.status !== 'cancelled',
+    ),
+);
+
+const availableVvipSeatsForAssign = computed(() => props.vvipSeats.filter((s) => s.status === 'AVAILABLE'));
+
+const assigningTicketId = ref<number | null>(null);
+function assignTicketVvipSeat(ticketId: number, seatIdValue: string) {
+    assigningTicketId.value = ticketId;
+    const parsedSeatId = seatIdValue ? Number(seatIdValue) : null;
+    router.post(
+        `/admin/tickets/${ticketId}/assign-vvip-seat`,
+        { vvip_seat_id: parsedSeatId },
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                assigningTicketId.value = null;
+            },
+        },
+    );
+}
 
 const filteredFamilies = computed(() => {
     const q = familySearch.value.trim().toLowerCase();
@@ -1203,6 +1262,13 @@ function submitEditUser() {
 }
 function toggleUserStatus(user: NonNullable<Props['users']>[number]) {
     router.post(`/admin/users/${user.id}/toggle`, {}, { preserveScroll: true });
+}
+function unlinkUserFamilyRow(user: NonNullable<Props['users']>[number]) {
+    const info = user.linked_family_label ? ` (${user.linked_family_label})` : '';
+    if (!window.confirm(`Lepas tautan Wali Murid dari akun ${user.name}${info}?\n\nAkun ini akan kembali ke status awal dan dapat memilih jenis akun / verifikasi ulang.`)) {
+        return;
+    }
+    router.post(`/admin/users/${user.id}/unlink-family`, {}, { preserveScroll: true });
 }
 function deleteUserRow(user: NonNullable<Props['users']>[number]) {
     if (!window.confirm(`Hapus akun ${user.name} (${user.email})?`)) return;
@@ -2036,6 +2102,54 @@ function saveWinpayEnv() {
     });
 }
 
+const paymentChannelForm = useForm({
+    ticketing_mode: (props.paymentChannelSettings?.ticketing_mode ?? 'qris_only') as 'qris_only' | 'va_only' | 'both',
+    bazar_mode: (props.paymentChannelSettings?.bazar_mode ?? 'qris_only') as 'qris_only' | 'va_only' | 'both',
+    enabled_va_channels: [...(props.paymentChannelSettings?.enabled_va_channels ?? ['BRI', 'BNI', 'MANDIRI', 'BCA', 'BSI', 'PERMATA'])],
+    va_fee_amount: Number(props.paymentChannelSettings?.va_fee_amount ?? 4000),
+    va_fee_charged_to_buyer: Boolean(props.paymentChannelSettings?.va_fee_charged_to_buyer ?? true),
+});
+
+watch(
+    () => props.paymentChannelSettings,
+    (next) => {
+        if (!next) return;
+        paymentChannelForm.ticketing_mode = next.ticketing_mode;
+        paymentChannelForm.bazar_mode = next.bazar_mode;
+        paymentChannelForm.enabled_va_channels = [...(next.enabled_va_channels || [])];
+        paymentChannelForm.va_fee_amount = Number(next.va_fee_amount ?? 4000);
+        paymentChannelForm.va_fee_charged_to_buyer = Boolean(next.va_fee_charged_to_buyer ?? true);
+    },
+);
+
+function toggleVaChannel(code: string) {
+    const idx = paymentChannelForm.enabled_va_channels.indexOf(code);
+    if (idx >= 0) {
+        paymentChannelForm.enabled_va_channels.splice(idx, 1);
+    } else {
+        paymentChannelForm.enabled_va_channels.push(code);
+    }
+}
+
+function selectDefaultVaChannels() {
+    paymentChannelForm.enabled_va_channels = ['BRI', 'BNI', 'MANDIRI', 'BCA', 'BSI', 'PERMATA'];
+}
+
+function selectAllVaChannels() {
+    paymentChannelForm.enabled_va_channels = (props.paymentChannelSettings?.available_va_channels || []).map((c) => c.code);
+}
+
+function clearVaChannels() {
+    paymentChannelForm.enabled_va_channels = [];
+}
+
+function savePaymentChannelSettings() {
+    paymentChannelForm.post('/admin/env-settings/payment-channels', {
+        preserveScroll: true,
+        onSuccess: () => markSaved('payment-channels'),
+    });
+}
+
 function testWinpayConfig() {
     testingWinpay.value = true;
     router.post(
@@ -2078,9 +2192,20 @@ const currentAdminName = computed(() => (page.props as { auth?: { user?: { name?
 const paymentTestForm = useForm({
     amount: 1000,
     tester_name: (page.props as { auth?: { user?: { name?: string } } }).auth?.user?.name || 'Admin',
-    notes: 'Uji QRIS WINPAY Production & Callback',
+    notes: 'Uji Pembayaran WINPAY & Callback',
     expiry_minutes: 15,
+    payment_method: 'qris' as 'qris' | 'va',
+    payment_channel: props.paymentChannelSettings?.enabled_va_channels?.[0] ?? 'BRI',
 });
+const copiedTestVaNumber = ref(false);
+function copyTestVaNumber(vaNo?: string | null) {
+    if (!vaNo || typeof navigator === 'undefined') return;
+    navigator.clipboard.writeText(vaNo);
+    copiedTestVaNumber.value = true;
+    window.setTimeout(() => {
+        copiedTestVaNumber.value = false;
+    }, 1800);
+}
 const nowTick = ref(Date.now());
 let paymentTestTickTimer: number | null = null;
 onMounted(() => {
@@ -2191,9 +2316,11 @@ function togglePaymentTestReimburse(id: number, currentlyReimbursed: boolean) {
     );
 }
 
-function cancelPaymentTest(id: number, code: string, isWinpay: boolean) {
+function cancelPaymentTest(id: number, code: string, isWinpay: boolean, isVa = false) {
     const confirmMsg = isWinpay
-        ? `Batalkan QRIS ${code} di WINPAY sekarang? Sistem akan mengirim request ke POST /v1.0/qr/qr-mpm-cancel sehingga QR tidak lagi bisa dibayar.`
+        ? isVa
+            ? `Batalkan Virtual Account ${code} di WINPAY sekarang? Sistem akan mengirim request ke DELETE /v1.0/transfer-va/delete-va sehingga VA tidak lagi bisa dibayar.`
+            : `Batalkan QRIS ${code} di WINPAY sekarang? Sistem akan mengirim request ke POST /v1.0/qr/qr-mpm-cancel sehingga QR tidak lagi bisa dibayar.`
         : `Batalkan transaksi uji bayar ${code}?`;
     if (!window.confirm(confirmMsg)) {
         return;
@@ -2211,9 +2338,11 @@ function cancelPaymentTest(id: number, code: string, isWinpay: boolean) {
     );
 }
 
-function deletePaymentTest(id: number, code: string, isWinpayPending = false) {
+function deletePaymentTest(id: number, code: string, isWinpayPending = false, isVa = false) {
     const confirmMsg = isWinpayPending
-        ? `Hapus catatan uji bayar ${code}?\n\nKarena status masih Pending di WINPAY, sistem juga akan mengirim request pembatalan QRIS (/v1.0/qr/qr-mpm-cancel) ke WINPAY sebelum menghapus data lokal.`
+        ? isVa
+            ? `Hapus catatan uji bayar ${code}?\n\nKarena status masih Pending di WINPAY, sistem juga akan mengirim request pembatalan VA (/v1.0/transfer-va/delete-va) ke WINPAY sebelum menghapus data lokal.`
+            : `Hapus catatan uji bayar ${code}?\n\nKarena status masih Pending di WINPAY, sistem juga akan mengirim request pembatalan QRIS (/v1.0/qr/qr-mpm-cancel) ke WINPAY sebelum menghapus data lokal.`
         : `Hapus catatan uji bayar ${code}?`;
     if (!window.confirm(confirmMsg)) {
         return;
@@ -3216,6 +3345,81 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                             >
                                 <div>{{ seat.seat_code }}</div>
                                 <div class="truncate text-[9px] font-normal opacity-80">{{ seat.ticket_code || seat.status }}</div>
+                            </div>
+                        </div>
+
+                        <!-- Penempatan Kursi Terbaik Oleh Panitia -->
+                        <div class="mt-4 rounded-2xl border bg-muted/20 p-4">
+                            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <h3 class="text-xs font-black">Penempatan Kursi Tiket VVIP (Diatur Panitia)</h3>
+                                    <p class="text-[11px] text-muted-foreground">
+                                        Pembeli paket VVIP tidak memilih kursi sendiri — tetapkan nomor kursi terbaik di sini.
+                                    </p>
+                                </div>
+                                <span class="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-700">
+                                    {{ vvipIssuedTickets.length }} tiket VVIP
+                                </span>
+                            </div>
+
+                            <div
+                                v-if="vvipIssuedTickets.length === 0"
+                                class="rounded-xl border border-dashed bg-background p-4 text-center text-xs text-muted-foreground"
+                            >
+                                Belum ada pesanan tiket VVIP yang masuk.
+                            </div>
+
+                            <div v-else class="overflow-x-auto">
+                                <table class="w-full text-left text-xs">
+                                    <thead>
+                                        <tr class="border-b text-[10px] font-bold uppercase text-muted-foreground">
+                                            <th class="py-2 pr-3">No.</th>
+                                            <th class="py-2 pr-3">Kode Tiket</th>
+                                            <th class="py-2 pr-3">Pemegang / Pemesan</th>
+                                            <th class="py-2 pr-3">Status</th>
+                                            <th class="py-2 pr-3">Kursi Saat Ini</th>
+                                            <th class="py-2 text-right">Atur Kursi Panitia</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="(vt, idx) in vvipIssuedTickets" :key="vt.id" class="border-b border-border/50 last:border-b-0">
+                                            <td class="py-2 pr-3 text-muted-foreground">{{ idx + 1 }}</td>
+                                            <td class="py-2 pr-3 font-mono font-bold">{{ vt.ticket_code }}</td>
+                                            <td class="py-2 pr-3 font-semibold">{{ vt.holder_name }}</td>
+                                            <td class="py-2 pr-3 uppercase text-[10px] font-bold text-muted-foreground">{{ vt.status }}</td>
+                                            <td class="py-2 pr-3">
+                                                <span
+                                                    v-if="vt.seat_code"
+                                                    class="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-black text-emerald-700"
+                                                >
+                                                    {{ vt.seat_code }}
+                                                </span>
+                                                <span
+                                                    v-else
+                                                    class="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-700"
+                                                >
+                                                    Belum Ditentukan
+                                                </span>
+                                            </td>
+                                            <td class="py-2 text-right">
+                                                <select
+                                                    :disabled="assigningTicketId === vt.id"
+                                                    :value="props.vvipSeats.find((s) => s.seat_code === vt.seat_code)?.id || ''"
+                                                    @change="assignTicketVvipSeat(vt.id, ($event.target as HTMLSelectElement).value)"
+                                                    class="rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold outline-none focus:border-primary disabled:opacity-50"
+                                                >
+                                                    <option value="">{{ vt.seat_code ? 'Lepas Kursi (Kosongkan)' : '-- Pilih Kursi VVIP --' }}</option>
+                                                    <option v-if="vt.seat_code" :value="props.vvipSeats.find((s) => s.seat_code === vt.seat_code)?.id">
+                                                        {{ vt.seat_code }} (Saat Ini)
+                                                    </option>
+                                                    <option v-for="av in availableVvipSeatsForAssign" :key="av.id" :value="av.id">
+                                                        {{ av.seat_code }}
+                                                    </option>
+                                                </select>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
                             </div>
                         </div>
                     </div>
@@ -6715,11 +6919,59 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                 <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
                     <form @submit.prevent="createPaymentTest" class="shadow-xs space-y-4 rounded-2xl border bg-card p-5 lg:col-span-6">
                         <div>
-                            <h3 class="text-sm font-black">Buat QRIS Uji Pembayaran (Nominal Bebas)</h3>
+                            <h3 class="text-sm font-black">Buat Transaksi Uji Pembayaran (QRIS / Virtual Account)</h3>
                             <p class="mt-0.5 text-[11px] text-muted-foreground">
-                                Ubah harga tiket tidak diperlukan. Masukkan nominal kecil (misal Rp 1.000) untuk tes QRIS &amp; webhook secara
-                                langsung.
+                                Ubah harga tiket tidak diperlukan. Masukkan nominal kecil untuk mengetes QRIS atau Virtual Account &amp; callback
+                                WINPAY secara langsung.
                             </p>
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                                <label class="mb-1.5 block text-xs font-bold">Metode Uji Bayar</label>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button
+                                        type="button"
+                                        @click="paymentTestForm.payment_method = 'qris'"
+                                        :class="[
+                                            'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-black transition',
+                                            paymentTestForm.payment_method === 'qris'
+                                                ? 'border-emerald-600 bg-emerald-600 text-white'
+                                                : 'bg-background hover:bg-muted',
+                                        ]"
+                                    >
+                                        <QrCode class="h-3.5 w-3.5" />
+                                        <span>QRIS</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        @click="paymentTestForm.payment_method = 'va'"
+                                        :class="[
+                                            'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-black transition',
+                                            paymentTestForm.payment_method === 'va'
+                                                ? 'border-indigo-600 bg-indigo-600 text-white'
+                                                : 'bg-background hover:bg-muted',
+                                        ]"
+                                    >
+                                        <Building2 class="h-3.5 w-3.5" />
+                                        <span>Virtual Account</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div v-if="paymentTestForm.payment_method === 'va'">
+                                <label class="mb-1.5 block text-xs font-bold">Channel Bank VA (WINPAY SNAP)</label>
+                                <FloatingSelect
+                                    v-model="paymentTestForm.payment_channel"
+                                    compact
+                                    theme="admin"
+                                    :options="
+                                        (paymentChannelSettings?.available_va_channels || []).map((ch) => ({
+                                            value: ch.code,
+                                            label: `${ch.code} — ${ch.name}`,
+                                        }))
+                                    "
+                                />
+                            </div>
                         </div>
 
                         <div>
@@ -6801,14 +7053,24 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         <button
                             type="submit"
                             :disabled="paymentTestForm.processing"
-                            class="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-black text-white shadow-sm transition hover:bg-emerald-500 active:scale-[0.99] disabled:opacity-60"
+                            :class="[
+                                'inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-black text-white shadow-sm transition active:scale-[0.99] disabled:opacity-60',
+                                paymentTestForm.payment_method === 'va'
+                                    ? 'bg-indigo-600 hover:bg-indigo-500'
+                                    : 'bg-emerald-600 hover:bg-emerald-500',
+                            ]"
                         >
                             <Loader2 v-if="paymentTestForm.processing" class="h-4 w-4 animate-spin" />
+                            <Building2 v-else-if="paymentTestForm.payment_method === 'va'" class="h-4 w-4" />
                             <QrCode v-else class="h-4 w-4" />
                             <span>{{
                                 paymentTestForm.processing
-                                    ? 'Membuat QRIS...'
-                                    : `Generate QRIS Uji Bayar (${formatRupiah(Number(paymentTestForm.amount || 0))})`
+                                    ? paymentTestForm.payment_method === 'va'
+                                        ? 'Membuat Virtual Account...'
+                                        : 'Membuat QRIS...'
+                                    : paymentTestForm.payment_method === 'va'
+                                      ? `Generate VA ${paymentTestForm.payment_channel} (${formatRupiah(Number(paymentTestForm.amount || 0))})`
+                                      : `Generate QRIS Uji Bayar (${formatRupiah(Number(paymentTestForm.amount || 0))})`
                             }}</span>
                         </button>
                     </form>
@@ -6818,8 +7080,18 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                         <template v-if="activePaymentTest">
                             <div class="flex flex-wrap items-start justify-between gap-2 border-b pb-3">
                                 <div>
-                                    <div class="flex items-center gap-2">
+                                    <div class="flex flex-wrap items-center gap-2">
                                         <span class="font-mono text-sm font-black">{{ activePaymentTest.test_code }}</span>
+                                        <span
+                                            :class="[
+                                                'rounded-full px-2 py-0.5 text-[10px] font-extrabold',
+                                                activePaymentTest.is_va
+                                                    ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'
+                                                    : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
+                                            ]"
+                                        >
+                                            {{ activePaymentTest.method_label || 'QRIS' }}
+                                        </span>
                                         <span
                                             :class="[
                                                 'rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase',
@@ -6882,14 +7154,51 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                     <Ban v-if="activePaymentTest.status === 'cancelled'" class="h-9 w-9 text-rose-500" />
                                     <Clock v-else class="h-9 w-9 text-rose-500" />
                                     <div class="mt-2 text-xs font-black text-rose-600 dark:text-rose-400">
-                                        {{ activePaymentTest.status === 'cancelled' ? 'QRIS Telah Dibatalkan' : 'QRIS Sudah Kedaluwarsa (Expired)' }}
+                                        {{
+                                            activePaymentTest.status === 'cancelled'
+                                                ? `${activePaymentTest.is_va ? 'Virtual Account' : 'QRIS'} Telah Dibatalkan`
+                                                : `${activePaymentTest.is_va ? 'Virtual Account' : 'QRIS'} Sudah Kedaluwarsa (Expired)`
+                                        }}
                                     </div>
                                     <p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
                                         {{
                                             activePaymentTest.status === 'cancelled'
-                                                ? 'Transaksi ini dibatalkan sehingga QR tidak lagi ditampilkan untuk mencegah scan.'
-                                                : 'Batas waktu validityPeriod sudah habis (00:00). Jangan scan QR lama agar tidak ditolak e-Wallet; generate QR baru di sebelah kiri.'
+                                                ? 'Transaksi ini dibatalkan sehingga tidak lagi dapat dibayar.'
+                                                : 'Batas waktu pembayaran sudah habis (00:00). Buat transaksi uji baru di sebelah kiri.'
                                         }}
+                                    </p>
+                                </div>
+                                <div
+                                    v-else-if="activePaymentTest.is_va && activePaymentTest.va_number"
+                                    class="w-full max-w-md space-y-3 rounded-2xl border border-indigo-500/30 bg-indigo-500/5 p-5 text-center"
+                                >
+                                    <div class="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-3 py-1 text-[11px] font-black text-white">
+                                        <Building2 class="h-3.5 w-3.5" />
+                                        <span>{{ activePaymentTest.method_label || `VA ${activePaymentTest.va_channel}` }}</span>
+                                    </div>
+                                    <div>
+                                        <div class="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Nomor Virtual Account</div>
+                                        <div class="mt-1 flex items-center justify-center gap-2">
+                                            <span class="font-mono text-xl font-black tracking-wider text-foreground">
+                                                {{ activePaymentTest.va_number }}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                @click="copyTestVaNumber(activePaymentTest.va_number)"
+                                                class="inline-flex cursor-pointer items-center gap-1 rounded-lg border bg-background px-2 py-1 text-[10px] font-bold hover:bg-muted"
+                                            >
+                                                <Check v-if="copiedTestVaNumber" class="h-3 w-3 text-emerald-600" />
+                                                <Copy v-else class="h-3 w-3" />
+                                                <span>{{ copiedTestVaNumber ? 'Tersalin' : 'Salin' }}</span>
+                                            </button>
+                                        </div>
+                                        <div v-if="activePaymentTest.va_name" class="mt-1 text-xs font-semibold text-muted-foreground">
+                                            a.n. {{ activePaymentTest.va_name }}
+                                        </div>
+                                    </div>
+                                    <p class="text-[11px] text-muted-foreground">
+                                        Transfer tepat sebesar <strong class="text-foreground">{{ formatRupiah(activePaymentTest.amount) }}</strong>
+                                        melalui M-Banking / ATM / Internet Banking.
                                     </p>
                                 </div>
                                 <QrCodeCanvas
@@ -6957,7 +7266,12 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                     type="button"
                                     :disabled="paymentTestBusyId === activePaymentTest.id"
                                     @click="
-                                        cancelPaymentTest(activePaymentTest.id, activePaymentTest.test_code, activePaymentTest.gateway === 'winpay')
+                                        cancelPaymentTest(
+                                            activePaymentTest.id,
+                                            activePaymentTest.test_code,
+                                            activePaymentTest.gateway === 'winpay',
+                                            Boolean(activePaymentTest.is_va),
+                                        )
                                     "
                                     class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs font-black text-rose-600 hover:bg-rose-500/20 active:scale-95 disabled:opacity-60 dark:text-rose-400"
                                 >
@@ -7063,7 +7377,22 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                     </td>
                                     <td class="px-4 py-3">
                                         <div class="font-bold">{{ pt.tester_name }}</div>
-                                        <span class="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px]">{{ pt.mode }}</span>
+                                        <div class="mt-0.5 flex flex-wrap items-center gap-1">
+                                            <span class="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px]">{{ pt.mode }}</span>
+                                            <span
+                                                :class="[
+                                                    'rounded px-1.5 py-0.5 text-[10px] font-bold',
+                                                    pt.is_va
+                                                        ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300'
+                                                        : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
+                                                ]"
+                                            >
+                                                {{ pt.method_label || 'QRIS' }}
+                                            </span>
+                                        </div>
+                                        <div v-if="pt.va_number" class="mt-0.5 font-mono text-[10px] text-muted-foreground">
+                                            VA: {{ pt.va_number }}
+                                        </div>
                                     </td>
                                     <td class="px-4 py-3 font-black tabular-nums">{{ formatRupiah(pt.amount) }}</td>
                                     <td class="px-4 py-3">
@@ -7124,7 +7453,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                                 @click="selectedPaymentTestId = pt.id"
                                                 class="cursor-pointer rounded-lg border bg-background px-2.5 py-1 text-[11px] font-bold hover:bg-muted"
                                             >
-                                                QR
+                                                {{ pt.is_va ? 'Detail VA' : 'QR' }}
                                             </button>
                                             <button
                                                 v-if="(pt.status === 'pending' || pt.status === 'expired') && pt.gateway === 'winpay'"
@@ -7139,7 +7468,7 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                                 v-if="pt.status === 'pending' && !isPaymentTestExpired(pt)"
                                                 type="button"
                                                 :disabled="paymentTestBusyId === pt.id"
-                                                @click="cancelPaymentTest(pt.id, pt.test_code, pt.gateway === 'winpay')"
+                                                @click="cancelPaymentTest(pt.id, pt.test_code, pt.gateway === 'winpay', Boolean(pt.is_va))"
                                                 class="cursor-pointer rounded-lg bg-rose-500/10 px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-500/20 dark:text-rose-400"
                                             >
                                                 Batalkan
@@ -7165,7 +7494,14 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                             <button
                                                 type="button"
                                                 :disabled="paymentTestBusyId === pt.id"
-                                                @click="deletePaymentTest(pt.id, pt.test_code, pt.status === 'pending' && pt.gateway === 'winpay')"
+                                                @click="
+                                                    deletePaymentTest(
+                                                        pt.id,
+                                                        pt.test_code,
+                                                        pt.status === 'pending' && pt.gateway === 'winpay',
+                                                        Boolean(pt.is_va),
+                                                    )
+                                                "
                                                 class="cursor-pointer rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10"
                                                 title="Hapus catatan uji coba"
                                             >
@@ -8234,10 +8570,250 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                 class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-[11px]"
                             />
                             <p class="text-[11px] leading-relaxed text-muted-foreground">
-                                Mendukung callback di <code class="font-mono">/webhooks/winpay</code> dan
-                                <code class="font-mono">/v1.0/qr/qr-mpm-notify</code> (<code class="font-mono">SHA256withRSA</code>), serta query
-                                status <code class="font-mono">/v1.0/qr/qr-mpm-query</code>.
+                                Mendukung callback QRIS (<code class="font-mono">/v1.0/qr/qr-mpm-notify</code>) &amp; Virtual Account (<code class="font-mono">/v1.0/transfer-va/payment</code>) maupun
+                                <code class="font-mono">/webhooks/winpay</code> (<code class="font-mono">SHA256withRSA</code>), serta query status &amp; pembatalan.
                             </p>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- 2B. Kebijakan Metode Pembayaran (QRIS / Virtual Account & Channel Bank) -->
+                <form @submit.prevent="savePaymentChannelSettings" class="shadow-xs space-y-5 rounded-2xl border bg-card p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="flex items-center gap-2 text-sm font-black">
+                                <Building2 class="h-4 w-4 text-indigo-600" />
+                                <span>Metode Pembayaran &amp; Channel Virtual Account (QRIS / VA)</span>
+                            </h3>
+                            <p class="mt-0.5 text-[11px] text-muted-foreground">
+                                Tentukan metode pembayaran untuk transaksi Ticketing &amp; Bazar F&amp;B secara independen, dan pilih channel VA mana saja
+                                yang ingin ditampilkan kepada pembeli.
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span
+                                v-if="savedKey === 'payment-channels'"
+                                class="inline-flex items-center gap-1 rounded-xl bg-emerald-500/15 px-3 py-1.5 text-xs font-black text-emerald-700 dark:text-emerald-300"
+                            >
+                                <Check class="h-3.5 w-3.5" /> Tersimpan
+                            </span>
+                            <button
+                                type="submit"
+                                :disabled="paymentChannelForm.processing"
+                                class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground shadow-sm transition-all duration-150 active:scale-95 disabled:opacity-60"
+                            >
+                                <Loader2 v-if="paymentChannelForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                                <Save v-else class="h-3.5 w-3.5" />
+                                <span>{{ paymentChannelForm.processing ? 'Menyimpan...' : 'Simpan Metode & Channel VA' }}</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Mode per Scope -->
+                    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        <div class="rounded-xl border bg-muted/20 p-4">
+                            <label class="mb-2 block text-xs font-black text-foreground">Mode Pembayaran Ticketing (Publik, VVIP &amp; Upgrade)</label>
+                            <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                                <button
+                                    v-for="opt in [
+                                        { id: 'qris_only', title: 'QRIS Saja', desc: 'Instan semua e-Wallet' },
+                                        { id: 'va_only', title: 'VA Saja', desc: 'Transfer Bank VA' },
+                                        { id: 'both', title: 'QRIS + VA', desc: 'Pembeli bebas pilih' },
+                                    ]"
+                                    :key="opt.id"
+                                    type="button"
+                                    @click="paymentChannelForm.ticketing_mode = opt.id as 'qris_only' | 'va_only' | 'both'"
+                                    :class="[
+                                        'cursor-pointer rounded-xl border p-2.5 text-left transition',
+                                        paymentChannelForm.ticketing_mode === opt.id
+                                            ? 'border-emerald-600 bg-emerald-500/10 ring-1 ring-emerald-600'
+                                            : 'bg-background hover:bg-muted',
+                                    ]"
+                                >
+                                    <div class="text-xs font-black">{{ opt.title }}</div>
+                                    <div class="mt-0.5 text-[10px] text-muted-foreground">{{ opt.desc }}</div>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="rounded-xl border bg-muted/20 p-4">
+                            <label class="mb-2 block text-xs font-black text-foreground">Mode Pembayaran Bazar F&amp;B</label>
+                            <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                                <button
+                                    v-for="opt in [
+                                        { id: 'qris_only', title: 'QRIS Saja', desc: 'Instan semua e-Wallet' },
+                                        { id: 'va_only', title: 'VA Saja', desc: 'Transfer Bank VA' },
+                                        { id: 'both', title: 'QRIS + VA', desc: 'Pembeli bebas pilih' },
+                                    ]"
+                                    :key="opt.id"
+                                    type="button"
+                                    @click="paymentChannelForm.bazar_mode = opt.id as 'qris_only' | 'va_only' | 'both'"
+                                    :class="[
+                                        'cursor-pointer rounded-xl border p-2.5 text-left transition',
+                                        paymentChannelForm.bazar_mode === opt.id
+                                            ? 'border-indigo-600 bg-indigo-500/10 ring-1 ring-indigo-600'
+                                            : 'bg-background hover:bg-muted',
+                                    ]"
+                                >
+                                    <div class="text-xs font-black">{{ opt.title }}</div>
+                                    <div class="mt-0.5 text-[10px] text-muted-foreground">{{ opt.desc }}</div>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- VA Fee Configuration -->
+                    <div class="grid grid-cols-1 gap-4 rounded-xl border bg-muted/20 p-4 md:grid-cols-2">
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Biaya Admin Virtual Account (Rp per Transaksi)</label>
+                            <input
+                                v-model.number="paymentChannelForm.va_fee_amount"
+                                type="number"
+                                min="0"
+                                max="50000"
+                                step="500"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-black tabular-nums"
+                            />
+                            <p class="mt-1 text-[10px] text-muted-foreground">
+                                Standar dokumentasi WINPAY: Rp 4.000 per transaksi VA lunas. (Biaya QRIS tetap menggunakan % QRIS di pengaturan di atas).
+                            </p>
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Pembebanan Biaya Layanan VA</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button
+                                    type="button"
+                                    @click="paymentChannelForm.va_fee_charged_to_buyer = true"
+                                    :class="[
+                                        'cursor-pointer rounded-xl border px-3 py-2 text-left text-xs font-bold transition',
+                                        paymentChannelForm.va_fee_charged_to_buyer
+                                            ? 'border-primary bg-primary/10 text-primary'
+                                            : 'bg-background hover:bg-muted',
+                                    ]"
+                                >
+                                    <div>Dibebankan ke Pembeli</div>
+                                    <div class="text-[10px] font-normal text-muted-foreground">
+                                        +{{ formatRupiah(paymentChannelForm.va_fee_amount) }} saat checkout
+                                    </div>
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="paymentChannelForm.va_fee_charged_to_buyer = false"
+                                    :class="[
+                                        'cursor-pointer rounded-xl border px-3 py-2 text-left text-xs font-bold transition',
+                                        !paymentChannelForm.va_fee_charged_to_buyer
+                                            ? 'border-primary bg-primary/10 text-primary'
+                                            : 'bg-background hover:bg-muted',
+                                    ]"
+                                >
+                                    <div>Ditanggung Panitia</div>
+                                    <div class="text-[10px] font-normal text-muted-foreground">Biaya admin pembeli Rp 0</div>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Checklist of all 16 Winpay SNAP VA Channels -->
+                    <div class="space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <div class="text-xs font-black">
+                                    Pilih Channel Bank Virtual Account ({{ paymentChannelForm.enabled_va_channels.length }} /
+                                    {{ (paymentChannelSettings?.available_va_channels || []).length }} Aktif)
+                                </div>
+                                <p class="text-[11px] text-muted-foreground">
+                                    Daftar lengkap 16 channel VA resmi dokumentasi WINPAY SNAP. Aktifkan hanya bank yang sudah di-approve tim WINPAY untuk
+                                    merchant Anda.
+                                </p>
+                            </div>
+                            <div class="flex flex-wrap gap-1.5">
+                                <button
+                                    type="button"
+                                    @click="selectDefaultVaChannels"
+                                    class="cursor-pointer rounded-lg border bg-background px-2.5 py-1 text-[11px] font-bold hover:bg-muted"
+                                >
+                                    Bank Utama (6)
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="selectAllVaChannels"
+                                    class="cursor-pointer rounded-lg border bg-background px-2.5 py-1 text-[11px] font-bold hover:bg-muted"
+                                >
+                                    Pilih Semua (16)
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="clearVaChannels"
+                                    class="cursor-pointer rounded-lg border bg-background px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-500/10"
+                                >
+                                    Kosongkan
+                                </button>
+                            </div>
+                        </div>
+
+                        <div
+                            v-if="
+                                (paymentChannelForm.ticketing_mode !== 'qris_only' || paymentChannelForm.bazar_mode !== 'qris_only') &&
+                                paymentChannelForm.enabled_va_channels.length === 0
+                            "
+                            class="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs font-bold text-amber-800 dark:text-amber-300"
+                        >
+                            Mode VA aktif di Ticketing atau Bazar, namun belum ada channel bank VA yang dicentang. Pilih minimal 1 bank agar pembeli dapat memilih VA.
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                            <button
+                                v-for="ch in paymentChannelSettings?.available_va_channels || []"
+                                :key="ch.code"
+                                type="button"
+                                @click="toggleVaChannel(ch.code)"
+                                :class="[
+                                    'flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-left transition',
+                                    paymentChannelForm.enabled_va_channels.includes(ch.code)
+                                        ? 'border-indigo-600 bg-indigo-500/10 ring-1 ring-indigo-600'
+                                        : 'bg-background opacity-75 hover:bg-muted hover:opacity-100',
+                                ]"
+                            >
+                                <span
+                                    :class="[
+                                        'mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] font-black',
+                                        paymentChannelForm.enabled_va_channels.includes(ch.code)
+                                            ? 'border-indigo-600 bg-indigo-600 text-white'
+                                            : 'border-muted-foreground/40 bg-background',
+                                    ]"
+                                >
+                                    <Check v-if="paymentChannelForm.enabled_va_channels.includes(ch.code)" class="h-3 w-3" />
+                                </span>
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center justify-between gap-1">
+                                        <span class="font-mono text-xs font-black">{{ ch.code }}</span>
+                                        <span class="rounded bg-muted px-1.5 py-0.5 text-[9px] font-bold uppercase text-muted-foreground">
+                                            {{ ch.tier }}
+                                        </span>
+                                    </div>
+                                    <div class="mt-0.5 truncate text-[11px] font-bold text-foreground">{{ ch.name }}</div>
+                                    <div class="mt-0.5 text-[10px] text-muted-foreground">{{ ch.group }}</div>
+                                </div>
+                            </button>
+                        </div>
+
+                        <div
+                            v-if="Object.keys(paymentChannelForm.errors).length > 0"
+                            class="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs font-bold text-rose-600"
+                        >
+                            {{ Object.values(paymentChannelForm.errors)[0] }}
+                        </div>
+
+                        <div class="rounded-xl border border-dashed bg-muted/20 px-3.5 py-2.5 text-[11px] text-muted-foreground">
+                            <strong>Endpoint Callback VA WINPAY:</strong> Daftarkan
+                            <code class="font-mono text-foreground">{{
+                                `${String(appEnvForm.app_url || '').replace(/\/$/, '')}/v1.0/transfer-va/payment`
+                            }}</code>
+                            (atau
+                            <code class="font-mono text-foreground">{{
+                                `${String(appEnvForm.app_url || '').replace(/\/$/, '')}/webhooks/winpay`
+                            }}</code
+                            >) pada dashboard WINPAY Anda agar pembayaran Virtual Account otomatis lunas real-time.
                         </div>
                     </div>
                 </form>
@@ -9609,7 +10185,15 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                             {{ u.linked_family_label }}
                                         </span>
                                     </div>
-                                    <div v-if="canManageUserRow(u)" class="flex items-center gap-1.5">
+                                    <div v-if="canManageUserRow(u)" class="flex flex-wrap items-center justify-end gap-1.5">
+                                        <button
+                                            v-if="isParentAccount(u)"
+                                            type="button"
+                                            @click="unlinkUserFamilyRow(u)"
+                                            class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800 hover:bg-amber-100"
+                                        >
+                                            Lepas Tautan
+                                        </button>
                                         <button
                                             type="button"
                                             @click="openEditUser(u)"
@@ -9708,7 +10292,15 @@ function activateEdition(ed: NonNullable<Props['editions']>[number]) {
                                             </span>
                                         </td>
                                         <td class="py-2.5 pl-2 pr-3 text-right">
-                                            <div v-if="canManageUserRow(u)" class="inline-flex items-center gap-1.5">
+                                            <div v-if="canManageUserRow(u)" class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                                <button
+                                                    v-if="isParentAccount(u)"
+                                                    type="button"
+                                                    @click="unlinkUserFamilyRow(u)"
+                                                    class="cursor-pointer rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800 hover:bg-amber-100"
+                                                >
+                                                    Lepas Tautan
+                                                </button>
                                                 <button
                                                     type="button"
                                                     @click="openEditUser(u)"

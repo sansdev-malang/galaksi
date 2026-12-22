@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import PaymentMethodSelector from '@/components/PaymentMethodSelector.vue';
+import { usePaymentMethodOptions } from '@/composables/usePaymentMethodOptions';
 import PublicLayout from '@/layouts/PublicLayout.vue';
-import { calculateQrisFee, formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
+import { formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Calendar, CheckCircle2, Clock, KeyRound, Minus, Plus, ShieldCheck, Ticket, TriangleAlert } from 'lucide-vue-next';
 import { computed, reactive } from 'vue';
@@ -40,7 +42,16 @@ props.tiers.forEach((t, idx) => {
 const totalQty = computed(() => Object.values(quantities).reduce((a, b) => a + Number(b || 0), 0));
 const totalAmount = computed(() => props.tiers.reduce((acc, t) => acc + t.price * Number(quantities[t.id] || 0), 0));
 const qrisFeePercent = computed(() => Number(props.feeSettings?.qris_fee_percent ?? 0.7));
-const qrisFeeAmount = computed(() => calculateQrisFee(totalAmount.value, qrisFeePercent.value));
+const {
+    mode: paymentModeOption,
+    vaChannels,
+    options: paymentOptionsConfig,
+    paymentMethod,
+    paymentChannel,
+    serviceFee: qrisFeeAmount,
+    methodBadgeLabel,
+    paymentActionLabel,
+} = usePaymentMethodOptions('ticketing', totalAmount, qrisFeePercent);
 const payableAmount = computed(() => totalAmount.value + qrisFeeAmount.value);
 
 const page = usePage<{
@@ -61,6 +72,8 @@ const form = useForm({
     name: page.props.auth?.buyer?.name || page.props.auth?.parentFamily?.parent_name || page.props.auth?.user?.name || '',
     phone: page.props.auth?.buyer?.phone || page.props.auth?.user?.phone || '',
     email: page.props.auth?.buyer?.email || page.props.auth?.user?.email || '',
+    payment_method: 'qris' as 'qris' | 'va',
+    payment_channel: '',
 });
 
 function changeQty(tier: PublicTier, delta: number) {
@@ -75,6 +88,8 @@ function submit() {
         return;
     }
     form.quantities = { ...quantities };
+    form.payment_method = paymentMethod.value;
+    form.payment_channel = paymentMethod.value === 'va' ? paymentChannel.value : '';
     form.post('/tickets/public/checkout');
 }
 
@@ -328,6 +343,18 @@ function tierZoneText(code: string): string {
                         </template>
                     </div>
 
+                    <PaymentMethodSelector
+                        class="mt-4"
+                        :mode="paymentModeOption"
+                        :va-channels="vaChannels"
+                        v-model:payment-method="paymentMethod"
+                        v-model:payment-channel="paymentChannel"
+                        :qris-fee-percent="paymentOptionsConfig.qris_fee_percent"
+                        :va-fee-amount="paymentOptionsConfig.va_fee_amount"
+                        :va-fee-charged-to-buyer="paymentOptionsConfig.va_fee_charged_to_buyer"
+                        compact
+                    />
+
                     <div class="mt-5 space-y-2 border-t border-[#F0EFEA] pt-5">
                         <div v-if="qrisFeeAmount > 0" class="flex items-center justify-between text-xs text-[#60706D]">
                             <span>Subtotal Tiket ({{ totalQty }} tiket)</span>
@@ -344,13 +371,13 @@ function tierZoneText(code: string): string {
                                     {{ formatRupiah(payableAmount) }}
                                 </div>
                             </div>
-                            <span class="rounded-full bg-[#EBF6F3] px-3 py-1 text-[11px] font-bold text-[#006858]"> Bayar QRIS </span>
+                            <span class="rounded-full bg-[#EBF6F3] px-3 py-1 text-[11px] font-bold text-[#006858]"> {{ methodBadgeLabel }} </span>
                         </div>
                     </div>
 
                     <div v-if="!isVisitorLoggedIn" class="mt-4 rounded-2xl bg-[#FFF8EB] p-3.5 text-xs ring-1 ring-[#F4D9BA]">
                         <div class="font-extrabold text-[#9A4D10]">Wajib Login Sebelum Membayar</div>
-                        <p class="mt-0.5 text-[#6E5438]">Login akun terlebih dahulu agar pembayaran QRIS dan e-Ticket Anda tercatat.</p>
+                        <p class="mt-0.5 text-[#6E5438]">Login akun terlebih dahulu agar pembayaran dan e-Ticket Anda tercatat.</p>
                     </div>
 
                     <Link
@@ -368,7 +395,7 @@ function tierZoneText(code: string): string {
                         class="mt-5 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#007B69] px-6 py-3.5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] disabled:cursor-not-allowed disabled:opacity-45"
                     >
                         <Ticket class="h-4 w-4 text-[#F2C24E]" />
-                        <span>{{ form.processing ? 'Menyiapkan QRIS...' : 'Lanjut ke Pembayaran QRIS' }}</span>
+                        <span>{{ form.processing ? 'Menyiapkan Pembayaran...' : `Lanjut ${paymentActionLabel}` }}</span>
                     </button>
 
                     <p class="mt-3 text-center text-[11px] text-[#7D8A87]">Setelah pembayaran lunas, e-Ticket QR Anda aktif seketika.</p>

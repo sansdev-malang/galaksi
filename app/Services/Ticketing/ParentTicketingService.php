@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Models\VvipSeat;
 use App\Services\Families\FamilyImportService;
 use App\Services\Payment\PaymentFulfillmentService;
+use App\Services\Settings\SiteSettingService;
 use App\Support\PhoneNumber;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -89,7 +90,7 @@ class ParentTicketingService
      *
      * @param  array<int, string>  $slotCodes
      */
-    public function redeemSlots(Family $family, array $slotCodes, ?Buyer $actingBuyer = null): array
+    public function redeemSlots(Family $family, array $slotCodes, ?Buyer $actingBuyer = null, ?string $paymentMethod = null, ?string $paymentChannel = null): array
     {
         $slotCodes = array_values(array_filter(array_map(fn ($s) => strtoupper(trim((string) $s)), $slotCodes)));
         if (empty($slotCodes)) {
@@ -98,7 +99,7 @@ class ParentTicketingService
 
         app(TicketPurchaseService::class)->releaseExpiredTicketHolds($family->event_id);
 
-        return DB::transaction(function () use ($family, $slotCodes, $actingBuyer) {
+        return DB::transaction(function () use ($family, $slotCodes, $actingBuyer, $paymentMethod, $paymentChannel) {
             /** @var Family $lockedFamily */
             $lockedFamily = Family::whereKey($family->id)->with('event')->lockForUpdate()->firstOrFail();
             $event = $lockedFamily->event;
@@ -146,8 +147,10 @@ class ParentTicketingService
             $holderBaseName = trim((string) ($actingBuyer?->name ?: $lockedFamily->parent_name));
             $isFree = $totalAmount === 0;
             $expiresAt = $isFree ? null : now()->addMinutes($event->payment_expiry_minutes ?: 15);
-            $qrisFee = $isFree ? 0 : $event->calculateQrisFee($totalAmount);
-            $payableTotal = $totalAmount + $qrisFee;
+            $siteSettings = app(SiteSettingService::class);
+            $selection = $isFree ? null : $siteSettings->resolvePaymentSelection('ticketing', $paymentMethod, $paymentChannel);
+            $serviceFee = $isFree ? 0 : $siteSettings->calculateServiceFee($event, $totalAmount, $selection['method_type']);
+            $payableTotal = $totalAmount + $serviceFee;
 
             $order = TicketOrder::create([
                 'event_id' => $event->id,
@@ -156,7 +159,7 @@ class ParentTicketingService
                 'order_number' => 'TKT-' . now()->format('ymd') . '-' . strtoupper(Str::random(5)),
                 'channel' => 'kk_claim',
                 'total_amount' => $totalAmount,
-                'qris_fee_amount' => $qrisFee,
+                'qris_fee_amount' => $serviceFee,
                 'status' => $isFree ? 'paid' : 'pending_payment',
                 'expires_at' => $expiresAt,
                 'paid_at' => $isFree ? now() : null,
@@ -208,22 +211,17 @@ class ParentTicketingService
                 'payable_type' => TicketOrder::class,
                 'payable_id' => $order->id,
                 'gateway' => $gateway->gatewayName(),
-                'method' => 'qris',
+                'method' => $selection['method'],
                 'amount' => $payableTotal,
-                'qris_fee_amount' => $qrisFee,
+                'qris_fee_amount' => $serviceFee,
                 'status' => PaymentStatus::PENDING,
                 'expires_at' => $expiresAt,
             ]);
 
-            $charge = $gateway->createQrisCharge($payment, [
+            PaymentFulfillmentService::initializeGatewayCharge($gateway, $payment, [
                 'description' => "Klaim Tiket KK {$lockedFamily->kk_number} - GALAKSI",
-            ]);
-
-            $payment->update([
-                'external_id' => $charge['external_id'],
-                'qr_string' => $charge['qr_string'],
-                'payment_url' => $charge['payment_url'],
-                'raw_payload' => $charge['raw_payload'],
+                'customer_name' => $holderBaseName,
+                'customer_phone' => $buyer->phone,
             ]);
 
             return [
@@ -237,25 +235,21 @@ class ParentTicketingService
 
     /**
      * Hold 2 VVIP Cinema Seats for 10 minutes + create VVIP payment.
+     * Reserve a 2-ticket VVIP package (positions allocated later by the committee).
      *
-     * @param  array<int, int|string>  $seatIds
+     * @param  array<int, int|string>|null  $seatIds
      */
-    public function holdVvipSeats(Family $family, array $seatIds, int $donationAmount, ?Buyer $actingBuyer = null): array
+    public function holdVvipSeats(Family $family, ?array $seatIds, int $donationAmount, ?Buyer $actingBuyer = null, ?string $paymentMethod = null, ?string $paymentChannel = null): array
     {
-        $seatIds = array_values(array_unique(array_map('intval', $seatIds)));
-        if (count($seatIds) !== 2) {
-            throw ValidationException::withMessages(['seat_ids' => 'Wajib memilih tepat 2 kursi VVIP di Seat Map.']);
-        }
-
         $this->releaseExpiredVvipHolds($family->event_id);
 
-        return DB::transaction(function () use ($family, $seatIds, $donationAmount, $actingBuyer) {
+        return DB::transaction(function () use ($family, $donationAmount, $actingBuyer, $paymentMethod, $paymentChannel) {
             /** @var Family $lockedFamily */
             $lockedFamily = Family::whereKey($family->id)->with('event')->lockForUpdate()->firstOrFail();
             $event = $lockedFamily->event;
 
             if (! $event->ticket_sales_open) {
-                throw ValidationException::withMessages(['seat_ids' => 'Penjualan tiket sedang ditutup.']);
+                throw ValidationException::withMessages(['donation_amount' => 'Penjualan tiket sedang ditutup.']);
             }
 
             $activeVvipHold = TicketOrder::where('event_id', $event->id)
@@ -267,7 +261,7 @@ class ParentTicketingService
 
             if ($activeVvipHold) {
                 throw ValidationException::withMessages([
-                    'seat_ids' => 'Keluarga Anda masih memiliki transaksi kursi VVIP yang menunggu pembayaran. Silakan selesaikan pembayaran yang ada terlebih dahulu.',
+                    'donation_amount' => 'Keluarga Anda masih memiliki transaksi VVIP yang menunggu pembayaran. Silakan selesaikan pembayaran yang ada terlebih dahulu.',
                 ]);
             }
 
@@ -278,21 +272,15 @@ class ParentTicketingService
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if ($donationAmount < (int) $vvipTier->min_price) {
+            if ($vvipTier->availableQuota() < 2) {
                 throw ValidationException::withMessages([
-                    'donation_amount' => 'Nominal minimal VVIP adalah Rp ' . number_format($vvipTier->min_price, 0, ',', '.'),
+                    'donation_amount' => 'Maaf, kuota Paket Tiket VVIP saat ini sudah penuh.',
                 ]);
             }
 
-            $seats = VvipSeat::where('event_id', $event->id)
-                ->whereIn('id', $seatIds)
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get();
-
-            if ($seats->count() !== 2 || $seats->contains(fn (VvipSeat $s) => $s->status !== 'AVAILABLE')) {
+            if ($donationAmount < (int) $vvipTier->min_price) {
                 throw ValidationException::withMessages([
-                    'seat_ids' => 'Maaf, salah satu kursi baru saja dikunci/dibeli orang lain. Silakan pilih kursi hijau lainnya.',
+                    'donation_amount' => 'Nominal minimal VVIP adalah Rp ' . number_format($vvipTier->min_price, 0, ',', '.'),
                 ]);
             }
 
@@ -301,8 +289,10 @@ class ParentTicketingService
                 : $this->ensureFamilyBuyer($lockedFamily, $vvipTier->default_hub_id);
             $holderBaseName = trim((string) ($actingBuyer?->name ?: $lockedFamily->parent_name));
             $holdUntil = now()->addMinutes(10);
-            $qrisFee = $event->calculateQrisFee($donationAmount);
-            $payableTotal = $donationAmount + $qrisFee;
+            $siteSettings = app(SiteSettingService::class);
+            $selection = $siteSettings->resolvePaymentSelection('ticketing', $paymentMethod, $paymentChannel);
+            $serviceFee = $siteSettings->calculateServiceFee($event, $donationAmount, $selection['method_type']);
+            $payableTotal = $donationAmount + $serviceFee;
 
             $order = TicketOrder::create([
                 'event_id' => $event->id,
@@ -311,7 +301,7 @@ class ParentTicketingService
                 'order_number' => 'VVIP-' . now()->format('ymd') . '-' . strtoupper(Str::random(5)),
                 'channel' => 'kk_vvip',
                 'total_amount' => $donationAmount,
-                'qris_fee_amount' => $qrisFee,
+                'qris_fee_amount' => $serviceFee,
                 'donation_amount' => $donationAmount,
                 'status' => 'pending_payment',
                 'expires_at' => $holdUntil,
@@ -322,13 +312,8 @@ class ParentTicketingService
             $perSeatAmount = intdiv($donationAmount, 2);
             $remainder = $donationAmount - ($perSeatAmount * 2);
 
-            foreach ($seats as $idx => $seat) {
-                $seat->update([
-                    'status' => 'HELD',
-                    'held_until' => $holdUntil,
-                    'held_by_order_id' => $order->id,
-                ]);
-
+            // VVIP seats are allocated later by the committee (panitia), so seat_code starts null.
+            for ($idx = 0; $idx < 2; $idx++) {
                 Ticket::create([
                     'event_id' => $event->id,
                     'ticket_order_id' => $order->id,
@@ -338,9 +323,9 @@ class ParentTicketingService
                     'current_tier_id' => $vvipTier->id,
                     'ticket_code' => 'GLK-' . strtoupper(Str::random(6)),
                     'qr_token' => bin2hex(random_bytes(24)),
-                    'holder_name' => $holderBaseName . " ({$seat->seat_code})",
+                    'holder_name' => $holderBaseName . ' (VVIP #' . ($idx + 1) . ')',
                     'holder_phone' => $buyer->phone,
-                    'seat_code' => $seat->seat_code,
+                    'seat_code' => null,
                     'channel' => 'kk_vvip',
                     'initial_paid_amount' => $perSeatAmount + ($idx === 0 ? $remainder : 0),
                     'total_paid_amount' => $perSeatAmount + ($idx === 0 ? $remainder : 0),
@@ -354,77 +339,81 @@ class ParentTicketingService
                 'payable_type' => TicketOrder::class,
                 'payable_id' => $order->id,
                 'gateway' => $gateway->gatewayName(),
-                'method' => 'qris',
+                'method' => $selection['method'],
                 'amount' => $payableTotal,
-                'qris_fee_amount' => $qrisFee,
+                'qris_fee_amount' => $serviceFee,
                 'status' => PaymentStatus::PENDING,
                 'expires_at' => $holdUntil,
             ]);
 
-            $seatCodesText = $seats->pluck('seat_code')->implode(' & ');
-            $charge = $gateway->createQrisCharge($payment, [
-                'description' => "War Ticket VVIP ({$seatCodesText}) - GALAKSI",
-            ]);
-
-            $payment->update([
-                'external_id' => $charge['external_id'],
-                'qr_string' => $charge['qr_string'],
-                'payment_url' => $charge['payment_url'],
-                'raw_payload' => $charge['raw_payload'],
+            PaymentFulfillmentService::initializeGatewayCharge($gateway, $payment, [
+                'description' => 'Paket 2 Tiket VVIP (Kursi Diatur Panitia) - GALAKSI',
+                'customer_name' => $holderBaseName,
+                'customer_phone' => $buyer->phone,
             ]);
 
             return [
                 'buyer' => $buyer,
                 'order' => $order,
                 'payment' => $payment->fresh(),
-                'seats' => $seats->pluck('seat_code')->values()->all(),
+                'seats' => [],
             ];
         });
     }
 
     public function releaseExpiredVvipHolds(int $eventId): int
     {
+        $releasedOrders = 0;
+
+        $expiredOrderIds = TicketOrder::where('event_id', $eventId)
+            ->where('channel', 'kk_vvip')
+            ->where('status', 'pending_payment')
+            ->whereNotNull('expires_at')
+            ->where('expires_at', '<=', now())
+            ->pluck('id');
+
+        if ($expiredOrderIds->isNotEmpty()) {
+            $purchaseService = app(TicketPurchaseService::class);
+            foreach ($expiredOrderIds as $orderId) {
+                $order = TicketOrder::find($orderId);
+                if ($order && $purchaseService->cancelPendingOrder($order, 'expired')) {
+                    $releasedOrders++;
+                }
+            }
+        }
+
+        // Clean up any legacy held seats whose hold window elapsed.
         $expiredSeats = VvipSeat::where('event_id', $eventId)
             ->where('status', 'HELD')
             ->where('held_until', '<=', now())
             ->get();
 
-        if ($expiredSeats->isEmpty()) {
-            return 0;
+        if ($expiredSeats->isNotEmpty()) {
+            DB::transaction(function () use ($eventId, $expiredSeats, &$releasedOrders) {
+                $vvipTier = TicketTier::where('event_id', $eventId)->where('code', 'VVIP')->lockForUpdate()->first();
+                $releasedSeats = 0;
+
+                foreach ($expiredSeats as $seat) {
+                    $lockedSeat = VvipSeat::whereKey($seat->id)->where('status', 'HELD')->lockForUpdate()->first();
+                    if ($lockedSeat) {
+                        $lockedSeat->update([
+                            'status' => 'AVAILABLE',
+                            'held_until' => null,
+                            'held_by_order_id' => null,
+                        ]);
+                        $releasedSeats++;
+                    }
+                }
+
+                if ($vvipTier && $releasedSeats > 0) {
+                    $vvipTier->update(['reserved_count' => max(0, (int) $vvipTier->reserved_count - $releasedSeats)]);
+                }
+
+                $releasedOrders += $releasedSeats;
+            });
         }
 
-        $released = 0;
-        DB::transaction(function () use ($eventId, $expiredSeats, &$released) {
-            $orderIds = $expiredSeats->pluck('held_by_order_id')->filter()->unique();
-            $vvipTier = TicketTier::where('event_id', $eventId)->where('code', 'VVIP')->lockForUpdate()->first();
-
-            foreach ($expiredSeats as $seat) {
-                $lockedSeat = VvipSeat::whereKey($seat->id)->where('status', 'HELD')->lockForUpdate()->first();
-                if ($lockedSeat) {
-                    $lockedSeat->update([
-                        'status' => 'AVAILABLE',
-                        'held_until' => null,
-                        'held_by_order_id' => null,
-                    ]);
-                    $released++;
-                }
-            }
-
-            if ($vvipTier && $released > 0) {
-                $vvipTier->update(['reserved_count' => max(0, (int) $vvipTier->reserved_count - $released)]);
-            }
-
-            foreach ($orderIds as $orderId) {
-                $order = TicketOrder::whereKey($orderId)->where('status', 'pending_payment')->lockForUpdate()->first();
-                if ($order) {
-                    $order->update(['status' => 'expired']);
-                    $order->tickets()->update(['status' => TicketStatus::CANCELLED]);
-                    $order->payment()->where('status', PaymentStatus::PENDING)->update(['status' => PaymentStatus::EXPIRED]);
-                }
-            }
-        });
-
-        return $released;
+        return $releasedOrders;
     }
 
     public function findMatchingFamiliesForUser(User $user, ?int $eventId = null): Collection

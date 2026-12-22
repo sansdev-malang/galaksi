@@ -6,9 +6,11 @@ use App\Enums\UserRole;
 use App\Models\Event;
 use App\Models\SiteSetting;
 use App\Models\User;
+use App\Services\Payment\WinpayVaChannels;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class SiteSettingService
 {
@@ -1248,5 +1250,278 @@ class SiteSettingService
                 ];
             })
             ->all();
+    }
+
+    /**
+     * @return array{ticketing_mode: string, bazar_mode: string, enabled_va_channels: array<int, string>, va_fee_amount: int, va_fee_charged_to_buyer: bool}
+     */
+    public static function defaultPaymentChannelSettings(): array
+    {
+        return [
+            'ticketing_mode' => 'qris_only', // qris_only | va_only | both
+            'bazar_mode' => 'qris_only',     // qris_only | va_only | both
+            'enabled_va_channels' => WinpayVaChannels::defaultEnabledCodes(),
+            'va_fee_amount' => WinpayVaChannels::DEFAULT_FEE_AMOUNT,
+            'va_fee_charged_to_buyer' => true,
+        ];
+    }
+
+    /**
+     * @return array{ticketing_mode: string, bazar_mode: string, enabled_va_channels: array<int, string>, va_fee_amount: int, va_fee_charged_to_buyer: bool, available_va_channels: array<int, array<string, mixed>>, active_va_channels: array<int, array<string, mixed>>}
+     */
+    public function getPaymentChannelSettings(): array
+    {
+        $defaults = self::defaultPaymentChannelSettings();
+        $decoded = [];
+
+        try {
+            if (Schema::hasTable('site_settings')) {
+                $hasEventCol = Schema::hasColumn('site_settings', 'event_id');
+                $row = SiteSetting::where('key', 'payment_channel_settings')
+                    ->when($hasEventCol, fn ($q) => $q->whereNull('event_id'))
+                    ->first();
+
+                if ($row && $row->value) {
+                    $parsed = json_decode($row->value, true);
+                    if (is_array($parsed)) {
+                        $decoded = $parsed;
+                    }
+                }
+            }
+        } catch (\Throwable) {
+            // Fall back cleanly to defaults if table or cache isn't ready.
+        }
+
+        $allowedModes = ['qris_only', 'va_only', 'both'];
+        $ticketingMode = in_array((string) ($decoded['ticketing_mode'] ?? ''), $allowedModes, true)
+            ? (string) $decoded['ticketing_mode']
+            : $defaults['ticketing_mode'];
+        $bazarMode = in_array((string) ($decoded['bazar_mode'] ?? ''), $allowedModes, true)
+            ? (string) $decoded['bazar_mode']
+            : $defaults['bazar_mode'];
+
+        $rawChannels = array_key_exists('enabled_va_channels', $decoded) && is_array($decoded['enabled_va_channels'])
+            ? $decoded['enabled_va_channels']
+            : $defaults['enabled_va_channels'];
+        $enabledChannels = array_values(array_unique(array_filter(array_map(
+            fn ($c) => WinpayVaChannels::normalizeCode(is_string($c) ? $c : ''),
+            $rawChannels
+        ))));
+
+        $vaFeeAmount = array_key_exists('va_fee_amount', $decoded)
+            ? max(0, (int) $decoded['va_fee_amount'])
+            : $defaults['va_fee_amount'];
+        $vaFeeCharged = array_key_exists('va_fee_charged_to_buyer', $decoded)
+            ? filter_var($decoded['va_fee_charged_to_buyer'], FILTER_VALIDATE_BOOLEAN)
+            : $defaults['va_fee_charged_to_buyer'];
+
+        $allChannels = WinpayVaChannels::all();
+        $activeVaChannels = array_values(array_filter(
+            $allChannels,
+            fn (array $ch) => in_array($ch['code'], $enabledChannels, true)
+        ));
+
+        return [
+            'ticketing_mode' => $ticketingMode,
+            'bazar_mode' => $bazarMode,
+            'enabled_va_channels' => $enabledChannels,
+            'va_fee_amount' => $vaFeeAmount,
+            'va_fee_charged_to_buyer' => $vaFeeCharged,
+            'available_va_channels' => $allChannels,
+            'active_va_channels' => $activeVaChannels,
+        ];
+    }
+
+    public function savePaymentChannelSettings(array $input): array
+    {
+        $defaults = self::defaultPaymentChannelSettings();
+        $allowedModes = ['qris_only', 'va_only', 'both'];
+
+        $ticketingMode = in_array((string) ($input['ticketing_mode'] ?? ''), $allowedModes, true)
+            ? (string) $input['ticketing_mode']
+            : $defaults['ticketing_mode'];
+        $bazarMode = in_array((string) ($input['bazar_mode'] ?? ''), $allowedModes, true)
+            ? (string) $input['bazar_mode']
+            : $defaults['bazar_mode'];
+
+        $rawChannels = is_array($input['enabled_va_channels'] ?? null) ? $input['enabled_va_channels'] : [];
+        $enabledChannels = array_values(array_unique(array_filter(array_map(
+            fn ($c) => WinpayVaChannels::normalizeCode(is_string($c) ? $c : ''),
+            $rawChannels
+        ))));
+
+        if (($ticketingMode !== 'qris_only' || $bazarMode !== 'qris_only') && empty($enabledChannels)) {
+            throw ValidationException::withMessages([
+                'enabled_va_channels' => 'Pilih minimal 1 channel Virtual Account WINPAY jika metode VA diaktifkan.',
+            ]);
+        }
+
+        $normalized = [
+            'ticketing_mode' => $ticketingMode,
+            'bazar_mode' => $bazarMode,
+            'enabled_va_channels' => $enabledChannels,
+            'va_fee_amount' => max(0, (int) ($input['va_fee_amount'] ?? $defaults['va_fee_amount'])),
+            'va_fee_charged_to_buyer' => array_key_exists('va_fee_charged_to_buyer', $input)
+                ? filter_var($input['va_fee_charged_to_buyer'], FILTER_VALIDATE_BOOLEAN)
+                : $defaults['va_fee_charged_to_buyer'],
+        ];
+
+        $hasEventCol = Schema::hasTable('site_settings') && Schema::hasColumn('site_settings', 'event_id');
+        $encoded = json_encode($normalized, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        if ($hasEventCol) {
+            $existing = SiteSetting::whereNull('event_id')->where('key', 'payment_channel_settings')->first();
+            if ($existing) {
+                $existing->update([
+                    'group' => 'env_payment',
+                    'value' => $encoded,
+                    'is_secret' => false,
+                ]);
+            } else {
+                SiteSetting::create([
+                    'event_id' => null,
+                    'key' => 'payment_channel_settings',
+                    'group' => 'env_payment',
+                    'value' => $encoded,
+                    'is_secret' => false,
+                ]);
+            }
+        } else {
+            SiteSetting::updateOrCreate(
+                ['key' => 'payment_channel_settings'],
+                [
+                    'group' => 'env_payment',
+                    'value' => $encoded,
+                    'is_secret' => false,
+                ]
+            );
+        }
+
+        self::forgetAllCaches();
+
+        return $this->getPaymentChannelSettings();
+    }
+
+    /**
+     * Resolve and validate the chosen payment method (`qris` or `va`) and optional VA channel
+     * for a given checkout scope (`ticketing` or `bazar`).
+     *
+     * @return array{method_type: 'qris'|'va', method: string, channel: ?string, channel_label: string}
+     */
+    public function resolvePaymentSelection(string $scope, ?string $requestedMethod = null, ?string $requestedChannel = null): array
+    {
+        $settings = $this->getPaymentChannelSettings();
+        $mode = $scope === 'bazar' ? $settings['bazar_mode'] : $settings['ticketing_mode'];
+        $enabledChannels = $settings['enabled_va_channels'];
+
+        // Safety fallback if somehow VA was selected globally without any active VA channel.
+        if ($mode === 'va_only' && empty($enabledChannels)) {
+            $mode = 'qris_only';
+        }
+
+        $cleanMethod = strtolower(trim((string) $requestedMethod));
+        $cleanChannel = WinpayVaChannels::normalizeCode($requestedChannel);
+
+        if ($cleanMethod === '' && $cleanChannel !== null) {
+            $cleanMethod = 'va';
+        }
+
+        if ($cleanMethod === '') {
+            $cleanMethod = $mode === 'va_only' ? 'va' : 'qris';
+        }
+
+        if ($cleanMethod === 'qris') {
+            if ($mode === 'va_only') {
+                throw ValidationException::withMessages([
+                    'payment_method' => 'Transaksi ini hanya menerima pembayaran Virtual Account (QRIS sedang dinonaktifkan oleh Super Admin).',
+                ]);
+            }
+
+            return [
+                'method_type' => 'qris',
+                'method' => 'qris',
+                'channel' => null,
+                'channel_label' => 'QRIS',
+            ];
+        }
+
+        if ($cleanMethod !== 'va') {
+            throw ValidationException::withMessages([
+                'payment_method' => 'Metode pembayaran yang dipilih tidak valid.',
+            ]);
+        }
+
+        if ($mode === 'qris_only' || empty($enabledChannels)) {
+            throw ValidationException::withMessages([
+                'payment_method' => 'Pembayaran Virtual Account belum diaktifkan untuk jenis transaksi ini.',
+            ]);
+        }
+
+        $chosenChannel = $cleanChannel ?? $enabledChannels[0];
+        if (! in_array($chosenChannel, $enabledChannels, true)) {
+            throw ValidationException::withMessages([
+                'payment_channel' => 'Channel Bank Virtual Account yang dipilih sedang tidak aktif.',
+            ]);
+        }
+
+        $channelMeta = WinpayVaChannels::find($chosenChannel);
+
+        return [
+            'method_type' => 'va',
+            'method' => WinpayVaChannels::methodStringForChannel($chosenChannel),
+            'channel' => $chosenChannel,
+            'channel_label' => $channelMeta ? "VA {$channelMeta['short']}" : "VA {$chosenChannel}",
+        ];
+    }
+
+    public function calculateServiceFee(Event $event, int $baseAmount, string $methodType = 'qris'): int
+    {
+        if ($baseAmount <= 0) {
+            return 0;
+        }
+
+        if ($methodType === 'va') {
+            $settings = $this->getPaymentChannelSettings();
+
+            return ($settings['va_fee_charged_to_buyer'] ?? true)
+                ? max(0, (int) ($settings['va_fee_amount'] ?? WinpayVaChannels::DEFAULT_FEE_AMOUNT))
+                : 0;
+        }
+
+        return $event->calculateQrisFee($baseAmount);
+    }
+
+    /**
+     * Compact public payment capability summary shared via Inertia props.
+     *
+     * @return array<string, mixed>
+     */
+    public function getPublicPaymentOptions(?Event $event = null): array
+    {
+        $settings = $this->getPaymentChannelSettings();
+        $activeChannels = array_map(fn (array $ch) => [
+            'code' => $ch['code'],
+            'name' => $ch['name'],
+            'short' => $ch['short'],
+            'accent' => $ch['accent'],
+            'guide' => $ch['guide'],
+        ], $settings['active_va_channels']);
+
+        $vaBuyerFee = ($settings['va_fee_charged_to_buyer'] ?? true)
+            ? max(0, (int) $settings['va_fee_amount'])
+            : 0;
+
+        return [
+            'ticketing_mode' => empty($activeChannels) && $settings['ticketing_mode'] === 'va_only'
+                ? 'qris_only'
+                : $settings['ticketing_mode'],
+            'bazar_mode' => empty($activeChannels) && $settings['bazar_mode'] === 'va_only'
+                ? 'qris_only'
+                : $settings['bazar_mode'],
+            'va_channels' => $activeChannels,
+            'va_fee_amount' => $vaBuyerFee,
+            'va_fee_charged_to_buyer' => (bool) $settings['va_fee_charged_to_buyer'],
+            'qris_fee_percent' => $event ? (float) ($event->qris_fee_percent ?? 0.7) : 0.7,
+        ];
     }
 }

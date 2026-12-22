@@ -10,6 +10,7 @@ use App\Models\TicketTier;
 use App\Models\TicketUpgrade;
 use App\Models\TicketUpgradeRule;
 use App\Services\Payment\PaymentFulfillmentService;
+use App\Services\Settings\SiteSettingService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -75,11 +76,11 @@ class TicketUpgradeService
             ->values();
     }
 
-    public function createUpgradePayment(Ticket $ticket, int $toTierId, ?int $customAmount = null): array
+    public function createUpgradePayment(Ticket $ticket, int $toTierId, ?int $customAmount = null, ?string $paymentMethod = null, ?string $paymentChannel = null): array
     {
         app(TicketPurchaseService::class)->releaseExpiredTicketHolds($ticket->event_id);
 
-        return DB::transaction(function () use ($ticket, $toTierId, $customAmount) {
+        return DB::transaction(function () use ($ticket, $toTierId, $customAmount, $paymentMethod, $paymentChannel) {
             /** @var Ticket $lockedTicket */
             $lockedTicket = Ticket::whereKey($ticket->id)->lockForUpdate()->firstOrFail();
             $lockedTicket->load(['currentTier', 'event']);
@@ -130,16 +131,20 @@ class TicketUpgradeService
                 $finalAmount = $minTotal;
             }
 
-            // Reuse pending upgrade ONLY if target tier & amount match; otherwise release old hold cleanly.
+            $siteSettings = app(SiteSettingService::class);
+            $selection = $siteSettings->resolvePaymentSelection('ticketing', $paymentMethod, $paymentChannel);
+
+            // Reuse pending upgrade ONLY if target tier, amount, and payment method match; otherwise release old hold cleanly.
             $existingPending = TicketUpgrade::where('ticket_id', $lockedTicket->id)
                 ->where('status', 'pending_payment')
                 ->lockForUpdate()
                 ->first();
             if ($existingPending) {
+                $existingPayment = $existingPending->payment;
                 $sameTarget = (int) $existingPending->to_tier_id === (int) $toTier->id
-                    && (int) $existingPending->total_amount === (int) $finalAmount;
+                    && (int) $existingPending->total_amount === (int) $finalAmount
+                    && (! $existingPayment || $existingPayment->method === $selection['method']);
                 if ($sameTarget && $existingPending->expires_at && $existingPending->expires_at->isFuture()) {
-                    $existingPayment = $existingPending->payment;
                     if ($existingPayment && $existingPayment->status === PaymentStatus::PENDING) {
                         return [
                             'upgrade' => $existingPending,
@@ -157,8 +162,10 @@ class TicketUpgradeService
             }
 
             $toTier->increment('reserved_count');
-            $qrisFee = $lockedTicket->event ? $lockedTicket->event->calculateQrisFee($finalAmount) : 0;
-            $payableTotal = $finalAmount + $qrisFee;
+            $serviceFee = $lockedTicket->event
+                ? $siteSettings->calculateServiceFee($lockedTicket->event, $finalAmount, $selection['method_type'])
+                : 0;
+            $payableTotal = $finalAmount + $serviceFee;
 
             $expiresAt = now()->addMinutes($lockedTicket->event->payment_expiry_minutes ?: 15);
             $upgrade = TicketUpgrade::create([
@@ -169,7 +176,7 @@ class TicketUpgradeService
                 'base_diff_amount' => $calc['base_diff'],
                 'upgrade_fee_amount' => $calc['upgrade_fee'],
                 'extra_donation_amount' => $extraDonation,
-                'qris_fee_amount' => $qrisFee,
+                'qris_fee_amount' => $serviceFee,
                 'total_amount' => $finalAmount,
                 'status' => 'pending_payment',
                 'expires_at' => $expiresAt,
@@ -181,22 +188,17 @@ class TicketUpgradeService
                 'payable_type' => TicketUpgrade::class,
                 'payable_id' => $upgrade->id,
                 'gateway' => $gateway->gatewayName(),
-                'method' => 'qris',
+                'method' => $selection['method'],
                 'amount' => $payableTotal,
-                'qris_fee_amount' => $qrisFee,
+                'qris_fee_amount' => $serviceFee,
                 'status' => PaymentStatus::PENDING,
                 'expires_at' => $expiresAt,
             ]);
 
-            $charge = $gateway->createQrisCharge($payment, [
+            PaymentFulfillmentService::initializeGatewayCharge($gateway, $payment, [
                 'description' => "Upgrade {$lockedTicket->ticket_code}: {$lockedTicket->currentTier->name} -> {$toTier->name}",
-            ]);
-
-            $payment->update([
-                'external_id' => $charge['external_id'],
-                'qr_string' => $charge['qr_string'],
-                'payment_url' => $charge['payment_url'],
-                'raw_payload' => $charge['raw_payload'],
+                'customer_name' => $lockedTicket->holder_name ?: ($lockedTicket->buyer?->name ?? 'Pengunjung GALAKSI'),
+                'customer_phone' => $lockedTicket->holder_phone ?? $lockedTicket->buyer?->phone,
             ]);
 
             return [

@@ -118,16 +118,15 @@ class GalaksiTicketingFlowTest extends TestCase
             'access_code' => $family->access_code,
         ]);
 
-        // Below minimum price must fail validation
+        // Below minimum price (1.000.000) must fail validation
         $this->post('/parent/vvip/hold', [
-            'seat_ids' => $seats->pluck('id')->all(),
-            'donation_amount' => 100000,
+            'donation_amount' => 500000,
         ])->assertSessionHasErrors('donation_amount');
 
-        // Valid minimum amount holds seats then completes payment
+        // Valid minimum amount reserves 2 VVIP slots without buyer seat picking (allocated later by panitia)
         $response = $this->post('/parent/vvip/hold', [
-            'seat_ids' => $seats->pluck('id')->all(),
-            'donation_amount' => 550000,
+            'seat_ids' => $seats->pluck('id')->all(), // Even if tampered, buyer cannot self-pick seats
+            'donation_amount' => 1100000,
         ]);
 
         $payment = Payment::latest('id')->firstOrFail();
@@ -135,16 +134,29 @@ class GalaksiTicketingFlowTest extends TestCase
 
         foreach ($seats as $seat) {
             $seat->refresh();
-            $this->assertSame('HELD', $seat->status);
+            $this->assertSame('AVAILABLE', $seat->status);
         }
+
+        $vvipTier = TicketTier::where('code', 'VVIP')->firstOrFail();
+        $this->assertSame(2, $vvipTier->reserved_count);
 
         $this->post("/payments/{$payment->payment_code}/simulate-paid");
 
-        foreach ($seats as $seat) {
-            $seat->refresh();
-            $this->assertSame('SOLD', $seat->status);
-            $this->assertNotNull($seat->ticket_id);
-        }
+        $vvipTier->refresh();
+        $this->assertSame(0, $vvipTier->reserved_count);
+        $this->assertSame(2, $vvipTier->sold_count);
+
+        $vvipTickets = Ticket::where('family_id', $family->id)->whereNull('seat_code')->get();
+        $this->assertCount(2, $vvipTickets);
+
+        // Committee/Admin assigns best seats after purchase
+        $admin = User::where('role', UserRole::ADMIN)->firstOrFail();
+        $this->actingAs($admin)->post("/admin/tickets/{$vvipTickets[0]->id}/assign-vvip-seat", [
+            'vvip_seat_id' => $seats[0]->id,
+        ])->assertRedirect();
+
+        $this->assertSame($seats[0]->seat_code, $vvipTickets[0]->fresh()->seat_code);
+        $this->assertSame('SOLD', $seats[0]->fresh()->status);
     }
 
     public function test_ticket_can_be_upgraded_after_checkin_and_releases_previous_tier_quota(): void
@@ -259,7 +271,7 @@ class GalaksiTicketingFlowTest extends TestCase
         $this->post('/tickets/checkout', [
             'tier_id' => $vvip->id,
             'qty' => 1,
-            'donation_amount' => 500000,
+            'donation_amount' => 1000000,
             'name' => 'Guest Coba VVIP',
             'phone' => '081300001111',
         ])->assertSessionHasErrors('tier_id');
@@ -321,7 +333,6 @@ class GalaksiTicketingFlowTest extends TestCase
     public function test_vvip_tickets_issue_bazar_vouchers_and_can_be_redeemed_at_food_checkout(): void
     {
         $family = Family::where('kk_number', '3573011205120001')->firstOrFail();
-        $seats = VvipSeat::where('status', 'AVAILABLE')->orderBy('id')->take(2)->get();
 
         $this->post('/parent/login', [
             'kk_number' => $family->kk_number,
@@ -329,8 +340,7 @@ class GalaksiTicketingFlowTest extends TestCase
         ])->assertRedirect(route('parent.dashboard'));
 
         $this->post('/parent/vvip/hold', [
-            'seat_ids' => $seats->pluck('id')->all(),
-            'donation_amount' => 500000,
+            'donation_amount' => 1000000,
         ])->assertRedirect();
 
         $vvipPayment = Payment::latest('id')->firstOrFail();

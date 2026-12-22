@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import DigitalTicketPass from '@/components/DigitalTicketPass.vue';
+import PaymentMethodSelector from '@/components/PaymentMethodSelector.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
-import { calculateQrisFee, formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
+import { usePaymentMethodOptions } from '@/composables/usePaymentMethodOptions';
+import { formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import {
     ArrowLeft,
@@ -191,8 +193,8 @@ const fallbackTiers: StaticTier[] = [
         name: 'VVIP',
         subtitle: 'Kursi pilihan khusus Wali Murid SAANS langsung di zona terdepan panggung.',
         zoneLabel: 'Zona Tengah Depan Panggung (Khusus Wali Murid)',
-        price: 500000,
-        minPrice: 500000,
+        price: 1000000,
+        minPrice: 1000000,
         isPublicPurchasable: false,
         wristbandColor: 'amber',
         available: 104,
@@ -252,7 +254,7 @@ const tierQuantities = ref<Record<string, number>>({
     VIP2: hasExplicitInitialTier && props.initialTier === 'VIP2' ? 1 : 0,
     VIP1: hasExplicitInitialTier && props.initialTier === 'VIP1' ? 1 : 0,
 });
-const vvipNominal = ref(500000);
+const vvipNominal = ref(1000000);
 const selectedVvipSeats = ref<string[]>(['A1', 'A2']);
 
 function toggleVvipSeat(seat: string) {
@@ -299,12 +301,14 @@ const publicCheckoutForm = useForm({
     name: '',
     phone: '',
     email: '',
+    payment_method: 'qris' as 'qris' | 'va',
+    payment_channel: '',
 });
 
 const vvipCheckoutForm = useForm({
     tier_id: 0,
     qty: 1,
-    donation_amount: 500000,
+    donation_amount: 1000000,
     name: '',
     phone: '',
     email: '',
@@ -366,12 +370,21 @@ function adjustTierQty(code: string, delta: number) {
 
 const totalAmount = computed(() => {
     if (selectedTier.value.code === 'VVIP') {
-        return Math.max(selectedTier.value.minPrice ?? 500000, Number(vvipNominal.value || 0));
+        return Math.max(selectedTier.value.minPrice ?? 1000000, Number(vvipNominal.value || 0));
     }
     return selectedLineItems.value.reduce((sum, item) => sum + item.subtotal, 0);
 });
 const qrisFeePercent = computed(() => Number(props.feeSettings?.qris_fee_percent ?? 0.7));
-const qrisFeeAmount = computed(() => calculateQrisFee(totalAmount.value, qrisFeePercent.value));
+const {
+    mode: paymentModeOption,
+    vaChannels,
+    options: paymentOptionsConfig,
+    paymentMethod,
+    paymentChannel,
+    serviceFee: qrisFeeAmount,
+    methodBadgeLabel,
+    paymentActionLabel,
+} = usePaymentMethodOptions('ticketing', totalAmount, qrisFeePercent);
 const payableAmount = computed(() => totalAmount.value + qrisFeeAmount.value);
 
 const hasSearchQuery = computed(() => props.initialQuery.trim() !== '');
@@ -522,6 +535,8 @@ function submitRealOrder() {
     publicCheckoutForm.name = buyerName.value.trim();
     publicCheckoutForm.phone = buyerPhone.value.trim();
     publicCheckoutForm.email = buyerEmail.value.trim();
+    publicCheckoutForm.payment_method = paymentMethod.value;
+    publicCheckoutForm.payment_channel = paymentMethod.value === 'va' ? paymentChannel.value : '';
     publicCheckoutForm.post('/tickets/public/checkout', {
         onError: (errs) => {
             formError.value = Object.values(errs)[0] || 'Gagal memproses checkout tiket.';
@@ -724,8 +739,8 @@ void handleMobileCheckoutClick;
                 </div>
             </div>
 
-            <!-- Segmented Switcher -->
-            <div class="inline-flex w-full rounded-full bg-[#F2F5F4] p-1 ring-1 ring-black/[0.04] sm:w-auto">
+            <!-- Segmented Switcher (Guest & explicit lookup only — logged-in users manage tickets in Beranda) -->
+            <div v-if="!isVisitorLoggedIn || hasSearchQuery" class="inline-flex w-full rounded-full bg-[#F2F5F4] p-1 ring-1 ring-black/[0.04] sm:w-auto">
                 <button
                     type="button"
                     @click="activeTab = 'order'"
@@ -819,7 +834,7 @@ void handleMobileCheckoutClick;
                 <span class="h-3.5 w-px bg-white/25" aria-hidden="true" />
                 <span class="tabular-nums">
                     <strong class="font-bold">{{
-                        selectedTier.code === 'VVIP' ? formatRupiah(selectedTier.minPrice ?? 500000) : formatRupiah(selectedTier.price)
+                        selectedTier.code === 'VVIP' ? formatRupiah(selectedTier.minPrice ?? 1000000) : formatRupiah(selectedTier.price)
                     }}</strong>
                     <span class="ml-1 text-white/80">{{ selectedTier.code === 'VVIP' ? 'min. 2 kursi' : '/ tiket' }}</span>
                 </span>
@@ -1109,7 +1124,7 @@ void handleMobileCheckoutClick;
                                 </div>
                                 <div>
                                     <div v-if="tier.code === 'VVIP'" class="text-sm font-extrabold tabular-nums text-[#9A6E14] sm:text-base">
-                                        Min. {{ formatRupiah(tier.minPrice ?? 500000) }}
+                                        Min. {{ formatRupiah(tier.minPrice ?? 1000000) }}
                                     </div>
                                     <div v-else class="text-sm font-extrabold tabular-nums text-[#14201E] sm:text-base">
                                         {{ formatRupiah(tier.price) }}
@@ -1153,10 +1168,10 @@ void handleMobileCheckoutClick;
                 <div v-if="selectedTierCode === 'VVIP'" class="rounded-3xl bg-[#FAFBF9] p-5 ring-1 ring-black/[0.04] sm:p-6">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                            <h2 class="text-xs font-extrabold uppercase tracking-[0.15em] text-[#006858]">Pilih 2 Kursi VVIP (Preview Denah)</h2>
-                            <p class="mt-0.5 text-xs text-[#60706D]">Klik 2 kursi pilihan Anda di baris terdepan panggung.</p>
+                            <h2 class="text-xs font-extrabold uppercase tracking-[0.15em] text-[#006858]">Zona VVIP Terdepan (Preview Area)</h2>
+                            <p class="mt-0.5 text-xs text-[#60706D]">Posisi kursi terbaik di zona VVIP akan ditentukan oleh panitia.</p>
                         </div>
-                        <Link href="/parent/vvip" class="text-[11px] font-bold text-[#007B69] hover:underline"> Buka Seat Map Lengkap → </Link>
+                        <Link href="/parent/vvip" class="text-[11px] font-bold text-[#007B69] hover:underline"> Lihat Paket VVIP → </Link>
                     </div>
 
                     <div class="mt-5 space-y-2.5">
@@ -1168,30 +1183,22 @@ void handleMobileCheckoutClick;
 
                         <div class="pt-3">
                             <div class="mx-auto grid max-w-md grid-cols-6 gap-2">
-                                <button
+                                <div
                                     v-for="seat in sampleVvipSeats"
                                     :key="seat"
-                                    type="button"
-                                    :disabled="takenStaticSeats.has(seat)"
-                                    @click="toggleVvipSeat(seat)"
                                     :class="[
-                                        'flex h-10 cursor-pointer items-center justify-center rounded-xl text-xs font-extrabold transition',
+                                        'flex h-10 items-center justify-center rounded-xl text-xs font-extrabold',
                                         takenStaticSeats.has(seat)
-                                            ? 'cursor-not-allowed bg-[#EAECEB] text-[#A2ADA9]'
-                                            : selectedVvipSeats.includes(seat)
-                                              ? 'bg-[#D4A024] text-[#14201E] shadow-sm ring-2 ring-[#B57710]'
-                                              : 'bg-white text-[#14201E] ring-1 ring-[#D7E2DE] hover:bg-[#FCF6E4] hover:ring-[#D4A024]',
+                                            ? 'bg-[#EAECEB] text-[#A2ADA9]'
+                                            : 'bg-white text-[#14201E] ring-1 ring-[#D7E2DE]',
                                     ]"
                                 >
                                     {{ seat }}
-                                </button>
+                                </div>
                             </div>
                             <div class="mt-3 flex flex-wrap items-center justify-center gap-4 text-[11px] font-semibold text-[#60706D]">
                                 <span class="inline-flex items-center gap-1.5"
-                                    ><span class="h-3 w-3 rounded bg-white ring-1 ring-[#D7E2DE]" /> Tersedia</span
-                                >
-                                <span class="inline-flex items-center gap-1.5"
-                                    ><span class="h-3 w-3 rounded bg-[#D4A024]" /> Dipilih ({{ selectedVvipSeats.join(', ') || '-' }})</span
+                                    ><span class="h-3 w-3 rounded bg-white ring-1 ring-[#D7E2DE]" /> Area VVIP Tersedia</span
                                 >
                                 <span class="inline-flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-[#EAECEB]" /> Terisi</span>
                             </div>
@@ -1225,8 +1232,8 @@ void handleMobileCheckoutClick;
                                 <div class="text-xs leading-relaxed text-[#4E4226]">
                                     <p class="font-bold text-[#14201E]">Kursi VVIP hanya tersedia untuk Wali Murid SAANS.</p>
                                     <p class="mt-1">
-                                        Sekali transaksi langsung mendapat <strong>2 tiket (pilih 2 kursi VVIP)</strong> dengan nominal total minimal
-                                        <strong>{{ formatRupiah(selectedTier.minPrice ?? 500000) }}</strong> melalui Cinema Seat Map setelah menautkan
+                                        Sekali transaksi langsung mendapat <strong>2 tiket VVIP</strong> (posisi kursi terbaik ditentukan oleh panitia) dengan nominal total minimal
+                                        <strong>{{ formatRupiah(selectedTier.minPrice ?? 1000000) }}</strong> setelah menautkan
                                         data siswa Wali Murid. Bonus <strong>2× Voucher Bazar Rp 25.000</strong>.
                                     </p>
                                 </div>
@@ -1373,6 +1380,19 @@ void handleMobileCheckoutClick;
                         <span>{{ formError }}</span>
                     </div>
 
+                    <PaymentMethodSelector
+                        v-if="isVisitorLoggedIn"
+                        class="mt-4"
+                        :mode="paymentModeOption"
+                        :va-channels="vaChannels"
+                        v-model:payment-method="paymentMethod"
+                        v-model:payment-channel="paymentChannel"
+                        :qris-fee-percent="paymentOptionsConfig.qris_fee_percent"
+                        :va-fee-amount="paymentOptionsConfig.va_fee_amount"
+                        :va-fee-charged-to-buyer="paymentOptionsConfig.va_fee_charged_to_buyer"
+                        compact
+                    />
+
                     <div class="mt-6 space-y-2 border-t border-[#F0EFEA] pt-5">
                         <div v-if="qrisFeeAmount > 0" class="flex items-center justify-between text-xs text-[#60706D]">
                             <span>Harga Tiket</span>
@@ -1389,7 +1409,7 @@ void handleMobileCheckoutClick;
                                     {{ formatRupiah(payableAmount) }}
                                 </div>
                             </div>
-                            <span class="text-[11px] font-bold text-[#7D8A87]">QRIS Instan</span>
+                            <span class="text-[11px] font-bold text-[#7D8A87]">{{ methodBadgeLabel }}</span>
                         </div>
                     </div>
 
@@ -1410,7 +1430,7 @@ void handleMobileCheckoutClick;
                             class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#007B69] px-6 py-3.5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             <Sparkles class="h-4 w-4 text-[#F2C24E]" />
-                            <span>{{ isSubmittingOrder ? 'Menyiapkan QRIS...' : 'Lanjut ke Pembayaran QRIS' }}</span>
+                            <span>{{ isSubmittingOrder ? 'Menyiapkan Pembayaran...' : `Lanjut ${paymentActionLabel}` }}</span>
                         </button>
                         <button
                             type="button"
@@ -1600,7 +1620,7 @@ void handleMobileCheckoutClick;
                 >
                     <template #footer-links>
                         <Link v-if="portalUrl && !hasSearchQuery" :href="portalUrl" class="font-extrabold text-[#9A6E14] transition hover:underline">
-                            Kelola di Home Portal →
+                            Kelola di Beranda →
                         </Link>
                         <Link href="/bazar" class="font-extrabold text-[#007B69] transition hover:text-[#005E50] hover:underline">
                             Pesan Bazar Kuliner →
@@ -1635,6 +1655,7 @@ void handleMobileCheckoutClick;
             </button>
 
             <button
+                v-if="!isVisitorLoggedIn"
                 type="button"
                 @click="activeTab = 'my'"
                 aria-label="Lihat e-Ticket Saya"
@@ -1724,6 +1745,17 @@ void handleMobileCheckoutClick;
                         </div>
                     </div>
 
+                    <PaymentMethodSelector
+                        :mode="paymentModeOption"
+                        :va-channels="vaChannels"
+                        v-model:payment-method="paymentMethod"
+                        v-model:payment-channel="paymentChannel"
+                        :qris-fee-percent="paymentOptionsConfig.qris_fee_percent"
+                        :va-fee-amount="paymentOptionsConfig.va_fee_amount"
+                        :va-fee-charged-to-buyer="paymentOptionsConfig.va_fee_charged_to_buyer"
+                        compact
+                    />
+
                     <div
                         v-if="formError"
                         class="flex items-center gap-2 rounded-xl bg-[#FFF7ED] px-3 py-2 text-xs font-semibold text-[#9A4D10] ring-1 ring-[#F4D9BA]"
@@ -1739,7 +1771,7 @@ void handleMobileCheckoutClick;
                             class="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#007B69] text-xs font-extrabold text-white shadow-sm transition active:scale-95 disabled:opacity-50"
                         >
                             <Sparkles class="h-4 w-4 text-[#F2C24E]" />
-                            <span>{{ isSubmittingOrder ? 'Menyiapkan QRIS...' : `Bayar QRIS ${formatRupiah(payableAmount)}` }}</span>
+                            <span>{{ isSubmittingOrder ? 'Menyiapkan Pembayaran...' : `${paymentActionLabel} ${formatRupiah(payableAmount)}` }}</span>
                         </button>
                         <button
                             type="button"

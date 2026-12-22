@@ -97,15 +97,12 @@ class GalaksiSecurityAndConcurrencyTest extends TestCase
     public function test_unauthenticated_public_ticket_lookup_redacts_qr_token_voucher_and_phone(): void
     {
         $family = Family::where('kk_number', '3573011205120001')->firstOrFail();
-        $seats = VvipSeat::where('status', 'AVAILABLE')->orderBy('id')->take(2)->get();
-
         $this->post('/parent/login', [
             'kk_number' => $family->kk_number,
             'access_code' => $family->access_code,
         ]);
         $this->post('/parent/vvip/hold', [
-            'seat_ids' => $seats->pluck('id')->all(),
-            'donation_amount' => 500000,
+            'donation_amount' => 1000000,
         ]);
         $vvipPayment = Payment::latest('id')->firstOrFail();
         $this->post("/payments/{$vvipPayment->payment_code}/simulate-paid");
@@ -157,22 +154,19 @@ class GalaksiSecurityAndConcurrencyTest extends TestCase
         $vip2->refresh();
         $this->assertSame(0, $vip2->reserved_count);
 
-        // VVIP per-family active hold limit (max 1)
+        // VVIP per-family active hold limit (max 1) without buyer seat picking
         $family = Family::where('kk_number', '3573011205120001')->firstOrFail();
-        $seats = VvipSeat::where('status', 'AVAILABLE')->orderBy('id')->take(4)->get();
         $this->post('/parent/login', [
             'kk_number' => $family->kk_number,
             'access_code' => $family->access_code,
         ]);
         $this->post('/parent/vvip/hold', [
-            'seat_ids' => [$seats[0]->id, $seats[1]->id],
-            'donation_amount' => 500000,
+            'donation_amount' => 1000000,
         ])->assertRedirect();
 
         $this->post('/parent/vvip/hold', [
-            'seat_ids' => [$seats[2]->id, $seats[3]->id],
-            'donation_amount' => 500000,
-        ])->assertSessionHasErrors('seat_ids');
+            'donation_amount' => 1000000,
+        ])->assertSessionHasErrors('donation_amount');
     }
 
     public function test_winpay_rejects_replayed_timestamp_and_tampered_underpaid_callback(): void

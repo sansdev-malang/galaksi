@@ -3,7 +3,7 @@ import QrCodeCanvas from '@/components/QrCodeCanvas.vue';
 import { formatRupiah } from '@/lib/galaksiFormat';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { useConnectionStatus, useEchoPublic } from '@laravel/echo-vue';
-import { AlertCircle, ArrowLeft, CheckCircle2, Clock, Copy, QrCode, XCircle, Zap } from 'lucide-vue-next';
+import { AlertCircle, ArrowLeft, Building2, Check, CheckCircle2, Clock, Copy, QrCode, XCircle, Zap } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 interface Props {
@@ -11,6 +11,14 @@ interface Props {
         payment_code: string;
         gateway: string;
         method: string | null;
+        method_label?: string;
+        is_va?: boolean;
+        va_channel?: string | null;
+        va_channel_name?: string | null;
+        va_channel_accent?: string | null;
+        va_number?: string | null;
+        va_name?: string | null;
+        va_guide?: string | null;
         amount: number;
         status: string;
         qr_string: string | null;
@@ -31,6 +39,8 @@ const props = defineProps<Props>();
 const simulating = ref(false);
 const checkingStatus = ref(false);
 const copiedCode = ref(false);
+const copiedVa = ref(false);
+const copiedAmount = ref(false);
 const qrImageFailed = ref(false);
 const nowTick = ref(Date.now());
 const wsStatus = useConnectionStatus();
@@ -87,6 +97,23 @@ function copyCode() {
     copiedCode.value = true;
     setTimeout(() => {
         copiedCode.value = false;
+    }, 1800);
+}
+
+function copyVaNumber() {
+    if (!props.payment.va_number) return;
+    navigator.clipboard?.writeText(props.payment.va_number);
+    copiedVa.value = true;
+    setTimeout(() => {
+        copiedVa.value = false;
+    }, 1800);
+}
+
+function copyTotalAmount() {
+    navigator.clipboard?.writeText(String(props.payment.amount));
+    copiedAmount.value = true;
+    setTimeout(() => {
+        copiedAmount.value = false;
     }, 1800);
 }
 
@@ -149,7 +176,9 @@ function checkWinpayStatus() {
                     decoding="async"
                     class="h-7 w-7 object-contain lg:h-8 lg:w-8"
                 />
-                <span class="text-sm font-extrabold tracking-tight text-[#005E50]">Pembayaran QRIS</span>
+                <span class="text-sm font-extrabold tracking-tight text-[#005E50]">
+                    {{ payment.is_va ? 'Pembayaran Virtual Account' : 'Pembayaran QRIS' }}
+                </span>
             </Link>
 
             <div
@@ -167,7 +196,7 @@ function checkWinpayStatus() {
                 <div class="bg-gradient-to-r from-[#045245] to-[#007B69] px-5 py-4 text-white sm:px-6 sm:py-5">
                     <div class="flex items-center justify-between gap-2">
                         <span class="truncate text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#F2C24E]">
-                            Pembayaran QRIS WINPAY
+                            {{ payment.is_va ? `${payment.va_channel_name || 'Virtual Account'} · WINPAY` : 'Pembayaran QRIS WINPAY' }}
                         </span>
                         <span
                             :class="[
@@ -207,13 +236,21 @@ function checkWinpayStatus() {
                         <XCircle v-if="isCancelled" class="mx-auto h-11 w-11 text-rose-600" />
                         <AlertCircle v-else class="mx-auto h-11 w-11 text-rose-600" />
                         <div class="mt-2.5 text-base font-extrabold text-[#14201E]">
-                            {{ isCancelled ? 'Pembayaran Dibatalkan' : 'Batas Waktu QRIS Habis (Kedaluwarsa)' }}
+                            {{
+                                isCancelled
+                                    ? 'Pembayaran Dibatalkan'
+                                    : payment.is_va
+                                      ? 'Batas Waktu Virtual Account Habis'
+                                      : 'Batas Waktu QRIS Habis (Kedaluwarsa)'
+                            }}
                         </div>
                         <p class="mt-1 text-xs leading-relaxed text-[#546460]">
                             {{
                                 isCancelled
-                                    ? 'Tagihan QRIS ini sudah dibatalkan sehingga tidak dapat dipindai lagi.'
-                                    : 'Kode QRIS telah melewati batas waktu pembayaran (00:00). Silakan buat pesanan/tagihan baru atau cek status WINPAY bila Anda sudah terlanjur membayar.'
+                                    ? 'Tagihan ini sudah dibatalkan sehingga tidak dapat dibayar lagi.'
+                                    : payment.is_va
+                                      ? 'Nomor Virtual Account telah melewati batas waktu pembayaran (00:00). Silakan buat pesanan/tagihan baru atau cek status WINPAY bila sudah transfer.'
+                                      : 'Kode QRIS telah melewati batas waktu pembayaran (00:00). Silakan buat pesanan/tagihan baru atau cek status WINPAY bila Anda sudah terlanjur membayar.'
                             }}
                         </p>
                         <div class="mt-5 flex flex-col items-center gap-2.5">
@@ -245,55 +282,125 @@ function checkWinpayStatus() {
                             >
                         </div>
 
-                        <QrCodeCanvas
-                            v-if="payment.qr_string"
-                            :value="payment.qr_string"
-                            :size="205"
-                            :with-logo="false"
-                            :download-file-name="`qris-${payment.payment_code}.png`"
-                            :download-label="`${payment.payment_code} · Pembayaran QRIS`"
-                            zoom-eyebrow="Pembayaran QRIS WINPAY"
-                            :zoom-title="summary.title"
-                            zoom-hint="Pindai QRIS atau unduh gambar ini untuk membayar lewat fitur Upload QR di aplikasi mobile banking atau e-Wallet Anda."
-                        />
-                        <div
-                            v-else-if="payment.payment_url && !qrImageFailed"
-                            class="inline-flex items-center justify-center rounded-2xl bg-white p-3 shadow-[0_8px_24px_rgba(16,42,35,0.08)] ring-1 ring-[#E6EAE7]"
-                        >
-                            <img
-                                :src="payment.payment_url"
-                                alt="QRIS WINPAY"
-                                @error="qrImageFailed = true"
-                                class="h-52 w-52 rounded-lg object-contain"
-                            />
-                        </div>
-                        <div
-                            v-else-if="payment.payment_url"
-                            class="flex flex-col items-center gap-2 rounded-2xl border border-[#DCE3E0] bg-[#FAFBF9] p-5 text-center"
-                        >
-                            <a
-                                :href="payment.payment_url"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="inline-flex items-center gap-2 rounded-full bg-[#007B69] px-5 py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-[#006153]"
-                            >
-                                <QrCode class="h-4 w-4" />
-                                <span>Buka Halaman QRIS WINPAY →</span>
-                            </a>
-                            <span class="max-w-xs text-[11px] text-[#60706D]">
-                                Klik tombol di atas untuk memunculkan QRIS resmi WINPAY, lalu klik Cek Status Pembayaran setelah bayar.
-                            </span>
-                        </div>
-                        <div
-                            v-else
-                            class="flex h-48 w-48 items-center justify-center rounded-2xl border border-dashed border-[#D3DCD9] bg-[#FAFBF9] text-xs font-medium text-[#7D8A87]"
-                        >
-                            <QrCode class="mr-1.5 h-4 w-4" /> Menunggu QR WINPAY
-                        </div>
+                        <template v-if="payment.is_va">
+                            <div class="w-full rounded-2xl border border-[#D8E6E1] bg-[#F6FBF9] p-4 text-left sm:p-5">
+                                <div class="flex items-center justify-between gap-2 border-b border-[#E4EFEA] pb-3">
+                                    <div class="flex items-center gap-2.5">
+                                        <span
+                                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white shadow-xs"
+                                            :style="{ backgroundColor: payment.va_channel_accent || '#005E50' }"
+                                        >
+                                            <Building2 class="h-4.5 w-4.5" />
+                                        </span>
+                                        <div>
+                                            <div class="text-xs font-extrabold text-[#14201E]">
+                                                {{ payment.va_channel_name || `Bank ${payment.va_channel}` }}
+                                            </div>
+                                            <div class="text-[11px] font-medium text-[#60706D]">
+                                                Virtual Account Sekali Pakai (Close Payment)
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
 
-                        <p class="mt-4 max-w-xs text-xs leading-relaxed text-[#60706D]">
-                            Pindai kode QRIS di atas via aplikasi mobile banking atau e-Wallet. Halaman otomatis terperbarui setelah pembayaran masuk.
-                        </p>
+                                <div class="mt-3.5">
+                                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#60706D]">Nomor Virtual Account</div>
+                                    <div class="mt-1 flex items-center justify-between gap-2 rounded-xl bg-white px-3.5 py-2.5 ring-1 ring-black/[0.06]">
+                                        <span class="truncate font-mono text-lg font-black tracking-wider tabular-nums text-[#005E50] sm:text-xl">
+                                            {{ payment.va_number || '-' }}
+                                        </span>
+                                        <button
+                                            v-if="payment.va_number"
+                                            type="button"
+                                            @click="copyVaNumber"
+                                            class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-[#EBF6F3] px-2.5 py-1.5 text-[11px] font-extrabold text-[#006858] transition hover:bg-[#007B69] hover:text-white"
+                                        >
+                                            <Check v-if="copiedVa" class="h-3.5 w-3.5" />
+                                            <Copy v-else class="h-3.5 w-3.5" />
+                                            <span>{{ copiedVa ? 'Tersalin' : 'Salin VA' }}</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div v-if="payment.va_name" class="mt-2.5 flex items-center justify-between text-xs text-[#60706D]">
+                                    <span>Nama Akun VA</span>
+                                    <span class="font-extrabold text-[#14201E]">{{ payment.va_name }}</span>
+                                </div>
+
+                                <div class="mt-2 flex items-center justify-between text-xs text-[#60706D]">
+                                    <span>Nominal Transfer Tepat</span>
+                                    <button
+                                        type="button"
+                                        @click="copyTotalAmount"
+                                        class="inline-flex cursor-pointer items-center gap-1 font-extrabold tabular-nums text-[#005E50] hover:underline"
+                                    >
+                                        <span>{{ formatRupiah(payment.amount) }}</span>
+                                        <Check v-if="copiedAmount" class="h-3 w-3" />
+                                        <Copy v-else class="h-3 w-3 opacity-70" />
+                                    </button>
+                                </div>
+
+                                <div v-if="payment.va_guide" class="mt-3 rounded-xl bg-white/80 px-3 py-2.5 text-[11px] leading-relaxed text-[#45615B] ring-1 ring-black/[0.04]">
+                                    <strong class="text-[#14201E]">Cara Bayar:</strong> {{ payment.va_guide }}
+                                </div>
+                            </div>
+
+                            <p class="mt-3.5 max-w-xs text-xs leading-relaxed text-[#60706D]">
+                                Transfer sesuai nominal tagihan ke nomor Virtual Account di atas. Status transaksi otomatis lunas setelah transfer terkonfirmasi.
+                            </p>
+                        </template>
+
+                        <template v-else>
+                            <QrCodeCanvas
+                                v-if="payment.qr_string"
+                                :value="payment.qr_string"
+                                :size="205"
+                                :with-logo="false"
+                                :download-file-name="`qris-${payment.payment_code}.png`"
+                                :download-label="`${payment.payment_code} · Pembayaran QRIS`"
+                                zoom-eyebrow="Pembayaran QRIS WINPAY"
+                                :zoom-title="summary.title"
+                                zoom-hint="Pindai QRIS atau unduh gambar ini untuk membayar lewat fitur Upload QR di aplikasi mobile banking atau e-Wallet Anda."
+                            />
+                            <div
+                                v-else-if="payment.payment_url && !qrImageFailed"
+                                class="inline-flex items-center justify-center rounded-2xl bg-white p-3 shadow-[0_8px_24px_rgba(16,42,35,0.08)] ring-1 ring-[#E6EAE7]"
+                            >
+                                <img
+                                    :src="payment.payment_url"
+                                    alt="QRIS WINPAY"
+                                    @error="qrImageFailed = true"
+                                    class="h-52 w-52 rounded-lg object-contain"
+                                />
+                            </div>
+                            <div
+                                v-else-if="payment.payment_url"
+                                class="flex flex-col items-center gap-2 rounded-2xl border border-[#DCE3E0] bg-[#FAFBF9] p-5 text-center"
+                            >
+                                <a
+                                    :href="payment.payment_url"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="inline-flex items-center gap-2 rounded-full bg-[#007B69] px-5 py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-[#006153]"
+                                >
+                                    <QrCode class="h-4 w-4" />
+                                    <span>Buka Halaman QRIS WINPAY →</span>
+                                </a>
+                                <span class="max-w-xs text-[11px] text-[#60706D]">
+                                    Klik tombol di atas untuk memunculkan QRIS resmi WINPAY, lalu klik Cek Status Pembayaran setelah bayar.
+                                </span>
+                            </div>
+                            <div
+                                v-else
+                                class="flex h-48 w-48 items-center justify-center rounded-2xl border border-dashed border-[#D3DCD9] bg-[#FAFBF9] text-xs font-medium text-[#7D8A87]"
+                            >
+                                <QrCode class="mr-1.5 h-4 w-4" /> Menunggu QR WINPAY
+                            </div>
+
+                            <p class="mt-4 max-w-xs text-xs leading-relaxed text-[#60706D]">
+                                Pindai kode QRIS di atas via aplikasi mobile banking atau e-Wallet. Halaman otomatis terperbarui setelah pembayaran masuk.
+                            </p>
+                        </template>
 
                         <button
                             v-if="payment.gateway === 'winpay'"

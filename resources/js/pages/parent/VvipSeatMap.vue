@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import PaymentMethodSelector from '@/components/PaymentMethodSelector.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
-import { calculateQrisFee, formatRupiah } from '@/lib/galaksiFormat';
+import { usePaymentMethodOptions } from '@/composables/usePaymentMethodOptions';
+import { formatRupiah } from '@/lib/galaksiFormat';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { Armchair, ArrowLeft, Crown, Lock, Sparkles, X } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 
 defineOptions({ layout: PublicLayout });
 
@@ -43,50 +45,70 @@ function visibleSeatsForDevice(seats: SeatItem[], isDesktop = false): SeatItem[]
     return seats.filter((s) => s.seat_number >= min && s.seat_number <= max);
 }
 
+const vvipMinPrice = computed(() => Math.max(100000, Number(props.vvipTier.min_price || 1000000)));
 const qrisFeePercent = computed(() => Number(props.feeSettings?.qris_fee_percent ?? 0.7));
-const qrisFeeAmount = computed(() => calculateQrisFee(Number(form.donation_amount || 0), qrisFeePercent.value));
-const totalPayable = computed(() => Number(form.donation_amount || 0) + qrisFeeAmount.value);
-
-const selectedSeats = ref<SeatItem[]>([]);
 const form = useForm({
     seat_ids: [] as number[],
-    donation_amount: props.vvipTier.min_price,
+    donation_amount: Number(props.vvipTier.min_price || 1000000),
+    payment_method: 'qris' as 'qris' | 'va',
+    payment_channel: '',
+});
+const {
+    mode: paymentModeOption,
+    vaChannels,
+    options: paymentOptionsConfig,
+    paymentMethod,
+    paymentChannel,
+    serviceFee: qrisFeeAmount,
+    methodBadgeLabel,
+} = usePaymentMethodOptions('ticketing', () => Number(form.donation_amount || 0), qrisFeePercent);
+const totalPayable = computed(() => Number(form.donation_amount || 0) + qrisFeeAmount.value);
+const formattedDonationAmount = computed(() => {
+    const val = Number(form.donation_amount || 0);
+    return val > 0 ? val.toLocaleString('id-ID') : '';
 });
 
-function isSelected(seatId: number): boolean {
-    return selectedSeats.value.some((s) => s.id === seatId);
-}
+function handleNominalInput(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const raw = input.value;
+    const cursorPos = input.selectionStart ?? raw.length;
+    const digitsBeforeCursor = raw.slice(0, cursorPos).replace(/\D/g, '').length;
 
-function toggleSeat(seat: SeatItem) {
-    if (seat.status !== 'AVAILABLE' || props.pendingPaymentCode) return;
+    const digitsOnly = raw.replace(/\D/g, '');
+    const numericValue = digitsOnly ? Number(digitsOnly) : 0;
+    form.donation_amount = numericValue;
 
-    if (isSelected(seat.id)) {
-        selectedSeats.value = selectedSeats.value.filter((s) => s.id !== seat.id);
-        return;
-    }
+    const formatted = numericValue > 0 ? numericValue.toLocaleString('id-ID') : '';
+    input.value = formatted;
 
-    if (selectedSeats.value.length >= 2) {
-        selectedSeats.value = [selectedSeats.value[1], seat];
-    } else {
-        selectedSeats.value = [...selectedSeats.value, seat];
-    }
-}
-
-function removeSelectedSeat(seatId: number) {
-    selectedSeats.value = selectedSeats.value.filter((s) => s.id !== seatId);
+    void nextTick(() => {
+        if (digitsBeforeCursor === 0) {
+            input.setSelectionRange(0, 0);
+            return;
+        }
+        let seen = 0;
+        let nextCursor = formatted.length;
+        for (let i = 0; i < formatted.length; i++) {
+            if (/\d/.test(formatted[i])) {
+                seen++;
+                if (seen === digitsBeforeCursor) {
+                    nextCursor = i + 1;
+                    break;
+                }
+            }
+        }
+        input.setSelectionRange(nextCursor, nextCursor);
+    });
 }
 
 function seatButtonClass(seat: SeatItem): string {
-    if (isSelected(seat.id)) {
-        return 'vvip-seat-3d vvip-seat-selected border-[#9A6E14] bg-gradient-to-b from-[#FFE07D] via-[#F2C24E] to-[#D4A024] text-[#14201E] -translate-y-1 shadow-[0_6px_0_#9A6E14,0_10px_18px_rgba(212,160,36,0.45)] ring-2 ring-[#F2C24E]/70 cursor-pointer';
-    }
     if (seat.status === 'AVAILABLE') {
-        return 'vvip-seat-3d border-[#94CFC0] bg-gradient-to-b from-white via-[#F6FBF9] to-[#E3F3ED] text-[#005E50] shadow-[0_4px_0_#9AC7BA,0_6px_12px_rgba(6,78,59,0.08)] hover:border-[#D4A024] hover:from-[#FFFDF5] hover:to-[#FCF1D2] hover:-translate-y-0.5 hover:shadow-[0_5px_0_#C4962C] active:translate-y-0.5 active:shadow-[0_1px_0_#9AC7BA] cursor-pointer';
+        return 'vvip-seat-3d border-[#94CFC0] bg-gradient-to-b from-white via-[#F6FBF9] to-[#E3F3ED] text-[#005E50] shadow-[0_4px_0_#9AC7BA,0_6px_12px_rgba(6,78,59,0.08)] cursor-default';
     }
     if (seat.status === 'HELD') {
-        return 'vvip-seat-3d border-[#E8C27A] bg-gradient-to-b from-[#FEF8E2] to-[#FBE7B2] text-[#92400E] shadow-[0_3px_0_#D8AE5E] cursor-not-allowed opacity-90';
+        return 'vvip-seat-3d border-[#E8C27A] bg-gradient-to-b from-[#FEF8E2] to-[#FBE7B2] text-[#92400E] shadow-[0_3px_0_#D8AE5E] cursor-default opacity-90';
     }
-    return 'vvip-seat-3d border-[#D4DCD9] bg-gradient-to-b from-[#ECEFED] to-[#DCE2DF] text-[#95A19D] shadow-[0_2px_0_#BFC9C5] cursor-not-allowed opacity-70';
+    return 'vvip-seat-3d border-[#D4DCD9] bg-gradient-to-b from-[#ECEFED] to-[#DCE2DF] text-[#95A19D] shadow-[0_2px_0_#BFC9C5] cursor-default opacity-75';
 }
 
 const totalSeatsCount = computed(() => {
@@ -101,10 +123,6 @@ const totalSeatsCount = computed(() => {
     return { total, available };
 });
 
-const nominalPresets = computed(() => {
-    const min = Math.max(100000, Number(props.vvipTier.min_price || 500000));
-    return [min, min + 250000, min + 500000];
-});
 
 const wingSeatCounts = computed(() => {
     let leftAvailable = 0;
@@ -121,8 +139,10 @@ const wingSeatCounts = computed(() => {
 });
 
 function submitHold() {
-    if (selectedSeats.value.length !== 2) return;
-    form.seat_ids = selectedSeats.value.map((s) => s.id);
+    if (props.pendingPaymentCode || Number(form.donation_amount || 0) < vvipMinPrice.value) return;
+    form.seat_ids = [];
+    form.payment_method = paymentMethod.value;
+    form.payment_channel = paymentMethod.value === 'va' ? paymentChannel.value : '';
     form.post('/parent/vvip/hold');
 }
 </script>
@@ -163,33 +183,28 @@ function submitHold() {
                     Graha Cakrawala UM
                 </span>
                 <h1 class="text-galaksi-gold mt-0.5 truncate text-xl font-extrabold tracking-tight sm:text-2xl lg:text-3xl">
-                    Denah Kursi VVIP
+                    Paket Tiket VVIP
                 </h1>
                 <p class="mt-1 max-w-2xl text-[11.5px] leading-relaxed text-[#546460] sm:text-xs">
-                    Pilih <strong class="text-[#005E50]">2 kursi VVIP</strong> (paket min.
-                    <strong class="text-[#9A6E14]">{{ formatRupiah(vvipTier.min_price) }}</strong> · bonus 2× Voucher Bazar Rp 25rb). Kursi ditahan
-                    10 menit saat checkout QRIS.
+                    Paket khusus Wali Murid berisi <strong class="text-[#005E50]">2 tiket VVIP</strong> (min.
+                    <strong class="text-[#9A6E14]">{{ formatRupiah(vvipMinPrice) }}</strong> · bonus 2× Voucher Bazar Rp 25rb). Pembeli tidak
+                    memilih nomor kursi — <strong class="text-[#005E50]">panitia akan menentukan posisi kursi terbaik untuk Anda</strong>.
                 </p>
             </div>
 
             <!-- Legend + Wing Filter -->
             <div class="flex shrink-0 flex-col items-stretch gap-2.5 lg:items-end">
-                <div class="grid grid-cols-4 gap-1.5 rounded-2xl bg-[#FAFBF9] px-2.5 py-2 text-[10px] font-bold text-[#3F514E] ring-1 ring-black/[0.05] sm:text-[11px] lg:flex lg:items-center lg:gap-3.5 lg:bg-transparent lg:p-0 lg:ring-0">
+                <div class="flex flex-wrap items-center justify-center gap-3 rounded-2xl bg-[#FAFBF9] px-3 py-2 text-[10px] font-bold text-[#3F514E] ring-1 ring-black/[0.05] sm:text-[11px] lg:justify-end lg:gap-4 lg:bg-transparent lg:p-0 lg:ring-0">
                     <span class="inline-flex items-center justify-center gap-1 lg:justify-start">
                         <span class="h-3.5 w-3.5 shrink-0 rounded-t-md border border-[#94CFC0] bg-[#E3F3ED] shadow-[0_2px_0_#9AC7BA]" />
-                        <span>Kosong</span>
-                    </span>
-                    <span class="inline-flex items-center justify-center gap-1 lg:justify-start">
-                        <span class="h-3.5 w-3.5 shrink-0 rounded-t-md border border-[#9A6E14] bg-[#F2C24E] shadow-[0_2px_0_#9A6E14]" />
-                        <span>Dipilih</span>
-                    </span>
-                    <span class="inline-flex items-center justify-center gap-1 lg:justify-start">
-                        <span class="h-3.5 w-3.5 shrink-0 rounded-t-md border border-[#E8C27A] bg-[#FBE7B2] shadow-[0_2px_0_#D8AE5E]" />
-                        <span>Hold</span>
+                        <span>Area Tersedia</span>
                     </span>
                     <span class="inline-flex items-center justify-center gap-1 lg:justify-start">
                         <span class="h-3.5 w-3.5 shrink-0 rounded-t-md border border-[#D4DCD9] bg-[#DCE2DF] shadow-[0_2px_0_#BFC9C5]" />
-                        <span>Terjual</span>
+                        <span>Terisi / Dialokasikan</span>
+                    </span>
+                    <span class="inline-flex items-center gap-1 rounded-full bg-[#FDF9EE] px-2.5 py-0.5 text-[10px] font-extrabold text-[#9A6E14] ring-1 ring-[#EFE2BD]">
+                        Kursi Diatur Panitia
                     </span>
                 </div>
 
@@ -234,9 +249,9 @@ function submitHold() {
             v-if="pendingPaymentCode"
             class="shadow-xs flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-[#FFFBF0] p-4 text-xs ring-1 ring-[#EAD8A6] sm:p-5"
         >
-            <span class="font-bold text-[#9A6E14]">Anda sudah memiliki 2 kursi VVIP yang sedang dikunci menunggu pembayaran QRIS.</span>
+            <span class="font-bold text-[#9A6E14]">Anda memiliki pesanan Paket Tiket VVIP yang sedang menunggu pembayaran.</span>
             <Link :href="`/payments/${pendingPaymentCode}`" class="rounded-full bg-[#064E3B] px-5 py-2.5 font-extrabold text-[#F2C24E]">
-                Bayar Kursi VVIP Sekarang →
+                Bayar Paket VVIP Sekarang →
             </Link>
         </div>
 
@@ -264,7 +279,7 @@ function submitHold() {
                 </div>
                 <div class="mx-auto h-2 w-[86%] rounded-b-xl bg-gradient-to-r from-transparent via-[#D4A024]/70 to-transparent blur-[1px]" />
                 <p class="mt-2 text-center text-[11px] font-semibold text-emerald-100/90">
-                    Baris A terdepan menghadap panggung · Ketuk 2 kursi VVIP pilihan Anda
+                    Preview zona auditorium VVIP (Baris A &amp; B) · Penempatan kursi terbaik ditentukan oleh panitia
                 </p>
             </div>
 
@@ -332,9 +347,8 @@ function submitHold() {
                                         v-for="seat in sides.LEFT"
                                         :key="seat.id"
                                         type="button"
-                                        :disabled="seat.status !== 'AVAILABLE' || Boolean(pendingPaymentCode)"
+                                        disabled
                                         :aria-label="seat.seat_code"
-                                        @click="toggleSeat(seat)"
                                         :class="[
                                             'relative flex h-8 flex-col items-center justify-center rounded-b-md rounded-t-lg border text-[10px] font-extrabold tabular-nums transition-all',
                                             seatButtonClass(seat),
@@ -360,9 +374,8 @@ function submitHold() {
                                         v-for="seat in sides.RIGHT"
                                         :key="seat.id"
                                         type="button"
-                                        :disabled="seat.status !== 'AVAILABLE' || Boolean(pendingPaymentCode)"
+                                        disabled
                                         :aria-label="seat.seat_code"
-                                        @click="toggleSeat(seat)"
                                         :class="[
                                             'relative flex h-8 flex-col items-center justify-center rounded-b-md rounded-t-lg border text-[10px] font-extrabold tabular-nums transition-all',
                                             seatButtonClass(seat),
@@ -419,9 +432,8 @@ function submitHold() {
                                     v-for="seat in wingFilter === 'LEFT' ? sides.LEFT : sides.RIGHT"
                                     :key="seat.id"
                                     type="button"
-                                    :disabled="seat.status !== 'AVAILABLE' || Boolean(pendingPaymentCode)"
+                                    disabled
                                     :aria-label="seat.seat_code"
-                                    @click="toggleSeat(seat)"
                                     :class="[
                                         'relative flex h-10 flex-col items-center justify-center rounded-b-md rounded-t-xl border text-[11px] font-extrabold tabular-nums transition-all',
                                         seatButtonClass(seat),
@@ -486,9 +498,8 @@ function submitHold() {
                                         v-for="seat in visibleSeatsForDevice(sides.LEFT, false)"
                                         :key="seat.id"
                                         type="button"
-                                        :disabled="seat.status !== 'AVAILABLE' || Boolean(pendingPaymentCode)"
+                                        disabled
                                         :aria-label="seat.seat_code"
-                                        @click="toggleSeat(seat)"
                                         :class="[
                                             'relative flex h-10 flex-col items-center justify-center rounded-b-md rounded-t-xl border text-[11px] font-extrabold tabular-nums transition-all',
                                             seatButtonClass(seat),
@@ -551,9 +562,8 @@ function submitHold() {
                                         v-for="seat in visibleSeatsForDevice(sides.RIGHT, false)"
                                         :key="seat.id"
                                         type="button"
-                                        :disabled="seat.status !== 'AVAILABLE' || Boolean(pendingPaymentCode)"
+                                        disabled
                                         :aria-label="seat.seat_code"
-                                        @click="toggleSeat(seat)"
                                         :class="[
                                             'relative flex h-10 flex-col items-center justify-center rounded-b-md rounded-t-xl border text-[11px] font-extrabold tabular-nums transition-all',
                                             seatButtonClass(seat),
@@ -573,130 +583,144 @@ function submitHold() {
         <!-- Bottom Hold & Checkout Card (Desktop >= 1024px) -->
         <form
             @submit.prevent="submitHold"
-            class="hidden rounded-3xl bg-white p-6 shadow-[0_20px_56px_rgba(16,42,35,0.08)] ring-1 ring-black/[0.06] sm:p-7 lg:block"
+            class="hidden rounded-3xl bg-white p-5 shadow-[0_18px_48px_rgba(16,42,35,0.08)] ring-1 ring-black/[0.06] sm:p-6 lg:block"
         >
-            <div class="grid items-center gap-6 lg:grid-cols-12">
-                <!-- Selected Seats Preview -->
-                <div class="lg:col-span-4">
-                    <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#7D8A87]">Kursi VVIP Dipilih (Wajib 2 Kursi)</div>
-                    <div
-                        v-if="selectedSeats.length === 0"
-                        class="mt-2 rounded-2xl bg-[#FAFBF9] px-4 py-3 text-xs font-medium text-[#8E9A97] ring-1 ring-black/[0.05]"
-                    >
-                        Klik 2 kursi tersedia pada peta di atas...
+            <div class="grid gap-5 lg:grid-cols-12 lg:items-stretch">
+                <!-- Left: VVIP Seat Allocation Info -->
+                <div class="flex flex-col justify-between rounded-2xl bg-[#FAFBF9] p-4 ring-1 ring-black/[0.05] lg:col-span-4">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#546460]">Penempatan Kursi VVIP</span>
+                            <span class="rounded-full bg-[#E6F4EF] px-2.5 py-0.5 text-[11px] font-extrabold text-[#064E3B] ring-1 ring-[#B7E0D1]">
+                                2 Tiket VVIP
+                            </span>
+                        </div>
+
+                        <div class="mt-3 rounded-xl border border-[#EFE2BD] bg-[#FDF9EE] p-3 text-xs leading-relaxed text-[#4E4226]">
+                            <div class="flex items-center gap-1.5 font-extrabold text-[#9A6E14]">
+                                <Crown class="h-3.5 w-3.5 shrink-0" />
+                                <span>Diatur Langsung oleh Panitia</span>
+                            </div>
+                            <p class="mt-1 text-[11.5px]">
+                                Pembeli tidak memilih nomor kursi. Panitia akan menentukan 2 posisi kursi terbaik untuk Anda di area VVIP.
+                            </p>
+                        </div>
+
+                        <p v-if="form.errors.seat_ids" class="mt-2 text-xs font-bold text-rose-600">{{ form.errors.seat_ids }}</p>
                     </div>
-                    <div v-else class="mt-2 flex flex-wrap gap-2">
-                        <span
-                            v-for="seat in selectedSeats"
-                            :key="seat.id"
-                            class="inline-flex items-center gap-2 rounded-2xl bg-[#FDF9EE] px-4 py-2 font-mono text-sm font-extrabold text-[#9A6E14] ring-1 ring-[#D4A024]"
-                        >
-                            <span>{{ seat.seat_code }}</span>
-                            <button
-                                type="button"
-                                @click="removeSelectedSeat(seat.id)"
-                                class="cursor-pointer rounded-full p-0.5 text-[#9A6E14]/70 hover:bg-[#F5E6BC] hover:text-[#14201E]"
-                                aria-label="Hapus pilihan kursi"
-                            >
-                                <X class="h-3.5 w-3.5" />
-                            </button>
-                        </span>
+
+                    <div class="mt-3 flex items-center gap-1.5 border-t border-black/[0.05] pt-2.5 text-[11px] font-semibold text-[#546460]">
+                        <Sparkles class="h-3.5 w-3.5 shrink-0 text-[#D4A024]" />
+                        <span>Bonus 2× Voucher Bazar Rp 25.000</span>
                     </div>
-                    <p v-if="form.errors.seat_ids" class="mt-1.5 text-xs font-bold text-rose-600">{{ form.errors.seat_ids }}</p>
                 </div>
 
-                <!-- Nominal Picker with Quick Presets -->
-                <div class="lg:col-span-5">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <label class="text-[11px] font-extrabold uppercase tracking-wider text-[#2E3C39]">
-                            Nominal Paket 2 Tiket VVIP (Min. {{ formatRupiah(vvipTier.min_price) }})
-                        </label>
-                        <div class="flex flex-wrap gap-1.5">
-                            <button
-                                v-for="preset in nominalPresets"
-                                :key="preset"
-                                type="button"
-                                @click="form.donation_amount = preset"
-                                :class="[
-                                    'cursor-pointer rounded-full px-2.5 py-0.5 text-[11px] font-extrabold transition',
-                                    Number(form.donation_amount) === preset
-                                        ? 'bg-[#064E3B] text-[#F2C24E]'
-                                        : 'bg-[#F3F5F4] text-[#3F514E] hover:bg-[#E7ECEA]',
-                                ]"
-                            >
-                                {{ formatRupiah(preset) }}
-                            </button>
+                <!-- Middle: Nominal Input & Payment Method -->
+                <div class="flex flex-col justify-between rounded-2xl bg-[#FAFBF9] p-4 ring-1 ring-black/[0.05] lg:col-span-4">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <label for="vvip-nominal-desktop" class="text-[11px] font-extrabold uppercase tracking-wider text-[#546460]">
+                                Nominal Paket 2 Tiket
+                            </label>
+                            <span class="rounded-full bg-[#FDF9EE] px-2.5 py-0.5 text-[11px] font-extrabold text-[#9A6E14] ring-1 ring-[#EFE2BD]">
+                                Min. {{ formatRupiah(vvipMinPrice) }}
+                            </span>
+                        </div>
+
+                        <div
+                            class="mt-3 flex h-11 items-center overflow-hidden rounded-xl border border-[#DCE3E0] bg-white transition focus-within:border-[#007B69] focus-within:ring-2 focus-within:ring-[#007B69]/15"
+                        >
+                            <span class="flex h-full select-none items-center border-r border-[#E7ECEA] bg-[#F3F6F4] px-3.5 text-xs font-extrabold text-[#546460]">
+                                Rp
+                            </span>
+                            <input
+                                id="vvip-nominal-desktop"
+                                :value="formattedDonationAmount"
+                                @input="handleNominalInput"
+                                type="text"
+                                inputmode="numeric"
+                                autocomplete="off"
+                                :placeholder="vvipMinPrice.toLocaleString('id-ID')"
+                                required
+                                class="h-full w-full bg-transparent px-3.5 text-sm font-extrabold tabular-nums text-[#14201E] outline-none"
+                            />
+                        </div>
+
+                        <p v-if="form.errors.donation_amount" class="mt-1.5 text-xs font-bold text-rose-600">{{ form.errors.donation_amount }}</p>
+                        <p v-else-if="Number(form.donation_amount || 0) < vvipMinPrice" class="mt-1.5 text-[11px] font-bold text-rose-600">
+                            Minimal nominal paket VVIP adalah {{ formatRupiah(vvipMinPrice) }}.
+                        </p>
+                        <p v-else class="mt-1.5 text-[11px] font-medium text-[#60706D]">
+                            Masukkan nominal paket 2 kursi VVIP (minimal {{ formatRupiah(vvipMinPrice) }}).
+                        </p>
+                    </div>
+
+                    <PaymentMethodSelector
+                        class="mt-3"
+                        :mode="paymentModeOption"
+                        :va-channels="vaChannels"
+                        v-model:payment-method="paymentMethod"
+                        v-model:payment-channel="paymentChannel"
+                        :qris-fee-percent="paymentOptionsConfig.qris_fee_percent"
+                        :va-fee-amount="paymentOptionsConfig.va_fee_amount"
+                        :va-fee-charged-to-buyer="paymentOptionsConfig.va_fee_charged_to_buyer"
+                        compact
+                    />
+                </div>
+
+                <!-- Right: Summary Breakdown & Checkout Button -->
+                <div class="flex flex-col justify-between rounded-2xl bg-[#F4F8F6] p-4 ring-1 ring-[#064E3B]/10 lg:col-span-4">
+                    <div class="space-y-1.5 text-xs">
+                        <div class="flex items-center justify-between text-[#546460]">
+                            <span>Nominal Paket (2 Kursi)</span>
+                            <span class="font-bold tabular-nums text-[#14201E]">{{ formatRupiah(Number(form.donation_amount || 0)) }}</span>
+                        </div>
+                        <div v-if="qrisFeeAmount > 0" class="flex items-center justify-between text-[#546460]">
+                            <span>Biaya Layanan</span>
+                            <span class="font-semibold tabular-nums text-[#14201E]">{{ formatRupiah(qrisFeeAmount) }}</span>
+                        </div>
+                        <div class="flex items-center justify-between border-t border-[#064E3B]/10 pt-2 text-sm font-extrabold text-[#005E50]">
+                            <span>Total Bayar ({{ methodBadgeLabel }})</span>
+                            <span class="tabular-nums">{{ formatRupiah(totalPayable) }}</span>
                         </div>
                     </div>
-                    <input
-                        v-model.number="form.donation_amount"
-                        type="number"
-                        :min="vvipTier.min_price"
-                        step="50000"
-                        required
-                        class="mt-2 w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-4 py-2.5 text-sm font-extrabold tabular-nums text-[#14201E] outline-none transition focus:border-[#007B69] focus:bg-white"
-                    />
-                    <p v-if="form.errors.donation_amount" class="mt-1 text-xs font-bold text-rose-600">{{ form.errors.donation_amount }}</p>
-                    <p class="mt-1.5 text-[11px] font-semibold text-[#60706D]">
-                        <span v-if="qrisFeeAmount > 0"> Termasuk biaya layanan ({{ formatRupiah(qrisFeeAmount) }}) · </span>
-                        Total Bayar: <strong class="text-[#005E50]">{{ formatRupiah(totalPayable) }}</strong> · Bonus 2× Voucher Rp 25.000
-                    </p>
-                </div>
 
-                <!-- CTA Button -->
-                <div class="lg:col-span-3">
-                    <button
-                        type="submit"
-                        :disabled="
-                            Boolean(pendingPaymentCode) || selectedSeats.length !== 2 || form.donation_amount < vvipTier.min_price || form.processing
-                        "
-                        class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#064E3B] px-5 py-3.5 text-xs font-extrabold text-[#F2C24E] shadow-[0_10px_24px_rgba(6,78,59,0.22)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
-                    >
-                        <Lock class="h-4 w-4" />
-                        <span>{{ form.processing ? 'Mengunci Kursi...' : `Kunci 2 Kursi (${formatRupiah(totalPayable)})` }}</span>
-                    </button>
-                    <div class="mt-1.5 flex items-center justify-center gap-1 text-[10px] font-semibold text-[#7D8A87]">
-                        <Sparkles class="h-3 w-3 text-[#D4A024]" />
-                        <span>Ditahan 10 menit saat checkout QRIS</span>
+                    <div class="mt-3">
+                        <button
+                            type="submit"
+                            :disabled="Boolean(pendingPaymentCode) || form.donation_amount < vvipMinPrice || form.processing"
+                            class="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#064E3B] px-5 text-xs font-extrabold text-[#F2C24E] shadow-[0_8px_20px_rgba(6,78,59,0.2)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+                        >
+                            <Lock class="h-4 w-4" />
+                            <span>{{ form.processing ? 'Memproses Pesanan...' : 'Pesan Paket VVIP →' }}</span>
+                        </button>
+                        <p class="mt-2 text-center text-[10.5px] font-semibold text-[#60706D]">
+                            Kuota ditahan 10 menit selama proses pembayaran
+                        </p>
                     </div>
                 </div>
             </div>
         </form>
     </main>
 
-    <!-- Mobile Sticky Bottom VVIP Seat Selection Bar (< 1024px) -->
+    <!-- Mobile Sticky Bottom VVIP Action Bar (< 1024px) -->
     <div v-if="!pendingPaymentCode" class="fixed inset-x-0 bottom-[calc(4.4rem+env(safe-area-inset-bottom))] z-30 px-4 lg:hidden">
         <div
             class="mx-auto flex w-full max-w-xl items-center justify-between gap-2.5 rounded-2xl border border-emerald-900/10 bg-[#064E3B] px-3.5 py-2.5 text-white shadow-[0_12px_30px_rgba(6,78,59,0.28)]"
         >
             <div class="min-w-0 flex-1">
-                <div class="flex flex-wrap items-center gap-1.5">
-                    <span
-                        v-for="seat in selectedSeats"
-                        :key="`bar-${seat.id}`"
-                        class="inline-flex items-center gap-1 rounded-lg bg-white/15 px-2 py-0.5 font-mono text-[11px] font-extrabold text-[#F2C24E]"
-                    >
-                        <span>{{ seat.seat_code }}</span>
-                        <button type="button" @click="removeSelectedSeat(seat.id)" aria-label="Hapus kursi" class="cursor-pointer opacity-80">
-                            <X class="h-3 w-3" />
-                        </button>
-                    </span>
-                    <span v-if="selectedSeats.length < 2" class="text-[11px] font-semibold text-emerald-100/90">
-                        {{ selectedSeats.length === 0 ? 'Tap 2 kursi VVIP pada peta' : 'Pilih 1 kursi lagi' }}
-                    </span>
-                </div>
-                <div v-if="selectedSeats.length === 2" class="mt-0.5 text-[11px] font-extrabold tabular-nums text-emerald-100">
-                    Total: {{ formatRupiah(totalPayable) }} (inc. QRIS)
+                <div class="text-[11px] font-bold text-[#F2C24E]">Paket 2 Tiket VVIP · Kursi Diatur Panitia</div>
+                <div class="mt-0.5 text-[11px] font-extrabold tabular-nums text-emerald-100">
+                    Total: {{ formatRupiah(totalPayable) }} ({{ methodBadgeLabel }})
                 </div>
             </div>
 
             <button
                 type="button"
-                :disabled="selectedSeats.length !== 2"
                 @click="showMobileCheckoutSheet = true"
-                class="shrink-0 cursor-pointer rounded-xl bg-[#F2C24E] px-3.5 py-2 text-xs font-extrabold text-[#052920] transition active:scale-95 disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/50"
+                class="shrink-0 cursor-pointer rounded-xl bg-[#F2C24E] px-3.5 py-2 text-xs font-extrabold text-[#052920] transition active:scale-95"
             >
-                {{ selectedSeats.length === 2 ? 'Checkout →' : `${selectedSeats.length}/2 Kursi` }}
+                Pesan VVIP →
             </button>
         </div>
     </div>
@@ -728,46 +752,40 @@ function submitHold() {
                     </button>
                 </div>
 
-                <!-- Selected Seats -->
-                <div class="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-[#FDF9EE] p-3 ring-1 ring-[#EFE2BD]">
-                    <span class="text-[11px] font-extrabold text-[#9A6E14]">Kursi Dipilih:</span>
-                    <span
-                        v-for="seat in selectedSeats"
-                        :key="`sh-${seat.id}`"
-                        class="rounded-xl bg-white px-3 py-1 font-mono text-xs font-extrabold text-[#064E3B] ring-1 ring-[#D4A024]"
-                    >
-                        {{ seat.seat_code }}
-                    </span>
+                <!-- Allocation Note -->
+                <div class="mt-3 rounded-2xl bg-[#FDF9EE] p-3 text-xs leading-relaxed text-[#4E4226] ring-1 ring-[#EFE2BD]">
+                    <div class="font-extrabold text-[#9A6E14]">2 Tiket VVIP · Kursi Diatur Panitia</div>
+                    <p class="mt-0.5 text-[11px]">Panitia akan menentukan posisi kursi terbaik Anda di zona terdepan panggung.</p>
                 </div>
-                <p v-if="form.errors.seat_ids" class="mt-1.5 text-xs font-bold text-rose-600">{{ form.errors.seat_ids }}</p>
 
                 <!-- Nominal Picker -->
                 <div class="mt-4">
-                    <label class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
-                        Nominal Paket 2 Tiket VVIP (Min. {{ formatRupiah(vvipTier.min_price) }})
-                    </label>
-                    <div class="mt-2 grid grid-cols-3 gap-2">
-                        <button
-                            v-for="preset in nominalPresets"
-                            :key="`mob-pr-${preset}`"
-                            type="button"
-                            @click="form.donation_amount = preset"
-                            :class="[
-                                'h-9 cursor-pointer rounded-xl text-[11px] font-extrabold transition',
-                                Number(form.donation_amount) === preset ? 'bg-[#064E3B] text-[#F2C24E]' : 'bg-slate-100 text-slate-700',
-                            ]"
-                        >
-                            {{ formatRupiah(preset) }}
-                        </button>
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="vvip-nominal-mobile" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                            Nominal Paket 2 Tiket VVIP
+                        </label>
+                        <span class="rounded-full bg-[#FDF9EE] px-2.5 py-0.5 text-[11px] font-extrabold text-[#9A6E14] ring-1 ring-[#EFE2BD]">
+                            Min. {{ formatRupiah(vvipMinPrice) }}
+                        </span>
                     </div>
-                    <input
-                        v-model.number="form.donation_amount"
-                        type="number"
-                        :min="vvipTier.min_price"
-                        step="50000"
-                        required
-                        class="mt-2.5 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm font-extrabold tabular-nums text-slate-900 outline-none focus:border-[#007B69] focus:bg-white"
-                    />
+                    <div
+                        class="mt-2 flex h-11 items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 transition focus-within:border-[#007B69] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#007B69]/15"
+                    >
+                        <span class="flex h-full select-none items-center border-r border-slate-200 bg-slate-100 px-3.5 text-xs font-extrabold text-slate-600">
+                            Rp
+                        </span>
+                        <input
+                            id="vvip-nominal-mobile"
+                            :value="formattedDonationAmount"
+                            @input="handleNominalInput"
+                            type="text"
+                            inputmode="numeric"
+                            autocomplete="off"
+                            :placeholder="vvipMinPrice.toLocaleString('id-ID')"
+                            required
+                            class="h-full w-full bg-transparent px-3.5 text-sm font-extrabold tabular-nums text-slate-900 outline-none"
+                        />
+                    </div>
                     <p v-if="form.errors.donation_amount" class="mt-1 text-xs font-bold text-rose-600">{{ form.errors.donation_amount }}</p>
                 </div>
 
@@ -782,22 +800,32 @@ function submitHold() {
                         <span class="tabular-nums">{{ formatRupiah(qrisFeeAmount) }}</span>
                     </div>
                     <div class="flex justify-between border-t border-slate-200 pt-2 text-sm font-extrabold text-[#005E50]">
-                        <span>Total Bayar QRIS</span>
+                        <span>Total Bayar ({{ methodBadgeLabel }})</span>
                         <span class="tabular-nums">{{ formatRupiah(totalPayable) }}</span>
                     </div>
                 </div>
 
+                <PaymentMethodSelector
+                    class="mt-3"
+                    :mode="paymentModeOption"
+                    :va-channels="vaChannels"
+                    v-model:payment-method="paymentMethod"
+                    v-model:payment-channel="paymentChannel"
+                    :qris-fee-percent="paymentOptionsConfig.qris_fee_percent"
+                    :va-fee-amount="paymentOptionsConfig.va_fee_amount"
+                    :va-fee-charged-to-buyer="paymentOptionsConfig.va_fee_charged_to_buyer"
+                    compact
+                />
+
                 <button
                     type="submit"
-                    :disabled="
-                        Boolean(pendingPaymentCode) || selectedSeats.length !== 2 || form.donation_amount < vvipTier.min_price || form.processing
-                    "
+                    :disabled="Boolean(pendingPaymentCode) || form.donation_amount < vvipMinPrice || form.processing"
                     class="mt-4 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#064E3B] text-xs font-extrabold text-[#F2C24E] shadow-sm transition active:scale-95 disabled:opacity-50"
                 >
                     <Lock class="h-4 w-4" />
-                    <span>{{ form.processing ? 'Mengunci Kursi...' : `Kunci 2 Kursi (${formatRupiah(totalPayable)})` }}</span>
+                    <span>{{ form.processing ? 'Memproses...' : `Pesan Paket VVIP (${formatRupiah(totalPayable)})` }}</span>
                 </button>
-                <p class="mt-2 text-center text-[10px] font-semibold text-slate-400">Kursi ditahan 10 menit selama proses pembayaran QRIS</p>
+                <p class="mt-2 text-center text-[10px] font-semibold text-slate-400">Kuota ditahan 10 menit selama proses pembayaran</p>
             </form>
         </div>
     </Teleport>

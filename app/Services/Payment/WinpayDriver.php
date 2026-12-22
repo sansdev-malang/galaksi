@@ -66,6 +66,104 @@ class WinpayDriver implements PaymentGatewayInterface
         return trim((string) config('services.winpay.merchant_id'));
     }
 
+    public function createCharge(Payment $payment, array $meta = []): array
+    {
+        $vaChannel = WinpayVaChannels::extractChannelFromMethod($payment->method);
+        if ($vaChannel !== null) {
+            return $this->createVaCharge($payment, $vaChannel, $meta);
+        }
+
+        return $this->createQrisCharge($payment, $meta);
+    }
+
+    public function createVaCharge(Payment $payment, string $channel, array $meta = []): array
+    {
+        $baseUrl = $this->resolveBaseUrl();
+        $partnerId = $this->resolvePartnerId();
+        $channelId = trim((string) config('services.winpay.channel_id', 'WEB')) ?: 'WEB';
+        $normalizedChannel = WinpayVaChannels::normalizeCode($channel);
+
+        if (! $normalizedChannel) {
+            throw new RuntimeException("Channel Virtual Account '{$channel}' tidak dikenali.");
+        }
+
+        if ($partnerId === '') {
+            throw new RuntimeException('WINPAY Partner ID (X-PARTNER-ID / Client Key) belum dikonfigurasi di Panel Admin / .env.');
+        }
+
+        $rawName = preg_replace('/[^a-zA-Z0-9_\-\s]/', ' ', trim((string) ($meta['customer_name'] ?? 'Pengunjung GALAKSI')));
+        $cleanName = trim((string) preg_replace('/\s+/', ' ', (string) $rawName));
+        if (strlen($cleanName) < 5) {
+            $cleanName = trim($cleanName.' GALAKSI');
+        }
+        $vaName = substr($cleanName, 0, 24);
+
+        $timestamp = now('Asia/Jakarta')->format('Y-m-d\TH:i:sP');
+        $endpointPath = '/v1.0/transfer-va/create-va';
+        $externalId = $this->generateExternalId('VA-'.$payment->payment_code);
+
+        $payload = [
+            'virtualAccountName' => $vaName,
+            'trxId' => $payment->payment_code,
+            'totalAmount' => [
+                'value' => number_format($payment->amount, 2, '.', ''),
+                'currency' => 'IDR',
+            ],
+            'virtualAccountTrxType' => 'c',
+            'expiredDate' => ($payment->expires_at ?? now()->addMinutes(15))->timezone('Asia/Jakarta')->format('Y-m-d\TH:i:sP'),
+            'additionalInfo' => [
+                'channel' => $normalizedChannel,
+            ],
+        ];
+
+        $bodyJson = json_encode($payload, JSON_UNESCAPED_SLASHES);
+        $hashedBody = strtolower(hash('sha256', (string) $bodyJson));
+        $stringToSign = "POST:{$endpointPath}:{$hashedBody}:{$timestamp}";
+        $signature = $this->signAsymmetric($stringToSign);
+
+        $response = Http::withHeaders([
+            'Content-Type' => 'application/json',
+            'X-TIMESTAMP' => $timestamp,
+            'X-PARTNER-ID' => $partnerId,
+            'X-EXTERNAL-ID' => $externalId,
+            'X-SIGNATURE' => $signature,
+            'CHANNEL-ID' => $channelId,
+        ])->withBody((string) $bodyJson, 'application/json')
+            ->timeout(30)
+            ->post($baseUrl.$endpointPath);
+
+        $data = $response->json() ?? [];
+        $responseCode = (string) ($data['responseCode'] ?? '');
+
+        if (! $response->successful() || ($responseCode !== '' && ! str_starts_with($responseCode, '200'))) {
+            $msg = $data['responseMessage'] ?? $response->body();
+            throw new RuntimeException("Gagal membuat Virtual Account {$normalizedChannel} WINPAY ({$responseCode}): {$msg}");
+        }
+
+        $vaData = is_array($data['virtualAccountData'] ?? null) ? $data['virtualAccountData'] : [];
+        $rawVaNumber = (string) ($vaData['virtualAccountNo'] ?? '');
+        $vaNumber = trim($rawVaNumber);
+        $contractId = (string) ($vaData['additionalInfo']['contractId']
+            ?? ($data['additionalInfo']['contractId'] ?? ($data['referenceNo'] ?? $payment->payment_code)));
+
+        if ($vaNumber === '') {
+            throw new RuntimeException("WINPAY tidak mengembalikan nomor Virtual Account untuk channel {$normalizedChannel}.");
+        }
+
+        return [
+            'external_id' => $contractId,
+            'qr_string' => null,
+            'payment_url' => null,
+            'raw_payload' => array_merge($data, [
+                'va_channel' => (string) ($vaData['additionalInfo']['channel'] ?? $normalizedChannel),
+                'va_number' => $vaNumber,
+                'raw_va_number' => $rawVaNumber,
+                'va_name' => (string) ($vaData['virtualAccountName'] ?? $vaName),
+                'contract_id' => $contractId,
+            ]),
+        ];
+    }
+
     public function createQrisCharge(Payment $payment, array $meta = []): array
     {
         $baseUrl = $this->resolveBaseUrl();
@@ -147,6 +245,102 @@ class WinpayDriver implements PaymentGatewayInterface
             'external_id' => $contractId,
             'qr_string' => $qrContent,
             'payment_url' => $qrUrl,
+            'raw_payload' => $data,
+        ];
+    }
+
+    public function queryPaymentStatus(Payment $payment): ?array
+    {
+        if (WinpayVaChannels::isVaMethod($payment->method)) {
+            return $this->queryVaStatus($payment);
+        }
+
+        return $this->queryQrisStatus($payment);
+    }
+
+    public function queryVaStatus(Payment $payment): ?array
+    {
+        $baseUrl = $this->resolveBaseUrl();
+        $partnerId = $this->resolvePartnerId();
+        $channelId = trim((string) config('services.winpay.channel_id', 'WEB')) ?: 'WEB';
+        $rawPayload = is_array($payment->raw_payload) ? $payment->raw_payload : [];
+        $rawVaNo = (string) ($rawPayload['raw_va_number']
+            ?? $rawPayload['virtualAccountData']['virtualAccountNo']
+            ?? $rawPayload['va_number']
+            ?? '');
+        $contractId = (string) ($rawPayload['contract_id']
+            ?? $rawPayload['virtualAccountData']['additionalInfo']['contractId']
+            ?? $rawPayload['additionalInfo']['contractId']
+            ?? $payment->external_id
+            ?? '');
+        $vaChannel = (string) ($rawPayload['va_channel']
+            ?? WinpayVaChannels::extractChannelFromMethod($payment->method)
+            ?? '');
+
+        if ($partnerId === '' || $rawVaNo === '' || $contractId === '') {
+            return null;
+        }
+
+        $timestamp = now('Asia/Jakarta')->format('Y-m-d\TH:i:sP');
+        $endpointPath = '/v1.0/transfer-va/status';
+        $externalId = $this->generateExternalId('VAS-'.$payment->payment_code);
+
+        $payload = [
+            'virtualAccountNo' => $rawVaNo,
+            'additionalInfo' => array_filter([
+                'contractId' => $contractId,
+                'channel' => $vaChannel ?: null,
+                'trxId' => $payment->payment_code,
+            ]),
+        ];
+
+        $bodyJson = json_encode($payload, JSON_UNESCAPED_SLASHES);
+        $hashedBody = strtolower(hash('sha256', (string) $bodyJson));
+        $stringToSign = "POST:{$endpointPath}:{$hashedBody}:{$timestamp}";
+        $signature = $this->signAsymmetric($stringToSign);
+
+        $response = Http::withHeaders([
+            'Content-Type' => 'application/json',
+            'X-TIMESTAMP' => $timestamp,
+            'X-PARTNER-ID' => $partnerId,
+            'X-EXTERNAL-ID' => $externalId,
+            'X-SIGNATURE' => $signature,
+            'CHANNEL-ID' => $channelId,
+        ])->withBody((string) $bodyJson, 'application/json')
+            ->timeout(20)
+            ->post($baseUrl.$endpointPath);
+
+        if (! $response->successful()) {
+            $errData = $response->json();
+
+            return [
+                'is_paid' => false,
+                'latest_status' => (string) ($errData['responseCode'] ?? $response->status()),
+                'status_label' => 'Gagal Cek Status VA ('.($errData['responseMessage'] ?? ('HTTP '.$response->status())).')',
+                'status_desc' => (string) ($errData['responseMessage'] ?? ''),
+                'raw_payload' => is_array($errData) ? $errData : ['http_status' => $response->status(), 'body' => $response->body()],
+            ];
+        }
+
+        $data = $response->json() ?? [];
+        $vaData = is_array($data['virtualAccountData'] ?? null) ? $data['virtualAccountData'] : [];
+        $flagStatus = strtoupper((string) ($vaData['paymentFlagStatus'] ?? $data['paymentFlagStatus'] ?? ''));
+        $isPaid = $flagStatus === '00';
+        $mappedCode = match ($flagStatus) {
+            '00' => '00',
+            '01' => '03', // Unpaid -> maps cleanly to pending ('03')
+            '02' => '07', // Check / undetermined
+            default => $flagStatus !== '' ? $flagStatus : '03',
+        };
+        if (! $isPaid && $payment->expires_at && $payment->expires_at->isPast()) {
+            $mappedCode = '02';
+        }
+
+        return [
+            'is_paid' => $isPaid,
+            'latest_status' => $mappedCode,
+            'status_label' => self::describeSnapStatus($mappedCode, $data['responseMessage'] ?? null),
+            'status_desc' => trim((string) ($data['responseMessage'] ?? '')),
             'raw_payload' => $data,
         ];
     }
@@ -236,6 +430,108 @@ class WinpayDriver implements PaymentGatewayInterface
         }
 
         return $label;
+    }
+
+    public function cancelPayment(Payment $payment, string $reason = 'Cancelled by merchant'): array
+    {
+        if (WinpayVaChannels::isVaMethod($payment->method)) {
+            return $this->cancelVa($payment);
+        }
+
+        return $this->cancelQris($payment, $reason);
+    }
+
+    public function cancelVa(Payment $payment): array
+    {
+        $baseUrl = $this->resolveBaseUrl();
+        $partnerId = $this->resolvePartnerId();
+        $channelId = trim((string) config('services.winpay.channel_id', 'WEB')) ?: 'WEB';
+        $rawPayload = is_array($payment->raw_payload) ? $payment->raw_payload : [];
+        $rawVaNo = (string) ($rawPayload['raw_va_number']
+            ?? $rawPayload['virtualAccountData']['virtualAccountNo']
+            ?? $rawPayload['va_number']
+            ?? '');
+        $contractId = trim((string) ($rawPayload['contract_id']
+            ?? $rawPayload['virtualAccountData']['additionalInfo']['contractId']
+            ?? $rawPayload['additionalInfo']['contractId']
+            ?? $payment->external_id
+            ?? ''));
+        $vaChannel = (string) ($rawPayload['va_channel']
+            ?? WinpayVaChannels::extractChannelFromMethod($payment->method)
+            ?? '');
+
+        if ($partnerId === '' || $rawVaNo === '' || $contractId === '') {
+            return [
+                'success' => false,
+                'response_code' => '',
+                'message' => $partnerId === ''
+                    ? 'Partner ID WINPAY belum dikonfigurasi.'
+                    : 'Data nomor VA / contractId WINPAY tidak ditemukan.',
+                'raw_payload' => [],
+            ];
+        }
+
+        $timestamp = now('Asia/Jakarta')->format('Y-m-d\TH:i:sP');
+        $endpointPath = '/v1.0/transfer-va/delete-va';
+        $externalId = $this->generateExternalId('DELVA-'.$payment->payment_code);
+
+        $payload = [
+            'virtualAccountNo' => $rawVaNo,
+            'trxId' => $payment->payment_code,
+            'additionalInfo' => array_filter([
+                'contractId' => $contractId,
+                'channel' => $vaChannel ?: null,
+            ]),
+        ];
+
+        $bodyJson = json_encode($payload, JSON_UNESCAPED_SLASHES);
+        $hashedBody = strtolower(hash('sha256', (string) $bodyJson));
+        $stringToSign = "DELETE:{$endpointPath}:{$hashedBody}:{$timestamp}";
+        $signature = $this->signAsymmetric($stringToSign);
+
+        try {
+            $response = Http::withHeaders([
+                'Content-Type' => 'application/json',
+                'X-TIMESTAMP' => $timestamp,
+                'X-PARTNER-ID' => $partnerId,
+                'X-EXTERNAL-ID' => $externalId,
+                'X-SIGNATURE' => $signature,
+                'CHANNEL-ID' => $channelId,
+            ])->withBody((string) $bodyJson, 'application/json')
+                ->timeout(20)
+                ->delete($baseUrl.$endpointPath);
+
+            $data = $response->json();
+            if (! is_array($data)) {
+                $data = [
+                    'http_status' => $response->status(),
+                    'body' => $response->body(),
+                ];
+            }
+
+            $responseCode = (string) ($data['responseCode'] ?? '');
+            $isSuccess = $response->successful() && ($responseCode === '' || str_starts_with($responseCode, '200'));
+            $message = trim((string) ($data['responseMessage'] ?? ($isSuccess ? 'Virtual Account dibatalkan di WINPAY.' : "HTTP {$response->status()}")));
+
+            return [
+                'success' => $isSuccess,
+                'response_code' => $responseCode,
+                'message' => $message,
+                'raw_payload' => $data,
+            ];
+        } catch (\Throwable $e) {
+            Log::warning('WINPAY cancelVa exception', [
+                'payment_code' => $payment->payment_code,
+                'error' => $e->getMessage(),
+            ]);
+
+            return [
+                'success' => false,
+                'response_code' => '',
+                'message' => $e->getMessage(),
+                'raw_payload' => ['exception' => $e->getMessage()],
+            ];
+        }
     }
 
     public function cancelQris(Payment $payment, string $reason = 'Cancelled by merchant'): array
@@ -365,7 +661,13 @@ class WinpayDriver implements PaymentGatewayInterface
 
         $valid = $this->verifyCallbackSignature($request, $rawBody, $timestamp, $signature);
 
+        $isVaCallback = $request->filled('virtualAccountNo')
+            || $request->filled('paidAmount')
+            || str_contains(strtolower($request->path()), 'transfer-va');
+
         $rawStatus = $request->input('latestTransactionStatus')
+            ?? $request->input('paymentFlagStatus')
+            ?? $request->input('additionalInfo.latestTransactionStatus')
             ?? $request->input('paymentStatus')
             ?? $request->input('latestStatus')
             ?? $request->input('status')
@@ -373,24 +675,39 @@ class WinpayDriver implements PaymentGatewayInterface
             ?? '';
         $statusCode = strtoupper((string) $rawStatus);
 
+        $paymentCode = $request->input('originalPartnerReferenceNo')
+            ?? $request->input('partnerReferenceNo')
+            ?? $request->input('trxId');
+        $externalId = $request->input('originalReferenceNo')
+            ?? $request->input('additionalInfo.contractId')
+            ?? $request->input('referenceNo');
+
         Log::info('WINPAY webhook received', [
             'path' => '/'.ltrim($request->path(), '/'),
+            'is_va' => $isVaCallback,
             'signature_valid' => $valid,
-            'payment_code' => $request->input('originalPartnerReferenceNo') ?? $request->input('partnerReferenceNo'),
-            'external_id' => $request->input('originalReferenceNo') ?? $request->input('additionalInfo.contractId') ?? $request->input('referenceNo'),
+            'payment_code' => $paymentCode,
+            'external_id' => $externalId,
             'latest_status' => $statusCode,
             'payload' => $request->all(),
         ]);
 
-        $rawCallbackAmount = data_get($request->all(), 'amount.value');
+        $rawCallbackAmount = data_get($request->all(), 'paidAmount.value')
+            ?? data_get($request->all(), 'amount.value');
         $callbackAmount = is_numeric($rawCallbackAmount) ? (float) $rawCallbackAmount : null;
+
+        // WINPAY SNAP VA payment callback (Service Code 25: /v1.0/transfer-va/payment)
+        // is itself a settlement notification and often omits a separate status field.
+        $isPaid = in_array($statusCode, ['00', '0000', 'SUCCESS', 'SUCCESSFUL', 'PAID', 'SETTLED', 'COMPLETED'], true)
+            || ($isVaCallback && $callbackAmount !== null && $callbackAmount > 0 && ($statusCode === '' || ! in_array($statusCode, ['01', '02', '05', '06', 'FAILED', 'CANCELLED', 'UNPAID'], true)));
 
         return [
             'valid' => $valid,
-            'payment_code' => $request->input('originalPartnerReferenceNo') ?? $request->input('partnerReferenceNo'),
-            'external_id' => $request->input('originalReferenceNo') ?? $request->input('additionalInfo.contractId') ?? $request->input('referenceNo'),
+            'is_va' => $isVaCallback,
+            'payment_code' => $paymentCode,
+            'external_id' => $externalId,
             'callback_amount' => $callbackAmount,
-            'is_paid' => in_array($statusCode, ['00', '0000', 'SUCCESS', 'SUCCESSFUL', 'PAID', 'SETTLED'], true),
+            'is_paid' => $isPaid,
             'raw_payload' => $request->all(),
         ];
     }
@@ -445,10 +762,14 @@ class WinpayDriver implements PaymentGatewayInterface
             $snapSubPath ? ltrim($snapSubPath, '/') : null,
             '/v1.0/qr/qr-mpm-notify',
             'v1.0/qr/qr-mpm-notify',
+            '/v1.0/transfer-va/payment',
+            'v1.0/transfer-va/payment',
             '/webhooks/winpay',
             'webhooks/winpay',
             '/webhooks/winpay/v1.0/qr/qr-mpm-notify',
             'webhooks/winpay/v1.0/qr/qr-mpm-notify',
+            '/webhooks/winpay/v1.0/transfer-va/payment',
+            'webhooks/winpay/v1.0/transfer-va/payment',
         ])));
 
         foreach (array_unique($bodyCandidates) as $bodyCandidate) {

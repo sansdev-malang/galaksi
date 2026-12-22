@@ -185,9 +185,6 @@ function handleDocumentClick(e: MouseEvent) {
     if (accountMenuRef.value && !accountMenuRef.value.contains(e.target as Node)) {
         showAccountMenu.value = false;
     }
-    if (moreMenuRef.value && !moreMenuRef.value.contains(e.target as Node)) {
-        showMoreMenu.value = false;
-    }
 }
 
 onMounted(() => {
@@ -205,7 +202,6 @@ onMounted(() => {
     cleanups.push(
         router.on('navigate', () => {
             showAccountMenu.value = false;
-            showMoreMenu.value = false;
             showMobileSheet.value = false;
             stopNavigating();
         }),
@@ -223,10 +219,8 @@ onBeforeUnmount(() => {
 });
 
 const showAccountMenu = ref(false);
-const showMoreMenu = ref(false);
 const showMobileSheet = ref(false);
 const accountMenuRef = ref<HTMLElement | null>(null);
-const moreMenuRef = ref<HTMLElement | null>(null);
 
 const activePath = computed(() => {
     if (isNavigating.value) return targetPath.value;
@@ -260,6 +254,7 @@ const isAuthFocusedPage = computed(
         activePath.value === '/forgot-password' ||
         activePath.value.startsWith('/reset-password'),
 );
+const isCompactPortalPage = computed(() => activePath.value.startsWith('/my/') || activePath.value === '/profil');
 
 const authSession = computed(() => {
     const props = page.props as {
@@ -433,15 +428,14 @@ const navItems = computed(() => {
 
     if (authSession.value.loggedIn) {
         return [
-            { label: 'Home Portal', href: homeHref.value, visible: true },
-            { label: 'e-Ticket', href: '/e-ticket', visible: pages.eticket },
+            { label: 'Beranda', href: homeHref.value, visible: true },
             {
-                label: 'Klaim & VVIP',
-                href: '/parent/dashboard',
-                visible: authSession.value.isParent && pages.parent_portal && homeHref.value !== '/parent/dashboard',
+                label: 'Kursi VVIP',
+                href: '/parent/vvip',
+                visible: authSession.value.isParent && pages.parent_portal,
             },
+            { label: 'Beli Tiket', href: '/e-ticket', visible: pages.eticket },
             { label: 'Bazar F&B', href: '/bazar', visible: pages.bazar },
-            { label: 'Info Acara', href: '/informasi', visible: pages.informasi },
         ].filter((item) => item.visible);
     }
 
@@ -459,6 +453,7 @@ const secondaryPublicLinks = computed(() => {
     const pages = publicVisibility.value.pages;
     return [
         { label: 'Beranda Publik', href: '/', visible: true },
+        { label: 'Info Acara', href: '/informasi', visible: pages.informasi },
         { label: 'Info Booth & Tenant', href: '/info-booth', visible: pages.info_booth },
         { label: 'Sponsor & Mitra', href: '/sponsor', visible: pages.sponsor },
         { label: 'Liputan & Live', href: '/liputan', visible: pages.liputan },
@@ -489,6 +484,7 @@ function isNavActive(href: string): boolean {
     }
     if (href === '/') return activePath.value === '/';
     if (href === '/e-ticket') return activePath.value === '/e-ticket' || activePath.value === '/tickets/public';
+    if (href === '/parent/vvip') return activePath.value === '/parent/vvip' || activePath.value === '/parent/dashboard';
     if (href === '/parent/dashboard') return activePath.value === '/parent/dashboard' || activePath.value === '/parent/vvip';
     if (href === '/informasi') return activePath.value === '/informasi' || activePath.value.startsWith('/informasi/');
     if (href === '/info-booth') return activePath.value === '/info-booth' || activePath.value === '/daftar-tenant';
@@ -664,9 +660,8 @@ function goMobileBack() {
     <PwaInstallManager :app-name="eventMeta.name" />
     <div
         :class="[
-            'galaksi-public-shell relative w-full overflow-x-clip text-[#1E242B] selection:bg-[#FFEFE4] selection:text-[#C85A17]',
+            'galaksi-public-shell relative flex min-h-dvh w-full flex-col overflow-x-clip text-[#1E242B] selection:bg-[#FFEFE4] selection:text-[#C85A17]',
             isHomePage ? 'bg-[#F8F9FB] lg:bg-white' : isTicketDetailPage ? 'bg-white' : 'bg-[#f3f6f4] lg:bg-white',
-            isAuthFocusedPage ? 'flex min-h-dvh flex-col' : 'min-h-screen',
         ]"
     >
         <!-- Continuous Soft Atmospheric Top Glow (Subpages on Desktop Only) -->
@@ -822,41 +817,6 @@ function goMobileBack() {
                     >
                         {{ item.label }}
                     </Link>
-
-                    <div v-if="authSession.loggedIn" ref="moreMenuRef" class="relative">
-                        <button
-                            type="button"
-                            @click.stop="showMoreMenu = !showMoreMenu"
-                            :class="[
-                                'relative flex cursor-pointer items-center gap-1 py-1 transition-colors',
-                                secondaryPublicLinks.some((s) => isNavActive(s.href))
-                                    ? 'text-[#007B69]'
-                                    : 'text-[#3F514E] hover:text-[#006858]',
-                            ]"
-                        >
-                            <span>Publik &amp; Info</span>
-                            <ChevronDown class="h-3.5 w-3.5 opacity-75" />
-                        </button>
-                        <div
-                            v-if="showMoreMenu"
-                            class="absolute left-0 mt-2 w-48 origin-top-left rounded-2xl bg-white p-1.5 shadow-[0_18px_48px_rgba(16,42,35,0.14)] ring-1 ring-black/[0.08]"
-                        >
-                            <Link
-                                v-for="sec in secondaryPublicLinks"
-                                :key="sec.href"
-                                :href="sec.href"
-                                @click="showMoreMenu = false"
-                                :class="[
-                                    'flex items-center justify-between rounded-xl px-3 py-2 text-xs font-bold transition',
-                                    isNavActive(sec.href)
-                                        ? 'bg-[#EBF6F3] text-[#005E50]'
-                                        : 'text-[#14201E] hover:bg-[#FAFBF9] hover:text-[#005E50]',
-                                ]"
-                            >
-                                <span>{{ sec.label }}</span>
-                            </Link>
-                        </div>
-                    </div>
                 </nav>
 
                 <div class="flex shrink-0 items-center gap-2">
@@ -916,7 +876,7 @@ function goMobileBack() {
                                     class="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold text-[#14201E] transition hover:bg-[#EBF6F3] hover:text-[#005E50]"
                                 >
                                     <LayoutDashboard class="h-3.5 w-3.5 text-[#007B69]" />
-                                    <span>Home Portal</span>
+                                    <span>Beranda</span>
                                 </Link>
                                 <Link
                                     :href="authSession.profileHref"
@@ -990,8 +950,8 @@ function goMobileBack() {
         <!-- Content Area Only: Shows Tailored Skeleton During Navigation -->
         <div
             :class="[
-                'relative z-10 w-full',
-                isAuthFocusedPage ? 'flex flex-1 flex-col justify-center' : 'min-h-[calc(100vh-140px)]',
+                'relative z-10 flex w-full flex-1 flex-col',
+                isAuthFocusedPage ? 'justify-center' : '',
             ]"
         >
             <!-- Mobile Play-Store Style Skeleton (< 1024px) -->
@@ -1187,12 +1147,22 @@ function goMobileBack() {
         <footer
             :class="[
                 'relative z-10 hidden w-full border-t border-[#F0EFEA] px-14 text-center text-xs text-[#6E7C79] lg:block',
-                isAuthFocusedPage ? 'py-4' : 'pb-10 pt-8',
+                isAuthFocusedPage || isCompactPortalPage ? 'py-4' : 'pb-8 pt-6',
             ]"
         >
             <div class="mx-auto flex w-full max-w-[1520px] flex-col items-center justify-between gap-4 sm:flex-row">
                 <img src="/images/logo-saans-hijau.png" alt="SAANS — Sekolah Alam Anak Saleh" class="h-8 object-contain sm:h-9" />
-                <div v-if="eventMeta.socialLinks.length > 0" class="flex flex-wrap items-center justify-center gap-3 text-[11px] font-semibold">
+                <div v-if="authSession.loggedIn" class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] font-semibold">
+                    <Link
+                        v-for="sec in secondaryPublicLinks"
+                        :key="`footer-${sec.href}`"
+                        :href="sec.href"
+                        class="text-[#6E7C79] transition hover:text-[#007B69]"
+                    >
+                        {{ sec.label }}
+                    </Link>
+                </div>
+                <div v-else-if="eventMeta.socialLinks.length > 0" class="flex flex-wrap items-center justify-center gap-3 text-[11px] font-semibold">
                     <a
                         v-for="soc in eventMeta.socialLinks"
                         :key="soc.platform"
@@ -1343,19 +1313,19 @@ function goMobileBack() {
 
                             <Link
                                 v-if="authSession.loggedIn && authSession.isParent && publicVisibility.pages.parent_portal && homeHref !== '/parent/dashboard'"
-                                href="/parent/dashboard"
+                                href="/parent/vvip"
                                 @click="showMobileSheet = false"
                                 :class="[
                                     'flex items-center gap-3 rounded-2xl p-3.5 ring-1 transition active:scale-95',
-                                    isNavActive('/parent/dashboard') ? 'bg-[#EBF6F3] ring-[#007B69]/35' : 'bg-[#FAFBF9] ring-black/[0.06]',
+                                    isNavActive('/parent/vvip') ? 'bg-[#EBF6F3] ring-[#007B69]/35' : 'bg-[#FAFBF9] ring-black/[0.06]',
                                 ]"
                             >
                                 <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FAF3DF] text-[#9A6E14]">
                                     <KeyRound class="h-4 w-4" />
                                 </span>
                                 <div class="min-w-0">
-                                    <div class="truncate text-xs font-extrabold text-[#14201E]">Klaim &amp; VVIP</div>
-                                    <div class="truncate text-[10px] text-[#60706D]">Gratis &amp; Kursi</div>
+                                    <div class="truncate text-xs font-extrabold text-[#14201E]">Kursi VVIP</div>
+                                    <div class="truncate text-[10px] text-[#60706D]">Pilih 2 Kursi Nomor</div>
                                 </div>
                             </Link>
 
@@ -1597,7 +1567,7 @@ function goMobileBack() {
                                 isNavActive(homeHref) ? 'font-bold text-[#1E242B]' : 'font-medium text-[#5F6B7A]',
                             ]"
                         >
-                            Home
+                            {{ authSession.loggedIn ? 'Beranda' : 'Home' }}
                         </span>
                     </Link>
 

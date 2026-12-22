@@ -8,6 +8,7 @@ interface Props {
     size?: number;
     withLogo?: boolean;
     zoomable?: boolean;
+    fitCover?: boolean;
     downloadFileName?: string;
     downloadLabel?: string;
     zoomEyebrow?: string;
@@ -19,6 +20,7 @@ const props = withDefaults(defineProps<Props>(), {
     size: 200,
     withLogo: true,
     zoomable: true,
+    fitCover: false,
     downloadFileName: '',
     downloadLabel: '',
     zoomEyebrow: 'Mode Scan Gate',
@@ -58,7 +60,7 @@ async function renderQr() {
 
     try {
         const qrPx = 520;
-        const pad = 40;
+        const pad = props.fitCover ? 10 : 40;
         const footerH = props.downloadLabel ? 54 : 0;
         const canvasW = qrPx + pad * 2;
         const canvasH = qrPx + pad * 2 + footerH;
@@ -66,7 +68,7 @@ async function renderQr() {
         const qrCanvas = document.createElement('canvas');
         await QRCode.toCanvas(qrCanvas, props.value, {
             width: qrPx,
-            margin: 3,
+            margin: props.fitCover ? 1 : 3,
             errorCorrectionLevel: props.withLogo ? 'H' : 'M',
             color: {
                 dark: '#0A241E',
@@ -153,11 +155,11 @@ onMounted(() => {
 onBeforeUnmount(() => {
     window.removeEventListener('keydown', handleKeydown);
 });
-watch(() => [props.value, props.withLogo, props.downloadLabel], renderQr);
+watch(() => [props.value, props.withLogo, props.downloadLabel, props.fitCover], renderQr);
 </script>
 
 <template>
-    <div class="inline-flex flex-col items-center gap-2.5">
+    <div class="inline-flex flex-col items-center gap-2">
         <button
             v-if="dataUrl"
             type="button"
@@ -165,14 +167,17 @@ watch(() => [props.value, props.withLogo, props.downloadLabel], renderQr);
             @click="openZoom"
             :title="zoomable ? 'Klik untuk perbesar QR agar mudah discan' : undefined"
             :class="[
-                'group relative inline-flex items-center justify-center rounded-2xl bg-white p-2.5 shadow-[0_8px_24px_rgba(16,42,35,0.08)] ring-1 ring-[#E6EAE7] transition',
+                'group relative inline-flex items-center justify-center rounded-2xl bg-white transition',
+                fitCover
+                    ? 'p-1 shadow-[0_6px_18px_rgba(16,42,35,0.06)] ring-1 ring-[#E2E8E5]'
+                    : 'p-2.5 shadow-[0_8px_24px_rgba(16,42,35,0.08)] ring-1 ring-[#E6EAE7]',
                 zoomable ? 'cursor-zoom-in hover:shadow-[0_12px_28px_rgba(0,94,80,0.12)] hover:ring-[#007B69]/45' : '',
             ]"
         >
-            <img :src="dataUrl" :alt="value" :style="{ width: `${size}px`, height: 'auto' }" class="block rounded-lg" />
+            <img :src="dataUrl" :alt="value" :style="{ width: `${size}px`, height: 'auto' }" class="block rounded-xl" />
             <span
                 v-if="zoomable"
-                class="shadow-xs pointer-events-none absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-white/95 text-[#005E50] opacity-90 ring-1 ring-black/[0.06] transition lg:opacity-0 lg:group-hover:opacity-100"
+                class="shadow-xs pointer-events-none absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-white/95 text-[#005E50] opacity-90 ring-1 ring-black/[0.06] transition lg:opacity-0 lg:group-hover:opacity-100"
             >
                 <Maximize2 class="h-3 w-3" />
             </span>
@@ -181,7 +186,7 @@ watch(() => [props.value, props.withLogo, props.downloadLabel], renderQr);
         <div
             v-else
             :style="{ width: `${size}px`, height: `${size}px` }"
-            class="inline-flex items-center justify-center rounded-2xl bg-slate-100 p-2.5 text-xs text-slate-500 ring-1 ring-[#E6EAE7]"
+            class="inline-flex items-center justify-center rounded-2xl bg-slate-100 p-2 text-xs text-slate-500 ring-1 ring-[#E6EAE7]"
         >
             Memuat QR...
         </div>
@@ -190,7 +195,7 @@ watch(() => [props.value, props.withLogo, props.downloadLabel], renderQr);
             v-if="downloadFileName && dataUrl"
             type="button"
             @click="downloadQr"
-            class="shadow-2xs inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[11px] font-extrabold text-[#005E50] ring-1 ring-[#D7E2DE] transition hover:bg-[#007B69] hover:text-white hover:ring-[#007B69]"
+            class="shadow-2xs inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[11px] font-extrabold text-[#005E50] ring-1 ring-[#D7E2DE] transition hover:bg-[#007B69] hover:text-white hover:ring-[#007B69]"
         >
             <Download class="h-3.5 w-3.5" />
             <span>Unduh QR</span>

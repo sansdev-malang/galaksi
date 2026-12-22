@@ -30,8 +30,10 @@ use App\Support\PhoneNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -104,6 +106,8 @@ class BuyerPortalController extends Controller
             $linkedFamily = $user->linkedFamilyForEvent($event?->id);
             if ($linkedFamily) {
                 $request->session()->put('parent_family_id', $linkedFamily->id);
+            } elseif (! $request->session()->get('parent_login_direct')) {
+                $request->session()->forget('parent_family_id');
             }
         }
 
@@ -115,7 +119,7 @@ class BuyerPortalController extends Controller
             if ($candidate) {
                 $linkedFamily = $candidate;
             } else {
-                $request->session()->forget('parent_family_id');
+                $request->session()->forget(['parent_family_id', 'parent_login_direct']);
             }
         }
 
@@ -347,6 +351,8 @@ class BuyerPortalController extends Controller
                     'id' => $p->id,
                     'payment_code' => $p->payment_code,
                     'type_label' => $typeLabel,
+                    'method' => $p->method,
+                    'method_label' => \App\Services\Payment\WinpayVaChannels::formatMethodLabel($p->method),
                     'amount' => (int) ($p->amount ?? 0),
                     'status' => $isExpired ? PaymentStatus::EXPIRED->value : $p->status->value,
                     'expires_at' => $p->expires_at?->timezone('Asia/Jakarta')->format('d M Y, H:i').($p->expires_at ? ' WIB' : ''),
@@ -489,7 +495,16 @@ class BuyerPortalController extends Controller
         $this->assertCanAccessBuyer($request, $buyer);
         abort_unless($ticketOrder->buyer_id === $buyer->id, 403);
 
-        $result = $purchaseService->checkoutCartHold($ticketOrder);
+        $validated = $request->validate([
+            'payment_method' => 'nullable|string|in:qris,va',
+            'payment_channel' => 'nullable|string|max:30',
+        ]);
+
+        $result = $purchaseService->checkoutCartHold(
+            $ticketOrder,
+            $validated['payment_method'] ?? null,
+            $validated['payment_channel'] ?? null
+        );
 
         return redirect()->route('payments.show', $result['payment']->payment_code);
     }
@@ -517,12 +532,16 @@ class BuyerPortalController extends Controller
         $validated = $request->validate([
             'to_tier_id' => 'required|integer|exists:ticket_tiers,id',
             'custom_amount' => 'nullable|integer|min:0',
+            'payment_method' => 'nullable|string|in:qris,va',
+            'payment_channel' => 'nullable|string|max:30',
         ]);
 
         $result = $upgradeService->createUpgradePayment(
             $ticket,
             (int) $validated['to_tier_id'],
-            isset($validated['custom_amount']) ? (int) $validated['custom_amount'] : null
+            isset($validated['custom_amount']) ? (int) $validated['custom_amount'] : null,
+            $validated['payment_method'] ?? null,
+            $validated['payment_channel'] ?? null
         );
 
         return redirect()->route('payments.show', $result['payment']->payment_code);
@@ -558,9 +577,40 @@ class BuyerPortalController extends Controller
         $request->session()->put('parent_family_id', $family->id);
         $request->session()->forget(['family_prompt_dismissed', 'show_family_welcome_prompt']);
 
+        $family->refresh();
+        $remaining = max(0, (int) $family->remainingQuota());
+        $autoClaimed = 0;
+
+        if ($remaining > 0) {
+            try {
+                $actingBuyer = $parentService->resolveBuyerForUser($user);
+                $parentService->redeemSlots(
+                    $family,
+                    array_fill(0, $remaining, 'FESTIVAL'),
+                    $actingBuyer
+                );
+                $autoClaimed = $remaining;
+                $family->refresh();
+            } catch (ValidationException $e) {
+                Log::info('Auto-claim festival saat verifikasi wali murid dilewati', [
+                    'family_id' => $family->id,
+                    'user_id' => $user->id,
+                    'errors' => $e->errors(),
+                ]);
+            }
+        }
+
         $childCount = count($family->children ?? []);
 
-        return back()->with('success', "Berhasil terhubung sebagai Wali Murid ({$family->parent_name}, {$childCount} anak terdaftar). Sisa hak tiket gratis KK: {$family->remainingQuota()} tiket.");
+        if ($autoClaimed > 0) {
+            $message = "Verifikasi berhasil ({$family->parent_name}, {$childCount} anak terdaftar)! {$autoClaimed} tiket Festival gratis otomatis diklaim dan siap digunakan.";
+        } elseif ($family->remainingQuota() === 0) {
+            $message = "Berhasil terhubung sebagai Wali Murid ({$family->parent_name}, {$childCount} anak terdaftar). Tiket Festival keluarga sudah aktif di Beranda Anda.";
+        } else {
+            $message = "Berhasil terhubung sebagai Wali Murid ({$family->parent_name}, {$childCount} anak terdaftar). Sisa hak tiket gratis KK: {$family->remainingQuota()} tiket.";
+        }
+
+        return back()->with('success', $message);
     }
 
     public function dismissFamilyPrompt(Request $request): RedirectResponse
@@ -589,7 +639,7 @@ class BuyerPortalController extends Controller
             }
             $user->update(['buyer_account_type' => null]);
         }
-        $request->session()->forget('parent_family_id');
+        $request->session()->forget(['parent_family_id', 'parent_login_direct']);
 
         return back()->with('success', 'Tautan akun Wali Murid telah dilepas.');
     }

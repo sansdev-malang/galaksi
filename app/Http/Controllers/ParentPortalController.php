@@ -48,14 +48,17 @@ class ParentPortalController extends Controller
         }
 
         $parentService->ensureFamilyBuyer($family);
-        session(['parent_family_id' => $family->id]);
+        session([
+            'parent_family_id' => $family->id,
+            'parent_login_direct' => true,
+        ]);
 
         return redirect()->route('parent.dashboard');
     }
 
     public function logout(Request $request): RedirectResponse
     {
-        $request->session()->forget(['parent_family_id', 'buyer_portal_id']);
+        $request->session()->forget(['parent_family_id', 'parent_login_direct', 'buyer_portal_id']);
 
         return redirect()->route('home');
     }
@@ -172,7 +175,7 @@ class ParentPortalController extends Controller
             ],
             'slotOptions' => $slotOptions,
             'vvipSummary' => [
-                'min_price' => $vvipTier?->min_price ?? 500000,
+                'min_price' => $vvipTier?->min_price ?? 1000000,
                 'available_seats' => $vvipAvailableSeats,
             ],
             'pendingOrderPaymentCode' => $pendingClaimOrder?->payment?->payment_code,
@@ -192,10 +195,18 @@ class ParentPortalController extends Controller
         $validated = $request->validate([
             'slots' => 'required|array|min:1|max:2',
             'slots.*' => 'required|string|in:FESTIVAL,VIP2,VIP1',
+            'payment_method' => 'nullable|string|in:qris,va',
+            'payment_channel' => 'nullable|string|max:30',
         ]);
 
         $actingBuyer = $request->user() ? $parentService->resolveBuyerForUser($request->user()) : null;
-        $result = $parentService->redeemSlots($family, $validated['slots'], $actingBuyer);
+        $result = $parentService->redeemSlots(
+            $family,
+            $validated['slots'],
+            $actingBuyer,
+            $validated['payment_method'] ?? null,
+            $validated['payment_channel'] ?? null
+        );
 
         if ($result['free']) {
             return redirect()->route('parent.dashboard')->with('success', 'Tiket KK gratis Anda berhasil diterbitkan! QR Code siap digunakan.');
@@ -269,13 +280,22 @@ class ParentPortalController extends Controller
         }
 
         $validated = $request->validate([
-            'seat_ids' => 'required|array|size:2',
-            'seat_ids.*' => 'required|integer|exists:vvip_seats,id',
+            'seat_ids' => 'nullable|array',
+            'seat_ids.*' => 'integer|exists:vvip_seats,id',
             'donation_amount' => 'required|integer|min:0',
+            'payment_method' => 'nullable|string|in:qris,va',
+            'payment_channel' => 'nullable|string|max:30',
         ]);
 
         $actingBuyer = $request->user() ? $parentService->resolveBuyerForUser($request->user()) : null;
-        $result = $parentService->holdVvipSeats($family, $validated['seat_ids'], (int) $validated['donation_amount'], $actingBuyer);
+        $result = $parentService->holdVvipSeats(
+            $family,
+            null,
+            (int) $validated['donation_amount'],
+            $actingBuyer,
+            $validated['payment_method'] ?? null,
+            $validated['payment_channel'] ?? null
+        );
 
         return redirect()->route('payments.show', $result['payment']->payment_code);
     }
@@ -310,6 +330,21 @@ class ParentPortalController extends Controller
         $request ??= request();
         $activeEventId = Event::where('is_active', true)->value('id');
 
+        $user = $request->user();
+        if ($user) {
+            $linked = $user->linkedFamilyForEvent($activeEventId);
+            if ($linked) {
+                $request->session()->put('parent_family_id', $linked->id);
+
+                return $linked;
+            }
+            if (! $request->session()->get('parent_login_direct')) {
+                $request->session()->forget('parent_family_id');
+
+                return null;
+            }
+        }
+
         $id = $request->session()->get('parent_family_id');
         if ($id) {
             $sessionFamily = Family::whereKey($id)
@@ -319,17 +354,7 @@ class ParentPortalController extends Controller
             if ($sessionFamily) {
                 return $sessionFamily;
             }
-            $request->session()->forget('parent_family_id');
-        }
-
-        $user = $request->user();
-        if ($user) {
-            $linked = $user->linkedFamilyForEvent($activeEventId);
-            if ($linked) {
-                $request->session()->put('parent_family_id', $linked->id);
-
-                return $linked;
-            }
+            $request->session()->forget(['parent_family_id', 'parent_login_direct']);
         }
 
         return null;

@@ -62,7 +62,7 @@ class HandleInertiaRequests extends Middleware
                             $family = $user->linkedFamilyForEvent($activeEventId);
                         }
 
-                        if (! $family && ($familyId = $request->session()->get('parent_family_id'))) {
+                        if (! $family && (! $user || $request->session()->get('parent_login_direct')) && ($familyId = $request->session()->get('parent_family_id'))) {
                             $family = Family::whereKey($familyId)
                                 ->where('is_active', true)
                                 ->when($activeEventId, fn ($q) => $q->where('event_id', $activeEventId))
@@ -106,6 +106,8 @@ class HandleInertiaRequests extends Middleware
                     $event = $siteSettings->getActiveEventShell();
                     $cms = $siteSettings->getCmsContent();
 
+                    $activeEvent = Event::where('is_active', true)->first();
+
                     return [
                         'event_name' => $event['name'] ?? 'GALAKSI 2027',
                         'edition_year' => $event['edition_year'] ?? 2027,
@@ -117,6 +119,7 @@ class HandleInertiaRequests extends Middleware
                         'social_links' => $cms['social_links'] ?? [],
                         'visibility' => $cms['public_visibility'] ?? SiteSettingService::defaultPublicVisibility(),
                         'notification_sounds' => $cms['notification_sounds'] ?? SiteSettingService::defaultNotificationSounds(),
+                        'payment_options' => $siteSettings->getPublicPaymentOptions($activeEvent),
                     ];
                 } catch (\Throwable) {
                     return [

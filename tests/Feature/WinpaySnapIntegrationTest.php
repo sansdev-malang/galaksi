@@ -657,4 +657,64 @@ PEM;
         $this->assertSame('expired', $testExpired->fresh()->status);
         $this->assertSame(PaymentStatus::EXPIRED, $testExpired->fresh()->payment->status);
     }
+
+    public function test_manual_sim_button_is_enabled_in_production_env_when_driver_is_manual_sim(): void
+    {
+        $this->seed(GalaksiSeeder::class);
+
+        $buyerUser = User::where('email', 'pengunjung@galaksi.test')->firstOrFail();
+        $festival = TicketTier::where('code', 'FESTIVAL')->firstOrFail();
+
+        $originalEnv = app()->environment();
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        app()->detectEnvironment(fn () => 'production');
+
+        try {
+            config(['services.winpay.driver' => 'manual_sim']);
+
+            $this->actingAs($buyerUser)
+                ->post('/tickets/public/checkout', [
+                    'quantities' => [$festival->id => 1],
+                    'name' => 'Demo Production Simulasi',
+                    'phone' => '081234567890',
+                ])
+                ->assertRedirect();
+
+            $payment = Payment::latest('id')->firstOrFail();
+            $this->assertSame('manual_sim', $payment->gateway);
+
+            // Even in APP_ENV=production as non-admin buyer, canSimulate MUST be true because active driver is manual_sim
+            $this->actingAs($buyerUser)
+                ->get("/payments/{$payment->payment_code}")
+                ->assertOk()
+                ->assertInertia(fn ($page) => $page
+                    ->where('canSimulate', true)
+                );
+
+            // Switching driver back to real winpay immediately hides & blocks buyer simulation even for legacy manual_sim rows
+            config(['services.winpay.driver' => 'winpay']);
+
+            $this->actingAs($buyerUser)
+                ->get("/payments/{$payment->payment_code}")
+                ->assertOk()
+                ->assertInertia(fn ($page) => $page
+                    ->where('canSimulate', false)
+                );
+
+            $this->actingAs($buyerUser)
+                ->post("/payments/{$payment->payment_code}/simulate-paid")
+                ->assertForbidden();
+
+            // Switching back to manual_sim lets buyer finish demo simulation cleanly
+            config(['services.winpay.driver' => 'manual_sim']);
+
+            $this->actingAs($buyerUser)
+                ->post("/payments/{$payment->payment_code}/simulate-paid")
+                ->assertRedirect();
+
+            $this->assertSame(PaymentStatus::PAID, $payment->fresh()->status);
+        } finally {
+            app()->detectEnvironment(fn () => $originalEnv);
+        }
+    }
 }

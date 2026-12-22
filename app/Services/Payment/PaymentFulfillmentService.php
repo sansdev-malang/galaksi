@@ -33,6 +33,22 @@ class PaymentFulfillmentService
         };
     }
 
+    public static function initializeGatewayCharge(PaymentGatewayInterface $gateway, Payment $payment, array $meta = []): Payment
+    {
+        $charge = method_exists($gateway, 'createCharge')
+            ? $gateway->createCharge($payment, $meta)
+            : $gateway->createQrisCharge($payment, $meta);
+
+        $payment->update([
+            'external_id' => $charge['external_id'],
+            'qr_string' => $charge['qr_string'],
+            'payment_url' => $charge['payment_url'],
+            'raw_payload' => $charge['raw_payload'],
+        ]);
+
+        return $payment;
+    }
+
     public function markPaid(Payment $payment, array $webhookPayload = []): Payment
     {
         $dispatchedEvents = [];

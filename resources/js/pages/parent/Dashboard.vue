@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import CheckInPassModal from '@/components/CheckInPassModal.vue';
 import DigitalTicketPass from '@/components/DigitalTicketPass.vue';
+import PaymentMethodSelector from '@/components/PaymentMethodSelector.vue';
 import PwaInstallCard from '@/components/PwaInstallCard.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
-import { calculateQrisFee, formatRupiah } from '@/lib/galaksiFormat';
+import { usePaymentMethodOptions } from '@/composables/usePaymentMethodOptions';
+import { formatRupiah } from '@/lib/galaksiFormat';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ArrowUpCircle, Check, CheckCircle2, CreditCard, Crown, GraduationCap, KeyRound, QrCode, Sparkles, Ticket, UtensilsCrossed, Wallet, X } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
@@ -87,21 +89,38 @@ const slotPriceMap = computed(() => {
 
 const totalUpgradeCost = computed(() => slotSelections.value.reduce((acc, code) => acc + (slotPriceMap.value[code] || 0), 0));
 const qrisFeePercent = computed(() => Number(props.feeSettings?.qris_fee_percent ?? 0.7));
-const slotQrisFee = computed(() => (totalUpgradeCost.value > 0 ? calculateQrisFee(totalUpgradeCost.value, qrisFeePercent.value) : 0));
+const {
+    mode: paymentModeOption,
+    vaChannels,
+    options: paymentOptionsConfig,
+    paymentMethod: redeemPaymentMethod,
+    paymentChannel: redeemPaymentChannel,
+    serviceFee: slotQrisFee,
+    paymentActionLabel: redeemActionLabel,
+} = usePaymentMethodOptions('ticketing', totalUpgradeCost, qrisFeePercent);
 const slotPayableTotal = computed(() => totalUpgradeCost.value + slotQrisFee.value);
 
 const redeemForm = useForm({
     slots: slotSelections.value,
+    payment_method: 'qris' as 'qris' | 'va',
+    payment_channel: '',
 });
 
 function submitRedeem() {
     redeemForm.slots = slotSelections.value;
+    redeemForm.payment_method = redeemPaymentMethod.value;
+    redeemForm.payment_channel = redeemPaymentMethod.value === 'va' ? redeemPaymentChannel.value : '';
     redeemForm.post('/parent/redeem-festival');
 }
 
 const upgradingTicket = ref<TicketCard | null>(null);
 const selectedTarget = ref<UpgradeTarget | null>(null);
-const upgradeForm = useForm({ to_tier_id: 0, custom_amount: 0 });
+const upgradeForm = useForm({
+    to_tier_id: 0,
+    custom_amount: 0,
+    payment_method: 'qris' as 'qris' | 'va',
+    payment_channel: '',
+});
 
 function openUpgradeModal(ticket: TicketCard) {
     upgradingTicket.value = ticket;
@@ -119,6 +138,8 @@ function selectTarget(target: UpgradeTarget | null) {
 
 function submitUpgrade() {
     if (!upgradingTicket.value || !selectedTarget.value) return;
+    upgradeForm.payment_method = upgradePaymentMethod.value;
+    upgradeForm.payment_channel = upgradePaymentMethod.value === 'va' ? upgradePaymentChannel.value : '';
     upgradeForm.post(`/my/${props.family.portal_token}/tickets/${upgradingTicket.value.id}/upgrade`);
 }
 
@@ -126,8 +147,6 @@ const activeMobileSection = ref<'claim' | 'tickets' | 'vvip'>(
     props.family.remaining_quota > 0 ? 'claim' : props.tickets.length > 0 ? 'tickets' : 'claim',
 );
 
-const selectedTicketId = ref<number | null>(props.tickets[0]?.id ?? null);
-const showAllTickets = ref(false);
 const showCheckinModal = ref(false);
 const checkinInitialTicketId = ref<number | null>(null);
 const checkinInitialShowGuide = ref(false);
@@ -140,23 +159,19 @@ function openCheckinModal(ticketId: number | null = null, withGuide = false) {
     checkinInitialShowGuide.value = withGuide;
     showCheckinModal.value = true;
 }
-const visibleTickets = computed(() => {
-    if (showAllTickets.value || props.tickets.length <= 1) return props.tickets;
-    const found = props.tickets.find((t) => t.id === selectedTicketId.value) ?? props.tickets[0];
-    return found ? [found] : [];
+
+const upgradeBaseAmount = computed(() => {
+    if (!selectedTarget.value) return 0;
+    return selectedTarget.value.is_donation ? Number(upgradeForm.custom_amount || 0) : Number(selectedTarget.value.min_total || 0);
 });
 
-const upgradeQrisFee = computed(() => {
-    if (!selectedTarget.value) return 0;
-    const base = selectedTarget.value.is_donation ? Number(upgradeForm.custom_amount || 0) : Number(selectedTarget.value.min_total || 0);
-    return base > 0 ? calculateQrisFee(base, qrisFeePercent.value) : 0;
-});
+const {
+    paymentMethod: upgradePaymentMethod,
+    paymentChannel: upgradePaymentChannel,
+    serviceFee: upgradeQrisFee,
+} = usePaymentMethodOptions('ticketing', upgradeBaseAmount, qrisFeePercent);
 
-const upgradeGrandTotal = computed(() => {
-    if (!selectedTarget.value) return 0;
-    const base = selectedTarget.value.is_donation ? Number(upgradeForm.custom_amount || 0) : Number(selectedTarget.value.min_total || 0);
-    return base + upgradeQrisFee.value;
-});
+const upgradeGrandTotal = computed(() => upgradeBaseAmount.value + upgradeQrisFee.value);
 
 function gateLabelForTier(code: string): string {
     if (code === 'VVIP') return 'Lounge VVIP Selatan · 07.30 WIB';
@@ -507,6 +522,18 @@ function scrollToTicketsSection() {
                         </div>
                     </div>
 
+                    <PaymentMethodSelector
+                        v-if="totalUpgradeCost > 0"
+                        :mode="paymentModeOption"
+                        :va-channels="vaChannels"
+                        v-model:payment-method="redeemPaymentMethod"
+                        v-model:payment-channel="redeemPaymentChannel"
+                        :qris-fee-percent="paymentOptionsConfig.qris_fee_percent"
+                        :va-fee-amount="paymentOptionsConfig.va_fee_amount"
+                        :va-fee-charged-to-buyer="paymentOptionsConfig.va_fee_charged_to_buyer"
+                        compact
+                    />
+
                     <p v-if="redeemForm.errors.slots" class="text-xs font-bold text-rose-600">{{ redeemForm.errors.slots }}</p>
 
                     <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[#F0EFEA] pt-4">
@@ -529,7 +556,7 @@ function scrollToTicketsSection() {
                                     ? 'Memproses...'
                                     : slotPayableTotal === 0
                                       ? 'Klaim Tiket Gratis Sekarang →'
-                                      : 'Lanjut Bayar QRIS →'
+                                      : `Lanjut ${redeemActionLabel} →`
                             }}
                         </button>
                     </div>
@@ -664,40 +691,6 @@ function scrollToTicketsSection() {
                 </div>
             </div>
 
-            <!-- Multi-ticket switcher -->
-            <div
-                v-if="tickets.length > 1"
-                class="mb-3.5 flex w-full min-w-0 items-center justify-between gap-2 rounded-2xl bg-[#F8FAF9] px-3 py-2 ring-1 ring-slate-200/70"
-            >
-                <div class="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto">
-                    <span class="shrink-0 text-[11px] font-bold text-slate-500">Tiket:</span>
-                    <button
-                        v-for="(t, idx) in tickets"
-                        :key="`sw-${t.id}`"
-                        type="button"
-                        @click="
-                            selectedTicketId = t.id;
-                            showAllTickets = false;
-                        "
-                        :class="[
-                            'shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-[10.5px] font-bold transition active:scale-95',
-                            !showAllTickets && visibleTickets[0]?.id === t.id
-                                ? 'bg-[#064E3B] text-[#F2C24E]'
-                                : 'bg-white text-slate-700 ring-1 ring-slate-200/80',
-                        ]"
-                    >
-                        #{{ idx + 1 }} · {{ t.ticket_code }}
-                    </button>
-                </div>
-                <button
-                    type="button"
-                    @click="showAllTickets = !showAllTickets"
-                    class="shrink-0 cursor-pointer rounded-full bg-[#EBF6F3] px-2.5 py-1 text-[10.5px] font-extrabold text-[#006153]"
-                >
-                    {{ showAllTickets ? 'Satu-satu' : `Semua (${tickets.length})` }}
-                </button>
-            </div>
-
             <div
                 v-if="tickets.length === 0"
                 class="rounded-2xl border border-dashed border-[#DCE3E0] bg-[#FAFBF9] py-10 text-center text-xs text-[#6E7C79]"
@@ -713,9 +706,9 @@ function scrollToTicketsSection() {
                 </button>
             </div>
 
-            <div v-else class="grid gap-6 xl:grid-cols-2">
+            <div v-else class="grid gap-4 xl:grid-cols-2">
                 <DigitalTicketPass
-                    v-for="t in visibleTickets"
+                    v-for="t in tickets"
                     :key="t.id"
                     :ticket-code="t.ticket_code"
                     :qr-token="t.qr_token"
@@ -723,14 +716,12 @@ function scrollToTicketsSection() {
                     :tier-code="t.current_tier.code"
                     :tier-name="t.current_tier.name"
                     :wristband-color="t.current_tier.wristband_color"
-                    :seat-label="t.seat_code ? `Kursi ${t.seat_code}` : t.current_tier.name"
+                    :seat-label="t.seat_code ? `Kursi ${t.seat_code}` : (t.current_tier.code === 'VVIP' ? 'Kursi Diatur Panitia' : t.current_tier.name)"
                     :gate-label="gateLabelForTier(t.current_tier.code)"
                     :status="t.status"
                     :checked-in-at="t.checked_in_at"
                     :paid-amount="t.total_paid_amount"
                     :purchased-at="t.purchased_at"
-                    show-checkin-button
-                    @open-checkin="openCheckinModal(t.id)"
                 >
                     <template #callout>
                         <div
@@ -846,6 +837,16 @@ function scrollToTicketsSection() {
                                 class="w-full rounded-xl border border-[#DCE3E0] bg-white px-3 py-2 text-sm font-extrabold tabular-nums text-[#14201E] outline-none focus:border-[#007B69]"
                             />
                         </div>
+                        <PaymentMethodSelector
+                            :mode="paymentModeOption"
+                            :va-channels="vaChannels"
+                            v-model:payment-method="upgradePaymentMethod"
+                            v-model:payment-channel="upgradePaymentChannel"
+                            :qris-fee-percent="paymentOptionsConfig.qris_fee_percent"
+                            :va-fee-amount="paymentOptionsConfig.va_fee_amount"
+                            :va-fee-charged-to-buyer="paymentOptionsConfig.va_fee_charged_to_buyer"
+                            compact
+                        />
                         <div
                             v-if="upgradeQrisFee > 0"
                             class="flex items-center justify-between rounded-xl bg-[#FAFBF9] px-3 py-2 text-xs text-[#60706D]"
@@ -858,7 +859,7 @@ function scrollToTicketsSection() {
                             :disabled="upgradeForm.processing || selectedTarget.available_quota < 1"
                             class="w-full cursor-pointer rounded-2xl bg-[#007B69] px-4 py-3 text-sm font-extrabold text-white transition hover:bg-[#006153] disabled:opacity-50 sm:rounded-full"
                         >
-                            {{ upgradeForm.processing ? 'Menyiapkan QRIS...' : `Lanjut Bayar ${formatRupiah(upgradeGrandTotal)}` }}
+                            {{ upgradeForm.processing ? 'Menyiapkan Pembayaran...' : `Lanjut Bayar ${formatRupiah(upgradeGrandTotal)}` }}
                         </button>
                     </form>
                 </div>

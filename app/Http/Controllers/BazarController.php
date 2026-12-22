@@ -390,6 +390,8 @@ class BazarController extends Controller
             'items.*.menu_item_id' => 'required|integer|exists:menu_items,id',
             'items.*.qty' => 'required|integer|min:1|max:50',
             'items.*.notes' => 'nullable|string|max:200',
+            'payment_method' => 'nullable|string|in:qris,va',
+            'payment_channel' => 'nullable|string|max:30',
         ]);
 
         if (! empty($validated['portal_token'])) {

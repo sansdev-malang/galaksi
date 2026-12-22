@@ -66,6 +66,7 @@ Route::middleware('visitor.auth')->group(function () {
 
 Route::post('/webhooks/winpay/{path?}', [TicketCheckoutController::class, 'winpayWebhook'])->where('path', '.*')->name('webhooks.winpay');
 Route::post('/v1.0/qr/qr-mpm-notify', [TicketCheckoutController::class, 'winpayWebhook'])->name('webhooks.winpay.snap-notify');
+Route::post('/v1.0/transfer-va/payment', [TicketCheckoutController::class, 'winpayWebhook'])->name('webhooks.winpay.snap-va-notify');
 
 // Jalur Internal Wali Murid (KK) & War Ticket VVIP Seat Map
 Route::prefix('parent')
@@ -179,6 +180,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/editions', [AdminController::class, 'storeEdition'])->name('editions.store');
             Route::post('/editions/{event}/activate', [AdminController::class, 'activateEdition'])->name('editions.activate');
             Route::post('/tiers/{tier}', [AdminController::class, 'updateTier'])->name('tiers.update');
+            Route::post('/tickets/{ticket}/assign-vvip-seat', [AdminController::class, 'assignVvipSeat'])->name('tickets.assign-vvip-seat');
             Route::post('/upgrade-rules/{rule}', [AdminController::class, 'updateUpgradeRule'])->name('upgrade-rules.update');
             Route::post('/hubs', [AdminController::class, 'storeHub'])->name('hubs.store');
             Route::post('/hubs/{hub}/toggle', [AdminController::class, 'toggleHub'])->name('hubs.toggle');
@@ -199,6 +201,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/users', [AdminController::class, 'storeUser'])->name('users.store');
             Route::post('/users/{managedUser}/update', [AdminController::class, 'updateUser'])->name('users.update');
             Route::post('/users/{managedUser}/toggle', [AdminController::class, 'toggleUser'])->name('users.toggle');
+            Route::post('/users/{managedUser}/unlink-family', [AdminController::class, 'unlinkUserFamily'])->name('users.unlink-family');
             Route::post('/users/{managedUser}/delete', [AdminController::class, 'destroyUser'])->name('users.destroy');
             Route::post('/login-demo-settings', [AdminController::class, 'updateLoginDemoSettings'])->name('login-demo-settings.update');
             Route::post('/cms', [AdminController::class, 'updateCms'])->name('cms.update');
@@ -217,6 +220,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::middleware(['role:super_admin'])->group(function () {
                 Route::post('/env-settings', [AdminController::class, 'updateEnvSettings'])->name('env.update');
                 Route::post('/env-settings/payment-mode', [AdminController::class, 'switchPaymentMode'])->name('env.payment-mode');
+                Route::post('/env-settings/payment-channels', [AdminController::class, 'updatePaymentChannels'])->name('env.payment-channels');
                 Route::post('/env-settings/test-winpay', [AdminController::class, 'testWinpayConfig'])->name('env.test-winpay');
                 Route::post('/env-settings/test-wa', [AdminController::class, 'sendTestWhatsapp'])->name('env.test-wa');
                 Route::post('/data-reset', [AdminController::class, 'resetSelectiveData'])->name('data-reset.execute');

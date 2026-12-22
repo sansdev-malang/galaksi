@@ -32,6 +32,7 @@ use App\Services\Fnb\FoodCheckoutService;
 use App\Services\Notification\FonnteWhatsappService;
 use App\Services\Payment\PaymentFulfillmentService;
 use App\Services\Payment\WinpayDriver;
+use App\Services\Payment\WinpayVaChannels;
 use App\Services\Settings\SiteSettingService;
 use App\Services\Ticketing\TicketPurchaseService;
 use App\Support\PhoneNumber;
@@ -346,29 +347,41 @@ class AdminController extends Controller
             ->where('payable_type', '!=', PaymentTest::class)
             ->sum('qris_fee_amount');
 
-        $paymentTests = PaymentTest::with('payment:id,payable_type,payable_id,payment_code,gateway,status')
+        $paymentTests = PaymentTest::with('payment:id,payable_type,payable_id,payment_code,gateway,method,status')
             ->latest()
             ->limit(100)
             ->get()
-            ->map(fn (PaymentTest $pt) => [
-                'id' => $pt->id,
-                'test_code' => $pt->test_code,
-                'tester_name' => $pt->tester_name,
-                'mode' => $pt->mode,
-                'gateway' => $pt->payment?->gateway ?? ($pt->mode === 'manual_sim' ? 'manual_sim' : 'winpay'),
-                'amount' => (int) $pt->amount,
-                'status' => $pt->status,
-                'external_id' => $pt->external_id,
-                'qr_string' => $pt->qr_string,
-                'payment_url' => $pt->payment_url,
-                'raw_payload' => $pt->raw_payload,
-                'notes' => $pt->notes,
-                'expires_at' => $pt->expires_at?->toIso8601String(),
-                'paid_at' => $pt->paid_at?->timezone('Asia/Jakarta')->format('d M Y, H:i'),
-                'reimbursed_at' => $pt->reimbursed_at?->timezone('Asia/Jakarta')->format('d M Y, H:i'),
-                'reimbursed_note' => $pt->reimbursed_note,
-                'created_at' => $pt->created_at?->timezone('Asia/Jakarta')->format('d M Y, H:i'),
-            ]);
+            ->map(function (PaymentTest $pt) {
+                $rawPayload = is_array($pt->raw_payload) ? $pt->raw_payload : [];
+                $method = $pt->payment?->method ?? 'qris';
+                $vaChannel = WinpayVaChannels::extractChannelFromMethod($method);
+
+                return [
+                    'id' => $pt->id,
+                    'test_code' => $pt->test_code,
+                    'tester_name' => $pt->tester_name,
+                    'mode' => $pt->mode,
+                    'gateway' => $pt->payment?->gateway ?? ($pt->mode === 'manual_sim' ? 'manual_sim' : 'winpay'),
+                    'method' => $method,
+                    'method_label' => WinpayVaChannels::formatMethodLabel($method),
+                    'is_va' => $vaChannel !== null,
+                    'va_channel' => $vaChannel,
+                    'va_number' => $rawPayload['va_number'] ?? trim((string) ($rawPayload['virtualAccountData']['virtualAccountNo'] ?? '')) ?: null,
+                    'va_name' => $rawPayload['va_name'] ?? ($rawPayload['virtualAccountData']['virtualAccountName'] ?? null),
+                    'amount' => (int) $pt->amount,
+                    'status' => $pt->status,
+                    'external_id' => $pt->external_id,
+                    'qr_string' => $pt->qr_string,
+                    'payment_url' => $pt->payment_url,
+                    'raw_payload' => $pt->raw_payload,
+                    'notes' => $pt->notes,
+                    'expires_at' => $pt->expires_at?->toIso8601String(),
+                    'paid_at' => $pt->paid_at?->timezone('Asia/Jakarta')->format('d M Y, H:i'),
+                    'reimbursed_at' => $pt->reimbursed_at?->timezone('Asia/Jakarta')->format('d M Y, H:i'),
+                    'reimbursed_note' => $pt->reimbursed_note,
+                    'created_at' => $pt->created_at?->timezone('Asia/Jakarta')->format('d M Y, H:i'),
+                ];
+            });
 
         $paidTests = $paymentTests->where('status', 'paid');
         $paidTotal = (int) $paidTests->sum('amount');
@@ -757,6 +770,7 @@ class AdminController extends Controller
                 'holder_phone' => $t->holder_phone ?? $t->buyer?->phone,
                 'portal_token' => $t->buyer?->portal_token,
                 'channel' => $t->channel,
+                'tier_code' => $t->currentTier?->code,
                 'tier_name' => $t->currentTier?->name,
                 'initial_tier_name' => $t->initialTier?->name,
                 'wristband_color' => $t->currentTier?->wristband_color,
@@ -940,6 +954,7 @@ class AdminController extends Controller
                 ? $siteSettings->getLoginDemoSettings()
                 : null,
             'paymentMode' => $siteSettings->getPaymentModeStatus(),
+            'paymentChannelSettings' => $siteSettings->getPaymentChannelSettings(),
             'paymentTests' => $paymentTests,
             'paymentTestSummary' => $paymentTestSummary,
             'resetStats' => $isSuperAdmin ? $dataResetService->getStats($event) : null,
@@ -1885,6 +1900,30 @@ class AdminController extends Controller
         return back()->with('success', "Akun {$managedUser->name} berhasil {$state}.");
     }
 
+    public function unlinkUserFamily(Request $request, User $managedUser): RedirectResponse
+    {
+        $this->assertCanManageUser($request->user(), $managedUser->role?->value ?? 'buyer', $managedUser);
+
+        $activeEventId = Event::where('is_active', true)->value('id');
+        $detachedCount = 0;
+
+        if ($activeEventId) {
+            $familyIds = Family::where('event_id', $activeEventId)->pluck('id');
+            if ($familyIds->isNotEmpty()) {
+                $detachedCount = $managedUser->families()->detach($familyIds);
+            }
+        }
+
+        $managedUser->update(['buyer_account_type' => null]);
+
+        return back()->with(
+            'success',
+            $detachedCount > 0
+                ? "Tautan Wali Murid pada akun {$managedUser->name} telah dilepas. Akun dapat memilih ulang jenis akun / verifikasi siswa."
+                : "Status tautan akun {$managedUser->name} telah direset."
+        );
+    }
+
     public function destroyUser(Request $request, User $managedUser): RedirectResponse
     {
         $this->assertCanManageUser($request->user(), $managedUser->role?->value ?? 'buyer', $managedUser);
@@ -2394,6 +2433,31 @@ class AdminController extends Controller
         return back()->with('success', "Mode pembayaran aktif berhasil diubah ke {$label}.");
     }
 
+    public function updatePaymentChannels(Request $request, SiteSettingService $siteSettings): RedirectResponse
+    {
+        $this->ensureSuperAdmin($request);
+
+        $validated = $request->validate([
+            'ticketing_mode' => 'required|string|in:qris_only,va_only,both',
+            'bazar_mode' => 'required|string|in:qris_only,va_only,both',
+            'enabled_va_channels' => 'nullable|array',
+            'enabled_va_channels.*' => ['string', Rule::in(WinpayVaChannels::codes())],
+            'va_fee_amount' => 'required|integer|min:0|max:50000',
+            'va_fee_charged_to_buyer' => 'required|boolean',
+        ], [
+            'ticketing_mode.required' => 'Pilih metode pembayaran untuk Ticketing.',
+            'bazar_mode.required' => 'Pilih metode pembayaran untuk Bazar F&B.',
+        ]);
+
+        $saved = $siteSettings->savePaymentChannelSettings($validated);
+        $count = count($saved['enabled_va_channels']);
+
+        return back()->with(
+            'success',
+            "Pengaturan metode pembayaran (QRIS / VA) diperbarui! Ticketing: {$saved['ticketing_mode']}, Bazar: {$saved['bazar_mode']}, {$count} channel VA aktif."
+        );
+    }
+
     public function testWinpayConfig(Request $request, WinpayDriver $winpay): RedirectResponse
     {
         $this->ensureSuperAdmin($request);
@@ -2440,11 +2504,24 @@ class AdminController extends Controller
             'tester_name' => 'required|string|max:120',
             'notes' => 'nullable|string|max:255',
             'expiry_minutes' => 'nullable|integer|min:1|max:1440',
+            'payment_method' => 'nullable|string|in:qris,va',
+            'payment_channel' => ['nullable', 'string', Rule::in(WinpayVaChannels::codes())],
         ], [
             'amount.required' => 'Nominal uji coba wajib diisi.',
             'amount.min' => 'Nominal uji coba minimal Rp 1.',
             'tester_name.required' => 'Nama penanggung / tester wajib diisi untuk catatan reimburse.',
         ]);
+
+        $chosenMethod = ($validated['payment_method'] ?? 'qris') === 'va' ? 'va' : 'qris';
+        $chosenChannel = null;
+        if ($chosenMethod === 'va') {
+            $chosenChannel = WinpayVaChannels::normalizeCode($validated['payment_channel'] ?? null)
+                ?? ($siteSettings->getPaymentChannelSettings()['enabled_va_channels'][0] ?? 'BRI');
+        }
+        $paymentMethodString = $chosenMethod === 'va'
+            ? WinpayVaChannels::methodStringForChannel($chosenChannel)
+            : 'qris';
+        $methodLabel = WinpayVaChannels::formatMethodLabel($paymentMethodString);
 
         $modeStatus = $siteSettings->getPaymentModeStatus();
         $activeMode = $modeStatus['active_mode'];
@@ -2454,7 +2531,7 @@ class AdminController extends Controller
         $expiresAt = now()->addMinutes(max(1, $expiryMinutes));
 
         try {
-            $test = DB::transaction(function () use ($validated, $activeMode, $gateway, $expiresAt, $request) {
+            $test = DB::transaction(function () use ($validated, $activeMode, $gateway, $expiresAt, $request, $paymentMethodString, $methodLabel) {
                 $code = 'TST-'.now()->format('ymd').'-'.strtoupper(Str::random(4));
                 $test = PaymentTest::create([
                     'test_code' => $code,
@@ -2472,29 +2549,25 @@ class AdminController extends Controller
                     'payable_type' => PaymentTest::class,
                     'payable_id' => $test->id,
                     'gateway' => $gateway->gatewayName(),
-                    'method' => 'qris',
+                    'method' => $paymentMethodString,
                     'amount' => (int) $validated['amount'],
                     'qris_fee_amount' => 0,
                     'status' => PaymentStatus::PENDING,
                     'expires_at' => $expiresAt,
                 ]);
 
-                $charge = $gateway->createQrisCharge($payment, [
-                    'description' => "Uji Bayar QRIS ({$code}) - GALAKSI",
+                PaymentFulfillmentService::initializeGatewayCharge($gateway, $payment, [
+                    'description' => "Uji Bayar {$methodLabel} ({$code}) - GALAKSI",
+                    'customer_name' => trim($validated['tester_name']),
                 ]);
 
-                $payment->update([
-                    'external_id' => $charge['external_id'],
-                    'qr_string' => $charge['qr_string'],
-                    'payment_url' => $charge['payment_url'],
-                    'raw_payload' => $charge['raw_payload'],
-                ]);
+                $payment->refresh();
 
                 $test->update([
-                    'external_id' => $charge['external_id'],
-                    'qr_string' => $charge['qr_string'],
-                    'payment_url' => $charge['payment_url'],
-                    'raw_payload' => $charge['raw_payload'],
+                    'external_id' => $payment->external_id,
+                    'qr_string' => $payment->qr_string,
+                    'payment_url' => $payment->payment_url,
+                    'raw_payload' => $payment->raw_payload,
                 ]);
 
                 return $test;
@@ -2502,7 +2575,7 @@ class AdminController extends Controller
 
             return redirect('/admin?tab=payment-tests')->with(
                 'success',
-                "QRIS Uji Bayar {$test->test_code} (Rp ".number_format((int) $test->amount, 0, ',', '.').') berhasil dibuat. Silakan scan & bayar, lalu cek status atau tunggu webhook WINPAY.'
+                "{$methodLabel} Uji Bayar {$test->test_code} (Rp ".number_format((int) $test->amount, 0, ',', '.').') berhasil dibuat.'
             );
         } catch (\Throwable $e) {
             return back()->withErrors(['payment_test' => $e->getMessage()]);
@@ -2522,8 +2595,10 @@ class AdminController extends Controller
 
         if ($payment->gateway === 'winpay') {
             $driver = PaymentFulfillmentService::resolveGateway('winpay');
-            if (method_exists($driver, 'queryQrisStatus')) {
-                $status = $driver->queryQrisStatus($payment);
+            $status = method_exists($driver, 'queryPaymentStatus')
+                ? $driver->queryPaymentStatus($payment)
+                : (method_exists($driver, 'queryQrisStatus') ? $driver->queryQrisStatus($payment) : null);
+            if ($status !== null || method_exists($driver, 'queryPaymentStatus')) {
                 if ($status && ! empty($status['is_paid'])) {
                     $fulfillment->markPaid($payment, $status['raw_payload'] ?? []);
 
@@ -2581,8 +2656,10 @@ class AdminController extends Controller
         $payment = $paymentTest->payment;
         if ($payment && $payment->gateway === 'winpay') {
             $driver = PaymentFulfillmentService::resolveGateway('winpay');
-            if (method_exists($driver, 'cancelQris')) {
-                $result = $driver->cancelQris($payment, "Cancelled by admin ({$paymentTest->test_code})");
+            $result = method_exists($driver, 'cancelPayment')
+                ? $driver->cancelPayment($payment, "Cancelled by admin ({$paymentTest->test_code})")
+                : (method_exists($driver, 'cancelQris') ? $driver->cancelQris($payment, "Cancelled by admin ({$paymentTest->test_code})") : null);
+            if (is_array($result)) {
                 $mergedPayload = array_merge($paymentTest->raw_payload ?? [], [
                     'cancel' => $result['raw_payload'] ?? [],
                 ]);
@@ -2595,14 +2672,14 @@ class AdminController extends Controller
                     $codeInfo = ! empty($result['response_code']) ? " ({$result['response_code']})" : '';
 
                     return back()->withErrors([
-                        'payment_test' => "Gagal membatalkan QRIS {$paymentTest->test_code} di WINPAY{$codeInfo}: ".($result['message'] ?? 'Unknown error'),
+                        'payment_test' => "Gagal membatalkan tagihan {$paymentTest->test_code} di WINPAY{$codeInfo}: ".($result['message'] ?? 'Unknown error'),
                     ]);
                 }
 
                 $paymentTest->update(['status' => 'cancelled']);
                 $payment->update(['status' => PaymentStatus::CANCELLED]);
 
-                return back()->with('success', "QRIS {$paymentTest->test_code} berhasil dibatalkan di WINPAY (POST /v1.0/qr/qr-mpm-cancel).");
+                return back()->with('success', "Tagihan {$paymentTest->test_code} berhasil dibatalkan di WINPAY.");
             }
         }
 
@@ -2658,10 +2735,13 @@ class AdminController extends Controller
 
         if ($paymentTest->status === 'pending' && $payment && $payment->gateway === 'winpay') {
             $driver = PaymentFulfillmentService::resolveGateway('winpay');
-            if (method_exists($driver, 'cancelQris')) {
-                $cancelResult = $driver->cancelQris($payment, "Deleted pending test ({$paymentTest->test_code})");
+            $cancelResult = method_exists($driver, 'cancelPayment')
+                ? $driver->cancelPayment($payment, "Deleted pending test ({$paymentTest->test_code})")
+                : (method_exists($driver, 'cancelQris') ? $driver->cancelQris($payment, "Deleted pending test ({$paymentTest->test_code})") : null);
+            if (is_array($cancelResult)) {
+                $channelText = WinpayVaChannels::isVaMethod($payment->method) ? 'VA' : 'QRIS';
                 $winpayCancelNote = ! empty($cancelResult['success'])
-                    ? ' & request pembatalan QRIS terkirim ke WINPAY'
+                    ? " & request pembatalan {$channelText} terkirim ke WINPAY"
                     : ' (WINPAY cancel: '.($cancelResult['message'] ?? 'tidak diproses').')';
             }
         }
@@ -2718,5 +2798,73 @@ class AdminController extends Controller
         );
 
         return back()->with('success', 'Reset data selesai: '.implode(' • ', $summaryMessages).'.');
+    }
+
+    public function assignVvipSeat(Request $request, Ticket $ticket): RedirectResponse
+    {
+        $ticket->loadMissing('currentTier');
+        if ($ticket->currentTier?->code !== 'VVIP') {
+            return back()->with('error', 'Penetapan kursi VVIP hanya berlaku untuk tiket kelas VVIP.');
+        }
+
+        $validated = $request->validate([
+            'vvip_seat_id' => 'nullable|integer|exists:vvip_seats,id',
+        ]);
+
+        $newSeatId = isset($validated['vvip_seat_id']) && $validated['vvip_seat_id'] ? (int) $validated['vvip_seat_id'] : null;
+
+        DB::transaction(function () use ($ticket, $newSeatId) {
+            /** @var Ticket $lockedTicket */
+            $lockedTicket = Ticket::whereKey($ticket->id)->lockForUpdate()->firstOrFail();
+
+            $existingSeat = VvipSeat::where('event_id', $lockedTicket->event_id)
+                ->where('ticket_id', $lockedTicket->id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($existingSeat && $existingSeat->id === $newSeatId) {
+                return;
+            }
+
+            if ($existingSeat) {
+                $existingSeat->update([
+                    'status' => 'AVAILABLE',
+                    'held_until' => null,
+                    'held_by_order_id' => null,
+                    'ticket_id' => null,
+                ]);
+            }
+
+            if ($newSeatId === null) {
+                $lockedTicket->update(['seat_code' => null]);
+
+                return;
+            }
+
+            /** @var VvipSeat $targetSeat */
+            $targetSeat = VvipSeat::where('event_id', $lockedTicket->event_id)
+                ->whereKey($newSeatId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($targetSeat->status !== 'AVAILABLE') {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'vvip_seat_id' => "Kursi {$targetSeat->seat_code} sudah terisi. Silakan pilih kursi lain yang masih tersedia.",
+                ]);
+            }
+
+            $targetSeat->update([
+                'status' => 'SOLD',
+                'held_until' => null,
+                'held_by_order_id' => $lockedTicket->ticket_order_id,
+                'ticket_id' => $lockedTicket->id,
+            ]);
+
+            $lockedTicket->update([
+                'seat_code' => $targetSeat->seat_code,
+            ]);
+        });
+
+        return back()->with('success', 'Penempatan kursi VVIP berhasil diperbarui.');
     }
 }
