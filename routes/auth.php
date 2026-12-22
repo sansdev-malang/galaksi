@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\Route;
 Route::get('masuk', [AuthenticatedSessionController::class, 'roleSelect'])
     ->name('login.roles');
 
+Route::get('masuk/demo-accounts', [AuthenticatedSessionController::class, 'demoAccounts'])
+    ->name('login.demo-accounts');
+
 Route::middleware('guest')->group(function () {
     Route::get('register', [RegisteredUserController::class, 'create'])
         ->name('register');

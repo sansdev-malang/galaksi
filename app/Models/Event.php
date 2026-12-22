@@ -29,6 +29,7 @@ class Event extends Model
             'public_ticket_sales_start_at' => 'datetime',
             'public_ticket_sales_end_at' => 'datetime',
             'fb_sales_open' => 'boolean',
+            'fb_require_checkin' => 'boolean',
             'fb_commission_percent' => 'decimal:2',
             'qris_fee_percent' => 'decimal:2',
             'fb_runner_fee' => 'integer',

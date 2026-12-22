@@ -729,7 +729,7 @@ function submitHold() {
                                         VIP 2
                                     </span>
                                     <span
-                                        >Zona VIP 2 — Teras Belakang ({{ vip2ZoneStats.quota }} Kursi · Baris {{ vip2FirstRowLabel }}–{{
+                                        >Zona VIP 2 — Baris Belakang ({{ vip2ZoneStats.quota }} Kursi · Baris {{ vip2FirstRowLabel }}–{{
                                             vip2LastRowLabel
                                         }})</span
                                     >
@@ -907,7 +907,7 @@ function submitHold() {
 
                     <div v-if="vip2RearRows.length > 0" class="mt-3 rounded-2xl border border-[#93C5FD] bg-[#EFF6FF] p-3">
                         <div class="mb-2 text-center text-xs font-extrabold text-[#0F4C81]">
-                            ZONA VIP 2 — Teras Belakang ({{ wingFilter === 'LEFT' ? 'Sisi Kiri' : 'Sisi Kanan' }})
+                            ZONA VIP 2 — Baris Belakang ({{ wingFilter === 'LEFT' ? 'Sisi Kiri' : 'Sisi Kanan' }})
                         </div>
                         <div class="space-y-1">
                             <div

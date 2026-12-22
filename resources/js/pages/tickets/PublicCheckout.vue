@@ -195,7 +195,7 @@ function tierDotColor(color: string | null): string {
 function tierZoneText(code: string): string {
     if (code === 'FESTIVAL') return 'Zona Festival · Terbuka untuk umum (Wali Murid otomatis 2 tiket gratis)';
     if (code === 'VIP1') return 'Barisan Depan VIP · Posisi terdekat menuju panggung utama';
-    if (code === 'VIP2') return 'Zona Sayap VIP · Sudut pandang luas ke seluruh panggung';
+    if (code === 'VIP2') return 'Zona Baris Belakang VIP · Sudut pandang luas ke seluruh panggung';
     return 'Kursi Pilihan VVIP';
 }
 </script>

@@ -226,6 +226,15 @@ interface Props {
     hubs: HubOption[];
     tenants: TenantCatalogItem[];
     foodOrders: FoodOrderCard[];
+    bazarEligibility?: {
+        can_order: boolean;
+        require_checkin: boolean;
+        sales_open: boolean;
+        has_ticket: boolean;
+        has_checked_in: boolean;
+        reason: string;
+        message: string;
+    };
     cartOrders?: CartOrderSummary[];
     pendingPayments?: PaymentSummary[];
     recentPayments?: PaymentSummary[];
@@ -251,6 +260,15 @@ const props = withDefaults(defineProps<Props>(), {
     showParentPrompt: false,
     autoOpenFamilyModal: false,
     vipSeatMap: () => ({ vip1Rows: [], vip2Rows: [], vvipTotal: 200 }),
+    bazarEligibility: () => ({
+        can_order: true,
+        require_checkin: true,
+        sales_open: true,
+        has_ticket: true,
+        has_checked_in: true,
+        reason: 'open',
+        message: '',
+    }),
     ticketPurchaseStatus: () => ({ is_open: true, reason: 'open', audience_label: 'Pengunjung', message: '' }),
     feeSettings: () => ({ qris_fee_percent: 0.7, fb_runner_fee: 2000 }),
 });
@@ -1172,13 +1190,34 @@ const { roleTheme } = useRoleTheme();
                                 <UtensilsCrossed class="h-4 w-4" />
                             </span>
                             <div class="min-w-0">
-                                <div class="text-xs font-extrabold text-[#14201E]">Pesanan Bazar F&amp;B</div>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="text-xs font-extrabold text-[#14201E]">Pesanan Bazar F&amp;B</span>
+                                    <span
+                                        v-if="!bazarEligibility.can_order"
+                                        class="rounded-full bg-[#FAF6EC] px-2 py-0.5 text-[10px] font-bold text-[#9A6E14] ring-1 ring-[#EAE0C8]"
+                                    >
+                                        {{
+                                            bazarEligibility.reason === 'sales_closed'
+                                                ? 'Ditutup'
+                                                : bazarEligibility.reason === 'not_checked_in'
+                                                  ? 'Menunggu Check-in'
+                                                  : 'Khusus Peserta Check-in'
+                                        }}
+                                    </span>
+                                </div>
                                 <p class="truncate text-[11px] text-[#546460]">
-                                    Belum ada pesanan · Pesan menu dari {{ tenants.length }} tenant resmi tanpa antre.
+                                    <template v-if="bazarEligibility.can_order">
+                                        Belum ada pesanan · Pesan menu dari {{ tenants.length }} tenant resmi tanpa antre.
+                                    </template>
+                                    <template v-else-if="bazarEligibility.reason === 'sales_closed'">
+                                        Pemesanan Bazar F&amp;B saat ini sedang ditutup oleh panitia.
+                                    </template>
+                                    <template v-else> Pemesanan menu dibuka otomatis setelah e-Ticket berstatus Check-in di gerbang acara. </template>
                                 </p>
                             </div>
                         </div>
                         <Link
+                            v-if="bazarEligibility.can_order"
                             href="/bazar"
                             :class="[
                                 'inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-1.5 text-[11px] font-extrabold transition active:scale-95',
@@ -1186,6 +1225,13 @@ const { roleTheme } = useRoleTheme();
                             ]"
                         >
                             <span>Pesan Menu →</span>
+                        </Link>
+                        <Link
+                            v-else
+                            href="/bazar"
+                            class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-[#FAFBF9] px-3.5 py-1.5 text-[11px] font-bold text-[#3F514E] transition hover:bg-slate-100 active:scale-95"
+                        >
+                            <span>Lihat Katalog →</span>
                         </Link>
                     </div>
 

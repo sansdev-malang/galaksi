@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { RefreshCw, X } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 export interface VipSeatNode {
     id: number;
@@ -39,6 +39,8 @@ interface Props {
     readonly?: boolean;
     loadingRefresh?: boolean;
     showRefreshButton?: boolean;
+    focusTier?: 'VIP1' | 'VIP2' | 'ALL' | null;
+    embeddedFullscreen?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -48,6 +50,8 @@ const props = withDefaults(defineProps<Props>(), {
     readonly: false,
     loadingRefresh: false,
     showRefreshButton: false,
+    focusTier: null,
+    embeddedFullscreen: false,
 });
 
 const emit = defineEmits<{
@@ -56,6 +60,69 @@ const emit = defineEmits<{
 }>();
 
 const viewSide = ref<'ALL' | 'LEFT' | 'RIGHT'>('ALL');
+const isMobileViewport = ref(false);
+const mobileZoneOverride = ref<'ALL' | 'VIP1' | 'VIP2' | null>(null);
+const seatScrollRef = ref<HTMLDivElement | null>(null);
+
+let mobileMql: MediaQueryList | null = null;
+const syncViewport = () => {
+    const mobile = window.innerWidth < 640;
+    const wasMobile = isMobileViewport.value;
+    isMobileViewport.value = mobile;
+    if (mobile && !wasMobile && viewSide.value === 'ALL') {
+        viewSide.value = 'LEFT';
+    } else if (!mobile && wasMobile && viewSide.value !== 'ALL') {
+        viewSide.value = 'ALL';
+    }
+};
+
+onMounted(() => {
+    syncViewport();
+    mobileMql = window.matchMedia('(max-width: 639px)');
+    mobileMql.addEventListener('change', syncViewport);
+});
+
+onBeforeUnmount(() => {
+    mobileMql?.removeEventListener('change', syncViewport);
+});
+
+watch([viewSide, mobileZoneOverride], async () => {
+    await nextTick();
+    if (seatScrollRef.value) {
+        seatScrollRef.value.scrollLeft = 0;
+    }
+});
+
+watch([() => props.vip1TargetCount, () => props.vip2TargetCount, () => props.focusTier], () => {
+    mobileZoneOverride.value = null;
+});
+
+const activeMobileZone = computed<'ALL' | 'VIP1' | 'VIP2'>(() => {
+    if (!isMobileViewport.value) {
+        return 'ALL';
+    }
+    if (mobileZoneOverride.value) {
+        return mobileZoneOverride.value;
+    }
+    if (props.vip1TargetCount > 0 && props.vip2TargetCount === 0) {
+        return 'VIP1';
+    }
+    if (props.vip2TargetCount > 0 && props.vip1TargetCount === 0) {
+        return 'VIP2';
+    }
+    if (props.vip1TargetCount > 0 && props.vip2TargetCount > 0) {
+        return 'ALL';
+    }
+    if (props.focusTier === 'VIP1' || props.focusTier === 'VIP2') {
+        return props.focusTier;
+    }
+    return 'ALL';
+});
+
+const showVip1Zone = computed(() => !isMobileViewport.value || activeMobileZone.value === 'ALL' || activeMobileZone.value === 'VIP1');
+const showVip2Zone = computed(
+    () => props.seatMap.vip2Rows.length > 0 && (!isMobileViewport.value || activeMobileZone.value === 'ALL' || activeMobileZone.value === 'VIP2'),
+);
 
 const selectedSet = computed(() => new Set(props.selectedSeatCodes));
 
@@ -164,20 +231,30 @@ function seatButtonClass(seat: VipSeatNode): string {
 const totalRequired = computed(() => props.vip1TargetCount + props.vip2TargetCount);
 const seatBtnSizeClass = computed(() =>
     props.compact
-        ? 'h-[25px] w-[20px] rounded-b-[4px] rounded-t-[6px] border border-t-[3px] text-[9.5px] font-extrabold tabular-nums transition'
-        : 'h-[27px] w-[21px] rounded-b-[5px] rounded-t-[7px] border border-t-[3px] text-[10px] font-extrabold tabular-nums transition',
+        ? 'h-[30px] w-[24px] rounded-b-[5px] rounded-t-[7px] border border-t-[3px] text-[10.5px] font-extrabold tabular-nums transition sm:h-[25px] sm:w-[20px] sm:rounded-b-[4px] sm:rounded-t-[6px] sm:text-[9.5px]'
+        : 'h-[30px] w-[24px] rounded-b-[5px] rounded-t-[7px] border border-t-[3px] text-[10.5px] font-extrabold tabular-nums transition sm:h-[27px] sm:w-[21px] sm:text-[10px]',
 );
 const vvipBlockWidthPx = (seatCount: number): string => {
-    const pitch = props.compact ? 22 : 23;
-    return `${Math.max(20, seatCount * pitch - 2)}px`;
+    const pitch = isMobileViewport.value ? 27 : props.compact ? 22 : 23;
+    return `${Math.max(24, seatCount * pitch - 3)}px`;
 };
+const rowBadgeStickyClass = computed(() => {
+    if (!isMobileViewport.value) return '';
+    if (viewSide.value === 'LEFT') return 'sticky right-0 z-10 shadow-[-4px_0_8px_rgba(255,255,255,0.92)]';
+    if (viewSide.value === 'RIGHT') return 'sticky left-0 z-10 shadow-[4px_0_8px_rgba(255,255,255,0.92)]';
+    return '';
+});
 </script>
 
 <template>
-    <div class="rounded-3xl border border-[#DCE5E2] bg-white p-3.5 shadow-[0_12px_36px_rgba(16,42,35,0.05)] sm:p-5">
+    <div
+        :class="
+            embeddedFullscreen ? 'bg-white' : 'rounded-3xl border border-[#DCE5E2] bg-white p-3.5 shadow-[0_12px_36px_rgba(16,42,35,0.05)] sm:p-5'
+        "
+    >
         <!-- Top Status & Controls -->
-        <div class="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#EEF1EF] pb-3">
-            <div>
+        <div :class="['flex flex-wrap items-center justify-between gap-2.5', embeddedFullscreen ? 'pb-2.5' : 'border-b border-[#EEF1EF] pb-3']">
+            <div v-if="!embeddedFullscreen">
                 <div class="flex flex-wrap items-center gap-2">
                     <h3 class="text-xs font-extrabold uppercase tracking-[0.14em] text-[#006858]">
                         {{ readonly ? 'Denah Kursi Auditorium (Pratinjau)' : 'Pilih Nomor Kursi Auditorium' }}
@@ -216,24 +293,51 @@ const vvipBlockWidthPx = (seatCount: number): string => {
                         <span v-if="vip1TargetCount > 0"
                             >Zona <strong>VIP 1</strong> di Sayap &amp; Baris Belakang VVIP ({{ vip1AvailableCount }} tersedia).</span
                         >
-                        <span v-if="vip2TargetCount > 0"> Zona <strong>VIP 2</strong> di Teras Belakang ({{ vip2AvailableCount }} tersedia).</span>
+                        <span v-if="vip2TargetCount > 0"> Zona <strong>VIP 2</strong> di Baris Belakang ({{ vip2AvailableCount }} tersedia).</span>
                     </template>
                     <template v-else> Preview denah kursi VIP 1 &amp; VIP 2 (VVIP baris terdepan). </template>
                 </p>
             </div>
 
-            <div class="flex flex-wrap items-center gap-1.5">
-                <div class="inline-flex rounded-full bg-[#F2F5F4] p-0.5 text-[10.5px] font-bold">
+            <div class="flex w-full flex-wrap items-center justify-between gap-1.5 sm:w-auto sm:justify-end">
+                <!-- Mobile Zone Filter Pills (< 640px) -->
+                <div
+                    v-if="isMobileViewport && seatMap.vip2Rows.length > 0"
+                    class="inline-flex rounded-full bg-[#F2F5F4] p-0.5 text-[10.5px] font-bold"
+                >
                     <button
                         type="button"
-                        @click="viewSide = 'ALL'"
+                        @click="mobileZoneOverride = 'VIP1'"
                         :class="[
                             'cursor-pointer rounded-full px-2.5 py-1 transition',
-                            viewSide === 'ALL' ? 'shadow-xs bg-white text-[#005E50]' : 'text-[#5C6B68]',
+                            activeMobileZone === 'VIP1' ? 'shadow-xs bg-white text-[#9F1239]' : 'text-[#5C6B68]',
                         ]"
                     >
-                        Semua
+                        VIP 1
                     </button>
+                    <button
+                        type="button"
+                        @click="mobileZoneOverride = 'VIP2'"
+                        :class="[
+                            'cursor-pointer rounded-full px-2.5 py-1 transition',
+                            activeMobileZone === 'VIP2' ? 'shadow-xs bg-white text-[#0F4C81]' : 'text-[#5C6B68]',
+                        ]"
+                    >
+                        VIP 2
+                    </button>
+                    <button
+                        type="button"
+                        @click="mobileZoneOverride = 'ALL'"
+                        :class="[
+                            'cursor-pointer rounded-full px-2.5 py-1 transition',
+                            activeMobileZone === 'ALL' ? 'shadow-xs bg-white text-[#005E50]' : 'text-[#5C6B68]',
+                        ]"
+                    >
+                        Semua Zona
+                    </button>
+                </div>
+
+                <div class="inline-flex rounded-full bg-[#F2F5F4] p-0.5 text-[10.5px] font-bold">
                     <button
                         type="button"
                         @click="viewSide = 'LEFT'"
@@ -254,6 +358,16 @@ const vvipBlockWidthPx = (seatCount: number): string => {
                     >
                         Sayap Kanan
                     </button>
+                    <button
+                        type="button"
+                        @click="viewSide = 'ALL'"
+                        :class="[
+                            'cursor-pointer rounded-full px-2.5 py-1 transition',
+                            viewSide === 'ALL' ? 'shadow-xs bg-white text-[#005E50]' : 'text-[#5C6B68]',
+                        ]"
+                    >
+                        Semua
+                    </button>
                 </div>
 
                 <button
@@ -272,7 +386,7 @@ const vvipBlockWidthPx = (seatCount: number): string => {
 
         <!-- Selected Seats Chips -->
         <div
-            v-if="!readonly && selectedSeatCodes.length > 0"
+            v-if="!readonly && !embeddedFullscreen && selectedSeatCodes.length > 0"
             class="mt-3 flex flex-wrap items-center gap-1.5 rounded-2xl bg-[#EBF6F3] px-3 py-2 text-[11px] ring-1 ring-[#007B69]/20"
         >
             <span class="font-extrabold text-[#005E50]">Kursi Dipilih:</span>
@@ -288,25 +402,45 @@ const vvipBlockWidthPx = (seatCount: number): string => {
             </button>
         </div>
 
+        <!-- Mobile Sticky Stage & Wing Orientation Guide (< 640px) -->
+        <div v-if="isMobileViewport" class="mt-2.5 space-y-1.5">
+            <div
+                class="shadow-xs mx-auto w-full rounded-b-2xl bg-gradient-to-b from-[#064E3B] to-[#007B69] py-1.5 text-center text-[10px] font-extrabold uppercase tracking-[0.22em] text-[#F2C24E]"
+            >
+                Panggung Utama GALAKSI 2027
+            </div>
+            <div
+                v-if="activeMobileZone === 'VIP2'"
+                class="rounded-xl border border-amber-200/70 bg-amber-50/70 px-3 py-1.5 text-center text-[10.5px] font-bold text-[#9A6E14]"
+            >
+                ↑ Blok VVIP &amp; VIP 1 berada di depan zona VIP 2 ini
+            </div>
+            <div v-if="viewSide !== 'ALL'" class="flex items-center justify-between px-1 text-[10px] font-semibold text-[#60706D]">
+                <span>{{ viewSide === 'LEFT' ? '← Sisi Kiri Luar' : '← Tengah / Lorong' }}</span>
+                <span class="text-[#007B69]">Geser menyamping untuk semua nomor</span>
+                <span>{{ viewSide === 'LEFT' ? 'Tengah / Lorong →' : 'Sisi Kanan Luar →' }}</span>
+            </div>
+        </div>
+
         <!-- Scrollable Auditorium Grid -->
-        <div class="mt-3 overflow-x-auto pb-2">
-            <div :class="['mx-auto', viewSide === 'ALL' ? 'min-w-[1060px]' : 'min-w-[520px] max-w-2xl']">
-                <!-- Stage Strip -->
+        <div ref="seatScrollRef" class="mt-3 overflow-x-auto overscroll-x-contain pb-2">
+            <div class="mx-auto w-max min-w-full px-0.5">
+                <!-- Desktop Stage Strip (inside canvas for alignment) -->
                 <div
-                    class="shadow-xs mx-auto mb-3 max-w-md rounded-b-2xl bg-gradient-to-b from-[#064E3B] to-[#007B69] py-1.5 text-center text-[10px] font-extrabold uppercase tracking-[0.26em] text-[#F2C24E]"
+                    class="shadow-xs mx-auto mb-3 hidden max-w-md rounded-b-2xl bg-gradient-to-b from-[#064E3B] to-[#007B69] py-1.5 text-center text-[10px] font-extrabold uppercase tracking-[0.26em] text-[#F2C24E] sm:block"
                 >
                     Panggung Utama GALAKSI 2027
                 </div>
 
                 <!-- Rows A..J: Front VVIP Full/Inverted-Triangle Rows + VIP 1 Wings & Rear Rows -->
-                <div class="space-y-1">
+                <div v-if="showVip1Zone" class="space-y-1.5 sm:space-y-1">
                     <div v-for="row in seatMap.vip1Rows" :key="`VIP1-ROW-${row.rowLabel}`" class="flex items-center justify-center gap-1">
                         <!-- Left Wing: VIP 1 + VVIP placeholder -->
                         <div v-if="viewSide === 'ALL' || viewSide === 'LEFT'" class="flex flex-1 items-center justify-end gap-1">
                             <div
                                 v-if="row.leftSeats.length > 0"
                                 :class="[
-                                    'flex items-center justify-end gap-[2px] rounded-l-lg bg-rose-50/70 px-1.5 py-0.5',
+                                    'flex items-center justify-end gap-[3px] rounded-l-lg bg-rose-50/70 px-1.5 py-0.5 sm:gap-[2px]',
                                     row.vvipLeft === 0 ? 'flex-1' : '',
                                 ]"
                             >
@@ -326,7 +460,7 @@ const vvipBlockWidthPx = (seatCount: number): string => {
                                 v-if="row.vvipLeft > 0"
                                 :style="row.leftSeats.length > 0 ? { width: vvipBlockWidthPx(row.vvipLeft) } : undefined"
                                 :class="[
-                                    'flex h-[26px] items-center justify-center rounded-l-md border border-dashed border-[#D4A024]/50 bg-[#FDF9EE] text-[9.5px] font-extrabold text-[#9A6E14]',
+                                    'flex h-[30px] items-center justify-center rounded-l-md border border-dashed border-[#D4A024]/50 bg-[#FDF9EE] text-[9.5px] font-extrabold text-[#9A6E14] sm:h-[26px]',
                                     row.leftSeats.length === 0 ? 'flex-1' : 'shrink-0',
                                 ]"
                                 :title="`Blok VVIP Kiri Baris ${row.rowLabel} (${row.vvipLeft} kursi diatur panitia)`"
@@ -337,7 +471,10 @@ const vvipBlockWidthPx = (seatCount: number): string => {
 
                         <!-- Row Badge -->
                         <div
-                            class="flex h-[24px] w-7 shrink-0 items-center justify-center rounded border border-[#EAD8A6] bg-[#FAF3DF] text-[10px] font-black text-[#9A6E14]"
+                            :class="[
+                                'flex h-[28px] w-7 shrink-0 items-center justify-center rounded border border-[#EAD8A6] bg-[#FAF3DF] text-[10.5px] font-black text-[#9A6E14] sm:h-[24px] sm:text-[10px]',
+                                rowBadgeStickyClass,
+                            ]"
                         >
                             {{ row.rowLabel }}
                         </div>
@@ -348,7 +485,7 @@ const vvipBlockWidthPx = (seatCount: number): string => {
                                 v-if="row.vvipRight > 0"
                                 :style="row.rightSeats.length > 0 ? { width: vvipBlockWidthPx(row.vvipRight) } : undefined"
                                 :class="[
-                                    'flex h-[26px] items-center justify-center rounded-r-md border border-dashed border-[#D4A024]/50 bg-[#FDF9EE] text-[9.5px] font-extrabold text-[#9A6E14]',
+                                    'flex h-[30px] items-center justify-center rounded-r-md border border-dashed border-[#D4A024]/50 bg-[#FDF9EE] text-[9.5px] font-extrabold text-[#9A6E14] sm:h-[26px]',
                                     row.rightSeats.length === 0 ? 'flex-1' : 'shrink-0',
                                 ]"
                                 :title="`Blok VVIP Kanan Baris ${row.rowLabel} (${row.vvipRight} kursi diatur panitia)`"
@@ -358,7 +495,7 @@ const vvipBlockWidthPx = (seatCount: number): string => {
                             <div
                                 v-if="row.rightSeats.length > 0"
                                 :class="[
-                                    'flex items-center justify-start gap-[2px] rounded-r-lg bg-rose-50/70 px-1.5 py-0.5',
+                                    'flex items-center justify-start gap-[3px] rounded-r-lg bg-rose-50/70 px-1.5 py-0.5 sm:gap-[2px]',
                                     row.vvipRight === 0 ? 'flex-1' : '',
                                 ]"
                             >
@@ -380,17 +517,21 @@ const vvipBlockWidthPx = (seatCount: number): string => {
 
                 <!-- Rear Zone: VIP 2 Terrace -->
                 <div
-                    v-if="seatMap.vip2Rows.length > 0"
-                    class="mt-3 rounded-2xl border border-[#93C5FD] bg-gradient-to-b from-[#F0F9FF] to-[#DBEAFE]/70 p-2.5"
+                    v-if="showVip2Zone"
+                    :class="['rounded-2xl border border-[#93C5FD] bg-gradient-to-b from-[#F0F9FF] to-[#DBEAFE]/70 p-2.5', showVip1Zone ? 'mt-3' : '']"
                 >
-                    <div class="mb-2 flex items-center justify-between px-1 text-[10.5px] font-extrabold text-[#0F4C81]">
-                        <span>ZONA VIP 2 — TERAS BELAKANG ({{ vip2AvailableCount }} kursi tersedia)</span>
-                        <span>Baris {{ seatMap.vip2Rows[0]?.rowLabel }}–{{ seatMap.vip2Rows[seatMap.vip2Rows.length - 1]?.rowLabel }}</span>
+                    <div class="mb-2 flex items-center justify-between gap-4 px-1 text-[10.5px] font-extrabold text-[#0F4C81]">
+                        <span class="sticky left-2.5 inline-block sm:static">
+                            ZONA VIP 2 — BARIS BELAKANG ({{ vip2AvailableCount }} kursi tersedia)
+                        </span>
+                        <span class="shrink-0"
+                            >Baris {{ seatMap.vip2Rows[0]?.rowLabel }}–{{ seatMap.vip2Rows[seatMap.vip2Rows.length - 1]?.rowLabel }}</span
+                        >
                     </div>
 
-                    <div class="space-y-1">
+                    <div class="space-y-1.5 sm:space-y-1">
                         <div v-for="v2Row in seatMap.vip2Rows" :key="`VIP2-ROW-${v2Row.rowLabel}`" class="flex items-center justify-center gap-1">
-                            <div v-if="viewSide === 'ALL' || viewSide === 'LEFT'" class="flex flex-1 items-center justify-end gap-[2px]">
+                            <div v-if="viewSide === 'ALL' || viewSide === 'LEFT'" class="flex flex-1 items-center justify-end gap-[3px] sm:gap-[2px]">
                                 <button
                                     v-for="seat in v2Row.leftSeats"
                                     :key="seat.seat_code"
@@ -405,12 +546,18 @@ const vvipBlockWidthPx = (seatCount: number): string => {
                             </div>
 
                             <div
-                                class="flex h-[24px] w-7 shrink-0 items-center justify-center rounded border border-[#93C5FD] bg-white text-[10px] font-black text-[#1D70B8]"
+                                :class="[
+                                    'flex h-[28px] w-7 shrink-0 items-center justify-center rounded border border-[#93C5FD] bg-white text-[10.5px] font-black text-[#1D70B8] sm:h-[24px] sm:text-[10px]',
+                                    rowBadgeStickyClass,
+                                ]"
                             >
                                 {{ v2Row.rowLabel }}
                             </div>
 
-                            <div v-if="viewSide === 'ALL' || viewSide === 'RIGHT'" class="flex flex-1 items-center justify-start gap-[2px]">
+                            <div
+                                v-if="viewSide === 'ALL' || viewSide === 'RIGHT'"
+                                class="flex flex-1 items-center justify-start gap-[3px] sm:gap-[2px]"
+                            >
                                 <button
                                     v-for="seat in v2Row.rightSeats"
                                     :key="seat.seat_code"

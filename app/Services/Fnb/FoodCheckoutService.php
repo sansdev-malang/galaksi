@@ -4,9 +4,11 @@ namespace App\Services\Fnb;
 
 use App\Enums\FoodOrderStatus;
 use App\Enums\PaymentStatus;
+use App\Enums\TicketStatus;
 use App\Models\BazarVoucher;
 use App\Models\Buyer;
 use App\Models\Event;
+use App\Models\Family;
 use App\Models\FoodOrder;
 use App\Models\FoodOrderItem;
 use App\Models\FoodOrderLog;
@@ -15,6 +17,8 @@ use App\Models\Hub;
 use App\Models\MenuItem;
 use App\Models\Payment;
 use App\Models\Tenant;
+use App\Models\Ticket;
+use App\Models\User;
 use App\Services\Payment\PaymentFulfillmentService;
 use App\Services\Settings\SiteSettingService;
 use App\Support\PhoneNumber;
@@ -129,6 +133,142 @@ class FoodCheckoutService
 
             return true;
         });
+    }
+
+    /**
+     * Evaluate whether a visitor can place Bazar F&B orders right now.
+     *
+     * @return array{
+     *     can_order: bool,
+     *     require_checkin: bool,
+     *     sales_open: bool,
+     *     has_ticket: bool,
+     *     has_checked_in: bool,
+     *     reason: 'open'|'sales_closed'|'guest'|'no_ticket'|'not_checked_in',
+     *     message: string
+     * }
+     */
+    public function resolveOrderEligibility(
+        Event $event,
+        ?User $user = null,
+        ?Buyer $buyer = null,
+        ?Family $family = null
+    ): array {
+        $requireCheckin = (bool) ($event->fb_require_checkin ?? true);
+
+        if (! $event->fb_sales_open) {
+            return [
+                'can_order' => false,
+                'require_checkin' => $requireCheckin,
+                'sales_open' => false,
+                'has_ticket' => false,
+                'has_checked_in' => false,
+                'reason' => 'sales_closed',
+                'message' => 'Pemesanan Bazar F&B saat ini sedang ditutup oleh panitia.',
+            ];
+        }
+
+        if (! $requireCheckin) {
+            return [
+                'can_order' => true,
+                'require_checkin' => false,
+                'sales_open' => true,
+                'has_ticket' => false,
+                'has_checked_in' => false,
+                'reason' => 'open',
+                'message' => '',
+            ];
+        }
+
+        if ($user && ! $family) {
+            $family = $user->linkedFamilyForEvent($event->id);
+        }
+
+        if ($user && ! $buyer) {
+            $email = strtolower(trim((string) $user->email));
+            $phone = PhoneNumber::normalize($user->phone);
+            $buyer = ($email !== '' ? Buyer::where('email', $email)->first() : null)
+                ?? ($phone !== '' ? Buyer::whereIn('phone', PhoneNumber::candidates($phone))->first() : null);
+        }
+
+        if (! $buyer && $family) {
+            if ($family->buyer_id) {
+                $buyer = Buyer::find($family->buyer_id);
+            }
+            if (! $buyer && $family->phone) {
+                $buyer = Buyer::whereIn('phone', PhoneNumber::candidates($family->phone))->first();
+            }
+        }
+
+        if (! $user && ! $buyer && ! $family) {
+            return [
+                'can_order' => false,
+                'require_checkin' => true,
+                'sales_open' => true,
+                'has_ticket' => false,
+                'has_checked_in' => false,
+                'reason' => 'guest',
+                'message' => 'Masuk ke akun Anda dan selesaikan check-in e-Ticket di gerbang acara untuk memesan menu Bazar F&B.',
+            ];
+        }
+
+        $ticketQuery = Ticket::where('event_id', $event->id)
+            ->where(function ($q) use ($buyer, $family) {
+                $hasCondition = false;
+                if ($buyer) {
+                    $q->orWhere('buyer_id', $buyer->id);
+                    $hasCondition = true;
+                }
+                if ($family) {
+                    $q->orWhere('family_id', $family->id);
+                    $hasCondition = true;
+                }
+                if (! $hasCondition) {
+                    $q->whereRaw('1 = 0');
+                }
+            });
+
+        $hasCheckedIn = (clone $ticketQuery)
+            ->where('status', TicketStatus::CHECKED_IN->value)
+            ->exists();
+
+        if ($hasCheckedIn) {
+            return [
+                'can_order' => true,
+                'require_checkin' => true,
+                'sales_open' => true,
+                'has_ticket' => true,
+                'has_checked_in' => true,
+                'reason' => 'open',
+                'message' => '',
+            ];
+        }
+
+        $hasTicket = (clone $ticketQuery)
+            ->whereIn('status', [TicketStatus::ACTIVE->value, TicketStatus::CHECKED_IN->value])
+            ->exists();
+
+        if ($hasTicket) {
+            return [
+                'can_order' => false,
+                'require_checkin' => true,
+                'sales_open' => true,
+                'has_ticket' => true,
+                'has_checked_in' => false,
+                'reason' => 'not_checked_in',
+                'message' => 'Pemesanan Bazar F&B dibuka setelah e-Ticket Anda berstatus Check-in di gerbang masuk acara.',
+            ];
+        }
+
+        return [
+            'can_order' => false,
+            'require_checkin' => true,
+            'sales_open' => true,
+            'has_ticket' => false,
+            'has_checked_in' => false,
+            'reason' => 'no_ticket',
+            'message' => 'Khusus peserta yang sudah check-in. Pesan atau klaim e-Ticket terlebih dahulu lalu lakukan check-in di lokasi acara.',
+        ];
     }
 
     public function createBatchOrder(Event $event, array $data): array

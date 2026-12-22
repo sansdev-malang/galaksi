@@ -456,7 +456,19 @@ class BuyerPortalController extends Controller
                 'open_gate_label' => $cms['open_gate_label'] ?? 'Open Gate 07.30 WIB',
                 'ticket_sales_open' => $event->ticket_sales_open,
                 'fb_sales_open' => $event->fb_sales_open,
+                'fb_require_checkin' => (bool) ($event->fb_require_checkin ?? true),
             ] : null,
+            'bazarEligibility' => $event
+                ? app(FoodCheckoutService::class)->resolveOrderEligibility($event, $user, $buyer, $linkedFamily)
+                : [
+                    'can_order' => false,
+                    'require_checkin' => true,
+                    'sales_open' => false,
+                    'has_ticket' => false,
+                    'has_checked_in' => false,
+                    'reason' => 'sales_closed',
+                    'message' => 'Event belum aktif.',
+                ],
             'rundown' => array_values($cms['rundown_items'] ?? []),
             'venueGuides' => array_values($cms['venue_guides'] ?? []),
             'initialTab' => $request->query('tab', $tickets->isEmpty() && $foodOrders->isNotEmpty() ? 'orders' : 'tickets'),

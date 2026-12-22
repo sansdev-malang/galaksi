@@ -134,10 +134,10 @@ class SiteSettingService
                     'badge' => 'Informasi Venue & Zona Kursi',
                     'title' => 'Zona VIP & Kursi VVIP',
                     'subtitle' => 'VIP 1 & VIP 2 untuk Umum · Kursi VVIP khusus Wali Murid SAANS',
-                    'detail' => "Auditorium Graha Cakrawala UM ditata ke dalam beberapa zona menonton agar seluruh keluarga dan tamu undangan mendapatkan kenyamanan serta sudut pandang terbaik ke panggung utama.\n\nTersedia Zona Festival, Zona Sayap VIP 2, Barisan Depan VIP 1 (terdekat ke panggung) untuk umum maupun upgrade Wali Murid, serta Kursi Bernomor VVIP khusus Wali Murid SAANS (paket 2 kursi lengkap dengan bonus Voucher Bazar Rp25.000/tiket). Penukaran gelang warna zona dilakukan saat check-in QR di meja resepsionis.",
+                    'detail' => "Auditorium Graha Cakrawala UM ditata ke dalam beberapa zona menonton agar seluruh keluarga dan tamu undangan mendapatkan kenyamanan serta sudut pandang terbaik ke panggung utama.\n\nTersedia Zona Festival, Zona Baris Belakang VIP 2, Barisan Depan VIP 1 (terdekat ke panggung) untuk umum maupun upgrade Wali Murid, serta Kursi Bernomor VVIP khusus Wali Murid SAANS (paket 2 kursi lengkap dengan bonus Voucher Bazar Rp25.000/tiket). Penukaran gelang warna zona dilakukan saat check-in QR di meja resepsionis.",
                     'highlights' => [
                         'Festival: Area tribun/reguler terbuka untuk umum & gratis 2× via KK',
-                        'VIP 2: Zona sayap kanan/kiri dengan sudut pandang luas ke panggung',
+                        'VIP 2: Baris belakang zona VVIP & VIP 1 dengan sudut pandang luas ke panggung',
                         'VIP 1: Barisan depan terdekat menuju panggung utama',
                         'VVIP: Kursi bernomor khusus Wali Murid (paket 2 kursi + voucher bazar)',
                     ],
@@ -219,7 +219,7 @@ class SiteSettingService
             ],
             'tier_notes' => [
                 'FESTIVAL' => 'Zona Festival · Dapat dibeli umum · Wali Murid otomatis dapat 2 tiket gratis',
-                'VIP2' => 'Zona Sayap VIP · Sudut pandang luas ke panggung utama',
+                'VIP2' => 'Zona Baris Belakang VIP · Sudut pandang luas ke panggung utama',
                 'VIP1' => 'Barisan Depan VIP · Posisi terdekat menuju panggung utama',
                 'VVIP' => 'Khusus Wali Murid SAANS · Pilih 2 kursi VVIP & bonus Voucher Bazar Rp25.000/tiket',
             ],

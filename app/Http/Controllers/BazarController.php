@@ -19,6 +19,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -63,6 +64,7 @@ class BazarController extends Controller
                 'name' => $event->name,
                 'venue_name' => $event->venue_name,
                 'fb_sales_open' => $event->fb_sales_open,
+                'fb_require_checkin' => (bool) ($event->fb_require_checkin ?? true),
             ],
             'hubs' => $hubs,
             'tenants' => $tenants,
@@ -325,7 +327,7 @@ class BazarController extends Controller
             ->with('registeredTenant', $registered);
     }
 
-    public function index(Request $request, SiteSettingService $siteSettings): Response|RedirectResponse
+    public function index(Request $request, SiteSettingService $siteSettings, FoodCheckoutService $checkoutService): Response|RedirectResponse
     {
         if ($token = $request->query('token')) {
             return redirect()->route('buyer.portal', ['token' => $token, 'tab' => 'bazar']);
@@ -334,16 +336,28 @@ class BazarController extends Controller
         $event = Event::where('is_active', true)->firstOrFail();
 
         $activeBuyer = null;
+        $user = $request->user();
         $buyerId = $request->session()->get('buyer_portal_id');
-        $familyId = $request->session()->get('parent_family_id') ?? $request->user()?->linkedFamilyForEvent($event->id)?->id;
-        if (! $buyerId && $familyId) {
-            $family = Family::find($familyId);
-            if ($family) {
-                $activeBuyer = Buyer::where('phone', $family->phone)->first(['id', 'name', 'phone', 'portal_token']);
-                $buyerId = $activeBuyer?->id;
-            }
-        } elseif ($buyerId) {
+        $familyId = $request->session()->get('parent_family_id') ?? $user?->linkedFamilyForEvent($event->id)?->id;
+        $family = $familyId ? Family::find($familyId) : null;
+
+        if ($buyerId) {
             $activeBuyer = Buyer::find($buyerId, ['id', 'name', 'phone', 'portal_token']);
+        }
+
+        if (! $activeBuyer && $family) {
+            $activeBuyer = $family->buyer_id
+                ? Buyer::find($family->buyer_id, ['id', 'name', 'phone', 'portal_token'])
+                : ($family->phone ? Buyer::whereIn('phone', PhoneNumber::candidates($family->phone))->first(['id', 'name', 'phone', 'portal_token']) : null);
+            $buyerId = $activeBuyer?->id;
+        }
+
+        if (! $activeBuyer && $user) {
+            $email = strtolower(trim((string) $user->email));
+            $phone = PhoneNumber::normalize($user->phone);
+            $activeBuyer = ($email !== '' ? Buyer::where('email', $email)->first(['id', 'name', 'phone', 'portal_token']) : null)
+                ?? ($phone !== '' ? Buyer::whereIn('phone', PhoneNumber::candidates($phone))->first(['id', 'name', 'phone', 'portal_token']) : null);
+            $buyerId = $activeBuyer?->id;
         }
 
         $vouchers = ($buyerId || $familyId)
@@ -369,10 +383,17 @@ class BazarController extends Controller
                 ])
             : collect();
 
+        $bazarEligibility = $checkoutService->resolveOrderEligibility($event, $user, $activeBuyer, $family);
+        $portalHref = $activeBuyer
+            ? route('buyer.portal', $activeBuyer->portal_token)
+            : ($family ? route('parent.dashboard') : route('tickets.center'));
+
         return Inertia::render('bazar/Index', array_merge($this->loadCatalogProps($event), [
             'cms' => $siteSettings->getCmsContent(),
             'activeBuyer' => $activeBuyer,
             'vouchers' => $vouchers,
+            'bazarEligibility' => $bazarEligibility,
+            'portalHref' => $portalHref,
         ]));
     }
 
@@ -394,12 +415,15 @@ class BazarController extends Controller
             'payment_channel' => 'nullable|string|max:30',
         ]);
 
+        $event = Event::where('is_active', true)->firstOrFail();
+        $user = $request->user();
+        $linkedFamily = $user?->linkedFamilyForEvent($event->id)
+            ?? ($request->session()->get('parent_family_id') ? Family::find($request->session()->get('parent_family_id')) : null);
+        $eligibilityBuyer = null;
+
         if (! empty($validated['portal_token'])) {
             $tokenBuyer = Buyer::where('portal_token', $validated['portal_token'])->firstOrFail();
-            $user = $request->user();
             $sessionBuyerId = (int) $request->session()->get('buyer_portal_id');
-            $linkedFamily = $user?->linkedFamilyForEvent()
-                ?? ($request->session()->get('parent_family_id') ? Family::find($request->session()->get('parent_family_id')) : null);
 
             $ownsToken = ($user?->isAdmin() ?? false)
                 || ($sessionBuyerId > 0 && $sessionBuyerId === (int) $tokenBuyer->id)
@@ -407,15 +431,16 @@ class BazarController extends Controller
                 || ($user && (($user->email && $tokenBuyer->email && strcasecmp($user->email, $tokenBuyer->email) === 0) || PhoneNumber::matches($user->phone, $tokenBuyer->phone)));
 
             abort_unless($ownsToken, 403, 'Token portal pembeli tidak cocok dengan sesi Anda.');
+            $eligibilityBuyer = $tokenBuyer;
         } elseif (empty($validated['phone'])) {
             $sessionBuyer = $ticketPurchaseService->resolveVisitorBuyer(
                 $request,
                 null,
                 $validated['name'] ?? null,
-                $request->user()?->email
+                $user?->email
             );
 
-            if (! $sessionBuyer && ($user = $request->user())) {
+            if (! $sessionBuyer && $user) {
                 $phoneDigits = PhoneNumber::normalize($user->phone);
                 $email = strtolower(trim((string) $user->email));
                 $sessionBuyer = ($email !== '' ? Buyer::where('email', $email)->first() : null)
@@ -423,7 +448,7 @@ class BazarController extends Controller
 
                 if (! $sessionBuyer) {
                     $sessionBuyer = Buyer::create([
-                        'name' => trim((string) ($validated['name'] ?: $user->name)),
+                        'name' => trim((string) (($validated['name'] ?? '') ?: $user->name)),
                         'phone' => $phoneDigits !== '' ? $phoneDigits : '0800'.random_int(10000000, 99999999),
                         'email' => $email !== '' ? $email : null,
                         'portal_token' => 'BYR-'.strtoupper(Str::random(12)),
@@ -436,16 +461,27 @@ class BazarController extends Controller
                 return back()->withErrors(['phone' => 'Nomor WhatsApp akun belum tersedia. Silakan lengkapi profil atau daftar akun terlebih dahulu.']);
             }
 
+            $eligibilityBuyer = $sessionBuyer;
             $validated['portal_token'] = $sessionBuyer->portal_token;
             $validated['phone'] = $sessionBuyer->phone;
-            $validated['name'] = trim((string) ($validated['name'] ?: $sessionBuyer->name));
+            $validated['name'] = trim((string) (($validated['name'] ?? '') ?: $sessionBuyer->name));
+        } else {
+            $eligibilityBuyer = Buyer::whereIn('phone', PhoneNumber::candidates($validated['phone']))->first();
+        }
+
+        if (! $eligibilityBuyer && ($sessionBuyerId = $request->session()->get('buyer_portal_id'))) {
+            $eligibilityBuyer = Buyer::find($sessionBuyerId);
         }
 
         if (empty($validated['name'])) {
-            $validated['name'] = $request->user()?->name ?? 'Pengunjung GALAKSI';
+            $validated['name'] = $user?->name ?? 'Pengunjung GALAKSI';
         }
 
-        $event = Event::where('is_active', true)->firstOrFail();
+        $eligibility = $checkoutService->resolveOrderEligibility($event, $user, $eligibilityBuyer, $linkedFamily);
+        if (! $eligibility['can_order']) {
+            throw ValidationException::withMessages(['items' => $eligibility['message']]);
+        }
+
         $result = $checkoutService->createBatchOrder($event, $validated);
         $request->session()->put('buyer_portal_id', $result['buyer']->id);
 

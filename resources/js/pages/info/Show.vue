@@ -146,7 +146,7 @@ function tierNote(code: string): string {
         case 'FESTIVAL':
             return 'Zona Festival · Umum · Gratis 2× via Nomor KK Wali Murid';
         case 'VIP2':
-            return 'Zona VIP 2 Sayap · Sudut pandang luas ke panggung utama';
+            return 'Zona VIP 2 Belakang · Sudut pandang luas ke panggung utama';
         case 'VIP1':
             return 'Barisan Depan VIP · Posisi terdekat menuju panggung utama';
         default:

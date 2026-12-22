@@ -7,15 +7,19 @@ import {
     ArrowRight,
     Bike,
     ChevronDown,
+    ChevronLeft,
     ChevronRight,
     KeyRound,
     LoaderCircle,
     Lock,
     Mail,
     MapPin,
+    Phone,
     ScanLine,
+    Send,
     ShieldCheck,
     Store,
+    User,
 } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
 
@@ -56,12 +60,30 @@ const page = usePage<{
 const showInfoBooth = computed(() => page.props.publicShell?.visibility?.pages?.info_booth ?? true);
 const showStaffSection = ref(false);
 const showEmailForm = ref(Boolean(props.status));
+const selectedRoleKey = ref<string>('');
+const roleDemoCache = ref<Record<string, DemoAccount[]>>({});
+const roleDemoHint = ref<string>(props.demoPasswordHint || '');
+const showRegisterModal = ref(false);
+const showForgotModal = ref(false);
+const forgotSentMessage = ref('');
 
 const form = useForm({
     email: '',
     password: '',
     remember: false,
     intended_role: '',
+});
+
+const registerForm = useForm({
+    name: '',
+    phone: '',
+    email: '',
+    password: '',
+    password_confirmation: '',
+});
+
+const forgotForm = useForm({
+    email: '',
 });
 
 onMounted(() => {
@@ -85,55 +107,152 @@ const activePortal = computed(() => {
 });
 
 function submitLogin() {
+    form.intended_role = selectedRoleKey.value || '';
     form.post(route('login'), {
         onFinish: () => form.reset('password'),
     });
 }
 
+function closeLoginModal() {
+    showEmailForm.value = false;
+    form.clearErrors();
+}
+
+function openVisitorLoginModal() {
+    selectedRoleKey.value = '';
+    form.intended_role = '';
+    form.clearErrors();
+    showRegisterModal.value = false;
+    showForgotModal.value = false;
+    showEmailForm.value = true;
+}
+
+async function openRoleLoginModal(roleKey: string) {
+    selectedRoleKey.value = roleKey;
+    form.intended_role = roleKey;
+    form.email = '';
+    form.password = '';
+    form.clearErrors();
+    showRegisterModal.value = false;
+    showForgotModal.value = false;
+    showEmailForm.value = true;
+
+    if (roleDemoCache.value[roleKey]) {
+        return;
+    }
+
+    try {
+        const res = await fetch(`/masuk/demo-accounts?role=${encodeURIComponent(roleKey)}`, {
+            headers: { Accept: 'application/json' },
+            credentials: 'same-origin',
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as { enabled?: boolean; accounts?: DemoAccount[]; passwordHint?: string };
+        roleDemoCache.value[roleKey] = Array.isArray(data.accounts) ? data.accounts : [];
+        if (typeof data.passwordHint === 'string' && data.passwordHint !== '') {
+            roleDemoHint.value = data.passwordHint;
+        }
+    } catch {
+        // Ignore non-critical demo autofill fetch errors
+    }
+}
+
+function openRegisterModal() {
+    showEmailForm.value = false;
+    showForgotModal.value = false;
+    registerForm.clearErrors();
+    showRegisterModal.value = true;
+}
+
+function openForgotModal() {
+    showEmailForm.value = false;
+    showRegisterModal.value = false;
+    forgotSentMessage.value = '';
+    forgotForm.clearErrors();
+    forgotForm.email = form.email;
+    showForgotModal.value = true;
+}
+
+function submitRegister() {
+    registerForm.post(route('register'), {
+        onFinish: () => registerForm.reset('password', 'password_confirmation'),
+    });
+}
+
+function submitForgotPassword() {
+    forgotSentMessage.value = '';
+    forgotForm.post(route('password.email'), {
+        preserveScroll: true,
+        onSuccess: () => {
+            forgotSentMessage.value = 'Tautan atur ulang kata sandi telah dikirim jika email atau nomor WhatsApp terdaftar.';
+        },
+    });
+}
+
 function fillDemo(identifier: string) {
     form.email = identifier;
-    if (props.demoPasswordHint) {
-        form.password = props.demoPasswordHint;
+    const hint = roleDemoHint.value || props.demoPasswordHint;
+    if (hint) {
+        form.password = hint;
     }
 }
 
 const operatorRoles = [
     {
         key: 'tenant',
+        modalTitle: 'Login Tenant Booth',
         title: 'Tenant F&B / Pemilik Booth',
         desc: 'Konfirmasi pesanan bazar online dan atur status buka booth.',
+        modalDesc: 'Masuk untuk mengonfirmasi pesanan makanan/minuman, atur status buka booth, dan kelola stok.',
         href: '/login?role=tenant',
         icon: Store,
     },
     {
         key: 'runner',
+        modalTitle: 'Login Runner Pengantar',
         title: 'Runner / Kurir Bazar',
         desc: 'Ambil pesanan siap dari booth dan antar ke Hub Bazar Utama.',
+        modalDesc: 'Masuk untuk mengambil pesanan siap dari tenant dan mengantarkannya ke Hub Bazar Utama.',
         href: '/login?role=runner',
         icon: Bike,
     },
     {
         key: 'gate',
+        modalTitle: 'Login Petugas Gate & Resepsionis',
         title: 'Petugas Gate & Resepsionis',
         desc: 'Scan QR check-in e-Ticket, penukaran gelang, dan proses upgrade kelas di tempat.',
+        modalDesc: 'Masuk untuk scan QR check-in e-Ticket, penukaran gelang warna, dan upgrade kelas di tempat.',
         href: '/login?role=gate',
         icon: ScanLine,
     },
     {
         key: 'hub',
+        modalTitle: 'Login Petugas Hub Bazar',
         title: 'Petugas Hub Bazar Utama',
         desc: 'Pantau kiriman kurir runner, verifikasi PIN pengambilan, dan serah terima order Bazar F&B.',
+        modalDesc: 'Masuk untuk memantau pesanan masuk dari Runner, verifikasi PIN pembeli, dan serah terima di Hub.',
         href: '/login?role=hub',
         icon: MapPin,
     },
     {
         key: 'admin',
+        modalTitle: 'Login Admin Panitia',
         title: 'Admin & Super Admin Panitia',
         desc: 'Dashboard eksekutif, transaksi tiket, approval tenant, dan pengaturan sistem.',
+        modalDesc: 'Masuk untuk mengakses Dashboard eksekutif, kuota tiket, approval tenant, dan pengaturan CMS.',
         href: '/login?role=admin',
         icon: ShieldCheck,
     },
 ];
+
+const activeLoginRole = computed(() => operatorRoles.find((r) => r.key === selectedRoleKey.value) ?? null);
+const activeModalDemoAccounts = computed(() =>
+    selectedRoleKey.value ? roleDemoCache.value[selectedRoleKey.value] || [] : props.demoBuyerAccounts || [],
+);
+const activeModalDemoLabel = computed(() =>
+    activeLoginRole.value ? `Akun Demo (${activeLoginRole.value.modalTitle.replace('Login ', '')})` : 'Akun Demo Pengunjung & Wali Murid',
+);
+const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoPasswordHint || '');
 </script>
 
 <template>
@@ -209,19 +328,127 @@ const operatorRoles = [
             <div class="mt-5 space-y-3">
                 <button
                     type="button"
-                    @click="showEmailForm = !showEmailForm"
+                    @click="openVisitorLoginModal"
                     class="flex h-12 w-full cursor-pointer items-center justify-center gap-2.5 rounded-full bg-[#231915] px-5 text-[14px] font-semibold text-white shadow-sm transition hover:bg-[#140E0C] active:scale-[0.985]"
                 >
                     <Mail class="h-[18px] w-[18px]" />
                     <span>Masuk dengan Email / WhatsApp</span>
                 </button>
 
-                <!-- Expandable Email & Password Form -->
-                <div
-                    v-if="showEmailForm || form.errors.email || form.errors.password"
-                    class="rounded-3xl border border-slate-200/80 bg-[#FAFAFA] p-4"
+                <!-- Secondary Pill: Portal Tim & Panitia -->
+                <button
+                    type="button"
+                    @click="showStaffSection = !showStaffSection"
+                    class="flex h-12 w-full cursor-pointer items-center justify-center gap-2.5 rounded-full bg-[#EFEFEF] px-5 text-[14px] font-semibold text-[#1E242B] transition hover:bg-[#E5E5E5] active:scale-[0.985]"
                 >
-                    <form @submit.prevent="submitLogin" class="space-y-3">
+                    <KeyRound class="h-[18px] w-[18px] text-[#4B5563]" />
+                    <span>Portal Tim &amp; Panitia</span>
+                    <ChevronDown :class="['h-4 w-4 text-[#6B7280] transition-transform duration-200', showStaffSection ? 'rotate-180' : '']" />
+                </button>
+
+                <!-- Collapsible Staff, Tenant & Panitia List -->
+                <div v-if="showStaffSection" class="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm">
+                    <div class="divide-y divide-[#EFECE4]">
+                        <button
+                            v-for="role in operatorRoles"
+                            :key="role.key"
+                            type="button"
+                            @click="openRoleLoginModal(role.key)"
+                            class="group flex w-full cursor-pointer items-center justify-between gap-3.5 py-3 text-left transition first:pt-1 last:pb-1"
+                        >
+                            <div class="flex min-w-0 items-start gap-3">
+                                <component :is="role.icon" class="mt-0.5 h-4 w-4 shrink-0 text-[#D96B27] transition group-hover:scale-110" />
+                                <div class="min-w-0">
+                                    <div class="text-xs font-extrabold text-[#14201E] transition group-hover:text-[#D96B27] sm:text-sm">
+                                        {{ role.title }}
+                                    </div>
+                                    <p class="mt-0.5 text-[11px] leading-relaxed text-[#5C6B68]">
+                                        {{ role.desc }}
+                                    </p>
+                                </div>
+                            </div>
+
+                            <span
+                                class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F3F6F5] text-[#5C6B68] transition group-hover:translate-x-0.5 group-hover:bg-[#D96B27] group-hover:text-white"
+                            >
+                                <ChevronRight class="h-3.5 w-3.5" />
+                            </span>
+                        </button>
+                    </div>
+
+                    <div v-if="showInfoBooth" class="mt-3 border-t border-[#EFECE4] pt-3 text-xs text-[#6E7C79]">
+                        Ingin mendaftar jadi Tenant Bazar?
+                        <Link href="/info-booth#form-daftar-tenant" class="font-bold text-[#D96B27] hover:underline">
+                            Daftar Booth di Info Booth →
+                        </Link>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Register Footer Link (matches "Don't have account? Sign up") -->
+            <p class="mt-6 text-center text-[13px] font-medium text-[#5F6B7A]">
+                Belum punya akun?
+                <button type="button" @click="openRegisterModal" class="cursor-pointer font-bold text-[#D96B27] hover:underline">Daftar</button>
+            </p>
+        </div>
+    </main>
+
+    <!-- Login Bottom Sheet Modal (matches QR-Code e-Ticket sheet style) -->
+    <Teleport to="body">
+        <div
+            v-if="showEmailForm || form.errors.email || form.errors.password"
+            class="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] lg:items-center lg:p-4"
+            @click.self="closeLoginModal"
+        >
+            <div
+                class="galaksi-sheet-enter flex h-[92dvh] max-h-[92dvh] w-full max-w-xl flex-col overflow-y-auto rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 text-[#1E242B] shadow-2xl lg:h-auto lg:max-h-[90dvh] lg:max-w-[440px] lg:rounded-3xl lg:p-8"
+            >
+                <!-- Top-Left Circular Back Button -->
+                <div>
+                    <button
+                        type="button"
+                        @click="closeLoginModal"
+                        aria-label="Kembali"
+                        class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-[#F3F4F6] text-[#1E242B] transition hover:bg-[#E5E7EB] active:scale-95"
+                    >
+                        <ChevronLeft class="h-5 w-5 stroke-[2.2]" />
+                    </button>
+                </div>
+
+                <!-- Left-Aligned Circular Illustration Badge + Heading -->
+                <div class="mt-5">
+                    <div class="h-16 w-16 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white">
+                        <img
+                            src="/images/hero-graha-cakrawala.png"
+                            alt="GALAKSI 2027"
+                            width="64"
+                            height="64"
+                            class="h-full w-full object-cover object-center"
+                        />
+                    </div>
+                    <h2 class="mt-4 text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1E242B]">
+                        {{ activeLoginRole ? activeLoginRole.modalTitle : 'Masuk ke akun' }}
+                    </h2>
+                    <p class="mt-1.5 text-[14px] leading-relaxed text-[#6B7280]">
+                        <template v-if="activeLoginRole">
+                            {{ activeLoginRole.modalDesc }}
+                        </template>
+                        <template v-else>
+                            Selamat datang kembali di GALAKSI!<br />
+                            Masukkan email atau WhatsApp untuk melanjutkan
+                        </template>
+                    </p>
+                </div>
+
+                <div
+                    v-if="status"
+                    class="mt-4 rounded-2xl bg-[#EBF6F3] px-4 py-2.5 text-center text-xs font-bold text-[#005E50] ring-1 ring-[#007B69]/20"
+                >
+                    {{ status }}
+                </div>
+
+                <form @submit.prevent="submitLogin" class="galaksi-auth-orange mt-5 flex flex-1 flex-col justify-between gap-6">
+                    <div class="space-y-3.5">
                         <div>
                             <FloatingInput
                                 id="unified-login-email"
@@ -252,111 +479,326 @@ const operatorRoles = [
                             <InputError class="mt-1 px-1" :message="form.errors.password" />
                         </div>
 
-                        <div class="flex items-center justify-between text-xs">
+                        <div class="flex items-center justify-between pt-0.5 text-xs">
                             <label class="flex cursor-pointer items-center gap-2 font-medium text-[#4D5E5A]">
                                 <input
                                     v-model="form.remember"
                                     type="checkbox"
-                                    class="h-4 w-4 rounded border-slate-300 text-[#D96B27] focus:ring-[#D96B27]/30"
+                                    class="h-4 w-4 rounded border-slate-300 text-[#F47B25] focus:ring-[#F47B25]/30"
                                 />
                                 <span>Ingat saya</span>
                             </label>
-                            <Link v-if="canResetPassword" :href="route('password.request')" class="font-bold text-[#D96B27] hover:underline">
+                            <button
+                                v-if="canResetPassword"
+                                type="button"
+                                @click="openForgotModal"
+                                class="cursor-pointer font-bold text-[#D96B27] hover:underline"
+                            >
                                 Lupa sandi?
-                            </Link>
+                            </button>
                         </div>
 
+                        <!-- Demo Quick-Fill (Sesuai Peran Aktif) -->
+                        <div
+                            v-if="activeModalDemoAccounts.length > 0"
+                            class="rounded-2xl border border-dashed border-[#007B69]/25 bg-[#F4FAF8] p-2.5"
+                        >
+                            <div
+                                class="mb-1.5 flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase tracking-wider text-[#006858]"
+                            >
+                                <span>{{ activeModalDemoLabel }}</span>
+                                <span v-if="activeModalPasswordHint" class="font-mono lowercase text-[#60706D]">
+                                    pass: {{ activeModalPasswordHint }}
+                                </span>
+                            </div>
+                            <div class="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
+                                <button
+                                    v-for="acc in activeModalDemoAccounts"
+                                    :key="acc.email"
+                                    type="button"
+                                    @click="fillDemo(selectedRoleKey ? acc.email : acc.phone || acc.email)"
+                                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#005E50] ring-1 ring-[#007B69]/20 transition hover:bg-[#007B69] hover:text-white"
+                                >
+                                    <span>{{ acc.name }}</span>
+                                    <span class="rounded bg-[#EBF6F3] px-1.5 py-0.5 text-[9px] font-extrabold text-[#007B69]">{{ acc.role }}</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3 pt-2">
                         <button
                             type="submit"
                             :disabled="form.processing"
-                            class="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#D96B27] text-sm font-bold text-white shadow-sm transition hover:bg-[#C25C1E] active:scale-[0.985] disabled:opacity-60"
+                            class="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#F47B25] px-6 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(244,123,37,0.26)] transition hover:bg-[#E06A18] active:scale-[0.985] disabled:opacity-60"
                         >
                             <LoaderCircle v-if="form.processing" class="h-4 w-4 animate-spin" />
-                            <span>Masuk Sekarang</span>
-                            <ArrowRight v-if="!form.processing" class="h-4 w-4" />
+                            <span>{{ form.processing ? 'Memverifikasi...' : 'Masuk' }}</span>
                         </button>
-                    </form>
-
-                    <!-- Demo Quick-Fill (Pengunjung & Wali Murid) -->
-                    <div
-                        v-if="(demoBuyerAccounts?.length || 0) > 0"
-                        class="mt-3 rounded-2xl border border-dashed border-[#007B69]/25 bg-[#F4FAF8] p-2.5"
-                    >
-                        <div
-                            class="mb-1.5 flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase tracking-wider text-[#006858]"
-                        >
-                            <span>Akun Demo Pengunjung &amp; Wali Murid</span>
-                            <span v-if="demoPasswordHint" class="font-mono lowercase text-[#60706D]">pass: {{ demoPasswordHint }}</span>
-                        </div>
-                        <div class="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
-                            <button
-                                v-for="acc in demoBuyerAccounts"
-                                :key="acc.email"
-                                type="button"
-                                @click="fillDemo(acc.phone || acc.email)"
-                                class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#005E50] ring-1 ring-[#007B69]/20 transition hover:bg-[#007B69] hover:text-white"
-                            >
-                                <span>{{ acc.name }}</span>
-                                <span class="rounded bg-[#EBF6F3] px-1.5 py-0.5 text-[9px] font-extrabold text-[#007B69]">{{ acc.role }}</span>
+                        <p v-if="!activeLoginRole" class="text-center text-[13px] font-medium text-[#5F6B7A]">
+                            Belum punya akun?
+                            <button type="button" @click="openRegisterModal" class="cursor-pointer font-bold text-[#D96B27] hover:underline">
+                                Daftar
                             </button>
-                        </div>
+                        </p>
                     </div>
+                </form>
+            </div>
+        </div>
+    </Teleport>
+
+    <!-- Register Bottom Sheet Modal -->
+    <Teleport to="body">
+        <div
+            v-if="showRegisterModal"
+            class="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] lg:items-center lg:p-4"
+            @click.self="showRegisterModal = false"
+        >
+            <div
+                class="galaksi-sheet-enter flex h-[92dvh] max-h-[92dvh] w-full max-w-xl flex-col overflow-y-auto rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 text-[#1E242B] shadow-2xl lg:h-auto lg:max-h-[90dvh] lg:max-w-[460px] lg:rounded-3xl lg:p-8"
+            >
+                <div>
+                    <button
+                        type="button"
+                        @click="showRegisterModal = false"
+                        aria-label="Kembali"
+                        class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-[#F3F4F6] text-[#1E242B] transition hover:bg-[#E5E7EB] active:scale-95"
+                    >
+                        <ChevronLeft class="h-5 w-5 stroke-[2.2]" />
+                    </button>
                 </div>
 
-                <!-- Secondary Pill: Portal Tim & Panitia -->
-                <button
-                    type="button"
-                    @click="showStaffSection = !showStaffSection"
-                    class="flex h-12 w-full cursor-pointer items-center justify-center gap-2.5 rounded-full bg-[#EFEFEF] px-5 text-[14px] font-semibold text-[#1E242B] transition hover:bg-[#E5E5E5] active:scale-[0.985]"
-                >
-                    <KeyRound class="h-[18px] w-[18px] text-[#4B5563]" />
-                    <span>Portal Tim &amp; Panitia</span>
-                    <ChevronDown :class="['h-4 w-4 text-[#6B7280] transition-transform duration-200', showStaffSection ? 'rotate-180' : '']" />
-                </button>
+                <div class="mt-5">
+                    <div class="h-16 w-16 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white">
+                        <img
+                            src="/images/hero-graha-cakrawala.png"
+                            alt="GALAKSI 2027"
+                            width="64"
+                            height="64"
+                            class="h-full w-full object-cover object-center"
+                        />
+                    </div>
+                    <h2 class="mt-4 text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1E242B]">Buat akun</h2>
+                    <p class="mt-1.5 text-[14px] leading-relaxed text-[#6B7280]">
+                        Sepertinya ini pertama kalinya kamu di sini!<br />
+                        Buat akun baru untuk melanjutkan
+                    </p>
+                </div>
 
-                <!-- Collapsible Staff, Tenant & Panitia List -->
-                <div v-if="showStaffSection" class="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm">
-                    <div class="divide-y divide-[#EFECE4]">
-                        <Link
-                            v-for="role in operatorRoles"
-                            :key="role.key"
-                            :href="role.href"
-                            class="group flex items-center justify-between gap-3.5 py-3 transition first:pt-1 last:pb-1"
-                        >
-                            <div class="flex min-w-0 items-start gap-3">
-                                <component :is="role.icon" class="mt-0.5 h-4 w-4 shrink-0 text-[#D96B27] transition group-hover:scale-110" />
-                                <div class="min-w-0">
-                                    <div class="text-xs font-extrabold text-[#14201E] transition group-hover:text-[#D96B27] sm:text-sm">
-                                        {{ role.title }}
-                                    </div>
-                                    <p class="mt-0.5 text-[11px] leading-relaxed text-[#5C6B68]">
-                                        {{ role.desc }}
-                                    </p>
-                                </div>
+                <Link
+                    v-if="showInfoBooth"
+                    href="/info-booth#form-daftar-tenant"
+                    class="mt-4 flex items-center justify-between gap-2 rounded-2xl bg-[#FFF7EF] px-3.5 py-2.5 text-[12px] ring-1 ring-[#F47B25]/20 transition hover:bg-[#FFEFE0]"
+                >
+                    <div class="flex min-w-0 items-center gap-2 text-[#4B5563]">
+                        <Store class="h-3.5 w-3.5 shrink-0 text-[#D96B27]" />
+                        <span class="truncate">Mendaftar sebagai <strong>Tenant Booth Bazar</strong>?</span>
+                    </div>
+                    <span class="inline-flex shrink-0 items-center gap-0.5 font-bold text-[#D96B27]">
+                        Daftar Booth
+                        <ChevronRight class="h-3.5 w-3.5" />
+                    </span>
+                </Link>
+
+                <form @submit.prevent="submitRegister" class="galaksi-auth-orange mt-5 flex flex-1 flex-col justify-between gap-6">
+                    <div class="space-y-3.5">
+                        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                            <div>
+                                <FloatingInput
+                                    id="modal-reg-name"
+                                    v-model="registerForm.name"
+                                    label="Nama Lengkap"
+                                    type="text"
+                                    required
+                                    autofocus
+                                    autocomplete="name"
+                                    :icon="User"
+                                    :has-error="Boolean(registerForm.errors.name)"
+                                />
+                                <InputError class="mt-1 px-1" :message="registerForm.errors.name" />
                             </div>
 
-                            <span
-                                class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F3F6F5] text-[#5C6B68] transition group-hover:translate-x-0.5 group-hover:bg-[#D96B27] group-hover:text-white"
+                            <div>
+                                <FloatingInput
+                                    id="modal-reg-phone"
+                                    v-model="registerForm.phone"
+                                    label="Nomor WhatsApp"
+                                    type="tel"
+                                    required
+                                    autocomplete="tel"
+                                    inputmode="tel"
+                                    :icon="Phone"
+                                    :has-error="Boolean(registerForm.errors.phone)"
+                                />
+                                <InputError class="mt-1 px-1" :message="registerForm.errors.phone" />
+                            </div>
+                        </div>
+
+                        <div>
+                            <FloatingInput
+                                id="modal-reg-email"
+                                v-model="registerForm.email"
+                                label="Alamat Email"
+                                type="email"
+                                required
+                                autocomplete="email"
+                                inputmode="email"
+                                :icon="Mail"
+                                :has-error="Boolean(registerForm.errors.email)"
+                            />
+                            <InputError class="mt-1 px-1" :message="registerForm.errors.email" />
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                            <div>
+                                <FloatingInput
+                                    id="modal-reg-password"
+                                    v-model="registerForm.password"
+                                    label="Kata Sandi"
+                                    type="password"
+                                    required
+                                    autocomplete="new-password"
+                                    :icon="Lock"
+                                    :has-error="Boolean(registerForm.errors.password)"
+                                />
+                                <InputError class="mt-1 px-1" :message="registerForm.errors.password" />
+                            </div>
+
+                            <div>
+                                <FloatingInput
+                                    id="modal-reg-password-confirmation"
+                                    v-model="registerForm.password_confirmation"
+                                    label="Konfirmasi Sandi"
+                                    type="password"
+                                    required
+                                    autocomplete="new-password"
+                                    :icon="Lock"
+                                    :has-error="Boolean(registerForm.errors.password_confirmation)"
+                                />
+                                <InputError class="mt-1 px-1" :message="registerForm.errors.password_confirmation" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3 pt-2">
+                        <button
+                            type="submit"
+                            :disabled="registerForm.processing"
+                            class="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#F47B25] px-6 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(244,123,37,0.26)] transition hover:bg-[#E06A18] active:scale-[0.985] disabled:opacity-50"
+                        >
+                            <LoaderCircle v-if="registerForm.processing" class="h-4 w-4 animate-spin" />
+                            <span>{{ registerForm.processing ? 'Membuat Akun...' : 'Daftar' }}</span>
+                        </button>
+                        <p class="text-center text-[13px] font-medium text-[#5F6B7A]">
+                            Sudah punya akun?
+                            <button
+                                type="button"
+                                @click="
+                                    showRegisterModal = false;
+                                    showEmailForm = true;
+                                "
+                                class="cursor-pointer font-bold text-[#D96B27] hover:underline"
                             >
-                                <ChevronRight class="h-3.5 w-3.5" />
-                            </span>
-                        </Link>
+                                Masuk
+                            </button>
+                        </p>
                     </div>
-
-                    <div v-if="showInfoBooth" class="mt-3 border-t border-[#EFECE4] pt-3 text-xs text-[#6E7C79]">
-                        Ingin mendaftar jadi Tenant Bazar?
-                        <Link href="/info-booth#form-daftar-tenant" class="font-bold text-[#D96B27] hover:underline">
-                            Daftar Booth di Info Booth →
-                        </Link>
-                    </div>
-                </div>
+                </form>
             </div>
-
-            <!-- Register Footer Link (matches "Don't have account? Sign up") -->
-            <p class="mt-6 text-center text-[13px] font-medium text-[#5F6B7A]">
-                Belum punya akun?
-                <Link href="/register" class="font-bold text-[#D96B27] hover:underline">Daftar</Link>
-            </p>
         </div>
-    </main>
+    </Teleport>
+
+    <!-- Forgot Password Bottom Sheet Modal -->
+    <Teleport to="body">
+        <div
+            v-if="showForgotModal"
+            class="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] lg:items-center lg:p-4"
+            @click.self="showForgotModal = false"
+        >
+            <div
+                class="galaksi-sheet-enter flex h-[92dvh] max-h-[92dvh] w-full max-w-xl flex-col overflow-y-auto rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 text-[#1E242B] shadow-2xl lg:h-auto lg:max-h-[90dvh] lg:max-w-[440px] lg:rounded-3xl lg:p-8"
+            >
+                <div>
+                    <button
+                        type="button"
+                        @click="
+                            showForgotModal = false;
+                            showEmailForm = true;
+                        "
+                        aria-label="Kembali ke Masuk"
+                        class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-[#F3F4F6] text-[#1E242B] transition hover:bg-[#E5E7EB] active:scale-95"
+                    >
+                        <ChevronLeft class="h-5 w-5 stroke-[2.2]" />
+                    </button>
+                </div>
+
+                <div class="mt-5">
+                    <div class="h-16 w-16 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white">
+                        <img
+                            src="/images/hero-graha-cakrawala.png"
+                            alt="GALAKSI 2027"
+                            width="64"
+                            height="64"
+                            class="h-full w-full object-cover object-center"
+                        />
+                    </div>
+                    <h2 class="mt-4 text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1E242B]">Lupa kata sandi</h2>
+                    <p class="mt-1.5 text-[14px] leading-relaxed text-[#6B7280]">
+                        Masukkan <strong>Email</strong> atau <strong>Nomor WhatsApp</strong> terdaftar untuk menerima tautan atur ulang sandi via
+                        WhatsApp &amp; Email.
+                    </p>
+                </div>
+
+                <div
+                    v-if="forgotSentMessage"
+                    class="mt-4 rounded-2xl bg-[#EBF6F3] px-4 py-2.5 text-center text-xs font-bold text-[#005E50] ring-1 ring-[#007B69]/20"
+                >
+                    {{ forgotSentMessage }}
+                </div>
+
+                <form @submit.prevent="submitForgotPassword" class="galaksi-auth-orange mt-5 flex flex-1 flex-col justify-between gap-6">
+                    <div>
+                        <FloatingInput
+                            id="modal-forgot-email"
+                            v-model="forgotForm.email"
+                            label="Email atau Nomor WhatsApp"
+                            type="text"
+                            required
+                            autofocus
+                            autocomplete="username"
+                            inputmode="email"
+                            :icon="Mail"
+                            :has-error="Boolean(forgotForm.errors.email)"
+                        />
+                        <InputError class="mt-1 px-1" :message="forgotForm.errors.email" />
+                    </div>
+
+                    <div class="space-y-3 pt-2">
+                        <button
+                            type="submit"
+                            :disabled="forgotForm.processing"
+                            class="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#F47B25] px-6 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(244,123,37,0.26)] transition hover:bg-[#E06A18] active:scale-[0.985] disabled:opacity-60"
+                        >
+                            <LoaderCircle v-if="forgotForm.processing" class="h-4 w-4 animate-spin" />
+                            <Send v-else class="h-4 w-4" />
+                            <span>{{ forgotForm.processing ? 'Mengirim Tautan...' : 'Kirim Tautan Atur Ulang' }}</span>
+                        </button>
+                        <p class="text-center text-[13px] font-medium text-[#5F6B7A]">
+                            Sudah ingat kata sandi?
+                            <button
+                                type="button"
+                                @click="
+                                    showForgotModal = false;
+                                    showEmailForm = true;
+                                "
+                                class="cursor-pointer font-bold text-[#D96B27] hover:underline"
+                            >
+                                Masuk Akun
+                            </button>
+                        </p>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </Teleport>
 </template>

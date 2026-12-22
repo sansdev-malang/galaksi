@@ -8,6 +8,7 @@ use App\Http\Requests\Auth\LoginRequest;
 use App\Models\Event;
 use App\Services\Settings\SiteSettingService;
 use App\Services\Ticketing\TicketPurchaseService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -37,6 +38,23 @@ class AuthenticatedSessionController extends Controller
             'status' => $request->session()->get('status'),
             'demoBuyerAccounts' => $demoBuyerAccounts,
             'demoPasswordHint' => ($loginDemo['enabled'] ?? false) ? ($loginDemo['demo_password_hint'] ?? '') : '',
+        ]);
+    }
+
+    public function demoAccounts(Request $request, SiteSettingService $siteSettings): JsonResponse
+    {
+        $roleKey = strtolower((string) $request->query('role', ''));
+        if (! in_array($roleKey, ['admin', 'tenant', 'runner', 'gate', 'hub', 'buyer'], true)) {
+            $roleKey = '';
+        }
+
+        $loginDemo = $siteSettings->getLoginDemoSettings();
+        $enabled = (bool) ($loginDemo['enabled'] ?? false);
+
+        return response()->json([
+            'enabled' => $enabled,
+            'accounts' => $enabled && $roleKey !== '' ? $siteSettings->getDemoAccountsForRole($roleKey, 16) : [],
+            'passwordHint' => $enabled ? ($loginDemo['demo_password_hint'] ?? '') : '',
         ]);
     }
 

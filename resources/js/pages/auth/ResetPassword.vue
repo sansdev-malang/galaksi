@@ -2,8 +2,8 @@
 import FloatingInput from '@/components/FloatingInput.vue';
 import InputError from '@/components/InputError.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ArrowLeft, CheckCircle2, LoaderCircle, Lock, Mail } from 'lucide-vue-next';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { CheckCircle2, ChevronLeft, LoaderCircle, Lock, Mail } from 'lucide-vue-next';
 
 defineOptions({ layout: PublicLayout });
 
@@ -33,31 +33,38 @@ const submit = () => {
 <template>
     <Head title="Atur Ulang Kata Sandi — GALAKSI 2027" />
 
-    <main class="relative z-10 mx-auto w-full max-w-xl px-4 pb-20 pt-2.5 sm:pt-4 lg:max-w-[460px] lg:py-3">
+    <main
+        class="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] lg:items-center lg:p-4"
+        @click.self="router.visit('/masuk')"
+    >
         <div
-            class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-6 lg:border-0 lg:shadow-[0_20px_54px_rgba(16,42,35,0.09)] lg:ring-1 lg:ring-black/[0.06]"
+            class="galaksi-sheet-enter flex h-[92dvh] max-h-[92dvh] w-full max-w-xl flex-col overflow-y-auto rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 text-[#1E242B] shadow-2xl lg:h-auto lg:max-h-[90dvh] lg:max-w-[460px] lg:rounded-3xl lg:p-8"
         >
-            <div class="mb-3 hidden lg:block">
-                <Link href="/masuk" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#60706D] transition hover:text-[#007B69]">
-                    <ArrowLeft class="h-3.5 w-3.5" />
-                    <span>Kembali ke Halaman Masuk</span>
+            <div>
+                <Link
+                    href="/masuk"
+                    aria-label="Kembali ke Masuk"
+                    class="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#F3F4F6] text-[#1E242B] transition hover:bg-[#E5E7EB] active:scale-95"
+                >
+                    <ChevronLeft class="h-5 w-5 stroke-[2.2]" />
                 </Link>
             </div>
 
-            <div class="flex items-center gap-3 text-left lg:block lg:text-center">
-                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#E3F4F0] text-[#007B69] lg:mx-auto lg:mb-2">
-                    <Lock class="h-5 w-5" />
+            <div class="mt-5">
+                <div class="h-16 w-16 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white">
+                    <img
+                        src="/images/hero-graha-cakrawala.png"
+                        alt="GALAKSI 2027"
+                        width="64"
+                        height="64"
+                        class="h-full w-full object-cover object-center"
+                    />
                 </div>
-                <div class="min-w-0">
-                    <span class="hidden text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14] lg:block"> Buat Kata Sandi Baru </span>
-                    <h1 class="text-galaksi-gold text-xl font-extrabold tracking-tight lg:mt-0.5 lg:inline-block lg:text-2xl">
-                        Atur Ulang Kata Sandi
-                    </h1>
-                    <p class="mt-0.5 text-[11px] leading-snug text-[#546460]">Masukkan kata sandi baru untuk akun GALAKSI Anda.</p>
-                </div>
+                <h1 class="mt-4 text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1E242B]">Atur ulang kata sandi</h1>
+                <p class="mt-1.5 text-[14px] leading-relaxed text-[#6B7280]">Masukkan kata sandi baru untuk akun GALAKSI Anda.</p>
             </div>
 
-            <form @submit.prevent="submit" class="mt-4 space-y-3">
+            <form @submit.prevent="submit" class="galaksi-auth-orange mt-5 flex flex-1 flex-col justify-between gap-6">
                 <div>
                     <FloatingInput
                         id="email"
@@ -101,15 +108,17 @@ const submit = () => {
                     <InputError class="mt-1 px-1" :message="form.errors.password_confirmation" />
                 </div>
 
-                <button
-                    type="submit"
-                    :disabled="form.processing"
-                    class="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#007B69] text-sm font-extrabold text-white shadow-sm transition hover:bg-[#006153] active:scale-[0.99] disabled:opacity-60 lg:rounded-full"
-                >
-                    <LoaderCircle v-if="form.processing" class="h-4 w-4 animate-spin" />
-                    <CheckCircle2 v-else class="h-4 w-4" />
-                    <span>{{ form.processing ? 'Menyimpan...' : 'Simpan Kata Sandi Baru' }}</span>
-                </button>
+                <div class="space-y-3 pt-2">
+                    <button
+                        type="submit"
+                        :disabled="form.processing"
+                        class="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#F47B25] px-6 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(244,123,37,0.26)] transition hover:bg-[#E06A18] active:scale-[0.985] disabled:opacity-60"
+                    >
+                        <LoaderCircle v-if="form.processing" class="h-4 w-4 animate-spin" />
+                        <CheckCircle2 v-else class="h-4 w-4" />
+                        <span>{{ form.processing ? 'Menyimpan...' : 'Simpan Kata Sandi Baru' }}</span>
+                    </button>
+                </div>
             </form>
         </div>
     </main>

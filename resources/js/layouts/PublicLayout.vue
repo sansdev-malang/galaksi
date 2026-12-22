@@ -14,7 +14,6 @@ import {
     Download,
     ExternalLink,
     Home,
-    LayoutDashboard,
     LogIn,
     LogOut,
     MapPin,
@@ -218,7 +217,15 @@ const activePath = computed(() => {
 
 const isHomePage = computed(() => activePath.value === '/');
 const isTicketDetailPage = computed(() => activePath.value === '/e-ticket' || activePath.value === '/tickets/public');
-const isLoginHeroPage = computed(() => activePath.value === '/masuk');
+const isBazarPage = computed(() => activePath.value === '/bazar');
+const isAuthModalRoute = computed(
+    () =>
+        activePath.value === '/register' ||
+        activePath.value === '/login' ||
+        activePath.value === '/forgot-password' ||
+        activePath.value.startsWith('/reset-password'),
+);
+const isLoginHeroPage = computed(() => activePath.value === '/masuk' || isAuthModalRoute.value);
 
 function syncThemeColor() {
     if (typeof document === 'undefined' || !document.head) return;
@@ -651,7 +658,7 @@ function goMobileBack() {
     <div
         :class="[
             'galaksi-public-shell relative flex min-h-dvh w-full flex-col overflow-x-clip text-[#1E242B] selection:bg-[#FFEFE4] selection:text-[#C85A17]',
-            isHomePage ? 'bg-[#F8F9FB] lg:bg-white' : isTicketDetailPage || isLoginHeroPage ? 'bg-white' : 'bg-[#f3f6f4] lg:bg-white',
+            isHomePage || isBazarPage ? 'bg-[#F8F9FB] lg:bg-white' : isTicketDetailPage || isLoginHeroPage ? 'bg-white' : 'bg-[#f3f6f4] lg:bg-white',
         ]"
     >
         <!-- Continuous Soft Atmospheric Top Glow (Subpages on Desktop Only) -->
@@ -671,9 +678,9 @@ function goMobileBack() {
             />
         </template>
 
-        <!-- NATIVE TOP APP BAR (Mobile & Tablet Subpages Only — Home, e-Ticket, & Login use full-bleed hero) -->
+        <!-- NATIVE TOP APP BAR (Mobile & Tablet Subpages Only — Home, e-Ticket, Bazar, & Auth use full-bleed hero) -->
         <header
-            v-if="!isHomePage && !isTicketDetailPage && !isLoginHeroPage"
+            v-if="!isHomePage && !isTicketDetailPage && !isLoginHeroPage && !isBazarPage"
             class="relative sticky top-0 z-40 flex h-14 w-full items-center justify-between gap-3 border-b border-slate-200/70 bg-white/95 px-4 backdrop-blur-md lg:hidden"
         >
             <div
@@ -863,9 +870,6 @@ function goMobileBack() {
                         >
                             <UserRound :class="['h-3.5 w-3.5 shrink-0', roleTheme.pillIconClass]" />
                             <span class="truncate">{{ authSession.name }}</span>
-                            <span class="rounded-full bg-white/15 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider">
-                                {{ roleTheme.shortTag }}
-                            </span>
                             <ChevronDown class="h-3.5 w-3.5 shrink-0 opacity-80" />
                         </button>
 
@@ -875,17 +879,8 @@ function goMobileBack() {
                         >
                             <div class="border-b border-[#F0EFEA] px-3 py-2">
                                 <div class="truncate text-xs font-extrabold text-[#14201E]">{{ authSession.name }}</div>
-                                <div :class="['truncate text-[11px] font-semibold', roleTheme.publicSoftTextClass]">{{ authSession.roleLabel }}</div>
                             </div>
                             <div class="mt-1.5 space-y-1">
-                                <Link
-                                    :href="authSession.portalHref"
-                                    @click="showAccountMenu = false"
-                                    class="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold text-[#14201E] transition hover:bg-slate-100"
-                                >
-                                    <LayoutDashboard :class="['h-3.5 w-3.5', roleTheme.publicSoftTextClass]" />
-                                    <span>Beranda</span>
-                                </Link>
                                 <Link
                                     :href="authSession.profileHref"
                                     @click="showAccountMenu = false"
@@ -1328,9 +1323,9 @@ function goMobileBack() {
             </div>
         </Teleport>
 
-        <!-- Mobile & Tablet Floating Pill Bottom Navigation Bar (hidden on focused ticket detail screen) -->
+        <!-- Mobile & Tablet Floating Pill Bottom Navigation Bar (hidden on focused ticket detail & auth modal screens) -->
         <div
-            v-if="!isTicketDetailPage"
+            v-if="!isTicketDetailPage && !isAuthModalRoute"
             class="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden"
         >
             <nav

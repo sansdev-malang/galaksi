@@ -196,6 +196,12 @@ PEM;
         $this->assertSame(PaymentStatus::PAID, $ticketPayment->fresh()->status);
         $this->assertSame(1, Ticket::where('status', TicketStatus::ACTIVE)->count());
 
+        // Gate officer checks in the visitor ticket so Bazar ordering is unlocked
+        Ticket::where('status', TicketStatus::ACTIVE)->update([
+            'status' => TicketStatus::CHECKED_IN,
+            'checked_in_at' => now(),
+        ]);
+
         // Meanwhile Bazar F&B is qris_only -> rejects VA and succeeds on QRIS
         $this->actingAs($buyerUser)->post('/bazar/checkout', [
             'hub_id' => $hub->id,

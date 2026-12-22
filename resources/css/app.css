@@ -755,3 +755,48 @@ html {
 .dark .galaksi-public-shell .galaksi-float-input.has-error:focus:not([readonly]) ~ .galaksi-float-label {
     color: #e11d48;
 }
+
+.galaksi-auth-orange .galaksi-float-input,
+.dark .galaksi-auth-orange .galaksi-float-input {
+    --float-bg: #ffffff;
+    background-color: #ffffff;
+    border-color: #e2e8f0;
+    border-radius: 1rem;
+    color: #1e242b;
+}
+
+.galaksi-auth-orange .galaksi-float-icon,
+.dark .galaksi-auth-orange .galaksi-float-icon {
+    color: #64748b;
+}
+
+.galaksi-auth-orange .galaksi-float-label,
+.dark .galaksi-auth-orange .galaksi-float-label {
+    color: #64748b;
+}
+
+.galaksi-auth-orange .galaksi-float-input:focus ~ .galaksi-float-label,
+.galaksi-auth-orange .galaksi-float-input:not(:placeholder-shown) ~ .galaksi-float-label,
+.galaksi-auth-orange .galaksi-float-input:-webkit-autofill ~ .galaksi-float-label,
+.dark .galaksi-auth-orange .galaksi-float-input:focus ~ .galaksi-float-label,
+.dark .galaksi-auth-orange .galaksi-float-input:not(:placeholder-shown) ~ .galaksi-float-label,
+.dark .galaksi-auth-orange .galaksi-float-input:-webkit-autofill ~ .galaksi-float-label {
+    background-color: #ffffff;
+    color: #64748b;
+}
+
+.galaksi-auth-orange .galaksi-float-input:focus:not([readonly]),
+.dark .galaksi-auth-orange .galaksi-float-input:focus:not([readonly]) {
+    border-color: #f47b25;
+    box-shadow: 0 0 0 1px #f47b25;
+}
+
+.galaksi-auth-orange .galaksi-float-input:focus:not([readonly]) ~ .galaksi-float-label,
+.dark .galaksi-auth-orange .galaksi-float-input:focus:not([readonly]) ~ .galaksi-float-label {
+    color: #c8641c;
+}
+
+.galaksi-auth-orange .galaksi-float-group:focus-within .galaksi-float-icon,
+.dark .galaksi-auth-orange .galaksi-float-group:focus-within .galaksi-float-icon {
+    color: #f47b25;
+}

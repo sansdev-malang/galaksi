@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\FoodOrderStatus;
+use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Models\Buyer;
 use App\Models\Event;
@@ -13,11 +14,14 @@ use App\Models\MenuItem;
 use App\Models\Payment;
 use App\Models\SponsorInquiry;
 use App\Models\Tenant;
+use App\Models\Ticket;
+use App\Models\TicketOrder;
 use App\Models\TicketTier;
 use App\Models\User;
 use Database\Seeders\GalaksiSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class GalaksiBazarAndOperationalTest extends TestCase
@@ -28,6 +32,52 @@ class GalaksiBazarAndOperationalTest extends TestCase
     {
         parent::setUp();
         $this->seed(GalaksiSeeder::class);
+    }
+
+    private function grantCheckedInTicket(string $name, string $phone, ?string $email = null): Ticket
+    {
+        $event = Event::where('is_active', true)->firstOrFail();
+        $festival = TicketTier::where('code', 'FESTIVAL')->firstOrFail();
+        $buyer = Buyer::firstOrCreate(
+            ['phone' => $phone],
+            [
+                'name' => $name,
+                'email' => $email,
+                'portal_token' => 'BYR-'.strtoupper(Str::random(10)),
+            ]
+        );
+        if ($email && ! $buyer->email) {
+            $buyer->update(['email' => $email]);
+        }
+
+        $order = TicketOrder::create([
+            'event_id' => $event->id,
+            'buyer_id' => $buyer->id,
+            'order_number' => 'TKT-TEST-'.strtoupper(Str::random(6)),
+            'buyer_name' => $name,
+            'buyer_phone' => $phone,
+            'buyer_email' => $email,
+            'channel' => 'public',
+            'total_amount' => $festival->public_price,
+            'status' => 'paid',
+            'paid_at' => now(),
+        ]);
+
+        return Ticket::create([
+            'event_id' => $event->id,
+            'ticket_order_id' => $order->id,
+            'buyer_id' => $buyer->id,
+            'initial_tier_id' => $festival->id,
+            'current_tier_id' => $festival->id,
+            'ticket_code' => 'GLK-TEST-'.strtoupper(Str::random(6)),
+            'qr_token' => (string) Str::uuid(),
+            'holder_name' => $name,
+            'holder_phone' => $phone,
+            'channel' => 'public',
+            'status' => TicketStatus::CHECKED_IN,
+            'checked_in_at' => now(),
+            'total_paid_amount' => $festival->public_price,
+        ]);
     }
 
     public function test_only_single_active_hub_bazar_utama_is_active(): void
@@ -157,6 +207,7 @@ class GalaksiBazarAndOperationalTest extends TestCase
         ])->assertRedirect(route('login.roles'));
 
         $buyerUser = User::where('email', 'pengunjung@galaksi.test')->firstOrFail();
+        $this->grantCheckedInTicket($buyerUser->name, $buyerUser->phone, $buyerUser->email);
         $checkoutRes = $this->actingAs($buyerUser)->post('/bazar/checkout', [
             'hub_id' => $hub->id,
             'name' => 'Pembeli Bazar',
@@ -268,7 +319,8 @@ class GalaksiBazarAndOperationalTest extends TestCase
         $this->assertSame($expectedTicketQris, (int) $ticketPayment->qris_fee_amount);
         $this->assertSame($ticketBase + $expectedTicketQris, (int) $ticketPayment->amount);
 
-        // Bazar checkout applies Rp 5.000 Runner fee + 1.5% QRIS fee
+        // Bazar checkout applies Rp 5.000 Runner fee + 1.5% QRIS fee (after gate check-in)
+        $this->grantCheckedInTicket('Pembeli Bazar Custom Fee', '081233339999');
         $hub = Hub::where('is_active', true)->firstOrFail();
         $menu = MenuItem::where('price', '>', 0)->firstOrFail();
         $menu->update(['stock_qty' => 20, 'is_available' => true]);
@@ -341,6 +393,7 @@ class GalaksiBazarAndOperationalTest extends TestCase
         // Place order, confirm, mark ready, runner delivers to Hub
         $hub = Hub::where('is_active', true)->firstOrFail();
         $buyerUser = User::where('email', 'pengunjung@galaksi.test')->firstOrFail();
+        $this->grantCheckedInTicket($buyerUser->name, $buyerUser->phone, $buyerUser->email);
         $this->actingAs($buyerUser)->post('/bazar/checkout', [
             'hub_id' => $hub->id,
             'name' => 'Pemesan Hub',
@@ -480,6 +533,8 @@ class GalaksiBazarAndOperationalTest extends TestCase
             'role' => UserRole::BUYER,
             'is_active' => true,
         ]);
+        $this->grantCheckedInTicket($buyerOne->name, $buyerOne->phone, $buyerOne->email);
+        $this->grantCheckedInTicket($buyerTwo->name, $buyerTwo->phone, $buyerTwo->email);
 
         // Ordering qty > available stock (2 > 1) is blocked cleanly
         $this->actingAs($buyerOne)
@@ -545,5 +600,124 @@ class GalaksiBazarAndOperationalTest extends TestCase
         $menu->refresh();
         $this->assertSame(1, $menu->stock_qty);
         $this->assertTrue($menu->is_available);
+    }
+
+    public function test_bazar_requires_checked_in_ticket_by_default_and_admin_can_toggle_rule(): void
+    {
+        $admin = User::where('role', UserRole::ADMIN)->firstOrFail();
+        $event = Event::where('is_active', true)->firstOrFail();
+        $hub = Hub::where('is_active', true)->firstOrFail();
+        $menu = MenuItem::where('is_available', true)->firstOrFail();
+        $menu->update(['stock_qty' => 20, 'is_available' => true]);
+
+        $buyerUser = User::factory()->create([
+            'name' => 'Pengunjung Belum Checkin',
+            'email' => 'belumcheckin@galaksi.test',
+            'phone' => '081299001122',
+            'role' => UserRole::BUYER,
+            'is_active' => true,
+        ]);
+
+        // 1. User without any ticket can view catalog (/bazar) with can_order = false, but checkout is blocked
+        $this->actingAs($buyerUser)
+            ->get('/bazar')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('bazar/Index')
+                ->where('bazarEligibility.can_order', false)
+                ->where('bazarEligibility.reason', 'no_ticket')
+                ->has('tenants'));
+
+        $this->actingAs($buyerUser)
+            ->post('/bazar/checkout', [
+                'hub_id' => $hub->id,
+                'items' => [['menu_item_id' => $menu->id, 'qty' => 1]],
+            ])
+            ->assertSessionHasErrors('items');
+
+        // 2. User has ACTIVE (paid, NOT checked in) ticket -> still blocked with reason = not_checked_in
+        $festival = TicketTier::where('code', 'FESTIVAL')->firstOrFail();
+        $this->actingAs($buyerUser)->post('/tickets/public/checkout', [
+            'quantities' => [$festival->id => 1],
+            'name' => $buyerUser->name,
+            'phone' => $buyerUser->phone,
+            'email' => $buyerUser->email,
+        ])->assertRedirect();
+
+        $ticketPay = Payment::latest('id')->firstOrFail();
+        $this->post("/payments/{$ticketPay->payment_code}/simulate-paid")->assertRedirect();
+
+        $this->actingAs($buyerUser)
+            ->get('/bazar')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('bazarEligibility.can_order', false)
+                ->where('bazarEligibility.has_ticket', true)
+                ->where('bazarEligibility.has_checked_in', false)
+                ->where('bazarEligibility.reason', 'not_checked_in'));
+
+        $this->actingAs($buyerUser)
+            ->post('/bazar/checkout', [
+                'hub_id' => $hub->id,
+                'items' => [['menu_item_id' => $menu->id, 'qty' => 1]],
+            ])
+            ->assertSessionHasErrors('items');
+
+        // 3. Once ticket is checked in at the gate -> Bazar ordering is unlocked
+        Ticket::where('holder_phone', $buyerUser->phone)->update([
+            'status' => TicketStatus::CHECKED_IN,
+            'checked_in_at' => now(),
+        ]);
+
+        $this->actingAs($buyerUser)
+            ->get('/bazar')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('bazarEligibility.can_order', true)
+                ->where('bazarEligibility.has_checked_in', true)
+                ->where('bazarEligibility.reason', 'open'));
+
+        $this->actingAs($buyerUser)
+            ->post('/bazar/checkout', [
+                'hub_id' => $hub->id,
+                'items' => [['menu_item_id' => $menu->id, 'qty' => 1]],
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        // 4. Admin can disable fb_require_checkin so visitors without check-in can order (e.g. trial mode)
+        $noTicketUser = User::factory()->create([
+            'name' => 'Pengunjung Tanpa Tiket',
+            'email' => 'tanpatiket@galaksi.test',
+            'phone' => '081299001133',
+            'role' => UserRole::BUYER,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->post('/admin/event', [
+                'name' => $event->name,
+                'fb_sales_open' => true,
+                'fb_require_checkin' => false,
+                'fb_commission_percent' => 10,
+                'payment_expiry_minutes' => 15,
+                'auto_complete_hub_minutes' => 45,
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($noTicketUser)
+            ->get('/bazar')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('bazarEligibility.can_order', true)
+                ->where('bazarEligibility.require_checkin', false));
+
+        $this->actingAs($noTicketUser)
+            ->post('/bazar/checkout', [
+                'hub_id' => $hub->id,
+                'items' => [['menu_item_id' => $menu->id, 'qty' => 1]],
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
     }
 }

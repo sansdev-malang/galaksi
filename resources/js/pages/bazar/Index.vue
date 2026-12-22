@@ -3,10 +3,12 @@ import FloatingInput from '@/components/FloatingInput.vue';
 import InputError from '@/components/InputError.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { calculateQrisFee, formatRupiah } from '@/lib/galaksiFormat';
-import { Head, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import {
+    ArrowLeft,
     CheckCircle2,
     Clock,
+    Lock,
     MapPin,
     MessageSquare,
     Minus,
@@ -57,11 +59,22 @@ interface Props {
         name: string;
         venue_name?: string | null;
         fb_sales_open: boolean;
+        fb_require_checkin?: boolean;
     };
     hubs?: DbHub[];
     tenants?: DbTenant[];
     activeBuyer?: { id: number; name: string; phone: string; portal_token: string } | null;
     vouchers?: Array<{ id: number; code: string; amount: number; ticket_code: string | null; seat_code: string | null }>;
+    bazarEligibility?: {
+        can_order: boolean;
+        require_checkin: boolean;
+        sales_open: boolean;
+        has_ticket: boolean;
+        has_checked_in: boolean;
+        reason: string;
+        message: string;
+    };
+    portalHref?: string;
     cms?: {
         organizer_name?: string;
         bazar_eyebrow?: string;
@@ -74,6 +87,16 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
     feeSettings: () => ({ qris_fee_percent: 0.7, fb_runner_fee: 2000 }),
+    bazarEligibility: () => ({
+        can_order: true,
+        require_checkin: true,
+        sales_open: true,
+        has_ticket: true,
+        has_checked_in: true,
+        reason: 'open',
+        message: '',
+    }),
+    portalHref: '/',
 });
 
 interface MenuItemPreview {
@@ -267,6 +290,7 @@ const filteredBooths = computed(() => {
 const cartQty = ref<Record<number, number>>({});
 
 function addMenu(id: number, maxStock: number | null = null) {
+    if (!bazarCanOrder.value) return;
     const next = (cartQty.value[id] || 0) + 1;
     if (maxStock !== null && next > maxStock) return;
     cartQty.value[id] = next;
@@ -314,6 +338,20 @@ const page = usePage<{
 const isVisitorLoggedIn = computed(() =>
     Boolean(page.props.auth?.user || page.props.auth?.parentFamily || page.props.auth?.buyer || props.activeBuyer),
 );
+const bazarCanOrder = computed(() => Boolean(props.bazarEligibility?.can_order ?? eventMeta.value.fbSalesOpen));
+const bazarLockCta = computed(() => {
+    const reason = props.bazarEligibility?.reason;
+    if (reason === 'guest') {
+        return { href: '/masuk', label: 'Masuk Akun GALAKSI →' };
+    }
+    if (reason === 'no_ticket') {
+        return { href: '/e-ticket', label: 'Beli / Klaim e-Ticket →' };
+    }
+    if (reason === 'not_checked_in') {
+        return { href: props.portalHref || '/e-ticket', label: 'Buka QR Check-in →' };
+    }
+    return null;
+});
 
 const buyerName = ref(
     props.activeBuyer?.name || page.props.auth?.buyer?.name || page.props.auth?.parentFamily?.parent_name || page.props.auth?.user?.name || '',
@@ -327,6 +365,7 @@ const initialVoucher = typeof window !== 'undefined' ? new URLSearchParams(windo
 const voucherCode = ref(initialVoucher);
 const checkoutError = ref('');
 const previewOrder = ref<{ orderNo: string; pin: string; total: number; itemsCount: number } | null>(null);
+const showMobileCartSheet = ref(false);
 
 const BAZAR_DRAFT_KEY = 'galaksi_bazar_draft_v1';
 const draftReady = ref(false);
@@ -457,6 +496,10 @@ function submitOrder() {
         checkoutError.value = 'Pemesanan Bazar F&B sedang ditutup oleh panitia.';
         return;
     }
+    if (!bazarCanOrder.value) {
+        checkoutError.value = props.bazarEligibility?.message || 'Pemesanan Bazar F&B khusus peserta yang sudah melakukan check-in di gerbang acara.';
+        return;
+    }
     if (cartLines.value.length === 0) {
         checkoutError.value = 'Pilih minimal 1 menu bazar terlebih dahulu.';
         return;
@@ -485,61 +528,115 @@ function submitOrder() {
 <template>
     <Head title="Bazar F&amp;B GALAKSI 2027 - SAANS" />
 
-    <main class="relative z-10 mx-auto w-full max-w-xl px-4 pb-36 pt-4 lg:max-w-[1520px] lg:px-14 lg:pb-16 lg:pt-8">
-        <!-- Mobile App Search & Hub Info (< 1024px) -->
-        <div class="space-y-3 lg:hidden">
-            <div class="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5 text-[11px] font-bold">
-                <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[#005E50] ring-1 ring-slate-200/80">
-                    <MapPin class="h-3.5 w-3.5 text-[#007B69]" />
-                    {{ eventMeta.hubName }}
-                </span>
-                <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3 py-1 text-slate-600 ring-1 ring-slate-200/80">
-                    <Clock class="h-3.5 w-3.5 text-[#007B69]" />
-                    07.30 – 15.00 WIB
-                </span>
-            </div>
-
-            <div class="relative flex h-11 items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 focus-within:border-[#007B69]">
-                <Search class="h-4 w-4 shrink-0 text-slate-400" />
-                <input
-                    v-model="searchQuery"
-                    type="text"
-                    placeholder="Cari nama booth atau menu kuliner..."
-                    class="h-full w-full border-0 bg-transparent p-0 text-xs font-medium text-slate-800 placeholder-slate-400 outline-none focus:ring-0"
+    <main class="relative z-10 mx-auto w-full max-w-xl bg-[#F8F9FB] pb-36 lg:max-w-[1520px] lg:bg-transparent lg:px-14 lg:pb-16 lg:pt-8">
+        <!-- Mobile Full-Bleed Hero Banner (< 1024px, matching Home & e-Ticket) -->
+        <div class="lg:hidden">
+            <section class="relative h-[252px] w-full overflow-hidden bg-[#1E242B] sm:h-[276px]">
+                <img
+                    src="/images/galaksi/promo-bazar.jpg"
+                    alt="Suasana Bazar Kuliner GALAKSI 2027"
+                    width="1200"
+                    height="675"
+                    decoding="sync"
+                    fetchpriority="high"
+                    class="h-full w-full object-cover object-center"
                 />
-                <button
-                    v-if="searchQuery"
-                    type="button"
-                    @click="searchQuery = ''"
-                    class="cursor-pointer rounded-full p-1 text-slate-400 hover:bg-slate-100"
+                <div class="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-black/15 to-black/70" />
+
+                <!-- Floating Top Bar: Back Button & Hub Pill -->
+                <div
+                    class="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-3 px-4 pt-[max(1rem,calc(env(safe-area-inset-top)+0.5rem))]"
                 >
-                    <X class="h-3.5 w-3.5" />
-                </button>
+                    <Link
+                        :href="isVisitorLoggedIn && portalHref ? portalHref : '/'"
+                        aria-label="Kembali ke Beranda"
+                        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/95 text-[#1E242B] shadow-[0_6px_18px_rgba(15,23,42,0.16)] backdrop-blur-sm transition active:scale-95"
+                    >
+                        <ArrowLeft class="h-5 w-5 stroke-[2.2]" />
+                    </Link>
+
+                    <span
+                        class="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-2 text-[12px] font-bold text-[#1E242B] shadow-[0_6px_18px_rgba(15,23,42,0.16)] backdrop-blur-sm"
+                    >
+                        <MapPin class="h-3.5 w-3.5 shrink-0 text-[#D96B27]" />
+                        <span class="truncate">{{ eventMeta.hubName }}</span>
+                    </span>
+                </div>
+
+                <!-- Hero Title & Hours -->
+                <div class="absolute inset-x-0 bottom-9 z-10 px-5 text-white">
+                    <span class="inline-block rounded-full bg-[#F47B25]/90 px-2.5 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.12em]">
+                        {{ cms?.bazar_eyebrow || 'Expo Kuliner GALAKSI' }}
+                    </span>
+                    <h1 class="mt-1.5 text-[24px] font-bold leading-tight tracking-[-0.02em]">
+                        {{ cms?.bazar_heading || 'Bazar F&B & Kuliner' }}
+                    </h1>
+                    <p class="mt-1 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-white/90">
+                        <Clock class="h-3.5 w-3.5 text-[#FDBA74]" />
+                        <span>07.30 – 15.00 WIB · {{ eventMeta.hubNote }}</span>
+                    </p>
+                </div>
+
+                <!-- Curved Arch Transition -->
+                <svg
+                    viewBox="0 0 390 32"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                    class="pointer-events-none absolute inset-x-0 bottom-0 z-10 block h-8 w-full"
+                >
+                    <path d="M0 28C88 2 302 2 390 28V32H0Z" fill="#F8F9FB" />
+                </svg>
+            </section>
+
+            <!-- Search Bar -->
+            <div class="px-4 pt-2">
+                <div
+                    class="flex h-12 items-center gap-2.5 rounded-full border border-black/[0.05] bg-white px-4 shadow-[0_3px_14px_rgba(15,23,42,0.04)] transition focus-within:border-[#D96B27]/45 focus-within:ring-2 focus-within:ring-[#FFEFE4]"
+                >
+                    <Search class="h-4 w-4 shrink-0 text-[#86919E]" />
+                    <input
+                        v-model="searchQuery"
+                        type="text"
+                        placeholder="Cari nama booth atau menu kuliner..."
+                        class="h-full w-full border-0 bg-transparent p-0 text-[13px] font-medium text-[#1E242B] placeholder-[#86919E] outline-none focus:ring-0"
+                    />
+                    <button
+                        v-if="searchQuery"
+                        type="button"
+                        @click="searchQuery = ''"
+                        aria-label="Reset pencarian"
+                        class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-500"
+                    >
+                        <X class="h-3.5 w-3.5" />
+                    </button>
+                </div>
             </div>
         </div>
 
         <!-- Desktop Hero Intro (>= 1024px) -->
-        <div class="hidden flex-row items-end justify-between gap-6 border-b border-[#EFECE4] pb-7 lg:flex">
+        <div class="hidden flex-row items-end justify-between gap-6 border-b border-slate-200/80 pb-7 lg:flex">
             <div>
-                <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#C84B31]">
+                <span class="block text-[11px] font-bold uppercase tracking-[0.18em] text-[#D96B27]">
                     {{ cms?.bazar_eyebrow || 'Expo Kuliner GALAKSI' }}
                 </span>
-                <h1 class="text-galaksi-gold mt-1 inline-block text-4xl font-extrabold tracking-tight">
+                <h1 class="mt-1 text-[34px] font-bold tracking-[-0.025em] text-[#1E242B]">
                     {{ cms?.bazar_heading || 'Bazar F&B & Kuliner' }}
                 </h1>
-                <p class="mt-2 max-w-2xl text-sm leading-relaxed text-[#546460]">
+                <p class="mt-1.5 max-w-2xl text-[14.5px] leading-relaxed text-[#5F6B7A]">
                     {{
                         cms?.bazar_subheading ||
                         'Jelajahi booth kuliner keluarga & UMKM SAANS, lalu pesan langsung lewat HP menuju titik pengantaran.'
                     }}
                 </p>
-                <div class="mt-3 flex flex-wrap items-center gap-2.5">
-                    <span class="inline-flex items-center gap-1.5 rounded-full bg-[#EBF6F3] px-3.5 py-1.5 text-xs font-bold text-[#005E50]">
-                        <MapPin class="h-3.5 w-3.5 shrink-0 text-[#007B69]" />
+                <div class="mt-3.5 flex flex-wrap items-center gap-2.5">
+                    <span
+                        class="inline-flex items-center gap-1.5 rounded-full bg-[#FFF5EC] px-3.5 py-1.5 text-xs font-bold text-[#9A4E16] ring-1 ring-[#D96B27]/15"
+                    >
+                        <MapPin class="h-3.5 w-3.5 shrink-0 text-[#D96B27]" />
                         {{ eventMeta.hubName }} · {{ eventMeta.hubNote }}
                     </span>
-                    <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#60706D]">
-                        <Clock class="h-3.5 w-3.5 text-[#007B69]" />
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3.5 py-1.5 text-xs font-semibold text-[#475569]">
+                        <Clock class="h-3.5 w-3.5 text-[#D96B27]" />
                         Buka 07.30 – 15.00 WIB
                     </span>
                 </div>
@@ -548,20 +645,21 @@ function submitOrder() {
             <!-- Search Booth / Menu -->
             <div class="w-full max-w-sm">
                 <div
-                    class="flex h-11 items-center gap-2 rounded-full border border-black/[0.08] bg-white px-4 shadow-[0_4px_16px_rgba(16,42,35,0.04)] focus-within:border-[#007B69]/40"
+                    class="flex h-12 items-center gap-2.5 rounded-full border border-black/[0.06] bg-white px-4 shadow-[0_4px_16px_rgba(15,23,42,0.04)] transition focus-within:border-[#D96B27]/50 focus-within:ring-2 focus-within:ring-[#FFEFE4]"
                 >
-                    <Search class="h-4 w-4 shrink-0 text-[#7A8885]" />
+                    <Search class="h-4 w-4 shrink-0 text-[#86919E]" />
                     <input
                         v-model="searchQuery"
                         type="text"
                         placeholder="Cari nama booth atau menu..."
-                        class="h-full w-full border-0 bg-transparent p-0 text-[13px] font-medium text-[#14201E] placeholder-[#8E9A97] outline-none focus:ring-0"
+                        class="h-full w-full border-0 bg-transparent p-0 text-[13.5px] font-medium text-[#1E242B] placeholder-[#86919E] outline-none focus:ring-0"
                     />
                     <button
                         v-if="searchQuery"
                         type="button"
                         @click="searchQuery = ''"
-                        class="cursor-pointer rounded-full p-1 text-[#7D8A87] hover:bg-[#F3F5F4]"
+                        aria-label="Reset pencarian"
+                        class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200"
                     >
                         <X class="h-3.5 w-3.5" />
                     </button>
@@ -569,18 +667,18 @@ function submitOrder() {
             </div>
         </div>
 
-        <!-- Category Filter Pills -->
-        <div class="no-scrollbar mt-3.5 flex gap-2 overflow-x-auto pb-1 lg:mt-6">
+        <!-- Category Filter Pills (matches ETicket tier pills) -->
+        <div class="no-scrollbar mt-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mt-6 lg:px-0">
             <button
                 v-for="cat in categories"
                 :key="cat"
                 type="button"
                 @click="selectedCategory = cat"
                 :class="[
-                    'h-8 shrink-0 cursor-pointer rounded-full px-3.5 text-[11px] font-extrabold transition active:scale-95 lg:h-auto lg:px-4 lg:py-1.5 lg:text-xs',
+                    'h-9 shrink-0 cursor-pointer rounded-full px-4 text-[12.5px] font-semibold transition active:scale-95',
                     selectedCategory === cat
-                        ? 'shadow-xs bg-[#007B69] text-white'
-                        : 'border border-slate-200/80 bg-white text-slate-600 lg:border-0 lg:bg-[#F3F5F4] lg:text-[#3F514E] lg:hover:bg-[#E7ECEA]',
+                        ? 'bg-[#1E242B] text-white shadow-[0_4px_12px_rgba(30,36,43,0.16)]'
+                        : 'bg-white text-[#5F6B7A] ring-1 ring-black/[0.06] hover:bg-slate-50',
                 ]"
             >
                 {{ cat }}
@@ -588,60 +686,62 @@ function submitOrder() {
         </div>
 
         <!-- Main Content Split: Tenant Directory & Order Summary -->
-        <div class="mt-4 grid grid-cols-1 gap-5 lg:mt-8 lg:grid-cols-12 lg:gap-12">
+        <div class="mt-4 grid grid-cols-1 gap-5 px-4 lg:mt-8 lg:grid-cols-12 lg:gap-10 lg:px-0">
             <!-- Left: Tenants & Menu -->
-            <div class="space-y-4 lg:col-span-8 lg:space-y-9">
+            <div class="space-y-4 lg:col-span-8 lg:space-y-6">
                 <div
                     v-if="filteredBooths.length === 0"
-                    class="rounded-3xl border border-slate-200/80 bg-white py-12 text-center lg:border-0 lg:bg-transparent"
+                    class="rounded-[24px] border border-slate-200/75 bg-white py-12 text-center shadow-[0_4px_20px_rgba(15,23,42,0.04)]"
                 >
-                    <Store class="mx-auto h-9 w-9 text-[#9AA6A3]" />
-                    <div class="mt-2 text-sm font-bold text-[#14201E]">Booth atau menu tidak ditemukan</div>
-                    <p class="mt-1 text-xs text-[#6E7C79]">Coba ubah kata kunci pencarian atau pilih kategori Semua.</p>
+                    <Store class="mx-auto h-9 w-9 text-slate-300" />
+                    <div class="mt-2.5 text-[15px] font-bold text-[#1E242B]">Booth atau menu tidak ditemukan</div>
+                    <p class="mt-1 text-xs text-[#64748B]">Coba ubah kata kunci pencarian atau pilih kategori Semua.</p>
                 </div>
 
                 <div
                     v-for="booth in filteredBooths"
                     :key="booth.id"
-                    class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-4 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
+                    class="rounded-[22px] border border-slate-200/75 bg-gradient-to-br from-white via-white to-[#F8FAFC] p-4 shadow-[0_4px_20px_rgba(15,23,42,0.045),0_1px_2px_rgba(15,23,42,0.03)] sm:p-5"
                 >
                     <!-- Tenant Header -->
-                    <div class="flex items-center justify-between gap-3 border-b border-[#EEF1EF] pb-3.5">
+                    <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
                         <div class="flex min-w-0 items-center gap-3.5">
                             <img
                                 :src="booth.avatar"
                                 :alt="booth.name"
-                                class="h-12 w-12 shrink-0 rounded-xl bg-[#F5F4F0] object-cover ring-1 ring-black/[0.06]"
+                                class="h-12 w-12 shrink-0 rounded-2xl bg-slate-100 object-cover ring-1 ring-black/[0.06]"
                             />
                             <div class="min-w-0">
-                                <div class="truncate text-sm font-extrabold text-[#14201E] sm:text-base">{{ booth.name }}</div>
-                                <div class="text-xs font-medium text-[#6E7C79]">{{ booth.boothNumber }} · {{ booth.zone }}</div>
+                                <div class="truncate text-[15px] font-bold tracking-[-0.01em] text-[#1E242B] sm:text-[16px]">
+                                    {{ booth.name }}
+                                </div>
+                                <div class="mt-0.5 text-[12px] font-medium text-[#64748B]">{{ booth.boothNumber }} · {{ booth.zone }}</div>
                             </div>
                         </div>
 
                         <span
                             :class="[
-                                'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide',
-                                booth.isOpen ? 'border-slate-200 bg-slate-50 text-slate-600' : 'border-rose-200 bg-rose-50/70 text-rose-600',
+                                'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold',
+                                booth.isOpen ? 'bg-[#DCF4DD] text-[#236B2F]' : 'bg-[#FBE5E5] text-[#A23535]',
                             ]"
                         >
-                            <span :class="['h-1.5 w-1.5 rounded-full', booth.isOpen ? 'bg-emerald-500' : 'bg-rose-500']" />
+                            <span :class="['h-1.5 w-1.5 rounded-full', booth.isOpen ? 'bg-[#236B2F]' : 'bg-[#A23535]']" />
                             {{ booth.isOpen ? 'Buka' : 'Tutup' }}
                         </span>
                     </div>
 
-                    <!-- Menu Items Indented Cleanly -->
-                    <div v-if="booth.menuItems.length > 0" class="divide-y divide-[#F2F4F3] pl-0 sm:pl-16">
+                    <!-- Menu Items -->
+                    <div v-if="booth.menuItems.length > 0" class="divide-y divide-slate-100">
                         <div v-for="menu in booth.menuItems" :key="menu.id" class="flex items-center justify-between gap-3 py-3.5 sm:gap-4">
                             <div class="flex min-w-0 items-center gap-3 sm:gap-3.5">
-                                <div class="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#F5F4F0] ring-1 ring-black/[0.05] sm:h-16 sm:w-16">
+                                <div class="h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-black/[0.05]">
                                     <img :src="menu.image" :alt="menu.name" class="h-full w-full object-cover" />
                                 </div>
                                 <div class="min-w-0">
-                                    <div class="truncate text-xs font-bold text-[#14201E] sm:text-sm">{{ menu.name }}</div>
-                                    <div class="mt-0.5 truncate text-[11px] text-[#7D8A87]">{{ menu.note }}</div>
+                                    <div class="truncate text-[14px] font-bold text-[#1E242B]">{{ menu.name }}</div>
+                                    <div class="mt-0.5 truncate text-[12px] text-[#64748B]">{{ menu.note }}</div>
                                     <div class="mt-1 flex items-center gap-2">
-                                        <span class="text-xs font-extrabold tabular-nums text-[#006858]">
+                                        <span class="text-[13.5px] font-bold tabular-nums text-[#D96B27]">
                                             {{ formatRupiah(menu.price) }}
                                         </span>
                                         <span
@@ -649,13 +749,13 @@ function submitOrder() {
                                                 menu.is_available === false ||
                                                 (menu.stock_qty !== null && menu.stock_qty !== undefined && menu.stock_qty <= 0)
                                             "
-                                            class="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-600"
+                                            class="rounded-full bg-[#FBE5E5] px-2 py-0.5 text-[10px] font-bold text-[#A23535]"
                                         >
                                             Habis
                                         </span>
                                         <span
                                             v-else-if="menu.stock_qty !== null && menu.stock_qty !== undefined"
-                                            class="text-[10px] font-medium text-[#7D8A87]"
+                                            class="text-[11px] font-medium text-[#86919E]"
                                         >
                                             · Stok {{ menu.stock_qty }}
                                         </span>
@@ -663,7 +763,7 @@ function submitOrder() {
                                 </div>
                             </div>
 
-                            <!-- Stepper -->
+                            <!-- Stepper (matches ETicket stepper) -->
                             <div
                                 v-if="
                                     booth.isOpen &&
@@ -674,16 +774,17 @@ function submitOrder() {
                             >
                                 <div
                                     v-if="(cartQty[menu.id] || 0) > 0"
-                                    class="inline-flex items-center gap-1.5 rounded-full bg-[#F3F5F4] p-1 sm:gap-2"
+                                    class="inline-flex items-center gap-1.5 rounded-full bg-white p-1 shadow-sm ring-1 ring-black/[0.06]"
                                 >
                                     <button
                                         type="button"
                                         @click="decMenu(menu.id)"
-                                        class="shadow-2xs flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white text-[#14201E] transition hover:bg-[#007B69] hover:text-white active:scale-95 sm:h-7 sm:w-7"
+                                        aria-label="Kurangi"
+                                        class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#F5F6F8] text-[#1E242B] transition hover:bg-slate-200 active:scale-95"
                                     >
                                         <Minus class="h-3.5 w-3.5" />
                                     </button>
-                                    <span class="w-5 text-center text-xs font-extrabold tabular-nums text-[#14201E]">
+                                    <span class="w-5 text-center text-[13px] font-bold tabular-nums text-[#1E242B]">
                                         {{ cartQty[menu.id] }}
                                     </span>
                                     <button
@@ -692,98 +793,131 @@ function submitOrder() {
                                             menu.stock_qty !== null && menu.stock_qty !== undefined && (cartQty[menu.id] || 0) >= menu.stock_qty
                                         "
                                         @click="addMenu(menu.id, menu.stock_qty ?? null)"
-                                        class="shadow-2xs flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white text-[#14201E] transition hover:bg-[#007B69] hover:text-white active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 sm:h-7 sm:w-7"
+                                        aria-label="Tambah"
+                                        class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#F47B25] text-white transition hover:bg-[#E06A18] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
                                     >
                                         <Plus class="h-3.5 w-3.5" />
                                     </button>
                                 </div>
 
                                 <button
-                                    v-else
+                                    v-else-if="bazarCanOrder"
                                     type="button"
                                     @click="addMenu(menu.id, menu.stock_qty ?? null)"
-                                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#EBF6F3] px-3.5 py-2 text-xs font-bold text-[#006858] transition hover:bg-[#007B69] hover:text-white active:scale-95 sm:px-4 sm:py-1.5"
+                                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#FFF5EC] px-3.5 py-2 text-[12px] font-bold text-[#D96B27] ring-1 ring-[#D96B27]/20 transition hover:bg-[#F47B25] hover:text-white active:scale-95"
                                 >
                                     <Plus class="h-3.5 w-3.5" />
                                     <span>Tambah</span>
                                 </button>
+                                <span
+                                    v-else
+                                    title="Pemesanan dibuka setelah check-in di gerbang acara"
+                                    class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1.5 text-[11px] font-bold text-slate-400"
+                                >
+                                    <Lock class="h-3 w-3" />
+                                    <span>Check-in dulu</span>
+                                </span>
                             </div>
                         </div>
                     </div>
 
-                    <div v-else class="py-3.5 pl-0 text-xs leading-relaxed text-[#5C6B68] sm:pl-16">
+                    <div v-else class="py-3.5 text-xs leading-relaxed text-[#64748B]">
                         {{ booth.highlight }}
                     </div>
                 </div>
             </div>
 
-            <!-- Right: Sticky Order Summary -->
-            <div id="checkout-bazar" class="scroll-mt-20 lg:col-span-4">
-                <div class="rounded-3xl bg-white/95 p-5 shadow-[0_20px_56px_rgba(16,42,35,0.08)] ring-1 ring-black/[0.06] sm:p-7 lg:sticky lg:top-24">
-                    <div class="flex items-center justify-between border-b border-[#F0EFEA] pb-4">
+            <!-- Right: Sticky Order Summary (Desktop) -->
+            <div id="checkout-bazar" class="hidden scroll-mt-20 lg:col-span-4 lg:block">
+                <div class="rounded-[24px] border border-slate-200/75 bg-white p-6 shadow-[0_12px_36px_rgba(15,23,42,0.06)] lg:sticky lg:top-24">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-4">
                         <div>
-                            <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">
+                            <span class="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#D96B27]">
                                 Pengambilan {{ eventMeta.hubName }}
                             </span>
-                            <h3 class="mt-0.5 text-base font-extrabold text-[#14201E]">Keranjang Pesanan</h3>
+                            <h3 class="mt-0.5 text-[17px] font-bold text-[#1E242B]">Keranjang Pesanan</h3>
                         </div>
-                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-[#EBF6F3] text-[#007B69]">
+                        <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#FFF5EC] text-[#D96B27]">
                             <ShoppingBag class="h-4 w-4" />
                         </span>
                     </div>
 
                     <!-- Order Confirmation Simulation Result -->
-                    <div v-if="previewOrder" class="mt-5 rounded-2xl bg-[#EBF6F3] p-4 ring-1 ring-[#007B69]/20">
+                    <div v-if="previewOrder" class="mt-5 rounded-2xl bg-[#FFF5EC] p-4 ring-1 ring-[#D96B27]/20">
                         <div class="flex items-center justify-between">
-                            <span class="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#005E50]">
-                                <CheckCircle2 class="h-4 w-4 text-[#007B69]" />
+                            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-[#9A4E16]">
+                                <CheckCircle2 class="h-4 w-4 text-[#D96B27]" />
                                 Pesanan Preview Dibuat
                             </span>
                             <button
                                 type="button"
                                 @click="previewOrder = null"
-                                class="cursor-pointer rounded-full p-1 text-[#005E50]/70 hover:bg-black/5"
+                                class="cursor-pointer rounded-full p-1 text-[#9A4E16]/70 hover:bg-black/5"
                             >
                                 <X class="h-3.5 w-3.5" />
                             </button>
                         </div>
                         <div class="mt-3 grid grid-cols-2 gap-3 text-xs">
                             <div>
-                                <div class="text-[10px] font-semibold text-[#546460]">Nomor Order</div>
-                                <div class="font-mono font-extrabold text-[#14201E]">{{ previewOrder.orderNo }}</div>
+                                <div class="text-[10px] font-semibold text-[#64748B]">Nomor Order</div>
+                                <div class="font-mono font-bold text-[#1E242B]">{{ previewOrder.orderNo }}</div>
                             </div>
                             <div>
-                                <div class="text-[10px] font-semibold text-[#546460]">PIN Ambil di Hub</div>
-                                <div class="font-mono text-sm font-extrabold text-[#007B69]">{{ previewOrder.pin }}</div>
+                                <div class="text-[10px] font-semibold text-[#64748B]">PIN Ambil di Hub</div>
+                                <div class="font-mono text-sm font-bold text-[#D96B27]">{{ previewOrder.pin }}</div>
                             </div>
                         </div>
-                        <p class="mt-2.5 text-[11px] leading-relaxed text-[#465552]">
+                        <p class="mt-2.5 text-[11px] leading-relaxed text-[#5F6B7A]">
                             Status akan berpindah otomatis dari tenant → runner → siap diambil di <strong>{{ eventMeta.hubName }}</strong
                             >.
                         </p>
                     </div>
 
+                    <!-- Locked / Empty Cart States -->
+                    <div v-if="!bazarCanOrder && cartLines.length === 0" class="py-8 text-center">
+                        <span
+                            class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#FFF5EC] text-[#D96B27] ring-1 ring-[#F47B25]/20"
+                        >
+                            <Lock class="h-5 w-5" />
+                        </span>
+                        <p class="mt-3 text-[13.5px] font-bold text-[#1E242B]">
+                            {{ bazarEligibility.reason === 'sales_closed' ? 'Pemesanan Ditutup' : 'Pemesanan Terkunci Sebelum Check-in' }}
+                        </p>
+                        <p class="mt-1 text-[12px] leading-relaxed text-[#64748B]">
+                            {{ bazarEligibility.message }}
+                        </p>
+                        <Link
+                            v-if="bazarLockCta"
+                            :href="bazarLockCta.href"
+                            class="mt-4 inline-flex h-10 items-center justify-center rounded-full bg-[#F47B25] px-5 text-xs font-bold text-white shadow-[0_6px_18px_rgba(244,123,37,0.24)] transition hover:bg-[#E06A18]"
+                        >
+                            {{ bazarLockCta.label }}
+                        </Link>
+                    </div>
+
                     <!-- Cart Lines -->
-                    <div v-if="cartLines.length === 0 && !previewOrder" class="py-8 text-center">
-                        <UtensilsCrossed class="mx-auto h-8 w-8 text-[#B5C0BD]" />
-                        <p class="mt-2 text-xs font-semibold text-[#60706D]">Belum ada menu dipilih.</p>
-                        <p class="mt-0.5 text-[11px] text-[#8E9A97]">Klik tombol <strong>+ Tambah</strong> di menu untuk mencoba pemesanan.</p>
+                    <div v-else-if="cartLines.length === 0 && !previewOrder" class="py-10 text-center">
+                        <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+                            <UtensilsCrossed class="h-5 w-5" />
+                        </span>
+                        <p class="mt-3 text-[13.5px] font-semibold text-[#1E242B]">Belum ada menu dipilih</p>
+                        <p class="mt-1 text-[12px] text-[#64748B]">Klik tombol <strong>+ Tambah</strong> di menu untuk mulai memesan.</p>
                     </div>
 
                     <div v-else-if="cartLines.length > 0" class="mt-4 space-y-4">
                         <div class="max-h-56 space-y-2.5 overflow-y-auto pr-1">
                             <div v-for="line in cartLines" :key="line.id" class="flex items-center justify-between gap-2 text-xs">
                                 <div class="min-w-0">
-                                    <div class="truncate font-bold text-[#14201E]">{{ line.qty }}× {{ line.name }}</div>
-                                    <div class="text-[10px] text-[#7D8A87]">{{ line.boothNumber }} · {{ line.boothName }}</div>
+                                    <div class="truncate font-bold text-[#1E242B]">{{ line.qty }}× {{ line.name }}</div>
+                                    <div class="text-[10.5px] text-[#64748B]">{{ line.boothNumber }} · {{ line.boothName }}</div>
                                 </div>
-                                <span class="shrink-0 font-extrabold tabular-nums text-[#14201E]">
+                                <span class="shrink-0 font-bold tabular-nums text-[#1E242B]">
                                     {{ formatRupiah(line.lineTotal) }}
                                 </span>
                             </div>
                         </div>
 
-                        <form @submit.prevent="submitOrder" novalidate class="space-y-3.5 border-t border-[#F0EFEA] pt-4">
+                        <form @submit.prevent="submitOrder" novalidate class="galaksi-auth-orange space-y-3.5 border-t border-slate-100 pt-4">
                             <div v-if="isVisitorLoggedIn">
                                 <FloatingInput
                                     id="bazar_buyer_name"
@@ -804,12 +938,12 @@ function submitOrder() {
                                 :icon="MessageSquare"
                             />
 
-                            <div class="space-y-2 rounded-2xl bg-[#FDF9EE] p-3.5 ring-1 ring-[#EFE2BD]">
+                            <div class="space-y-2 rounded-2xl bg-[#FFF8F1] p-3.5 ring-1 ring-[#F47B25]/20">
                                 <div class="flex items-center justify-between gap-2">
-                                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#9A6E14]">
+                                    <span class="text-[10px] font-bold uppercase tracking-wider text-[#9A4E16]">
                                         Voucher Bazar VVIP (Rp 25.000)
                                     </span>
-                                    <span class="text-[10px] font-semibold text-[#9A6E14]/75">Opsional</span>
+                                    <span class="text-[10px] font-semibold text-[#9A4E16]/75">Opsional</span>
                                 </div>
                                 <div v-if="availableVouchers.length > 0" class="flex flex-wrap gap-1.5">
                                     <button
@@ -820,8 +954,8 @@ function submitOrder() {
                                         :class="[
                                             'cursor-pointer rounded-full px-2.5 py-1 font-mono text-[10px] font-bold transition',
                                             voucherCode.toUpperCase() === v.code
-                                                ? 'bg-[#064E3B] text-[#F2C24E]'
-                                                : 'bg-white text-[#9A6E14] ring-1 ring-[#E4D5AA]',
+                                                ? 'bg-[#1E242B] text-white'
+                                                : 'bg-white text-[#9A4E16] ring-1 ring-[#F47B25]/25',
                                         ]"
                                     >
                                         {{ v.code }} · {{ formatRupiah(v.amount) }}
@@ -845,35 +979,35 @@ function submitOrder() {
                                 <span>{{ checkoutError }}</span>
                             </div>
 
-                            <div class="space-y-1 border-t border-[#F0EFEA] pt-4">
+                            <div class="space-y-1.5 border-t border-slate-100 pt-4">
                                 <div
                                     v-if="activeVoucherDiscount > 0 || runnerFeeAmount > 0 || qrisFeeAmount > 0"
-                                    class="flex justify-between text-xs text-[#60706D]"
+                                    class="flex justify-between text-xs text-[#64748B]"
                                 >
                                     <span>Subtotal ({{ cartTotalQty }} item)</span>
                                     <span class="tabular-nums">{{ formatRupiah(cartSubtotal) }}</span>
                                 </div>
-                                <div v-if="runnerFeeAmount > 0" class="flex justify-between text-xs text-[#60706D]">
+                                <div v-if="runnerFeeAmount > 0" class="flex justify-between text-xs text-[#64748B]">
                                     <span>Biaya Layanan</span>
                                     <span class="tabular-nums">{{ formatRupiah(runnerFeeAmount) }}</span>
                                 </div>
-                                <div v-if="activeVoucherDiscount > 0" class="flex justify-between text-xs font-bold text-[#9A6E14]">
+                                <div v-if="activeVoucherDiscount > 0" class="flex justify-between text-xs font-bold text-[#D96B27]">
                                     <span>Voucher VVIP</span>
                                     <span class="tabular-nums">-{{ formatRupiah(activeVoucherDiscount) }}</span>
                                 </div>
-                                <div v-if="qrisFeeAmount > 0" class="flex justify-between text-xs text-[#60706D]">
+                                <div v-if="qrisFeeAmount > 0" class="flex justify-between text-xs text-[#64748B]">
                                     <span>Biaya Transaksi</span>
                                     <span class="tabular-nums">{{ formatRupiah(qrisFeeAmount) }}</span>
                                 </div>
-                                <div class="flex items-center justify-between border-t border-dashed border-[#E6ECE9] pt-2.5">
-                                    <span class="text-xs font-extrabold text-[#14201E]">
+                                <div class="flex items-center justify-between border-t border-dashed border-slate-200 pt-2.5">
+                                    <span class="text-xs font-bold text-[#1E242B]">
                                         {{
                                             activeVoucherDiscount > 0 || runnerFeeAmount > 0 || qrisFeeAmount > 0
                                                 ? 'Total Bayar'
                                                 : `Subtotal (${cartTotalQty} item)`
                                         }}
                                     </span>
-                                    <span class="text-lg font-extrabold tabular-nums text-[var(--galaksi-soft-text)]">
+                                    <span class="text-lg font-bold tabular-nums text-[#1E242B]">
                                         {{ cartPayableTotal === 0 && activeVoucherDiscount > 0 ? 'Rp 0 (Gratis)' : formatRupiah(cartPayableTotal) }}
                                     </span>
                                 </div>
@@ -881,10 +1015,10 @@ function submitOrder() {
 
                             <button
                                 type="submit"
-                                :disabled="checkoutForm.processing"
-                                class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--galaksi-accent)] px-5 py-3 text-xs font-extrabold text-white shadow-md transition hover:bg-[var(--galaksi-accent-hover)] disabled:opacity-50 sm:text-sm"
+                                :disabled="checkoutForm.processing || !bazarCanOrder"
+                                class="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#F47B25] px-5 text-[14.5px] font-bold text-white shadow-[0_8px_22px_rgba(244,123,37,0.28)] transition hover:bg-[#E06A18] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50"
                             >
-                                <Sparkles class="h-4 w-4 text-[#F2C24E]" />
+                                <Sparkles class="h-4 w-4" />
                                 <span>
                                     {{
                                         checkoutForm.processing
@@ -900,28 +1034,177 @@ function submitOrder() {
                 </div>
             </div>
         </div>
-        <!-- Mobile Floating Cart Jump Bar -->
+
+        <!-- Mobile Floating Cart Bar above bottom navbar -->
         <div
             v-if="cartTotalQty > 0"
-            class="pointer-events-none fixed inset-x-0 bottom-[calc(4.4rem+env(safe-area-inset-bottom))] z-30 px-4 lg:hidden"
+            class="pointer-events-none fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 px-4 lg:hidden"
         >
-            <a
-                href="#checkout-bazar"
-                class="pointer-events-auto mx-auto flex w-full max-w-xl items-center justify-between rounded-2xl border border-[#E6D6A6] bg-[#FDF9EE]/95 px-4 py-2.5 text-[#14201E] shadow-[0_12px_30px_rgba(16,42,35,0.14)] backdrop-blur-md transition active:scale-[0.98]"
+            <button
+                type="button"
+                @click="showMobileCartSheet = true"
+                class="pointer-events-auto mx-auto flex w-full max-w-[396px] cursor-pointer items-center justify-between rounded-full bg-[#F47B25] py-2 pl-3 pr-2 text-white shadow-[0_10px_28px_rgba(244,123,37,0.34)] transition active:scale-[0.98]"
             >
-                <div class="flex items-center gap-2.5">
-                    <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-[#F2C24E]/25 text-[#9A6E14]">
+                <span class="flex items-center gap-2.5">
+                    <span class="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-white">
                         <ShoppingBag class="h-4 w-4" />
                     </span>
-                    <div>
-                        <div class="text-xs font-extrabold text-[#14201E]">{{ cartTotalQty }} Item di Keranjang</div>
-                        <div class="text-[10px] font-medium text-[#6E5438]">Tap untuk lanjut checkout</div>
-                    </div>
-                </div>
-                <span class="shadow-xs rounded-xl bg-[#F2C24E] px-3 py-1 text-xs font-extrabold tabular-nums text-[#052920]">
-                    {{ formatRupiah(cartPayableTotal) }} ↓
+                    <span class="text-left">
+                        <span class="block text-[12.5px] font-bold leading-tight">{{ cartTotalQty }} Item di Keranjang</span>
+                        <span class="block text-[10.5px] text-white/85">Ketuk untuk checkout</span>
+                    </span>
                 </span>
-            </a>
+                <span class="rounded-full bg-white px-3.5 py-1.5 text-[12.5px] font-bold tabular-nums text-[#D96B27]">
+                    {{ formatRupiah(cartPayableTotal) }}
+                </span>
+            </button>
         </div>
     </main>
+
+    <!-- Mobile Checkout Bottom Sheet (< 1024px, matches e-Ticket & Auth sheets) -->
+    <Teleport to="body">
+        <div
+            v-if="showMobileCartSheet"
+            class="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] lg:hidden"
+            @click.self="showMobileCartSheet = false"
+        >
+            <div
+                class="galaksi-sheet-enter max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 text-[#1E242B] shadow-2xl"
+            >
+                <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-200" />
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <span class="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#D96B27]"> Pengambilan {{ eventMeta.hubName }} </span>
+                        <h3 class="mt-0.5 text-[18px] font-bold text-[#1E242B]">Keranjang Bazar ({{ cartTotalQty }} Item)</h3>
+                    </div>
+                    <button
+                        type="button"
+                        @click="showMobileCartSheet = false"
+                        aria-label="Tutup"
+                        class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#F3F4F6] text-[#1E242B] active:scale-95"
+                    >
+                        <X class="h-4 w-4" />
+                    </button>
+                </div>
+
+                <div class="mt-4 max-h-44 space-y-2 overflow-y-auto rounded-2xl bg-[#F8FAFC] p-3.5 ring-1 ring-slate-200/75">
+                    <div v-for="line in cartLines" :key="`mob-sheet-${line.id}`" class="flex items-center justify-between gap-2 text-xs">
+                        <div class="min-w-0">
+                            <div class="truncate font-bold text-[#1E242B]">{{ line.qty }}× {{ line.name }}</div>
+                            <div class="text-[10.5px] text-[#64748B]">{{ line.boothNumber }} · {{ line.boothName }}</div>
+                        </div>
+                        <span class="shrink-0 font-bold tabular-nums text-[#1E242B]">
+                            {{ formatRupiah(line.lineTotal) }}
+                        </span>
+                    </div>
+                </div>
+
+                <form @submit.prevent="submitOrder" novalidate class="galaksi-auth-orange mt-4 space-y-3.5">
+                    <div v-if="isVisitorLoggedIn">
+                        <FloatingInput
+                            id="mob_bazar_buyer_name"
+                            v-model="buyerName"
+                            label="Nama Pemesan"
+                            type="text"
+                            autocomplete="name"
+                            :icon="User"
+                            :has-error="Boolean(buyerNameError)"
+                        />
+                        <InputError class="mt-1 px-1" :message="buyerNameError" />
+                    </div>
+                    <FloatingInput
+                        id="mob_bazar_buyer_note"
+                        v-model="buyerNote"
+                        label="Catatan Pesanan (Opsional)"
+                        type="text"
+                        :icon="MessageSquare"
+                    />
+
+                    <div class="space-y-2 rounded-2xl bg-[#FFF8F1] p-3.5 ring-1 ring-[#F47B25]/20">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-[#9A4E16]"> Voucher Bazar VVIP (Rp 25.000) </span>
+                            <span class="text-[10px] font-semibold text-[#9A4E16]/75">Opsional</span>
+                        </div>
+                        <div v-if="availableVouchers.length > 0" class="flex flex-wrap gap-1.5">
+                            <button
+                                v-for="v in availableVouchers"
+                                :key="`mob-v-${v.id}`"
+                                type="button"
+                                @click="voucherCode = voucherCode.toUpperCase() === v.code ? '' : v.code"
+                                :class="[
+                                    'cursor-pointer rounded-full px-2.5 py-1 font-mono text-[10px] font-bold transition',
+                                    voucherCode.toUpperCase() === v.code
+                                        ? 'bg-[#1E242B] text-white'
+                                        : 'bg-white text-[#9A4E16] ring-1 ring-[#F47B25]/25',
+                                ]"
+                            >
+                                {{ v.code }} · {{ formatRupiah(v.amount) }}
+                            </button>
+                        </div>
+                        <FloatingInput
+                            id="mob_bazar_voucher_code"
+                            v-model="voucherCode"
+                            label="Kode Voucher VVIP"
+                            type="text"
+                            :icon="Ticket"
+                            input-class="font-mono font-bold uppercase"
+                        />
+                    </div>
+
+                    <div
+                        v-if="checkoutError"
+                        class="flex items-center gap-2 rounded-xl bg-[#FFF7ED] px-3 py-2 text-xs font-semibold text-[#9A4D10] ring-1 ring-[#F4D9BA]"
+                    >
+                        <TriangleAlert class="h-3.5 w-3.5 shrink-0 text-[#D97706]" />
+                        <span>{{ checkoutError }}</span>
+                    </div>
+
+                    <div class="space-y-1.5 border-t border-slate-100 pt-3">
+                        <div
+                            v-if="activeVoucherDiscount > 0 || runnerFeeAmount > 0 || qrisFeeAmount > 0"
+                            class="flex justify-between text-xs text-[#64748B]"
+                        >
+                            <span>Subtotal ({{ cartTotalQty }} item)</span>
+                            <span class="tabular-nums">{{ formatRupiah(cartSubtotal) }}</span>
+                        </div>
+                        <div v-if="runnerFeeAmount > 0" class="flex justify-between text-xs text-[#64748B]">
+                            <span>Biaya Layanan</span>
+                            <span class="tabular-nums">{{ formatRupiah(runnerFeeAmount) }}</span>
+                        </div>
+                        <div v-if="activeVoucherDiscount > 0" class="flex justify-between text-xs font-bold text-[#D96B27]">
+                            <span>Voucher VVIP</span>
+                            <span class="tabular-nums">-{{ formatRupiah(activeVoucherDiscount) }}</span>
+                        </div>
+                        <div v-if="qrisFeeAmount > 0" class="flex justify-between text-xs text-[#64748B]">
+                            <span>Biaya Transaksi</span>
+                            <span class="tabular-nums">{{ formatRupiah(qrisFeeAmount) }}</span>
+                        </div>
+                        <div class="flex items-center justify-between border-t border-dashed border-slate-200 pt-2.5">
+                            <span class="text-xs font-bold text-[#1E242B]">Total Bayar</span>
+                            <span class="text-lg font-bold tabular-nums text-[#1E242B]">
+                                {{ cartPayableTotal === 0 && activeVoucherDiscount > 0 ? 'Rp 0 (Gratis)' : formatRupiah(cartPayableTotal) }}
+                            </span>
+                        </div>
+                    </div>
+
+                    <button
+                        type="submit"
+                        :disabled="checkoutForm.processing || !bazarCanOrder"
+                        class="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#F47B25] px-5 text-[15px] font-bold text-white shadow-[0_8px_22px_rgba(244,123,37,0.28)] transition hover:bg-[#E06A18] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        <Sparkles class="h-4 w-4" />
+                        <span>
+                            {{
+                                checkoutForm.processing
+                                    ? 'Memproses Pesanan...'
+                                    : cartPayableTotal === 0 && activeVoucherDiscount > 0
+                                      ? 'Pesan Gratis Pakai Voucher'
+                                      : 'Pesan Sekarang'
+                            }}
+                        </span>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </Teleport>
 </template>

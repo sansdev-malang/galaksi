@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\FoodOrderStatus;
+use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Events\FoodOrderUpdated;
 use App\Events\PaymentConfirmed;
@@ -155,6 +156,10 @@ class GalaksiNotificationAndRealtimeTest extends TestCase
         ]);
 
         $buyer = Buyer::where('phone', '081288887777')->firstOrFail();
+        Ticket::where('buyer_id', $buyer->id)->update([
+            'status' => TicketStatus::CHECKED_IN,
+            'checked_in_at' => now(),
+        ]);
         PushSubscription::create([
             'subscribable_type' => Buyer::class,
             'subscribable_id' => $buyer->id,

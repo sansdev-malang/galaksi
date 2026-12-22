@@ -92,6 +92,7 @@ interface Props {
         parent_purchase_status?: { is_open: boolean; reason: string; message: string };
         public_purchase_status?: { is_open: boolean; reason: string; message: string };
         fb_sales_open: boolean;
+        fb_require_checkin: boolean;
         fb_commission_percent: number;
         qris_fee_percent: number;
         fb_runner_fee: number;
@@ -970,6 +971,7 @@ const eventForm = useForm({
     public_ticket_sales_start_at: props.event.public_ticket_sales_start_at || '',
     public_ticket_sales_end_at: props.event.public_ticket_sales_end_at || '',
     fb_sales_open: props.event.fb_sales_open,
+    fb_require_checkin: Boolean(props.event.fb_require_checkin ?? true),
     fb_commission_percent: props.event.fb_commission_percent,
     qris_fee_percent: props.event.qris_fee_percent ?? 0.7,
     fb_runner_fee: props.event.fb_runner_fee ?? 2000,
@@ -5012,6 +5014,18 @@ const { roleTheme } = useRoleTheme();
                             >
                                 <input v-model="eventForm.fb_sales_open" type="checkbox" class="h-4 w-4 rounded" />
                                 <span>{{ eventForm.fb_sales_open ? 'Pemesanan Bazar DIBUKA' : 'Pemesanan Bazar DITUTUP' }}</span>
+                            </label>
+                            <label
+                                :class="[
+                                    'flex cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-extrabold transition',
+                                    eventForm.fb_require_checkin
+                                        ? 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300'
+                                        : 'border-sky-500/40 bg-sky-500/10 text-sky-800 dark:text-sky-300',
+                                ]"
+                                title="Jika aktif, hanya akun dengan minimal 1 e-Ticket berstatus Check-in yang dapat memesan Bazar F&amp;B"
+                            >
+                                <input v-model="eventForm.fb_require_checkin" type="checkbox" class="h-4 w-4 rounded" />
+                                <span>{{ eventForm.fb_require_checkin ? 'Wajib Check-in Tiket' : 'Bebas Pesan Tanpa Check-in' }}</span>
                             </label>
                             <button
                                 type="submit"

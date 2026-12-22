@@ -354,14 +354,30 @@ class GalaksiTicketingFlowTest extends TestCase
         $this->assertSame(25000, (int) $vouchers[0]->amount);
         $this->assertSame('active', $vouchers[0]->status);
 
+        // Before gate check-in, VVIP buyer cannot order Bazar F&B even with a voucher
+        $hub = Hub::where('is_active', true)->firstOrFail();
+        $kopi = MenuItem::where('name', 'Es Kopi Susu Galaksi')->firstOrFail(); // 22.000
+        $croissant = MenuItem::where('name', 'Croissant Cokelat')->firstOrFail(); // 25.000
+
+        $this->post('/bazar/checkout', [
+            'portal_token' => $buyer->portal_token,
+            'hub_id' => $hub->id,
+            'voucher_code' => $vouchers[0]->code,
+            'items' => [
+                ['menu_item_id' => $croissant->id, 'qty' => 2],
+            ],
+        ])->assertSessionHasErrors('items');
+
+        // Once 1 ticket is checked in at the gate, Bazar ordering & voucher redemption succeed
+        Ticket::where('buyer_id', $buyer->id)->firstOrFail()->update([
+            'status' => TicketStatus::CHECKED_IN,
+            'checked_in_at' => now(),
+        ]);
+
         // Portal renders both active vouchers
         $this->get("/my/{$buyer->portal_token}")
             ->assertOk()
             ->assertInertia(fn ($page) => $page->has('vouchers', 2));
-
-        $hub = Hub::where('is_active', true)->firstOrFail();
-        $kopi = MenuItem::where('name', 'Es Kopi Susu Galaksi')->firstOrFail(); // 22.000
-        $croissant = MenuItem::where('name', 'Croissant Cokelat')->firstOrFail(); // 25.000
 
         // 1. Order > Rp 25.000 (2x Croissant = 50.000 - 25.000 = 25.000 via QRIS)
         $this->post('/bazar/checkout', [
@@ -715,7 +731,11 @@ class GalaksiTicketingFlowTest extends TestCase
         $uPay = Payment::latest('id')->firstOrFail();
         $this->post("/payments/{$uPay->payment_code}/simulate-paid")->assertRedirect();
 
-        // Create 1 completed bazar order delivered by runner1
+        // Create 1 completed bazar order delivered by runner1 (requires checked-in ticket)
+        $ticket->fresh()->update([
+            'status' => TicketStatus::CHECKED_IN,
+            'checked_in_at' => now(),
+        ]);
         $hub = Hub::where('is_active', true)->firstOrFail();
         $tenant = Tenant::where('code', 'TNT-01')->firstOrFail();
         $menu = MenuItem::where('tenant_id', $tenant->id)->firstOrFail();
