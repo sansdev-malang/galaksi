@@ -665,7 +665,11 @@ function goMobileBack() {
     <div
         :class="[
             'galaksi-public-shell relative flex min-h-dvh w-full flex-col overflow-x-clip text-[#1E242B] selection:bg-[#FFEFE4] selection:text-[#C85A17]',
-            isHomePage || isBazarPage || isInfoPage || isInfoBoothPage ? 'bg-[#F8F9FB] lg:bg-white' : isTicketDetailPage || isLoginHeroPage ? 'bg-white' : 'bg-[#f3f6f4] lg:bg-white',
+            isHomePage || isBazarPage || isInfoPage || isInfoBoothPage
+                ? 'bg-[#F8F9FB] lg:bg-white'
+                : isTicketDetailPage || isLoginHeroPage
+                  ? 'bg-white'
+                  : 'bg-[#f3f6f4] lg:bg-white',
         ]"
     >
         <!-- Continuous Soft Atmospheric Top Glow (Subpages on Desktop Only) -->

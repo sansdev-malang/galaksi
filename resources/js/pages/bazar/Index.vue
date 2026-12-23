@@ -7,7 +7,6 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import {
     ArrowLeft,
     CheckCircle2,
-    Clock,
     Heart,
     Lock,
     MapPin,
@@ -887,51 +886,51 @@ function submitOrder() {
                                     "
                                     class="shrink-0"
                                 >
-                                <div
-                                    v-if="(cartQty[menu.id] || 0) > 0"
-                                    class="inline-flex items-center gap-1.5 rounded-full bg-white p-1 shadow-sm ring-1 ring-black/[0.06]"
-                                >
-                                    <button
-                                        type="button"
-                                        @click="decMenu(menu.id)"
-                                        aria-label="Kurangi"
-                                        class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#F5F6F8] text-[#1E242B] transition hover:bg-slate-200 active:scale-95"
+                                    <div
+                                        v-if="(cartQty[menu.id] || 0) > 0"
+                                        class="inline-flex items-center gap-1.5 rounded-full bg-white p-1 shadow-sm ring-1 ring-black/[0.06]"
                                     >
-                                        <Minus class="h-3.5 w-3.5" />
-                                    </button>
-                                    <span class="w-5 text-center text-[13px] font-bold tabular-nums text-[#1E242B]">
-                                        {{ cartQty[menu.id] }}
-                                    </span>
+                                        <button
+                                            type="button"
+                                            @click="decMenu(menu.id)"
+                                            aria-label="Kurangi"
+                                            class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#F5F6F8] text-[#1E242B] transition hover:bg-slate-200 active:scale-95"
+                                        >
+                                            <Minus class="h-3.5 w-3.5" />
+                                        </button>
+                                        <span class="w-5 text-center text-[13px] font-bold tabular-nums text-[#1E242B]">
+                                            {{ cartQty[menu.id] }}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            :disabled="
+                                                menu.stock_qty !== null && menu.stock_qty !== undefined && (cartQty[menu.id] || 0) >= menu.stock_qty
+                                            "
+                                            @click="addMenu(menu.id, menu.stock_qty ?? null)"
+                                            aria-label="Tambah"
+                                            class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#F47B25] text-white transition hover:bg-[#E06A18] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                                        >
+                                            <Plus class="h-3.5 w-3.5" />
+                                        </button>
+                                    </div>
+
                                     <button
+                                        v-else-if="bazarCanOrder"
                                         type="button"
-                                        :disabled="
-                                            menu.stock_qty !== null && menu.stock_qty !== undefined && (cartQty[menu.id] || 0) >= menu.stock_qty
-                                        "
                                         @click="addMenu(menu.id, menu.stock_qty ?? null)"
-                                        aria-label="Tambah"
-                                        class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#F47B25] text-white transition hover:bg-[#E06A18] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#FFF5EC] px-3.5 py-2 text-[12px] font-bold text-[#D96B27] ring-1 ring-[#D96B27]/20 transition hover:bg-[#F47B25] hover:text-white active:scale-95"
                                     >
                                         <Plus class="h-3.5 w-3.5" />
+                                        <span>Tambah</span>
                                     </button>
-                                </div>
-
-                                <button
-                                    v-else-if="bazarCanOrder"
-                                    type="button"
-                                    @click="addMenu(menu.id, menu.stock_qty ?? null)"
-                                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#FFF5EC] px-3.5 py-2 text-[12px] font-bold text-[#D96B27] ring-1 ring-[#D96B27]/20 transition hover:bg-[#F47B25] hover:text-white active:scale-95"
-                                >
-                                    <Plus class="h-3.5 w-3.5" />
-                                    <span>Tambah</span>
-                                </button>
-                                <span
-                                    v-else
-                                    title="Pemesanan dibuka setelah check-in di gerbang acara"
-                                    class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1.5 text-[11px] font-bold text-slate-400"
-                                >
-                                    <Lock class="h-3 w-3" />
-                                    <span>Check-in dulu</span>
-                                </span>
+                                    <span
+                                        v-else
+                                        title="Pemesanan dibuka setelah check-in di gerbang acara"
+                                        class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1.5 text-[11px] font-bold text-slate-400"
+                                    >
+                                        <Lock class="h-3 w-3" />
+                                        <span>Check-in dulu</span>
+                                    </span>
                                 </div>
                             </div>
                         </div>
@@ -1152,10 +1151,7 @@ function submitOrder() {
         </div>
 
         <!-- Mobile Floating Cart Bar above bottom navbar -->
-        <div
-            v-if="cartTotalQty > 0"
-            class="pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 px-4 lg:hidden"
-        >
+        <div v-if="cartTotalQty > 0" class="pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 px-4 lg:hidden">
             <button
                 type="button"
                 @click="showMobileCartSheet = true"
@@ -1430,11 +1426,7 @@ function submitOrder() {
                     </div>
 
                     <div v-else class="space-y-3 py-1">
-                        <div
-                            v-for="order in recentOrders"
-                            :key="order.id"
-                            class="rounded-2xl border border-slate-200/80 bg-[#F8FAFC] p-3.5"
-                        >
+                        <div v-for="order in recentOrders" :key="order.id" class="rounded-2xl border border-slate-200/80 bg-[#F8FAFC] p-3.5">
                             <div class="flex items-center justify-between gap-2">
                                 <span class="font-mono text-xs font-bold text-[#1E242B]">{{ order.id }}</span>
                                 <span class="text-[11px] font-medium text-[#64748B]">{{ order.createdAt }}</span>
@@ -1446,7 +1438,9 @@ function submitOrder() {
                                     <span class="shrink-0 tabular-nums">{{ formatRupiah(it.price * it.qty) }}</span>
                                 </li>
                             </ul>
-                            <div class="mt-2 flex items-center justify-between border-t border-dashed border-slate-200 pt-2 text-xs font-bold text-[#1E242B]">
+                            <div
+                                class="mt-2 flex items-center justify-between border-t border-dashed border-slate-200 pt-2 text-xs font-bold text-[#1E242B]"
+                            >
                                 <span>Total</span>
                                 <span class="tabular-nums">{{ formatRupiah(order.total) }}</span>
                             </div>

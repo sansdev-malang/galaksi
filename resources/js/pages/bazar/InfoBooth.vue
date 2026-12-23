@@ -283,12 +283,10 @@ const tenantHighlights = [
                     <!-- Left Column: Alur & Keunggulan Tenant -->
                     <div class="lg:col-span-5">
                         <span class="block text-[11px] font-bold uppercase tracking-[0.16em] text-[#D96B27]"> Pendaftaran Tenant Bazar </span>
-                        <h2 class="mt-1 text-xl font-bold tracking-[-0.02em] text-[#1E242B] sm:text-2xl">
-                            Buka Booth Usaha di {{ eventMeta.name }}
-                        </h2>
+                        <h2 class="mt-1 text-xl font-bold tracking-[-0.02em] text-[#1E242B] sm:text-2xl">Buka Booth Usaha di {{ eventMeta.name }}</h2>
                         <p class="mt-2 text-xs leading-relaxed text-[#5F6B7A] sm:text-sm">
-                            Pilih nomor booth yang masih kosong pada formulir di samping, lalu isi data usaha dan akun kasir Anda. Pengelolaan daftar menu
-                            (tambah, ubah harga, foto &amp; stok tanpa batas) dilakukan langsung setelah Anda login ke Portal Tenant.
+                            Pilih nomor booth yang masih kosong pada formulir di samping, lalu isi data usaha dan akun kasir Anda. Pengelolaan daftar
+                            menu (tambah, ubah harga, foto &amp; stok tanpa batas) dilakukan langsung setelah Anda login ke Portal Tenant.
                         </p>
 
                         <div class="mt-6 space-y-5">
@@ -367,142 +365,142 @@ const tenantHighlights = [
                                     </span>
                                 </div>
 
-                            <!-- Preferred Booth Picker + Category -->
-                            <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                                <div>
+                                <!-- Preferred Booth Picker + Category -->
+                                <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                                    <div>
+                                        <FloatingSelect
+                                            id="tenant-preferred-booth"
+                                            v-model="form.preferred_booth"
+                                            label="Nomor Booth Kosong"
+                                            :options="boothSelectOptions"
+                                            :icon="Store"
+                                            :has-error="Boolean(form.errors.preferred_booth)"
+                                        />
+                                        <p v-if="form.errors.preferred_booth" class="mt-1 text-[11px] font-semibold text-rose-600">
+                                            {{ form.errors.preferred_booth }}
+                                        </p>
+                                    </div>
+
                                     <FloatingSelect
-                                        id="tenant-preferred-booth"
-                                        v-model="form.preferred_booth"
-                                        label="Nomor Booth Kosong"
-                                        :options="boothSelectOptions"
-                                        :icon="Store"
-                                        :has-error="Boolean(form.errors.preferred_booth)"
-                                    />
-                                    <p v-if="form.errors.preferred_booth" class="mt-1 text-[11px] font-semibold text-rose-600">
-                                        {{ form.errors.preferred_booth }}
-                                    </p>
-                                </div>
-
-                                <FloatingSelect
-                                    id="tenant-category"
-                                    v-model="form.category"
-                                    label="Kategori Booth"
-                                    :options="categorySelectOptions"
-                                    :icon="Tag"
-                                />
-                            </div>
-
-                            <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                                <div>
-                                    <FloatingInput
-                                        id="tenant-name"
-                                        v-model="form.name"
-                                        label="Nama Usaha / Booth"
-                                        type="text"
-                                        required
-                                        :icon="Store"
-                                        :has-error="Boolean(form.errors.name)"
-                                    />
-                                    <p v-if="form.errors.name" class="mt-1 text-[11px] font-semibold text-rose-600">{{ form.errors.name }}</p>
-                                </div>
-                                <div>
-                                    <FloatingInput
-                                        id="tenant-desc"
-                                        v-model="form.description"
-                                        label="Deskripsi Singkat (Opsional)"
-                                        type="text"
-                                        :icon="FileText"
+                                        id="tenant-category"
+                                        v-model="form.category"
+                                        label="Kategori Booth"
+                                        :options="categorySelectOptions"
+                                        :icon="Tag"
                                     />
                                 </div>
-                            </div>
 
-                            <div class="border-t border-[#F0EFEA] pt-4">
-                                <div class="mb-3.5 text-xs font-extrabold text-[#14201E]">Data Penanggung Jawab &amp; Akun Kasir</div>
                                 <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                                     <div>
                                         <FloatingInput
-                                            id="tenant-operator-name"
-                                            v-model="form.operator_name"
-                                            label="Nama Penanggung Jawab"
+                                            id="tenant-name"
+                                            v-model="form.name"
+                                            label="Nama Usaha / Booth"
                                             type="text"
                                             required
-                                            :icon="User"
-                                            :has-error="Boolean(form.errors.operator_name)"
+                                            :icon="Store"
+                                            :has-error="Boolean(form.errors.name)"
                                         />
+                                        <p v-if="form.errors.name" class="mt-1 text-[11px] font-semibold text-rose-600">{{ form.errors.name }}</p>
                                     </div>
                                     <div>
                                         <FloatingInput
-                                            id="tenant-operator-phone"
-                                            v-model="form.operator_phone"
-                                            label="Nomor WhatsApp / HP"
-                                            type="tel"
-                                            inputmode="tel"
-                                            required
-                                            :icon="Phone"
-                                            :has-error="Boolean(form.errors.operator_phone)"
+                                            id="tenant-desc"
+                                            v-model="form.description"
+                                            label="Deskripsi Singkat (Opsional)"
+                                            type="text"
+                                            :icon="FileText"
                                         />
                                     </div>
+                                </div>
+
+                                <div class="border-t border-[#F0EFEA] pt-4">
+                                    <div class="mb-3.5 text-xs font-extrabold text-[#14201E]">Data Penanggung Jawab &amp; Akun Kasir</div>
+                                    <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                                        <div>
+                                            <FloatingInput
+                                                id="tenant-operator-name"
+                                                v-model="form.operator_name"
+                                                label="Nama Penanggung Jawab"
+                                                type="text"
+                                                required
+                                                :icon="User"
+                                                :has-error="Boolean(form.errors.operator_name)"
+                                            />
+                                        </div>
+                                        <div>
+                                            <FloatingInput
+                                                id="tenant-operator-phone"
+                                                v-model="form.operator_phone"
+                                                label="Nomor WhatsApp / HP"
+                                                type="tel"
+                                                inputmode="tel"
+                                                required
+                                                :icon="Phone"
+                                                :has-error="Boolean(form.errors.operator_phone)"
+                                            />
+                                        </div>
+                                        <div>
+                                            <FloatingInput
+                                                id="tenant-operator-email"
+                                                v-model="form.operator_email"
+                                                label="Email Login Kasir"
+                                                type="email"
+                                                inputmode="email"
+                                                required
+                                                :icon="Mail"
+                                                :has-error="Boolean(form.errors.operator_email)"
+                                            />
+                                            <p v-if="form.errors.operator_email" class="mt-1 text-[11px] font-semibold text-rose-600">
+                                                {{ form.errors.operator_email }}
+                                            </p>
+                                        </div>
+                                        <div>
+                                            <FloatingInput
+                                                id="tenant-operator-password"
+                                                v-model="form.operator_password"
+                                                label="Kata Sandi (Min. 6 Karakter)"
+                                                type="password"
+                                                required
+                                                :icon="Lock"
+                                                :has-error="Boolean(form.errors.operator_password)"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-start gap-3 rounded-2xl border border-[#F3DFC8] bg-[#FFF5EC]/70 p-3.5 text-xs text-[#7D4D2B]">
+                                    <UtensilsCrossed class="mt-0.5 h-4 w-4 shrink-0 text-[#D96B27]" />
                                     <div>
-                                        <FloatingInput
-                                            id="tenant-operator-email"
-                                            v-model="form.operator_email"
-                                            label="Email Login Kasir"
-                                            type="email"
-                                            inputmode="email"
-                                            required
-                                            :icon="Mail"
-                                            :has-error="Boolean(form.errors.operator_email)"
-                                        />
-                                        <p v-if="form.errors.operator_email" class="mt-1 text-[11px] font-semibold text-rose-600">
-                                            {{ form.errors.operator_email }}
+                                        <div class="font-bold text-[#1E242B]">Kelola Menu Setelah Login Tenant</div>
+                                        <p class="mt-0.5 text-[11px] leading-relaxed text-[#6E5C4E]">
+                                            Tambah menu tanpa batas jumlah, atur harga, stok, &amp; unggah foto produk langsung dari Portal Tenant
+                                            setelah akun disetujui panitia.
                                         </p>
                                     </div>
-                                    <div>
-                                        <FloatingInput
-                                            id="tenant-operator-password"
-                                            v-model="form.operator_password"
-                                            label="Kata Sandi (Min. 6 Karakter)"
-                                            type="password"
-                                            required
-                                            :icon="Lock"
-                                            :has-error="Boolean(form.errors.operator_password)"
-                                        />
-                                    </div>
                                 </div>
-                            </div>
 
-                            <div class="flex items-start gap-3 rounded-2xl border border-[#F3DFC8] bg-[#FFF5EC]/70 p-3.5 text-xs text-[#7D4D2B]">
-                                <UtensilsCrossed class="mt-0.5 h-4 w-4 shrink-0 text-[#D96B27]" />
-                                <div>
-                                    <div class="font-bold text-[#1E242B]">Kelola Menu Setelah Login Tenant</div>
-                                    <p class="mt-0.5 text-[11px] leading-relaxed text-[#6E5C4E]">
-                                        Tambah menu tanpa batas jumlah, atur harga, stok, &amp; unggah foto produk langsung dari Portal Tenant setelah
-                                        akun disetujui panitia.
-                                    </p>
+                                <div
+                                    v-if="Object.keys(form.errors).length > 0"
+                                    class="flex items-center gap-2 rounded-xl bg-[#FFF7ED] px-3 py-2 text-xs font-semibold text-[#9A4D10] ring-1 ring-[#F4D9BA]"
+                                >
+                                    <TriangleAlert class="h-3.5 w-3.5 shrink-0 text-[#D97706]" />
+                                    <span>{{ Object.values(form.errors)[0] }}</span>
                                 </div>
-                            </div>
 
-                            <div
-                                v-if="Object.keys(form.errors).length > 0"
-                                class="flex items-center gap-2 rounded-xl bg-[#FFF7ED] px-3 py-2 text-xs font-semibold text-[#9A4D10] ring-1 ring-[#F4D9BA]"
-                            >
-                                <TriangleAlert class="h-3.5 w-3.5 shrink-0 text-[#D97706]" />
-                                <span>{{ Object.values(form.errors)[0] }}</span>
-                            </div>
-
-                            <button
-                                type="submit"
-                                :disabled="form.processing"
-                                class="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#F47B25] px-6 text-[13.5px] font-bold text-white shadow-[0_8px_22px_rgba(244,123,37,0.28)] transition hover:bg-[#E06A18] active:scale-[0.99] disabled:opacity-60 sm:text-sm"
-                            >
-                                <Sparkles class="h-4 w-4" />
-                                <span>{{ form.processing ? 'Mengirim Pendaftaran...' : 'Kirim Pendaftaran Tenant' }}</span>
-                            </button>
-                        </form>
+                                <button
+                                    type="submit"
+                                    :disabled="form.processing"
+                                    class="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#F47B25] px-6 text-[13.5px] font-bold text-white shadow-[0_8px_22px_rgba(244,123,37,0.28)] transition hover:bg-[#E06A18] active:scale-[0.99] disabled:opacity-60 sm:text-sm"
+                                >
+                                    <Sparkles class="h-4 w-4" />
+                                    <span>{{ form.processing ? 'Mengirim Pendaftaran...' : 'Kirim Pendaftaran Tenant' }}</span>
+                                </button>
+                            </form>
+                        </div>
                     </div>
                 </div>
-            </div>
-        </section>
+            </section>
         </div>
     </main>
 </template>

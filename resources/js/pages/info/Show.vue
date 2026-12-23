@@ -190,154 +190,163 @@ function tierNote(code: string): string {
         <div class="h-[calc(70px+env(safe-area-inset-top))]" aria-hidden="true" />
 
         <div class="space-y-4 px-4 pt-3">
-        <!-- Hero Image Banner -->
-        <section class="relative overflow-hidden rounded-[22px] bg-[#1E242B] text-white shadow-[0_6px_22px_rgba(15,23,42,0.08)]">
-            <img :src="infoItem.image" :alt="infoItem.title" class="h-48 w-full object-cover object-center" />
-            <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
-            <div class="absolute inset-x-0 bottom-0 p-4">
-                <span class="inline-block rounded-full bg-[#F47B25] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
-                    {{ infoItem.badge }}
-                </span>
-                <h2 class="mt-1.5 text-[19px] font-bold leading-tight">{{ infoItem.title }}</h2>
-                <p v-if="infoItem.subtitle" class="mt-0.5 text-xs text-white/85">{{ infoItem.subtitle }}</p>
-            </div>
-        </section>
+            <!-- Hero Image Banner -->
+            <section class="relative overflow-hidden rounded-[22px] bg-[#1E242B] text-white shadow-[0_6px_22px_rgba(15,23,42,0.08)]">
+                <img :src="infoItem.image" :alt="infoItem.title" class="h-48 w-full object-cover object-center" />
+                <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
+                <div class="absolute inset-x-0 bottom-0 p-4">
+                    <span class="inline-block rounded-full bg-[#F47B25] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                        {{ infoItem.badge }}
+                    </span>
+                    <h2 class="mt-1.5 text-[19px] font-bold leading-tight">{{ infoItem.title }}</h2>
+                    <p v-if="infoItem.subtitle" class="mt-0.5 text-xs text-white/85">{{ infoItem.subtitle }}</p>
+                </div>
+            </section>
 
-        <!-- Description & Highlights -->
-        <section class="space-y-3 rounded-[22px] border border-slate-200/75 bg-white p-4 shadow-[0_4px_20px_rgba(15,23,42,0.045)]">
-            <div class="space-y-2.5 text-[13px] leading-relaxed text-[#475569]">
-                <p v-for="(p, idx) in paragraphs" :key="`mob-p-${idx}`">{{ p }}</p>
-            </div>
+            <!-- Description & Highlights -->
+            <section class="space-y-3 rounded-[22px] border border-slate-200/75 bg-white p-4 shadow-[0_4px_20px_rgba(15,23,42,0.045)]">
+                <div class="space-y-2.5 text-[13px] leading-relaxed text-[#475569]">
+                    <p v-for="(p, idx) in paragraphs" :key="`mob-p-${idx}`">{{ p }}</p>
+                </div>
 
-            <div v-if="infoItem.highlights && infoItem.highlights.length > 0" class="space-y-2 border-t border-slate-100 pt-3">
-                <div class="text-[11px] font-bold uppercase tracking-wider text-[#D96B27]">Poin Penting</div>
+                <div v-if="infoItem.highlights && infoItem.highlights.length > 0" class="space-y-2 border-t border-slate-100 pt-3">
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-[#D96B27]">Poin Penting</div>
+                    <div
+                        v-for="(h, hIdx) in infoItem.highlights"
+                        :key="`mob-hl-${hIdx}`"
+                        class="flex items-start gap-2 rounded-2xl bg-[#F8F9FB] px-3 py-2 text-xs text-[#1E242B]"
+                    >
+                        <CheckCircle2 class="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1F9D5B]" />
+                        <span>{{ h }}</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Dynamic Context Widget -->
+            <section
+                v-if="infoItem.widget === 'rundown' && rundownItems.length > 0"
+                class="space-y-3 rounded-[22px] border border-slate-200/75 bg-white p-4 shadow-[0_4px_20px_rgba(15,23,42,0.045)]"
+            >
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-[#64748B]">Rangkaian Acara</h2>
+                    <span class="text-[11px] font-bold text-[#D96B27]">{{ cms?.open_gate_label || 'Open Gate 07.30 WIB' }}</span>
+                </div>
                 <div
-                    v-for="(h, hIdx) in infoItem.highlights"
-                    :key="`mob-hl-${hIdx}`"
-                    class="flex items-start gap-2 rounded-2xl bg-[#F8F9FB] px-3 py-2 text-xs text-[#1E242B]"
+                    class="relative space-y-3 pl-5 before:absolute before:bottom-1.5 before:left-[5px] before:top-1.5 before:w-px before:bg-slate-200"
                 >
-                    <CheckCircle2 class="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1F9D5B]" />
-                    <span>{{ h }}</span>
+                    <div v-for="(item, idx) in rundownItems" :key="`mob-info-run-${item.time}`" class="relative">
+                        <span
+                            :class="[
+                                'absolute -left-5 top-1 h-2.5 w-2.5 rounded-full ring-4 ring-white',
+                                idx === 0 ? 'bg-[#F47B25]' : idx === rundownItems.length - 1 ? 'bg-[#1F9D5B]' : 'bg-slate-300',
+                            ]"
+                        />
+                        <div class="text-[10px] font-bold tabular-nums text-[#D96B27]">{{ item.time }}</div>
+                        <div class="text-xs font-bold text-[#1E242B]">{{ item.title }}</div>
+                        <p class="mt-0.5 text-[11px] text-[#64748B]">{{ item.desc }}</p>
+                    </div>
                 </div>
-            </div>
-        </section>
+            </section>
 
-        <!-- Dynamic Context Widget -->
-        <section
-            v-if="infoItem.widget === 'rundown' && rundownItems.length > 0"
-            class="space-y-3 rounded-[22px] border border-slate-200/75 bg-white p-4 shadow-[0_4px_20px_rgba(15,23,42,0.045)]"
-        >
-            <div class="flex items-center justify-between">
-                <h2 class="text-xs font-bold uppercase tracking-wider text-[#64748B]">Rangkaian Acara</h2>
-                <span class="text-[11px] font-bold text-[#D96B27]">{{ cms?.open_gate_label || 'Open Gate 07.30 WIB' }}</span>
-            </div>
-            <div class="relative space-y-3 pl-5 before:absolute before:bottom-1.5 before:left-[5px] before:top-1.5 before:w-px before:bg-slate-200">
-                <div v-for="(item, idx) in rundownItems" :key="`mob-info-run-${item.time}`" class="relative">
-                    <span
-                        :class="[
-                            'absolute -left-5 top-1 h-2.5 w-2.5 rounded-full ring-4 ring-white',
-                            idx === 0 ? 'bg-[#F47B25]' : idx === rundownItems.length - 1 ? 'bg-[#1F9D5B]' : 'bg-slate-300',
-                        ]"
-                    />
-                    <div class="text-[10px] font-bold tabular-nums text-[#D96B27]">{{ item.time }}</div>
-                    <div class="text-xs font-bold text-[#1E242B]">{{ item.title }}</div>
-                    <p class="mt-0.5 text-[11px] text-[#64748B]">{{ item.desc }}</p>
+            <section
+                v-else-if="infoItem.widget === 'tiers' && tiers && tiers.length > 0"
+                class="shadow-2xs space-y-2.5 rounded-3xl border border-slate-200/80 bg-white p-4"
+            >
+                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Zona Kursi — {{ event?.venue_name }}</h2>
+                <div class="divide-y divide-slate-100">
+                    <div
+                        v-for="t in tiers"
+                        :key="`mob-info-tier-${t.id}`"
+                        class="flex items-center justify-between gap-2 py-2.5 first:pt-1 last:pb-1"
+                    >
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
+                                <span :class="['h-2.5 w-2.5 shrink-0 rounded-full', tierAccentColor(t.wristband_color)]" />
+                                <span>{{ t.name }}</span>
+                            </div>
+                            <p class="mt-0.5 truncate pl-4 text-[11px] text-slate-500">{{ tierNote(t.code) }}</p>
+                        </div>
+                        <div class="shrink-0 text-right">
+                            <div class="text-xs font-extrabold text-[#006858]">
+                                {{
+                                    t.pricing_type === 'donation'
+                                        ? `${vvipStats?.available ?? 0}/${vvipStats?.total ?? 0} sisa`
+                                        : `${t.available_quota} sisa`
+                                }}
+                            </div>
+                            <div class="text-[10px] text-slate-400">
+                                {{ t.pricing_type === 'donation' ? `Min. ${formatRupiah(t.min_price)}` : formatRupiah(t.public_price) }}
+                            </div>
+                        </div>
+                    </div>
                 </div>
-            </div>
-        </section>
+            </section>
 
-        <section
-            v-else-if="infoItem.widget === 'tiers' && tiers && tiers.length > 0"
-            class="shadow-2xs space-y-2.5 rounded-3xl border border-slate-200/80 bg-white p-4"
-        >
-            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Zona Kursi — {{ event?.venue_name }}</h2>
-            <div class="divide-y divide-slate-100">
-                <div v-for="t in tiers" :key="`mob-info-tier-${t.id}`" class="flex items-center justify-between gap-2 py-2.5 first:pt-1 last:pb-1">
-                    <div class="min-w-0">
+            <section v-else-if="infoItem.widget === 'bazar_zones'" class="shadow-2xs space-y-3 rounded-3xl border border-slate-200/80 bg-white p-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Zona Booth &amp; Hub</h2>
+                    <span class="text-[11px] font-bold text-[#007B69]">{{ activeTenantsCount || 0 }} Tenant Aktif</span>
+                </div>
+                <div v-if="hub" class="rounded-2xl bg-[#EBF6F3] px-3 py-2 text-xs font-bold text-[#006858]">{{ hub.name }} · {{ hub.zone_note }}</div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div v-for="z in bazarZones" :key="`mob-info-z-${z.code}`" class="rounded-2xl border border-slate-200/80 bg-[#FAF9F5] p-3">
                         <div class="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
-                            <span :class="['h-2.5 w-2.5 shrink-0 rounded-full', tierAccentColor(t.wristband_color)]" />
-                            <span>{{ t.name }}</span>
+                            <span :class="['h-2 w-2 rounded-full', z.dotClass || 'bg-[#007B69]']" />
+                            <span>{{ z.code }}</span>
                         </div>
-                        <p class="mt-0.5 truncate pl-4 text-[11px] text-slate-500">{{ tierNote(t.code) }}</p>
-                    </div>
-                    <div class="shrink-0 text-right">
-                        <div class="text-xs font-extrabold text-[#006858]">
-                            {{
-                                t.pricing_type === 'donation'
-                                    ? `${vvipStats?.available ?? 0}/${vvipStats?.total ?? 0} sisa`
-                                    : `${t.available_quota} sisa`
-                            }}
-                        </div>
-                        <div class="text-[10px] text-slate-400">
-                            {{ t.pricing_type === 'donation' ? `Min. ${formatRupiah(t.min_price)}` : formatRupiah(t.public_price) }}
-                        </div>
+                        <div class="mt-0.5 text-[11px] font-semibold text-slate-700">{{ z.title }}</div>
+                        <div class="text-[10px] text-slate-400">Booth {{ z.booths }}</div>
                     </div>
                 </div>
-            </div>
-        </section>
+            </section>
 
-        <section v-else-if="infoItem.widget === 'bazar_zones'" class="shadow-2xs space-y-3 rounded-3xl border border-slate-200/80 bg-white p-4">
-            <div class="flex items-center justify-between">
-                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Zona Booth &amp; Hub</h2>
-                <span class="text-[11px] font-bold text-[#007B69]">{{ activeTenantsCount || 0 }} Tenant Aktif</span>
-            </div>
-            <div v-if="hub" class="rounded-2xl bg-[#EBF6F3] px-3 py-2 text-xs font-bold text-[#006858]">{{ hub.name }} · {{ hub.zone_note }}</div>
-            <div class="grid grid-cols-2 gap-2">
-                <div v-for="z in bazarZones" :key="`mob-info-z-${z.code}`" class="rounded-2xl border border-slate-200/80 bg-[#FAF9F5] p-3">
-                    <div class="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
-                        <span :class="['h-2 w-2 rounded-full', z.dotClass || 'bg-[#007B69]']" />
-                        <span>{{ z.code }}</span>
-                    </div>
-                    <div class="mt-0.5 text-[11px] font-semibold text-slate-700">{{ z.title }}</div>
-                    <div class="text-[10px] text-slate-400">Booth {{ z.booths }}</div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Action Buttons -->
-        <section
-            v-if="
-                (infoItem.cta_href && isPublicHrefEnabled(infoItem.cta_href)) ||
-                (infoItem.secondary_cta_href && isPublicHrefEnabled(infoItem.secondary_cta_href))
-            "
-            class="space-y-2"
-        >
-            <Link
-                v-if="infoItem.cta_href && isPublicHrefEnabled(infoItem.cta_href)"
-                :href="infoItem.cta_href"
-                class="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#F47B25] px-4 text-xs font-bold text-white shadow-[0_8px_22px_rgba(244,123,37,0.24)] active:scale-[0.99]"
+            <!-- Action Buttons -->
+            <section
+                v-if="
+                    (infoItem.cta_href && isPublicHrefEnabled(infoItem.cta_href)) ||
+                    (infoItem.secondary_cta_href && isPublicHrefEnabled(infoItem.secondary_cta_href))
+                "
+                class="space-y-2"
             >
-                <span>{{ infoItem.cta_label || 'Lanjutkan' }}</span>
-                <ArrowRight class="h-4 w-4" />
-            </Link>
-            <Link
-                v-if="infoItem.secondary_cta_href && isPublicHrefEnabled(infoItem.secondary_cta_href)"
-                :href="infoItem.secondary_cta_href"
-                class="flex h-10 w-full items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-4 text-xs font-bold text-[#1E242B] active:scale-[0.99]"
-            >
-                <span>{{ infoItem.secondary_cta_label || 'Lihat Detail' }}</span>
-            </Link>
-        </section>
-
-        <!-- Other Infos -->
-        <section v-if="otherInfos && otherInfos.length > 0" class="space-y-2.5 rounded-[22px] border border-slate-200/75 bg-white p-4 shadow-[0_4px_20px_rgba(15,23,42,0.045)]">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">Informasi Lainnya</div>
-            <div class="divide-y divide-slate-100">
                 <Link
-                    v-for="o in otherInfos"
-                    :key="`mob-other-${o.slug}`"
-                    :href="`/informasi/${o.slug}`"
-                    class="flex items-center gap-3 py-2.5 first:pt-1 last:pb-1 active:opacity-80"
+                    v-if="infoItem.cta_href && isPublicHrefEnabled(infoItem.cta_href)"
+                    :href="infoItem.cta_href"
+                    class="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#F47B25] px-4 text-xs font-bold text-white shadow-[0_8px_22px_rgba(244,123,37,0.24)] active:scale-[0.99]"
                 >
-                    <img :src="o.image" :alt="o.title" class="h-12 w-16 shrink-0 rounded-xl object-cover" />
-                    <div class="min-w-0 flex-1">
-                        <div class="text-[10px] font-bold text-[#D96B27]">{{ o.badge }}</div>
-                        <div class="truncate text-xs font-bold text-[#1E242B]">{{ o.title }}</div>
-                    </div>
-                    <ChevronRight class="h-4 w-4 shrink-0 text-slate-400" />
+                    <span>{{ infoItem.cta_label || 'Lanjutkan' }}</span>
+                    <ArrowRight class="h-4 w-4" />
                 </Link>
-            </div>
-        </section>
+                <Link
+                    v-if="infoItem.secondary_cta_href && isPublicHrefEnabled(infoItem.secondary_cta_href)"
+                    :href="infoItem.secondary_cta_href"
+                    class="flex h-10 w-full items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-4 text-xs font-bold text-[#1E242B] active:scale-[0.99]"
+                >
+                    <span>{{ infoItem.secondary_cta_label || 'Lihat Detail' }}</span>
+                </Link>
+            </section>
+
+            <!-- Other Infos -->
+            <section
+                v-if="otherInfos && otherInfos.length > 0"
+                class="space-y-2.5 rounded-[22px] border border-slate-200/75 bg-white p-4 shadow-[0_4px_20px_rgba(15,23,42,0.045)]"
+            >
+                <div class="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">Informasi Lainnya</div>
+                <div class="divide-y divide-slate-100">
+                    <Link
+                        v-for="o in otherInfos"
+                        :key="`mob-other-${o.slug}`"
+                        :href="`/informasi/${o.slug}`"
+                        class="flex items-center gap-3 py-2.5 first:pt-1 last:pb-1 active:opacity-80"
+                    >
+                        <img :src="o.image" :alt="o.title" class="h-12 w-16 shrink-0 rounded-xl object-cover" />
+                        <div class="min-w-0 flex-1">
+                            <div class="text-[10px] font-bold text-[#D96B27]">{{ o.badge }}</div>
+                            <div class="truncate text-xs font-bold text-[#1E242B]">{{ o.title }}</div>
+                        </div>
+                        <ChevronRight class="h-4 w-4 shrink-0 text-slate-400" />
+                    </Link>
+                </div>
+            </section>
         </div>
     </main>
 

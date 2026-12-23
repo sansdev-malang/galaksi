@@ -86,7 +86,9 @@ const rundownItems = computed(() => (props.cms?.rundown_items || []).filter((ite
                         <img :src="card.image" :alt="card.title" class="h-full w-full object-cover object-center" />
                         <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
                         <div class="absolute inset-x-0 bottom-0 p-4 text-white">
-                            <span class="inline-block rounded-full bg-[#F47B25] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                            <span
+                                class="inline-block rounded-full bg-[#F47B25] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white"
+                            >
                                 {{ card.badge }}
                             </span>
                             <h2 class="mt-1.5 text-[16px] font-bold leading-tight">{{ card.title }}</h2>
@@ -133,9 +135,7 @@ const rundownItems = computed(() => (props.cms?.rundown_items || []).filter((ite
                     <Info class="h-3.5 w-3.5" />
                     <span>Informasi Acara &amp; Venue</span>
                 </div>
-                <h1 class="mt-1 text-[34px] font-bold tracking-[-0.025em] text-[#1E242B]">
-                    Informasi Resmi {{ event?.name || 'GALAKSI 2027' }}
-                </h1>
+                <h1 class="mt-1 text-[34px] font-bold tracking-[-0.025em] text-[#1E242B]">Informasi Resmi {{ event?.name || 'GALAKSI 2027' }}</h1>
                 <p class="mt-1.5 max-w-2xl text-[14.5px] text-[#5F6B7A]">
                     Panduan lengkap mengenai rangkaian panggung pentas seni, tata letak zona kursi auditorium, serta area bazar kuliner di
                     {{ event?.venue_name || 'Graha Cakrawala UM' }}.
@@ -162,9 +162,7 @@ const rundownItems = computed(() => (props.cms?.rundown_items || []).filter((ite
                 <div class="relative h-56 overflow-hidden bg-[#1E242B]">
                     <img :src="card.image" :alt="card.title" class="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
                     <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
-                    <span
-                        class="absolute left-4 top-4 rounded-full bg-[#F47B25] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white"
-                    >
+                    <span class="absolute left-4 top-4 rounded-full bg-[#F47B25] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
                         {{ card.badge }}
                     </span>
                 </div>
@@ -200,7 +198,11 @@ const rundownItems = computed(() => (props.cms?.rundown_items || []).filter((ite
             <div class="col-span-7 space-y-4 border-l border-slate-200/80 pl-8">
                 <h2 class="text-xs font-bold uppercase tracking-[0.14em] text-[#D96B27]">Panduan Venue</h2>
                 <div class="grid grid-cols-3 gap-4">
-                    <div v-for="guide in venueGuides" :key="`desk-infoguide-${guide.key}`" class="rounded-2xl border border-slate-200/75 bg-white p-4">
+                    <div
+                        v-for="guide in venueGuides"
+                        :key="`desk-infoguide-${guide.key}`"
+                        class="rounded-2xl border border-slate-200/75 bg-white p-4"
+                    >
                         <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FFF5EC] text-[#D96B27]">
                             <MapPin v-if="guide.key === 'lokasi'" class="h-4 w-4" />
                             <Clock v-else-if="guide.key === 'gate'" class="h-4 w-4" />
