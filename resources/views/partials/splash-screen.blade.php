@@ -287,7 +287,7 @@
                 head.appendChild(meta);
             }
 
-            var targetTheme = @json(request()->is('/') ? '#FBF0CE' : (request()->is('e-ticket', 'tickets/public') ? '#83C2E8' : '#ffffff'));
+            var targetTheme = @json(request()->is('/') ? '#FBF0CE' : (request()->is('e-ticket', 'tickets/public') ? '#F4EFE9' : '#ffffff'));
             setThemeColor('#FBF0CE');
 
             var htmlEl = document.documentElement;

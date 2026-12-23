@@ -8,11 +8,13 @@ import {
     ArrowLeft,
     CheckCircle2,
     Clock,
+    Heart,
     Lock,
     MapPin,
     MessageSquare,
     Minus,
     Plus,
+    ReceiptText,
     Search,
     ShoppingBag,
     Sparkles,
@@ -399,7 +401,87 @@ function clearBazarDraft() {
     }
 }
 
+const WISHLIST_STORAGE_KEY = 'galaksi_bazar_wishlist_v1';
+const ORDER_HISTORY_STORAGE_KEY = 'galaksi_bazar_recent_orders_v1';
+
+interface LocalOrderHistoryItem {
+    id: string;
+    createdAt: string;
+    hubName: string;
+    total: number;
+    items: Array<{ name: string; qty: number; price: number }>;
+}
+
+const wishlistIds = ref<number[]>([]);
+const recentOrders = ref<LocalOrderHistoryItem[]>([]);
+const showWishlistModal = ref(false);
+const showOrderHistoryModal = ref(false);
+
+const wishlistedItems = computed(() => {
+    const idSet = new Set(wishlistIds.value);
+    return allMenuFlat.value.filter((m) => idSet.has(m.id));
+});
+
+function isWishlisted(menuId: number): boolean {
+    return wishlistIds.value.includes(menuId);
+}
+
+function toggleWishlist(menuId: number) {
+    if (isWishlisted(menuId)) {
+        wishlistIds.value = wishlistIds.value.filter((id) => id !== menuId);
+    } else {
+        wishlistIds.value = [...wishlistIds.value, menuId];
+    }
+    if (typeof window !== 'undefined') {
+        try {
+            window.localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(wishlistIds.value));
+        } catch {
+            // Ignore storage quota errors
+        }
+    }
+}
+
+function recordLocalOrderHistory() {
+    if (typeof window === 'undefined' || cartLines.value.length === 0) return;
+    const entry: LocalOrderHistoryItem = {
+        id: `ORD-${Date.now().toString(36).toUpperCase()}`,
+        createdAt: new Date().toLocaleString('id-ID', {
+            day: '2-digit',
+            month: 'short',
+            hour: '2-digit',
+            minute: '2-digit',
+        }),
+        hubName: mainHub.value.name,
+        total: cartPayableTotal.value,
+        items: cartLines.value.map((l) => ({ name: l.name, qty: l.qty, price: l.price })),
+    };
+    recentOrders.value = [entry, ...recentOrders.value].slice(0, 10);
+    try {
+        window.localStorage.setItem(ORDER_HISTORY_STORAGE_KEY, JSON.stringify(recentOrders.value));
+    } catch {
+        // Ignore storage quota errors
+    }
+}
+
 onMounted(() => {
+    try {
+        const rawWishlist = window.localStorage.getItem(WISHLIST_STORAGE_KEY);
+        if (rawWishlist) {
+            const parsedWishlist = JSON.parse(rawWishlist);
+            if (Array.isArray(parsedWishlist)) {
+                wishlistIds.value = parsedWishlist.map((id) => Number(id)).filter((id) => Number.isFinite(id) && id > 0);
+            }
+        }
+        const rawHistory = window.localStorage.getItem(ORDER_HISTORY_STORAGE_KEY);
+        if (rawHistory) {
+            const parsedHistory = JSON.parse(rawHistory);
+            if (Array.isArray(parsedHistory)) {
+                recentOrders.value = parsedHistory;
+            }
+        }
+    } catch {
+        // Ignore invalid localStorage JSON
+    }
     try {
         const raw = window.sessionStorage.getItem(BAZAR_DRAFT_KEY);
         if (raw) {
@@ -517,7 +599,10 @@ function submitOrder() {
     checkoutForm.buyer_note = buyerNote.value.trim();
     checkoutForm.items = cartLines.value.map((l) => ({ menu_item_id: l.id, qty: l.qty }));
     checkoutForm.post('/bazar/checkout', {
-        onSuccess: () => clearBazarDraft(),
+        onSuccess: () => {
+            recordLocalOrderHistory();
+            clearBazarDraft();
+        },
         onError: (errs) => {
             checkoutError.value = Object.values(errs)[0] || 'Gagal membuat pesanan.';
         },
@@ -528,141 +613,161 @@ function submitOrder() {
 <template>
     <Head title="Bazar F&amp;B GALAKSI 2027 - SAANS" />
 
-    <main class="relative z-10 mx-auto w-full max-w-xl bg-[#F8F9FB] pb-36 lg:max-w-[1520px] lg:bg-transparent lg:px-14 lg:pb-16 lg:pt-8">
-        <!-- Mobile Full-Bleed Hero Banner (< 1024px, matching Home & e-Ticket) -->
+    <main class="relative z-10 mx-auto w-full max-w-xl bg-[#F8F9FB] pb-24 lg:max-w-[1520px] lg:bg-transparent lg:px-14 lg:pb-16 lg:pt-8">
+        <!-- Mobile Top Bar (< 1024px): Back, Lokasi, Wishlist & Riwayat Pesanan + Search -->
         <div class="lg:hidden">
-            <section class="relative h-[252px] w-full overflow-hidden bg-[#1E242B] sm:h-[276px]">
-                <img
-                    src="/images/galaksi/promo-bazar.jpg"
-                    alt="Suasana Bazar Kuliner GALAKSI 2027"
-                    width="1200"
-                    height="675"
-                    decoding="sync"
-                    fetchpriority="high"
-                    class="h-full w-full object-cover object-center"
-                />
-                <div class="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-black/15 to-black/70" />
+            <header
+                class="fixed inset-x-0 top-0 z-30 mx-auto max-w-xl border-b border-[#EEDFB4]/70 bg-[#FBF0CE] px-4 pb-3 pt-[max(0.85rem,calc(env(safe-area-inset-top)+0.4rem))]"
+            >
+                <div class="flex items-center justify-between gap-2.5">
+                    <div class="flex min-w-0 items-center gap-2">
+                        <Link
+                            :href="isVisitorLoggedIn && portalHref ? portalHref : '/'"
+                            aria-label="Kembali ke Beranda"
+                            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#1E242B] shadow-[0_3px_12px_rgba(15,23,42,0.07)] ring-1 ring-black/[0.05] transition active:scale-95"
+                        >
+                            <ArrowLeft class="h-5 w-5 stroke-[2.2]" />
+                        </Link>
 
-                <!-- Floating Top Bar: Back Button & Hub Pill -->
-                <div
-                    class="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-3 px-4 pt-[max(1rem,calc(env(safe-area-inset-top)+0.5rem))]"
-                >
-                    <Link
-                        :href="isVisitorLoggedIn && portalHref ? portalHref : '/'"
-                        aria-label="Kembali ke Beranda"
-                        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/95 text-[#1E242B] shadow-[0_6px_18px_rgba(15,23,42,0.16)] backdrop-blur-sm transition active:scale-95"
-                    >
-                        <ArrowLeft class="h-5 w-5 stroke-[2.2]" />
-                    </Link>
+                        <span
+                            class="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-white px-3 py-2 text-[12px] font-bold text-[#1E242B] shadow-[0_3px_12px_rgba(15,23,42,0.07)] ring-1 ring-black/[0.05]"
+                        >
+                            <MapPin class="h-3.5 w-3.5 shrink-0 text-[#D96B27]" />
+                            <span class="truncate">{{ eventMeta.hubName }}</span>
+                        </span>
+                    </div>
 
-                    <span
-                        class="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-2 text-[12px] font-bold text-[#1E242B] shadow-[0_6px_18px_rgba(15,23,42,0.16)] backdrop-blur-sm"
-                    >
-                        <MapPin class="h-3.5 w-3.5 shrink-0 text-[#D96B27]" />
-                        <span class="truncate">{{ eventMeta.hubName }}</span>
-                    </span>
+                    <div class="flex shrink-0 items-center gap-2">
+                        <button
+                            type="button"
+                            @click="showWishlistModal = true"
+                            aria-label="Wishlist Menu Bazar"
+                            class="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white text-[#1E242B] shadow-[0_3px_12px_rgba(15,23,42,0.07)] ring-1 ring-black/[0.05] transition active:scale-95"
+                        >
+                            <Heart :class="['h-4 w-4', wishlistIds.length > 0 ? 'fill-rose-500 text-rose-500' : 'text-[#475569]']" />
+                            <span
+                                v-if="wishlistIds.length > 0"
+                                class="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold tabular-nums text-white"
+                            >
+                                {{ wishlistIds.length }}
+                            </span>
+                        </button>
+
+                        <button
+                            type="button"
+                            @click="showOrderHistoryModal = true"
+                            aria-label="Riwayat Pesanan Bazar"
+                            class="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white text-[#1E242B] shadow-[0_3px_12px_rgba(15,23,42,0.07)] ring-1 ring-black/[0.05] transition active:scale-95"
+                        >
+                            <ReceiptText class="h-4 w-4 text-[#475569]" />
+                            <span
+                                v-if="recentOrders.length > 0"
+                                class="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#D96B27] px-1 text-[10px] font-bold tabular-nums text-white"
+                            >
+                                {{ recentOrders.length }}
+                            </span>
+                        </button>
+                    </div>
                 </div>
 
-                <!-- Hero Title & Hours -->
-                <div class="absolute inset-x-0 bottom-9 z-10 px-5 text-white">
-                    <span class="inline-block rounded-full bg-[#F47B25]/90 px-2.5 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.12em]">
-                        {{ cms?.bazar_eyebrow || 'Expo Kuliner GALAKSI' }}
-                    </span>
-                    <h1 class="mt-1.5 text-[24px] font-bold leading-tight tracking-[-0.02em]">
-                        {{ cms?.bazar_heading || 'Bazar F&B & Kuliner' }}
-                    </h1>
-                    <p class="mt-1 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-white/90">
-                        <Clock class="h-3.5 w-3.5 text-[#FDBA74]" />
-                        <span>07.30 – 15.00 WIB · {{ eventMeta.hubNote }}</span>
-                    </p>
-                </div>
-
-                <!-- Curved Arch Transition -->
-                <svg
-                    viewBox="0 0 390 32"
-                    preserveAspectRatio="none"
-                    aria-hidden="true"
-                    class="pointer-events-none absolute inset-x-0 bottom-0 z-10 block h-8 w-full"
-                >
-                    <path d="M0 28C88 2 302 2 390 28V32H0Z" fill="#F8F9FB" />
-                </svg>
-            </section>
-
-            <!-- Search Bar -->
-            <div class="px-4 pt-2">
-                <div
-                    class="flex h-12 items-center gap-2.5 rounded-full border border-black/[0.05] bg-white px-4 shadow-[0_3px_14px_rgba(15,23,42,0.04)] transition focus-within:border-[#D96B27]/45 focus-within:ring-2 focus-within:ring-[#FFEFE4]"
-                >
-                    <Search class="h-4 w-4 shrink-0 text-[#86919E]" />
-                    <input
-                        v-model="searchQuery"
-                        type="text"
-                        placeholder="Cari nama booth atau menu kuliner..."
-                        class="h-full w-full border-0 bg-transparent p-0 text-[13px] font-medium text-[#1E242B] placeholder-[#86919E] outline-none focus:ring-0"
-                    />
-                    <button
-                        v-if="searchQuery"
-                        type="button"
-                        @click="searchQuery = ''"
-                        aria-label="Reset pencarian"
-                        class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-500"
+                <!-- Search Bar -->
+                <div class="mt-2.5">
+                    <div
+                        class="flex h-11 items-center gap-2.5 rounded-full border border-black/[0.05] bg-white px-4 shadow-[0_3px_14px_rgba(15,23,42,0.04)] transition focus-within:border-[#D96B27]/45 focus-within:ring-2 focus-within:ring-[#FFEFE4]"
                     >
-                        <X class="h-3.5 w-3.5" />
-                    </button>
+                        <Search class="h-4 w-4 shrink-0 text-[#86919E]" />
+                        <input
+                            v-model="searchQuery"
+                            type="text"
+                            placeholder="Cari nama booth atau menu kuliner..."
+                            class="h-full w-full border-0 bg-transparent p-0 text-[13px] font-medium text-[#1E242B] placeholder-[#86919E] outline-none focus:ring-0"
+                        />
+                        <button
+                            v-if="searchQuery"
+                            type="button"
+                            @click="searchQuery = ''"
+                            aria-label="Reset pencarian"
+                            class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-500"
+                        >
+                            <X class="h-3.5 w-3.5" />
+                        </button>
+                    </div>
                 </div>
-            </div>
+            </header>
+            <div class="h-[calc(116px+env(safe-area-inset-top))]" aria-hidden="true" />
         </div>
 
-        <!-- Desktop Hero Intro (>= 1024px) -->
-        <div class="hidden flex-row items-end justify-between gap-6 border-b border-slate-200/80 pb-7 lg:flex">
-            <div>
-                <span class="block text-[11px] font-bold uppercase tracking-[0.18em] text-[#D96B27]">
-                    {{ cms?.bazar_eyebrow || 'Expo Kuliner GALAKSI' }}
+        <!-- Desktop Header Bar (>= 1024px) -->
+        <div class="hidden flex-row items-center justify-between gap-6 border-b border-slate-200/80 pb-6 lg:flex">
+            <div class="flex items-center gap-3">
+                <Link
+                    :href="isVisitorLoggedIn && portalHref ? portalHref : '/'"
+                    aria-label="Kembali ke Beranda"
+                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-[#1E242B] shadow-[0_3px_12px_rgba(15,23,42,0.06)] ring-1 ring-black/[0.06] transition hover:bg-slate-50 active:scale-95"
+                >
+                    <ArrowLeft class="h-5 w-5 stroke-[2.2]" />
+                </Link>
+                <span
+                    class="inline-flex items-center gap-1.5 rounded-full bg-[#FFF5EC] px-4 py-2 text-xs font-bold text-[#9A4E16] ring-1 ring-[#D96B27]/15"
+                >
+                    <MapPin class="h-3.5 w-3.5 shrink-0 text-[#D96B27]" />
+                    {{ eventMeta.hubName }} · {{ eventMeta.hubNote }}
                 </span>
-                <h1 class="mt-1 text-[34px] font-bold tracking-[-0.025em] text-[#1E242B]">
-                    {{ cms?.bazar_heading || 'Bazar F&B & Kuliner' }}
-                </h1>
-                <p class="mt-1.5 max-w-2xl text-[14.5px] leading-relaxed text-[#5F6B7A]">
-                    {{
-                        cms?.bazar_subheading ||
-                        'Jelajahi booth kuliner keluarga & UMKM SAANS, lalu pesan langsung lewat HP menuju titik pengantaran.'
-                    }}
-                </p>
-                <div class="mt-3.5 flex flex-wrap items-center gap-2.5">
-                    <span
-                        class="inline-flex items-center gap-1.5 rounded-full bg-[#FFF5EC] px-3.5 py-1.5 text-xs font-bold text-[#9A4E16] ring-1 ring-[#D96B27]/15"
-                    >
-                        <MapPin class="h-3.5 w-3.5 shrink-0 text-[#D96B27]" />
-                        {{ eventMeta.hubName }} · {{ eventMeta.hubNote }}
-                    </span>
-                    <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3.5 py-1.5 text-xs font-semibold text-[#475569]">
-                        <Clock class="h-3.5 w-3.5 text-[#D96B27]" />
-                        Buka 07.30 – 15.00 WIB
-                    </span>
-                </div>
             </div>
 
-            <!-- Search Booth / Menu -->
-            <div class="w-full max-w-sm">
-                <div
-                    class="flex h-12 items-center gap-2.5 rounded-full border border-black/[0.06] bg-white px-4 shadow-[0_4px_16px_rgba(15,23,42,0.04)] transition focus-within:border-[#D96B27]/50 focus-within:ring-2 focus-within:ring-[#FFEFE4]"
+            <div class="flex flex-1 items-center justify-end gap-3">
+                <button
+                    type="button"
+                    @click="showWishlistModal = true"
+                    class="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full bg-white px-4 text-xs font-bold text-[#1E242B] shadow-[0_3px_12px_rgba(15,23,42,0.05)] ring-1 ring-black/[0.06] transition hover:bg-slate-50 active:scale-95"
                 >
-                    <Search class="h-4 w-4 shrink-0 text-[#86919E]" />
-                    <input
-                        v-model="searchQuery"
-                        type="text"
-                        placeholder="Cari nama booth atau menu..."
-                        class="h-full w-full border-0 bg-transparent p-0 text-[13.5px] font-medium text-[#1E242B] placeholder-[#86919E] outline-none focus:ring-0"
-                    />
-                    <button
-                        v-if="searchQuery"
-                        type="button"
-                        @click="searchQuery = ''"
-                        aria-label="Reset pencarian"
-                        class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200"
+                    <Heart :class="['h-4 w-4', wishlistIds.length > 0 ? 'fill-rose-500 text-rose-500' : 'text-[#475569]']" />
+                    <span>Wishlist</span>
+                    <span
+                        v-if="wishlistIds.length > 0"
+                        class="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-bold tabular-nums text-white"
                     >
-                        <X class="h-3.5 w-3.5" />
-                    </button>
+                        {{ wishlistIds.length }}
+                    </span>
+                </button>
+
+                <button
+                    type="button"
+                    @click="showOrderHistoryModal = true"
+                    class="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full bg-white px-4 text-xs font-bold text-[#1E242B] shadow-[0_3px_12px_rgba(15,23,42,0.05)] ring-1 ring-black/[0.06] transition hover:bg-slate-50 active:scale-95"
+                >
+                    <ReceiptText class="h-4 w-4 text-[#D96B27]" />
+                    <span>Riwayat Pesanan</span>
+                    <span
+                        v-if="recentOrders.length > 0"
+                        class="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#D96B27] px-1.5 text-[10px] font-bold tabular-nums text-white"
+                    >
+                        {{ recentOrders.length }}
+                    </span>
+                </button>
+
+                <!-- Search Booth / Menu -->
+                <div class="w-full max-w-xs">
+                    <div
+                        class="flex h-11 items-center gap-2.5 rounded-full border border-black/[0.06] bg-white px-4 shadow-[0_4px_16px_rgba(15,23,42,0.04)] transition focus-within:border-[#D96B27]/50 focus-within:ring-2 focus-within:ring-[#FFEFE4]"
+                    >
+                        <Search class="h-4 w-4 shrink-0 text-[#86919E]" />
+                        <input
+                            v-model="searchQuery"
+                            type="text"
+                            placeholder="Cari nama booth atau menu..."
+                            class="h-full w-full border-0 bg-transparent p-0 text-[13.5px] font-medium text-[#1E242B] placeholder-[#86919E] outline-none focus:ring-0"
+                        />
+                        <button
+                            v-if="searchQuery"
+                            type="button"
+                            @click="searchQuery = ''"
+                            aria-label="Reset pencarian"
+                            class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200"
+                        >
+                            <X class="h-3.5 w-3.5" />
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -763,15 +868,25 @@ function submitOrder() {
                                 </div>
                             </div>
 
-                            <!-- Stepper (matches ETicket stepper) -->
-                            <div
-                                v-if="
-                                    booth.isOpen &&
-                                    menu.is_available !== false &&
-                                    (menu.stock_qty === null || menu.stock_qty === undefined || menu.stock_qty > 0)
-                                "
-                                class="shrink-0"
-                            >
+                            <!-- Wishlist & Stepper -->
+                            <div class="flex shrink-0 items-center gap-2">
+                                <button
+                                    type="button"
+                                    @click="toggleWishlist(menu.id)"
+                                    :aria-label="isWishlisted(menu.id) ? 'Hapus dari wishlist' : 'Simpan ke wishlist'"
+                                    class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-slate-50 text-[#64748B] ring-1 ring-black/[0.05] transition hover:bg-rose-50 active:scale-90"
+                                >
+                                    <Heart :class="['h-3.5 w-3.5', isWishlisted(menu.id) ? 'fill-rose-500 text-rose-500' : 'text-[#86919E]']" />
+                                </button>
+
+                                <div
+                                    v-if="
+                                        booth.isOpen &&
+                                        menu.is_available !== false &&
+                                        (menu.stock_qty === null || menu.stock_qty === undefined || menu.stock_qty > 0)
+                                    "
+                                    class="shrink-0"
+                                >
                                 <div
                                     v-if="(cartQty[menu.id] || 0) > 0"
                                     class="inline-flex items-center gap-1.5 rounded-full bg-white p-1 shadow-sm ring-1 ring-black/[0.06]"
@@ -817,6 +932,7 @@ function submitOrder() {
                                     <Lock class="h-3 w-3" />
                                     <span>Check-in dulu</span>
                                 </span>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1038,7 +1154,7 @@ function submitOrder() {
         <!-- Mobile Floating Cart Bar above bottom navbar -->
         <div
             v-if="cartTotalQty > 0"
-            class="pointer-events-none fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 px-4 lg:hidden"
+            class="pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 px-4 lg:hidden"
         >
             <button
                 type="button"
@@ -1204,6 +1320,148 @@ function submitOrder() {
                         </span>
                     </button>
                 </form>
+            </div>
+        </div>
+
+        <!-- Wishlist Modal -->
+        <div
+            v-if="showWishlistModal"
+            class="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4"
+            @click.self="showWishlistModal = false"
+        >
+            <div
+                class="flex max-h-[82dvh] w-full max-w-lg flex-col rounded-t-[28px] bg-white px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 shadow-2xl sm:rounded-3xl"
+            >
+                <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+                    <div class="flex items-center gap-2.5">
+                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-rose-50 text-rose-500">
+                            <Heart class="h-4 w-4 fill-rose-500" />
+                        </span>
+                        <div>
+                            <h3 class="text-[16px] font-bold text-[#1E242B]">Wishlist Menu</h3>
+                            <p class="text-[11.5px] text-[#64748B]">Menu favorit yang Anda simpan</p>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        @click="showWishlistModal = false"
+                        class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200"
+                    >
+                        <X class="h-4 w-4" />
+                    </button>
+                </div>
+
+                <div class="mt-3 flex-1 overflow-y-auto">
+                    <div v-if="wishlistedItems.length === 0" class="py-10 text-center">
+                        <Heart class="mx-auto h-9 w-9 text-slate-300" />
+                        <div class="mt-2.5 text-sm font-bold text-[#1E242B]">Wishlist masih kosong</div>
+                        <p class="mt-1 text-xs text-[#64748B]">Ketuk ikon hati pada menu bazar untuk menyimpannya di sini.</p>
+                    </div>
+
+                    <div v-else class="divide-y divide-slate-100">
+                        <div v-for="item in wishlistedItems" :key="`wish-${item.id}`" class="flex items-center justify-between gap-3 py-3">
+                            <div class="flex min-w-0 items-center gap-3">
+                                <img :src="item.image" :alt="item.name" class="h-12 w-12 shrink-0 rounded-xl bg-slate-100 object-cover" />
+                                <div class="min-w-0">
+                                    <div class="truncate text-[13.5px] font-bold text-[#1E242B]">{{ item.name }}</div>
+                                    <div class="truncate text-[11.5px] text-[#64748B]">{{ item.boothName }} · {{ item.boothNumber }}</div>
+                                    <div class="mt-0.5 text-[12.5px] font-bold tabular-nums text-[#D96B27]">{{ formatRupiah(item.price) }}</div>
+                                </div>
+                            </div>
+                            <div class="flex shrink-0 items-center gap-1.5">
+                                <button
+                                    type="button"
+                                    @click="
+                                        addMenu(item.id, item.stock_qty ?? null);
+                                        showWishlistModal = false;
+                                    "
+                                    class="cursor-pointer rounded-full bg-[#1F9D5B] px-3 py-1.5 text-[11.5px] font-bold text-white transition active:scale-95"
+                                >
+                                    + Keranjang
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="toggleWishlist(item.id)"
+                                    aria-label="Hapus dari wishlist"
+                                    class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-rose-50 text-rose-500 transition active:scale-90"
+                                >
+                                    <X class="h-3.5 w-3.5" />
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Riwayat Pesanan Modal -->
+        <div
+            v-if="showOrderHistoryModal"
+            class="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4"
+            @click.self="showOrderHistoryModal = false"
+        >
+            <div
+                class="flex max-h-[82dvh] w-full max-w-lg flex-col rounded-t-[28px] bg-white px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 shadow-2xl sm:rounded-3xl"
+            >
+                <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+                    <div class="flex items-center gap-2.5">
+                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-[#FFF5EC] text-[#D96B27]">
+                            <ReceiptText class="h-4 w-4" />
+                        </span>
+                        <div>
+                            <h3 class="text-[16px] font-bold text-[#1E242B]">Riwayat Pesanan</h3>
+                            <p class="text-[11.5px] text-[#64748B]">Catatan pesanan bazar terbaru Anda</p>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        @click="showOrderHistoryModal = false"
+                        class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200"
+                    >
+                        <X class="h-4 w-4" />
+                    </button>
+                </div>
+
+                <div class="mt-3 flex-1 overflow-y-auto">
+                    <div v-if="recentOrders.length === 0" class="py-8 text-center">
+                        <ReceiptText class="mx-auto h-9 w-9 text-slate-300" />
+                        <div class="mt-2.5 text-sm font-bold text-[#1E242B]">Belum ada riwayat di perangkat ini</div>
+                        <p class="mt-1 text-xs text-[#64748B]">Pesanan yang baru dibuat akan muncul di sini, atau cek status live di portal Anda.</p>
+                    </div>
+
+                    <div v-else class="space-y-3 py-1">
+                        <div
+                            v-for="order in recentOrders"
+                            :key="order.id"
+                            class="rounded-2xl border border-slate-200/80 bg-[#F8FAFC] p-3.5"
+                        >
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-mono text-xs font-bold text-[#1E242B]">{{ order.id }}</span>
+                                <span class="text-[11px] font-medium text-[#64748B]">{{ order.createdAt }}</span>
+                            </div>
+                            <div class="mt-1 text-[11.5px] font-semibold text-[#D96B27]">{{ order.hubName }}</div>
+                            <ul class="mt-2 space-y-1 border-t border-slate-200/70 pt-2 text-xs text-[#475569]">
+                                <li v-for="(it, idx) in order.items" :key="`${order.id}-${idx}`" class="flex justify-between gap-2">
+                                    <span class="truncate">{{ it.qty }}x {{ it.name }}</span>
+                                    <span class="shrink-0 tabular-nums">{{ formatRupiah(it.price * it.qty) }}</span>
+                                </li>
+                            </ul>
+                            <div class="mt-2 flex items-center justify-between border-t border-dashed border-slate-200 pt-2 text-xs font-bold text-[#1E242B]">
+                                <span>Total</span>
+                                <span class="tabular-nums">{{ formatRupiah(order.total) }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-4 border-t border-slate-100 pt-3.5">
+                    <Link
+                        :href="isVisitorLoggedIn && portalHref ? portalHref : '/masuk'"
+                        class="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#1E242B] px-5 text-[13.5px] font-bold text-white transition active:scale-[0.985]"
+                    >
+                        <span>{{ isVisitorLoggedIn ? 'Lihat Status Pesanan Live →' : 'Masuk untuk Lihat Status Live →' }}</span>
+                    </Link>
+                </div>
             </div>
         </div>
     </Teleport>

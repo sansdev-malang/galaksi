@@ -21,7 +21,7 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-        <meta name="theme-color" content="{{ request()->is('/') ? '#FBF0CE' : (request()->is('e-ticket', 'tickets/public') ? '#83C2E8' : '#ffffff') }}">
+        <meta name="theme-color" content="{{ request()->is('/') ? '#FBF0CE' : (request()->is('e-ticket', 'tickets/public') ? '#F4EFE9' : '#ffffff') }}">
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-status-bar-style" content="default">
         <meta name="mobile-web-app-capable" content="yes">
@@ -33,7 +33,7 @@
             <link rel="preload" as="image" href="/images/hero-graha-cakrawala.png" type="image/png" fetchpriority="high">
         @endif
         @if (request()->is('e-ticket', 'tickets/public'))
-            <link rel="preload" as="image" href="/images/hero-eticket.jpg" type="image/jpeg" fetchpriority="high">
+            <link rel="preload" as="image" href="/images/hero-eticket.png" type="image/png" fetchpriority="high">
         @endif
         <link rel="icon" type="image/png" href="/images/logo-galaksi-192.png">
         <link rel="apple-touch-icon" href="/images/logo-galaksi-192.png">

@@ -159,47 +159,64 @@ function tierNote(code: string): string {
     <Head :title="`${infoItem.title} — ${event?.name || 'GALAKSI 2027'}`" />
 
     <!-- MOBILE VIEW (< 1024px) -->
-    <main class="galaksi-app-enter mx-auto w-full max-w-xl space-y-4 px-4 pb-24 pt-3 lg:hidden">
+    <main class="galaksi-app-enter mx-auto w-full max-w-xl bg-[#F8F9FB] pb-28 lg:hidden">
+        <!-- Fixed Mobile Top Bar (matches Bazar & Informasi) -->
+        <header
+            class="fixed inset-x-0 top-0 z-30 mx-auto max-w-xl border-b border-[#EEDFB4]/70 bg-[#FBF0CE] px-4 py-3 pt-[max(0.85rem,calc(env(safe-area-inset-top)+0.4rem))]"
+        >
+            <div class="flex items-center justify-between gap-2.5">
+                <div class="flex min-w-0 items-center gap-2.5">
+                    <Link
+                        href="/informasi"
+                        aria-label="Kembali ke Pusat Informasi"
+                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#1E242B] shadow-[0_3px_12px_rgba(15,23,42,0.07)] ring-1 ring-black/[0.05] transition active:scale-95"
+                    >
+                        <ArrowLeft class="h-5 w-5 stroke-[2.2]" />
+                    </Link>
+                    <div class="min-w-0">
+                        <div class="text-[10px] font-bold uppercase tracking-[0.14em] text-[#9A4E16]">{{ infoItem.badge }}</div>
+                        <h1 class="truncate text-[15px] font-bold leading-tight text-[#1E242B]">{{ infoItem.title }}</h1>
+                    </div>
+                </div>
+
+                <Link
+                    href="/informasi"
+                    class="inline-flex shrink-0 items-center rounded-full bg-white px-3 py-1.5 text-[11px] font-bold text-[#D96B27] shadow-[0_3px_12px_rgba(15,23,42,0.06)] ring-1 ring-black/[0.05] active:scale-95"
+                >
+                    Semua Info
+                </Link>
+            </div>
+        </header>
+        <div class="h-[calc(70px+env(safe-area-inset-top))]" aria-hidden="true" />
+
+        <div class="space-y-4 px-4 pt-3">
         <!-- Hero Image Banner -->
-        <section class="relative overflow-hidden rounded-3xl bg-[#0B251F] text-white shadow-md">
-            <img :src="infoItem.image" :alt="infoItem.title" class="h-56 w-full object-cover object-center" />
-            <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/20" />
-            <Link
-                href="/"
-                class="absolute left-3.5 top-3.5 inline-flex items-center gap-1 rounded-full bg-black/45 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur-sm active:scale-95"
-            >
-                <ArrowLeft class="h-3.5 w-3.5" />
-                <span>Beranda</span>
-            </Link>
-            <Link
-                href="/informasi"
-                class="absolute right-3.5 top-3.5 inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur-sm active:scale-95"
-            >
-                <span>Semua Info</span>
-            </Link>
+        <section class="relative overflow-hidden rounded-[22px] bg-[#1E242B] text-white shadow-[0_6px_22px_rgba(15,23,42,0.08)]">
+            <img :src="infoItem.image" :alt="infoItem.title" class="h-48 w-full object-cover object-center" />
+            <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
             <div class="absolute inset-x-0 bottom-0 p-4">
-                <span class="inline-block rounded-full bg-[#F2C24E] px-2.5 py-0.5 text-[10px] font-extrabold text-[#052920]">
+                <span class="inline-block rounded-full bg-[#F47B25] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
                     {{ infoItem.badge }}
                 </span>
-                <h1 class="mt-1.5 text-xl font-black leading-tight">{{ infoItem.title }}</h1>
+                <h2 class="mt-1.5 text-[19px] font-bold leading-tight">{{ infoItem.title }}</h2>
                 <p v-if="infoItem.subtitle" class="mt-0.5 text-xs text-white/85">{{ infoItem.subtitle }}</p>
             </div>
         </section>
 
         <!-- Description & Highlights -->
-        <section class="shadow-2xs space-y-3 rounded-3xl border border-slate-200/80 bg-white p-4">
-            <div class="space-y-2.5 text-xs leading-relaxed text-slate-700">
+        <section class="space-y-3 rounded-[22px] border border-slate-200/75 bg-white p-4 shadow-[0_4px_20px_rgba(15,23,42,0.045)]">
+            <div class="space-y-2.5 text-[13px] leading-relaxed text-[#475569]">
                 <p v-for="(p, idx) in paragraphs" :key="`mob-p-${idx}`">{{ p }}</p>
             </div>
 
             <div v-if="infoItem.highlights && infoItem.highlights.length > 0" class="space-y-2 border-t border-slate-100 pt-3">
-                <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#006858]">Poin Penting</div>
+                <div class="text-[11px] font-bold uppercase tracking-wider text-[#D96B27]">Poin Penting</div>
                 <div
                     v-for="(h, hIdx) in infoItem.highlights"
                     :key="`mob-hl-${hIdx}`"
-                    class="flex items-start gap-2 rounded-2xl bg-[#F8FAF9] px-3 py-2 text-xs text-slate-700"
+                    class="flex items-start gap-2 rounded-2xl bg-[#F8F9FB] px-3 py-2 text-xs text-[#1E242B]"
                 >
-                    <CheckCircle2 class="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#007B69]" />
+                    <CheckCircle2 class="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1F9D5B]" />
                     <span>{{ h }}</span>
                 </div>
             </div>
@@ -208,23 +225,23 @@ function tierNote(code: string): string {
         <!-- Dynamic Context Widget -->
         <section
             v-if="infoItem.widget === 'rundown' && rundownItems.length > 0"
-            class="shadow-2xs space-y-3 rounded-3xl border border-slate-200/80 bg-white p-4"
+            class="space-y-3 rounded-[22px] border border-slate-200/75 bg-white p-4 shadow-[0_4px_20px_rgba(15,23,42,0.045)]"
         >
             <div class="flex items-center justify-between">
-                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Rangkaian Acara</h2>
-                <span class="text-[11px] font-bold text-[#007B69]">{{ cms?.open_gate_label || 'Open Gate 07.30 WIB' }}</span>
+                <h2 class="text-xs font-bold uppercase tracking-wider text-[#64748B]">Rangkaian Acara</h2>
+                <span class="text-[11px] font-bold text-[#D96B27]">{{ cms?.open_gate_label || 'Open Gate 07.30 WIB' }}</span>
             </div>
             <div class="relative space-y-3 pl-5 before:absolute before:bottom-1.5 before:left-[5px] before:top-1.5 before:w-px before:bg-slate-200">
                 <div v-for="(item, idx) in rundownItems" :key="`mob-info-run-${item.time}`" class="relative">
                     <span
                         :class="[
                             'absolute -left-5 top-1 h-2.5 w-2.5 rounded-full ring-4 ring-white',
-                            idx === 0 ? 'bg-[#007B69]' : idx === rundownItems.length - 1 ? 'bg-[#D4A024]' : 'bg-[#8FBDB4]',
+                            idx === 0 ? 'bg-[#F47B25]' : idx === rundownItems.length - 1 ? 'bg-[#1F9D5B]' : 'bg-slate-300',
                         ]"
                     />
-                    <div class="text-[10px] font-extrabold tabular-nums text-[#007B69]">{{ item.time }}</div>
-                    <div class="text-xs font-extrabold text-slate-900">{{ item.title }}</div>
-                    <p class="mt-0.5 text-[11px] text-slate-500">{{ item.desc }}</p>
+                    <div class="text-[10px] font-bold tabular-nums text-[#D96B27]">{{ item.time }}</div>
+                    <div class="text-xs font-bold text-[#1E242B]">{{ item.title }}</div>
+                    <p class="mt-0.5 text-[11px] text-[#64748B]">{{ item.desc }}</p>
                 </div>
             </div>
         </section>
@@ -288,7 +305,7 @@ function tierNote(code: string): string {
             <Link
                 v-if="infoItem.cta_href && isPublicHrefEnabled(infoItem.cta_href)"
                 :href="infoItem.cta_href"
-                class="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-[#007B69] px-4 text-xs font-extrabold text-white shadow-sm active:scale-[0.99]"
+                class="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#F47B25] px-4 text-xs font-bold text-white shadow-[0_8px_22px_rgba(244,123,37,0.24)] active:scale-[0.99]"
             >
                 <span>{{ infoItem.cta_label || 'Lanjutkan' }}</span>
                 <ArrowRight class="h-4 w-4" />
@@ -296,15 +313,15 @@ function tierNote(code: string): string {
             <Link
                 v-if="infoItem.secondary_cta_href && isPublicHrefEnabled(infoItem.secondary_cta_href)"
                 :href="infoItem.secondary_cta_href"
-                class="flex h-10 w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 active:scale-[0.99]"
+                class="flex h-10 w-full items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-4 text-xs font-bold text-[#1E242B] active:scale-[0.99]"
             >
                 <span>{{ infoItem.secondary_cta_label || 'Lihat Detail' }}</span>
             </Link>
         </section>
 
         <!-- Other Infos -->
-        <section v-if="otherInfos && otherInfos.length > 0" class="shadow-2xs space-y-2.5 rounded-3xl border border-slate-200/80 bg-white p-4">
-            <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Informasi Lainnya</div>
+        <section v-if="otherInfos && otherInfos.length > 0" class="space-y-2.5 rounded-[22px] border border-slate-200/75 bg-white p-4 shadow-[0_4px_20px_rgba(15,23,42,0.045)]">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">Informasi Lainnya</div>
             <div class="divide-y divide-slate-100">
                 <Link
                     v-for="o in otherInfos"
@@ -314,13 +331,14 @@ function tierNote(code: string): string {
                 >
                     <img :src="o.image" :alt="o.title" class="h-12 w-16 shrink-0 rounded-xl object-cover" />
                     <div class="min-w-0 flex-1">
-                        <div class="text-[10px] font-bold text-[#007B69]">{{ o.badge }}</div>
-                        <div class="truncate text-xs font-extrabold text-slate-900">{{ o.title }}</div>
+                        <div class="text-[10px] font-bold text-[#D96B27]">{{ o.badge }}</div>
+                        <div class="truncate text-xs font-bold text-[#1E242B]">{{ o.title }}</div>
                     </div>
                     <ChevronRight class="h-4 w-4 shrink-0 text-slate-400" />
                 </Link>
             </div>
         </section>
+        </div>
     </main>
 
     <!-- DESKTOP EDITORIAL VIEW (>= 1024px) -->

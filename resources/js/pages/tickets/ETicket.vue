@@ -874,55 +874,64 @@ void handleMobileCheckoutClick;
         </div>
 
         <!-- TAB 1: PESAN TIKET — MOBILE DETAIL VIEW (< 1024px, Wandr-inspired) -->
-        <div class="min-h-dvh bg-white pb-28 lg:hidden">
-            <!-- Full-Bleed Illustrated Hero -->
-            <section class="relative h-[272px] w-full overflow-hidden bg-[#83C2E8] sm:h-[300px]">
-                <img
-                    src="/images/hero-eticket.jpg"
-                    alt="Suasana Gerbang Festival GALAKSI 2027"
-                    width="1200"
-                    height="675"
-                    decoding="sync"
-                    fetchpriority="high"
-                    class="h-full w-full object-cover object-center"
-                />
-                <div class="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-[#69B1E0]/45 to-transparent" />
-
-                <!-- Floating Top Circular Navigation Button -->
-                <div class="absolute inset-x-0 top-0 z-10 flex items-center justify-start px-4 pt-[max(1rem,calc(env(safe-area-inset-top)+0.5rem))]">
-                    <button
-                        type="button"
-                        @click="goBackFromTicket"
-                        aria-label="Kembali ke Beranda"
-                        class="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-white/95 text-[#1E242B] shadow-[0_6px_18px_rgba(15,23,42,0.14)] backdrop-blur-sm transition active:scale-95"
-                    >
-                        <ArrowLeft class="h-5 w-5 stroke-[2.2]" />
-                    </button>
-                </div>
-            </section>
-
-            <!-- Warm Dark Status Bar Strip (matching Wandr "55 min wait | 60 in queue") -->
+        <div class="min-h-dvh bg-white lg:hidden">
+            <!-- Fixed Back Button (stays accessible while scrolling) -->
             <div
-                :class="[
-                    'relative z-10 -mt-6 flex items-center justify-center gap-4 rounded-t-[26px] px-5 pb-10 pt-3.5 text-[14px] text-white transition-colors duration-200',
-                    tierHeroStripBg(selectedTier.code),
-                ]"
+                class="pointer-events-none fixed inset-x-0 top-0 z-30 mx-auto flex max-w-xl items-center justify-start px-4 pt-[max(1rem,calc(env(safe-area-inset-top)+0.5rem))]"
             >
-                <span class="tabular-nums">
-                    <strong class="font-bold">{{ selectedTier.available }}</strong>
-                    <span class="ml-1 text-white/80">sisa kursi</span>
-                </span>
-                <span class="h-3.5 w-px bg-white/25" aria-hidden="true" />
-                <span class="tabular-nums">
-                    <strong class="font-bold">{{
-                        selectedTier.code === 'VVIP' ? formatRupiah(selectedTier.minPrice ?? 1000000) : formatRupiah(selectedTier.price)
-                    }}</strong>
-                    <span class="ml-1 text-white/80">{{ selectedTier.code === 'VVIP' ? 'min. 2 kursi' : '/ tiket' }}</span>
-                </span>
+                <button
+                    type="button"
+                    @click="goBackFromTicket"
+                    aria-label="Kembali ke Beranda"
+                    class="pointer-events-auto flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-white/95 text-[#1E242B] shadow-[0_6px_18px_rgba(15,23,42,0.14)] backdrop-blur-sm transition active:scale-95"
+                >
+                    <ArrowLeft class="h-5 w-5 stroke-[2.2]" />
+                </button>
             </div>
 
-            <!-- Main White Rounded-Top Sheet -->
-            <div class="relative z-20 -mt-6 rounded-t-[28px] bg-white px-5 pt-5">
+            <!-- Fixed Full-Bleed Illustrated Hero -->
+            <section class="fixed inset-x-0 top-0 z-0 mx-auto h-[272px] w-full max-w-xl overflow-hidden bg-[#fbf0ce] sm:h-[300px]">
+                <img
+                    src="/images/hero-eticket.png"
+                    alt="Suasana Gerbang Festival GALAKSI 2027"
+                    width="864"
+                    height="562"
+                    decoding="sync"
+                    fetchpriority="high"
+                    class="h-full w-full object-contain object-center pb-6 pt-2"
+                />
+                <div class="pointer-events-none absolute inset-x-0 top-0 h-16" />
+            </section>
+
+            <!-- Spacer for fixed hero height -->
+            <div class="h-[272px] sm:h-[300px]" aria-hidden="true" />
+
+            <!-- Sticky Sheet Wrapper: stops scrolling at top-[...] so hero top & back button remain visible, while inner white sheet scrolls independently -->
+            <div
+                class="sticky top-[max(1.25rem,calc(env(safe-area-inset-top)+0.75rem))] z-10 -mt-6 flex h-[calc(100dvh-max(1.25rem,calc(env(safe-area-inset-top)+0.75rem)))] flex-col"
+            >
+                <!-- Warm Dark Status Bar Strip (matching Wandr "55 min wait | 60 in queue") -->
+                <div
+                    :class="[
+                        'relative z-10 flex shrink-0 items-center justify-center gap-4 rounded-t-[26px] px-5 pb-10 pt-3.5 text-[14px] text-white transition-colors duration-200',
+                        tierHeroStripBg(selectedTier.code),
+                    ]"
+                >
+                    <span class="tabular-nums">
+                        <strong class="font-bold">{{ selectedTier.available }}</strong>
+                        <span class="ml-1 text-white/80">sisa kursi</span>
+                    </span>
+                    <span class="h-3.5 w-px bg-white/25" aria-hidden="true" />
+                    <span class="tabular-nums">
+                        <strong class="font-bold">{{
+                            selectedTier.code === 'VVIP' ? formatRupiah(selectedTier.minPrice ?? 1000000) : formatRupiah(selectedTier.price)
+                        }}</strong>
+                        <span class="ml-1 text-white/80">{{ selectedTier.code === 'VVIP' ? 'min. 2 kursi' : '/ tiket' }}</span>
+                    </span>
+                </div>
+
+                <!-- Main White Rounded-Top Sheet (scrolls independently when content overflows) -->
+                <div class="relative z-20 -mt-6 min-h-0 flex-1 overflow-y-auto rounded-t-[28px] bg-white px-5 pb-28 pt-5">
                 <!-- Title Row with Circular Scenic Illustration + Soft Peach Pill -->
                 <div class="flex items-center gap-3.5">
                     <div
@@ -1212,6 +1221,7 @@ void handleMobileCheckoutClick;
                         {{ isVisitorLoggedIn ? 'Tautkan →' : 'Klaim →' }}
                     </span>
                 </Link>
+                </div>
             </div>
         </div>
 

@@ -218,6 +218,8 @@ const activePath = computed(() => {
 const isHomePage = computed(() => activePath.value === '/');
 const isTicketDetailPage = computed(() => activePath.value === '/e-ticket' || activePath.value === '/tickets/public');
 const isBazarPage = computed(() => activePath.value === '/bazar');
+const isInfoPage = computed(() => activePath.value === '/informasi' || activePath.value.startsWith('/informasi/'));
+const isInfoBoothPage = computed(() => activePath.value === '/info-booth');
 const isAuthModalRoute = computed(
     () =>
         activePath.value === '/register' ||
@@ -230,7 +232,12 @@ const isLoginHeroPage = computed(() => activePath.value === '/masuk' || isAuthMo
 function syncThemeColor() {
     if (typeof document === 'undefined' || !document.head) return;
     if (document.getElementById('galaksi-splash')) return;
-    const target = isHomePage.value ? '#FBF0CE' : isTicketDetailPage.value ? '#83C2E8' : '#ffffff';
+    const target =
+        isHomePage.value || isBazarPage.value || isInfoPage.value || isInfoBoothPage.value
+            ? '#FBF0CE'
+            : isTicketDetailPage.value
+              ? '#F4EFE9'
+              : '#ffffff';
     document.querySelectorAll('meta[name="theme-color"]').forEach((node) => node.remove());
     const meta = document.createElement('meta');
     meta.name = 'theme-color';
@@ -238,7 +245,7 @@ function syncThemeColor() {
     document.head.appendChild(meta);
 }
 
-watch([isHomePage, isTicketDetailPage], syncThemeColor);
+watch([isHomePage, isTicketDetailPage, isBazarPage, isInfoPage, isInfoBoothPage], syncThemeColor);
 onMounted(syncThemeColor);
 const isLoginPage = computed(
     () =>
@@ -658,7 +665,7 @@ function goMobileBack() {
     <div
         :class="[
             'galaksi-public-shell relative flex min-h-dvh w-full flex-col overflow-x-clip text-[#1E242B] selection:bg-[#FFEFE4] selection:text-[#C85A17]',
-            isHomePage || isBazarPage ? 'bg-[#F8F9FB] lg:bg-white' : isTicketDetailPage || isLoginHeroPage ? 'bg-white' : 'bg-[#f3f6f4] lg:bg-white',
+            isHomePage || isBazarPage || isInfoPage || isInfoBoothPage ? 'bg-[#F8F9FB] lg:bg-white' : isTicketDetailPage || isLoginHeroPage ? 'bg-white' : 'bg-[#f3f6f4] lg:bg-white',
         ]"
     >
         <!-- Continuous Soft Atmospheric Top Glow (Subpages on Desktop Only) -->
@@ -680,7 +687,7 @@ function goMobileBack() {
 
         <!-- NATIVE TOP APP BAR (Mobile & Tablet Subpages Only — Home, e-Ticket, Bazar, & Auth use full-bleed hero) -->
         <header
-            v-if="!isHomePage && !isTicketDetailPage && !isLoginHeroPage && !isBazarPage"
+            v-if="!isHomePage && !isTicketDetailPage && !isLoginHeroPage && !isBazarPage && !isInfoPage && !isInfoBoothPage"
             class="relative sticky top-0 z-40 flex h-14 w-full items-center justify-between gap-3 border-b border-slate-200/70 bg-white/95 px-4 backdrop-blur-md lg:hidden"
         >
             <div
@@ -1323,9 +1330,9 @@ function goMobileBack() {
             </div>
         </Teleport>
 
-        <!-- Mobile & Tablet Floating Pill Bottom Navigation Bar (hidden on focused ticket detail & auth modal screens) -->
+        <!-- Mobile & Tablet Floating Pill Bottom Navigation Bar (hidden on focused ticket detail, bazar, & auth modal screens) -->
         <div
-            v-if="!isTicketDetailPage && !isAuthModalRoute"
+            v-if="!isTicketDetailPage && !isAuthModalRoute && !isBazarPage"
             class="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden"
         >
             <nav

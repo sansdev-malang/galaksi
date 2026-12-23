@@ -282,7 +282,7 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                 <path d="M0 0H390V10C325 22 260 2 195 12C130 22 65 2 0 12V0Z" fill="#FFFFFF" />
             </svg>
             <img
-                src="/images/hero-graha-cakrawala.png"
+                src="/images/hero-login.jpg"
                 alt="Ilustrasi Graha Cakrawala GALAKSI"
                 width="1080"
                 height="692"
