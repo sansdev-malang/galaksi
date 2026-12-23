@@ -1871,6 +1871,13 @@ class AdminController extends Controller
             'email_verified_at' => now(),
         ]);
 
+        if ($user->hasRole(UserRole::RUNNER)) {
+            $activeEventId = Event::where('is_active', true)->value('id');
+            if ($activeEventId) {
+                Runner::ensureForUser($activeEventId, $user);
+            }
+        }
+
         return back()->with('success', "Akun {$user->name} ({$user->role?->label()}) berhasil dibuat.");
     }
 
@@ -1939,6 +1946,13 @@ class AdminController extends Controller
         }
 
         $managedUser->update($updates);
+
+        if ($managedUser->hasRole(UserRole::RUNNER)) {
+            $activeEventId = Event::where('is_active', true)->value('id');
+            if ($activeEventId) {
+                Runner::ensureForUser($activeEventId, $managedUser);
+            }
+        }
 
         return back()->with('success', "Data akun {$managedUser->name} berhasil diperbarui.");
     }

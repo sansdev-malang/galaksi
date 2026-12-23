@@ -62,21 +62,23 @@ class OrderNotificationDispatcher
     {
         $this->broadcastOrder($order);
 
-        $order->load(['tenant', 'hub']);
+        $order->load(['tenant', 'hub', 'batch']);
         $runners = Runner::where('event_id', $order->event_id)
             ->where('availability_status', 'online')
             ->with('user')
             ->get();
+
+        $batchLabel = $order->batch?->batch_number ? " · {$order->batch->batch_number}" : '';
 
         $runnerUsers = $runners->pluck('user')->filter();
         if ($runnerUsers->isNotEmpty()) {
             $this->webPush->sendToMany(
                 $runnerUsers,
                 "Siap Ambil: {$order->order_number}",
-                "{$order->tenant?->name} ({$order->tenant?->booth_number}) → {$order->hub?->name}",
+                "{$order->tenant?->name} ({$order->tenant?->booth_number}) → {$order->hub?->name}{$batchLabel}",
                 '/runner',
                 'food_order.ready_for_pickup',
-                ['order_id' => $order->id]
+                ['order_id' => $order->id, 'batch_id' => $order->batch_id]
             );
         }
 
@@ -86,6 +88,7 @@ class OrderNotificationDispatcher
                 continue;
             }
             $msg = "Order siap ambil *{$order->order_number}* (PIN *{$order->pickup_pin}*)\n"
+                .($order->batch?->batch_number ? "Transaksi: *{$order->batch->batch_number}*\n" : '')
                 ."Booth: *{$order->tenant?->name}* ({$order->tenant?->booth_number})\n"
                 ."Antar ke: *{$order->hub?->name}*\nBuka Portal Runner: ".route('runner.index');
 
@@ -94,7 +97,43 @@ class OrderNotificationDispatcher
                 $msg,
                 'food_order.ready_for_pickup',
                 $runner->user ?? $runner,
-                ['order_id' => $order->id]
+                ['order_id' => $order->id, 'batch_id' => $order->batch_id]
+            );
+        }
+    }
+
+    public function notifyAssignedRunnerReady(FoodOrder $order, Runner $runner): void
+    {
+        $this->broadcastOrder($order);
+
+        $order->load(['tenant', 'hub', 'batch']);
+        $runner->loadMissing('user');
+        $batchNumber = $order->batch?->batch_number ?: $order->order_number;
+
+        if ($runner->user) {
+            $this->webPush->sendToSubscribable(
+                $runner->user,
+                "Booth Siap Diambil ({$batchNumber})",
+                "{$order->tenant?->name} ({$order->tenant?->booth_number}) sudah siap untuk Anda ambil → {$order->hub?->name}",
+                '/runner',
+                'food_order.assigned_booth_ready',
+                ['order_id' => $order->id, 'batch_id' => $order->batch_id]
+            );
+        }
+
+        $phone = $runner->phone ?: $runner->user?->phone;
+        if ($phone) {
+            $msg = "Booth tambahan di transaksi Anda sudah siap ambil!\n"
+                ."Transaksi: *{$batchNumber}* · Order: *{$order->order_number}* (PIN *{$order->pickup_pin}*)\n"
+                ."Ambil di Booth: *{$order->tenant?->name}* ({$order->tenant?->booth_number})\n"
+                ."Antar ke: *{$order->hub?->name}*\nBuka Portal Runner: ".route('runner.index');
+
+            $this->fonnte->send(
+                $phone,
+                $msg,
+                'food_order.assigned_booth_ready',
+                $runner->user ?? $runner,
+                ['order_id' => $order->id, 'batch_id' => $order->batch_id]
             );
         }
     }

@@ -27,7 +27,7 @@ class HubPortalController extends Controller
         $readyForPickup = FoodOrder::where('event_id', $event->id)
             ->when($selectedHubId > 0, fn ($q) => $q->where('hub_id', $selectedHubId))
             ->where('status', FoodOrderStatus::ARRIVED_AT_HUB)
-            ->with(['tenant:id,name,booth_number', 'hub:id,name,zone_note', 'buyer:id,name,phone', 'runner.user:id,name', 'items'])
+            ->with(['batch:id,batch_number', 'tenant:id,name,booth_number', 'hub:id,name,zone_note', 'buyer:id,name,phone', 'runner.user:id,name', 'items'])
             ->orderBy('arrived_at_hub_at')
             ->get()
             ->map(fn (FoodOrder $o) => $this->formatOrder($o));
@@ -39,7 +39,7 @@ class HubPortalController extends Controller
                 FoodOrderStatus::CLAIMED_BY_RUNNER,
                 FoodOrderStatus::ON_DELIVERY,
             ])
-            ->with(['tenant:id,name,booth_number', 'hub:id,name,zone_note', 'buyer:id,name,phone', 'runner.user:id,name', 'items'])
+            ->with(['batch:id,batch_number', 'tenant:id,name,booth_number', 'hub:id,name,zone_note', 'buyer:id,name,phone', 'runner.user:id,name', 'items'])
             ->latest('ready_at')
             ->limit(40)
             ->get()
@@ -48,7 +48,7 @@ class HubPortalController extends Controller
         $completedOrders = FoodOrder::where('event_id', $event->id)
             ->when($selectedHubId > 0, fn ($q) => $q->where('hub_id', $selectedHubId))
             ->where('status', FoodOrderStatus::COMPLETED)
-            ->with(['tenant:id,name,booth_number', 'hub:id,name,zone_note', 'buyer:id,name,phone', 'runner.user:id,name', 'items'])
+            ->with(['batch:id,batch_number', 'tenant:id,name,booth_number', 'hub:id,name,zone_note', 'buyer:id,name,phone', 'runner.user:id,name', 'items'])
             ->latest('completed_at')
             ->limit(30)
             ->get()
@@ -87,6 +87,7 @@ class HubPortalController extends Controller
     {
         return [
             'id' => $order->id,
+            'batch_number' => $order->batch?->batch_number,
             'order_number' => $order->order_number,
             'pickup_pin' => $order->pickup_pin,
             'status' => $order->status->value,

@@ -29,6 +29,8 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 interface RunnerOrder {
     id: number;
+    batch_id?: number;
+    batch_number?: string | null;
     order_number: string;
     pickup_pin: string;
     status: string;
@@ -47,6 +49,30 @@ interface RunnerOrder {
     arrived_at: string | null;
     is_delayed?: boolean;
     items: Array<{ id: number; name: string; qty: number; notes?: string | null }>;
+}
+
+interface RunnerBatchGroup {
+    batch_id: number;
+    batch_number: string;
+    runner_fee_amount: number;
+    hub_name: string | null;
+    hub_zone_note: string | null;
+    buyer_name: string | null;
+    buyer_phone: string | null;
+    buyer_note: string | null;
+    ready_at: string | null;
+    claimed_at: string | null;
+    arrived_at: string | null;
+    is_delayed?: boolean;
+    total_booths_count: number;
+    ready_count: number;
+    claimed_count: number;
+    on_delivery_count: number;
+    waiting_count: number;
+    arrived_count: number;
+    rejected_count: number;
+    total_items_qty: number;
+    orders: RunnerOrder[];
 }
 
 interface RunnerOption {
@@ -72,6 +98,9 @@ interface Props {
         completed_count: number;
         estimated_earnings: number;
     };
+    availableBatches?: RunnerBatchGroup[];
+    myActiveBatches?: RunnerBatchGroup[];
+    historyBatches?: RunnerBatchGroup[];
     availableOrders: RunnerOrder[];
     myActiveOrders: RunnerOrder[];
     historyOrders: RunnerOrder[];
@@ -79,15 +108,21 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
     allRunners: () => [],
+    availableBatches: () => [],
+    myActiveBatches: () => [],
+    historyBatches: () => [],
 });
 
 const page = usePage<{ vapidPublicKey?: string | null }>();
-const activeTab = ref<'available' | 'active' | 'history'>(props.myActiveOrders.length > 0 ? 'active' : 'available');
+const activeTab = ref<'available' | 'active' | 'history'>(
+    props.myActiveBatches.length > 0 || props.myActiveOrders.length > 0 ? 'active' : 'available',
+);
 const searchQuery = ref('');
 const notifEnabled = ref(typeof Notification !== 'undefined' && Notification.permission === 'granted');
 const pushSynced = ref(false);
 const isRefreshing = ref(false);
 const processingOrderId = ref<number | null>(null);
+const processingBatchId = ref<number | null>(null);
 const wsStatus = useConnectionStatus();
 
 async function enableNotif() {
@@ -97,10 +132,12 @@ async function enableNotif() {
     pushSynced.value = result.subscribed;
 }
 
+const reloadKeys = ['availableBatches', 'myActiveBatches', 'historyBatches', 'availableOrders', 'myActiveOrders', 'historyOrders', 'runner', 'stats'];
+
 function reloadPortalData() {
     isRefreshing.value = true;
     router.reload({
-        only: ['availableOrders', 'myActiveOrders', 'historyOrders', 'runner', 'stats'],
+        only: reloadKeys,
         onFinish: () => {
             isRefreshing.value = false;
         },
@@ -110,15 +147,19 @@ function reloadPortalData() {
 useEcho(
     `runners.event.${props.event.id}`,
     '.food-order.updated',
-    (payload: { status?: string; order_number?: string; tenant_name?: string; hub_name?: string }) => {
-        if (payload?.status === 'ready_for_pickup') {
+    (payload: { status?: string; order_number?: string; tenant_name?: string; hub_name?: string; runner_id?: number | null }) => {
+        const isUnclaimedReady = payload?.status === 'ready_for_pickup';
+        const isAssignedReady = payload?.status === 'claimed_by_runner' && props.runner?.id && payload?.runner_id === props.runner.id;
+        if (isUnclaimedReady || isAssignedReady) {
             playAlertChime('runner_job');
             showBrowserNotification(
-                `Order Siap Ambil: ${payload.order_number}!`,
+                isAssignedReady
+                    ? `Booth Siap Ambil: ${payload.tenant_name || payload.order_number}!`
+                    : `Transaksi Siap Ambil: ${payload.order_number}!`,
                 `${payload.tenant_name || 'Tenant'} → ${payload.hub_name || 'Hub'}`,
             );
         }
-        router.reload({ only: ['availableOrders', 'myActiveOrders', 'historyOrders', 'runner', 'stats'] });
+        router.reload({ only: reloadKeys });
     },
 );
 
@@ -131,7 +172,7 @@ onMounted(() => {
     }
     pollTimer = window.setInterval(() => {
         if (wsStatus.value === 'connected') return;
-        router.reload({ only: ['availableOrders', 'myActiveOrders', 'historyOrders', 'stats'] });
+        router.reload({ only: reloadKeys });
     }, 8000);
 });
 onBeforeUnmount(() => {
@@ -149,28 +190,52 @@ const statusMeta = computed(() => {
     return { label: 'OFFLINE', pillClass: 'bg-slate-600 text-white', dotClass: 'bg-slate-300' };
 });
 
-function filterOrderList(list: RunnerOrder[]): RunnerOrder[] {
+function filterBatchList(list: RunnerBatchGroup[]): RunnerBatchGroup[] {
     const q = searchQuery.value.trim().toLowerCase();
     if (!q) return list;
     return list.filter(
-        (o) =>
-            o.order_number.toLowerCase().includes(q) ||
-            o.pickup_pin.toLowerCase().includes(q) ||
-            (o.tenant_name || '').toLowerCase().includes(q) ||
-            (o.booth_number || '').toLowerCase().includes(q) ||
-            (o.hub_name || '').toLowerCase().includes(q) ||
-            (o.buyer_name || '').toLowerCase().includes(q),
+        (b) =>
+            b.batch_number.toLowerCase().includes(q) ||
+            (b.hub_name || '').toLowerCase().includes(q) ||
+            (b.buyer_name || '').toLowerCase().includes(q) ||
+            b.orders.some(
+                (o) =>
+                    o.order_number.toLowerCase().includes(q) ||
+                    o.pickup_pin.toLowerCase().includes(q) ||
+                    (o.tenant_name || '').toLowerCase().includes(q) ||
+                    (o.booth_number || '').toLowerCase().includes(q),
+            ),
     );
 }
 
-const filteredAvailableOrders = computed(() => filterOrderList(props.availableOrders));
-const filteredHistoryOrders = computed(() => filterOrderList(props.historyOrders));
+const filteredAvailableBatches = computed(() => filterBatchList(props.availableBatches));
+const filteredHistoryBatches = computed(() => filterBatchList(props.historyBatches));
+
+const isBusy = computed(() => processingOrderId.value !== null || processingBatchId.value !== null);
+
+function orderStatusBadge(status: string): { label: string; classes: string } {
+    switch (status) {
+        case 'ready_for_pickup':
+            return { label: 'Siap Diambil', classes: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' };
+        case 'claimed_by_runner':
+            return { label: 'Siap Ambil di Booth', classes: 'bg-amber-500/15 text-amber-800 dark:text-amber-300' };
+        case 'on_delivery':
+            return { label: 'OTW ke Hub', classes: 'bg-sky-500/15 text-sky-700 dark:text-sky-300' };
+        case 'arrived_at_hub':
+        case 'completed':
+            return { label: 'Sudah di Hub', classes: 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300' };
+        case 'rejected_by_tenant':
+            return { label: 'Ditolak Tenant', classes: 'bg-rose-500/15 text-rose-700 dark:text-rose-300' };
+        default:
+            return { label: 'Sedang Dimasak Tenant', classes: 'bg-slate-200/80 text-slate-700 dark:bg-slate-800 dark:text-slate-300' };
+    }
+}
 
 function whatsappUrl(rawPhone?: string | null, orderNumber?: string): string {
     const digits = (rawPhone || '').replace(/\D+/g, '');
     if (!digits) return '#';
     const intl = digits.startsWith('0') ? `62${digits.slice(1)}` : digits;
-    const text = encodeURIComponent(`Halo Kak, saya Runner GALAKSI mengantar pesanan ${orderNumber || ''}.`);
+    const text = encodeURIComponent(`Halo Kak, saya Runner GALAKSI mengantar transaksi ${orderNumber || ''}.`);
     return `https://wa.me/${intl}?text=${text}`;
 }
 
@@ -178,11 +243,11 @@ function toggleOnline() {
     router.post('/runner/toggle-status', { runner_id: props.runner?.id }, { preserveScroll: true });
 }
 
-function claimOrder(id: number) {
-    if (processingOrderId.value !== null) return;
-    processingOrderId.value = id;
+function claimBatch(batchId: number) {
+    if (isBusy.value) return;
+    processingBatchId.value = batchId;
     router.post(
-        `/runner/orders/${id}/claim`,
+        `/runner/batches/${batchId}/claim`,
         { runner_id: props.runner?.id },
         {
             preserveScroll: true,
@@ -190,14 +255,44 @@ function claimOrder(id: number) {
                 activeTab.value = 'active';
             },
             onFinish: () => {
-                processingOrderId.value = null;
+                processingBatchId.value = null;
+            },
+        },
+    );
+}
+
+function pickupBatch(batchId: number) {
+    if (isBusy.value) return;
+    processingBatchId.value = batchId;
+    router.post(
+        `/runner/batches/${batchId}/pickup`,
+        { runner_id: props.runner?.id },
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                processingBatchId.value = null;
+            },
+        },
+    );
+}
+
+function arriveBatch(batchId: number) {
+    if (isBusy.value) return;
+    processingBatchId.value = batchId;
+    router.post(
+        `/runner/batches/${batchId}/arrive`,
+        { runner_id: props.runner?.id },
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                processingBatchId.value = null;
             },
         },
     );
 }
 
 function pickupOrder(id: number) {
-    if (processingOrderId.value !== null) return;
+    if (isBusy.value) return;
     processingOrderId.value = id;
     router.post(
         `/runner/orders/${id}/pickup`,
@@ -212,7 +307,7 @@ function pickupOrder(id: number) {
 }
 
 function arriveAtHub(id: number) {
-    if (processingOrderId.value !== null) return;
+    if (isBusy.value) return;
     processingOrderId.value = id;
     router.post(
         `/runner/orders/${id}/arrive`,
@@ -468,8 +563,8 @@ const portalTheme = ROLE_THEMES.runner;
                     ]"
                 >
                     <span>Siap Ambil</span>
-                    <span v-if="availableOrders.length > 0" class="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] text-slate-950">{{
-                        availableOrders.length
+                    <span v-if="availableBatches.length > 0" class="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] text-slate-950">{{
+                        availableBatches.length
                     }}</span>
                 </button>
                 <button
@@ -481,8 +576,8 @@ const portalTheme = ROLE_THEMES.runner;
                     ]"
                 >
                     <span>Tugas Saya</span>
-                    <span v-if="myActiveOrders.length > 0" class="rounded-full bg-primary px-2 py-0.5 text-[10px] text-primary-foreground">{{
-                        myActiveOrders.length
+                    <span v-if="myActiveBatches.length > 0" class="rounded-full bg-primary px-2 py-0.5 text-[10px] text-primary-foreground">{{
+                        myActiveBatches.length
                     }}</span>
                 </button>
                 <button
@@ -493,20 +588,20 @@ const portalTheme = ROLE_THEMES.runner;
                         activeTab === 'history' ? 'shadow-xs bg-background text-foreground' : 'text-muted-foreground',
                     ]"
                 >
-                    <span>Riwayat ({{ historyOrders.length }})</span>
+                    <span>Riwayat ({{ historyBatches.length }})</span>
                 </button>
             </div>
 
             <!-- Search Filter Bar (when viewing Available or History with items) -->
             <div
-                v-if="(activeTab === 'available' && availableOrders.length > 1) || (activeTab === 'history' && historyOrders.length > 2)"
+                v-if="(activeTab === 'available' && availableBatches.length > 1) || (activeTab === 'history' && historyBatches.length > 2)"
                 class="relative"
             >
                 <Search class="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-muted-foreground" />
                 <input
                     v-model="searchQuery"
                     type="text"
-                    placeholder="Cari nomor order, booth, hub, nama pembeli, atau PIN..."
+                    placeholder="Cari kode transaksi, booth, hub, nama pembeli, atau PIN..."
                     class="h-10 w-full rounded-2xl border bg-card pl-10 pr-9 text-xs font-semibold outline-none focus:border-primary lg:rounded-xl"
                 />
                 <button
@@ -520,176 +615,248 @@ const portalTheme = ROLE_THEMES.runner;
                 </button>
             </div>
 
-            <!-- Available Jobs -->
+            <!-- Available Transactions (Per Batch, 1 Runner holds whole transaction) -->
             <div v-if="activeTab === 'available'" class="space-y-3.5 lg:space-y-4">
                 <div
-                    v-if="filteredAvailableOrders.length === 0"
+                    v-if="filteredAvailableBatches.length === 0"
                     class="rounded-3xl border border-dashed bg-card/50 p-10 text-center text-xs text-muted-foreground lg:rounded-2xl"
                 >
                     <Truck class="mx-auto mb-2 h-7 w-7 opacity-35" />
-                    {{ searchQuery ? 'Tidak ada order siap ambil yang cocok.' : 'Belum ada pesanan siap kirim dari tenant saat ini.' }}
+                    {{ searchQuery ? 'Tidak ada transaksi siap ambil yang cocok.' : 'Belum ada pesanan siap kirim dari tenant saat ini.' }}
                 </div>
                 <div
-                    v-for="o in filteredAvailableOrders"
-                    :key="o.id"
+                    v-for="b in filteredAvailableBatches"
+                    :key="`avail-batch-${b.batch_id}`"
                     class="rounded-3xl border-2 border-amber-500/45 bg-card p-4 shadow-sm sm:p-5 lg:rounded-2xl"
                 >
                     <div class="flex items-start justify-between gap-2 border-b pb-3">
                         <div>
                             <div class="flex flex-wrap items-center gap-1.5">
-                                <span class="font-mono text-sm font-black text-primary">{{ o.order_number }}</span>
+                                <span class="font-mono text-sm font-black text-primary">{{ b.batch_number }}</span>
                                 <span
-                                    v-if="o.is_delayed"
+                                    v-if="b.total_booths_count > 1"
+                                    class="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-extrabold text-indigo-700 dark:text-indigo-300"
+                                >
+                                    {{ b.total_booths_count }} Booth · 1 Transaksi
+                                </span>
+                                <span
+                                    v-if="b.is_delayed"
                                     class="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-extrabold text-rose-600"
                                 >
                                     <AlertTriangle class="h-3 w-3" /> Prioritas (&gt;5m)
                                 </span>
                             </div>
                             <div class="mt-0.5 text-[11px] font-medium text-muted-foreground">
-                                Siap diambil jam {{ o.ready_at || '-' }} · {{ o.buyer_name }}
+                                Siap jam {{ b.ready_at || '-' }} · {{ b.buyer_name }} · {{ b.total_items_qty }} Item
                             </div>
                         </div>
                         <div
-                            class="shrink-0 rounded-2xl bg-amber-50 px-3 py-1.5 text-center ring-1 ring-amber-200 dark:bg-amber-950/30 dark:ring-amber-900/40"
+                            v-if="b.runner_fee_amount > 0"
+                            class="shrink-0 rounded-2xl bg-emerald-50 px-3 py-1.5 text-center ring-1 ring-emerald-200 dark:bg-emerald-950/30 dark:ring-emerald-900/40"
                         >
-                            <div class="text-[9px] font-extrabold uppercase text-amber-700 dark:text-amber-300">PIN Ambil</div>
-                            <div class="font-mono text-sm font-black text-amber-900 dark:text-amber-200">{{ o.pickup_pin }}</div>
+                            <div class="text-[9px] font-extrabold uppercase text-emerald-700 dark:text-emerald-300">Fee Runner</div>
+                            <div class="text-xs font-black tabular-nums text-emerald-900 dark:text-emerald-200">
+                                {{ formatRupiah(b.runner_fee_amount) }}
+                            </div>
                         </div>
                     </div>
 
-                    <!-- Pickup to Dropoff Route Rail -->
-                    <div class="my-3 rounded-2xl bg-muted/40 p-3 text-xs">
-                        <div class="flex items-start gap-2.5">
-                            <span class="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-[#007B69] ring-4 ring-[#007B69]/15" />
-                            <div class="min-w-0 flex-1">
-                                <div class="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Ambil di Booth Tenant</div>
-                                <div class="font-extrabold text-foreground">{{ o.tenant_name }} ({{ o.booth_number }})</div>
+                    <!-- Booth List inside Transaction + Hub Destination -->
+                    <div class="my-3 space-y-2 rounded-2xl bg-muted/40 p-3 text-xs">
+                        <div v-for="o in b.orders" :key="`avail-ord-${o.id}`" class="rounded-xl bg-background/80 p-2.5 ring-1 ring-border/60">
+                            <div class="flex flex-wrap items-center justify-between gap-1.5">
+                                <div class="flex items-center gap-1.5 font-extrabold text-foreground">
+                                    <span
+                                        :class="[
+                                            'h-2 w-2 shrink-0 rounded-full',
+                                            o.status === 'ready_for_pickup' ? 'bg-emerald-500' : 'bg-amber-400',
+                                        ]"
+                                    />
+                                    <span>{{ o.tenant_name }} ({{ o.booth_number }})</span>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="font-mono text-[10px] font-bold text-muted-foreground">PIN {{ o.pickup_pin }}</span>
+                                    <span :class="['rounded-full px-2 py-0.5 text-[10px] font-extrabold', orderStatusBadge(o.status).classes]">
+                                        {{ orderStatusBadge(o.status).label }}
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="mt-1 text-[11px] font-semibold text-muted-foreground">
+                                {{ o.items.map((i) => `${i.qty}x ${i.name}`).join(', ') }}
                             </div>
                         </div>
-                        <div class="my-1 ml-[4px] h-3.5 border-l-2 border-dashed border-muted-foreground/30" />
-                        <div class="flex items-start gap-2.5">
+
+                        <div class="flex items-start gap-2.5 border-t border-dashed border-border pt-2">
                             <MapPin class="mt-0.5 h-3.5 w-3.5 shrink-0 text-cyan-600 dark:text-cyan-400" />
                             <div class="min-w-0 flex-1">
-                                <div class="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Antar ke Hub Tujuan</div>
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Antar Semua ke Hub</div>
                                 <div class="font-extrabold text-cyan-700 dark:text-cyan-400">
-                                    {{ o.hub_name }}
-                                    <span v-if="o.hub_zone_note" class="font-normal text-muted-foreground">· {{ o.hub_zone_note }}</span>
+                                    {{ b.hub_name }}
+                                    <span v-if="b.hub_zone_note" class="font-normal text-muted-foreground">· {{ b.hub_zone_note }}</span>
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    <div class="mb-3.5 space-y-1.5 text-xs">
-                        <div class="font-bold text-foreground">
-                            {{ o.items.reduce((a, b) => a + b.qty, 0) }} Item:
-                            <span class="font-semibold text-muted-foreground">{{ o.items.map((i) => `${i.qty}x ${i.name}`).join(', ') }}</span>
-                        </div>
-                        <div
-                            v-if="o.buyer_note"
-                            class="rounded-xl bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-800 dark:text-amber-300"
-                        >
-                            Catatan Pembeli: {{ o.buyer_note }}
-                        </div>
+                    <div
+                        v-if="b.buyer_note"
+                        class="mb-3.5 rounded-xl bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-800 dark:text-amber-300"
+                    >
+                        Catatan Pembeli: {{ b.buyer_note }}
                     </div>
 
                     <button
                         type="button"
-                        :disabled="processingOrderId !== null"
-                        @click="claimOrder(o.id)"
+                        :disabled="isBusy"
+                        @click="claimBatch(b.batch_id)"
                         class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-amber-500 px-4 py-3.5 text-xs font-black text-slate-950 shadow-sm transition hover:bg-amber-400 active:scale-[0.99] disabled:opacity-50 sm:text-sm lg:rounded-xl lg:py-3"
                     >
                         <Bike class="h-4 w-4" />
-                        <span>{{ processingOrderId === o.id ? 'Mengambil Order...' : 'Ambil Pengantaran Ini' }}</span>
+                        <span>
+                            {{
+                                processingBatchId === b.batch_id
+                                    ? 'Mengambil Transaksi...'
+                                    : b.total_booths_count > 1
+                                      ? `Ambil Transaksi Ini (${b.total_booths_count} Booth)`
+                                      : 'Ambil Pengantaran Ini'
+                            }}
+                        </span>
                     </button>
                 </div>
             </div>
 
-            <!-- My Active Deliveries -->
+            <!-- My Active Deliveries (Grouped 1 Card per Transaction) -->
             <div v-else-if="activeTab === 'active'" class="space-y-3.5 lg:space-y-4">
                 <div
-                    v-if="myActiveOrders.length === 0"
+                    v-if="myActiveBatches.length === 0"
                     class="rounded-3xl border border-dashed bg-card/50 p-10 text-center text-xs text-muted-foreground lg:rounded-2xl"
                 >
                     <Bike class="mx-auto mb-2 h-7 w-7 opacity-35" />
                     <div>Tidak ada tugas antar aktif saat ini.</div>
                     <button
-                        v-if="availableOrders.length > 0"
+                        v-if="availableBatches.length > 0"
                         type="button"
                         @click="activeTab = 'available'"
                         class="mt-3 inline-flex cursor-pointer items-center gap-1 rounded-full bg-amber-500 px-4 py-2 text-xs font-black text-slate-950 active:scale-95"
                     >
-                        <span>Lihat {{ availableOrders.length }} Order Siap Ambil</span>
+                        <span>Lihat {{ availableBatches.length }} Transaksi Siap Ambil</span>
                         <ArrowRight class="h-3.5 w-3.5" />
                     </button>
                 </div>
 
                 <div
-                    v-for="o in myActiveOrders"
-                    :key="o.id"
+                    v-for="b in myActiveBatches"
+                    :key="`active-batch-${b.batch_id}`"
                     class="rounded-3xl border-2 border-primary/45 bg-card p-4 shadow-sm sm:p-5 lg:rounded-2xl"
                 >
                     <div class="flex items-start justify-between gap-2 border-b pb-3">
                         <div>
-                            <div class="font-mono text-sm font-black">{{ o.order_number }}</div>
-                            <div class="mt-0.5 flex items-center gap-1.5 text-xs font-bold text-primary">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="font-mono text-sm font-black">{{ b.batch_number }}</span>
+                                <span
+                                    v-if="b.total_booths_count > 1"
+                                    class="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-extrabold text-indigo-700 dark:text-indigo-300"
+                                >
+                                    {{ b.total_booths_count }} Booth
+                                </span>
+                            </div>
+                            <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs font-bold text-primary">
                                 <span class="h-2 w-2 animate-pulse rounded-full bg-primary" />
-                                <span>{{ o.status_label }}</span>
-                                <span v-if="o.claimed_at" class="font-normal text-muted-foreground">· Ambil {{ o.claimed_at }}</span>
+                                <span>
+                                    {{ b.claimed_count + b.on_delivery_count }} siap/OTW
+                                    <template v-if="b.waiting_count > 0"> · {{ b.waiting_count }} sedang dimasak</template>
+                                    <template v-if="b.arrived_count > 0"> · {{ b.arrived_count }} di Hub</template>
+                                </span>
+                                <span v-if="b.claimed_at" class="font-normal text-muted-foreground">· Ambil {{ b.claimed_at }}</span>
                             </div>
                         </div>
-                        <div class="shrink-0 rounded-2xl bg-muted px-3 py-1.5 text-center">
-                            <div class="text-[9px] font-bold uppercase text-muted-foreground">PIN</div>
-                            <div class="font-mono text-sm font-black">{{ o.pickup_pin }}</div>
+                        <div v-if="b.runner_fee_amount > 0" class="shrink-0 rounded-2xl bg-muted px-3 py-1.5 text-center">
+                            <div class="text-[9px] font-bold uppercase text-muted-foreground">Fee Tx</div>
+                            <div class="text-xs font-black tabular-nums">{{ formatRupiah(b.runner_fee_amount) }}</div>
                         </div>
                     </div>
 
-                    <!-- Delivery Step Indicator -->
-                    <div class="mt-3 grid grid-cols-3 gap-1.5 text-center text-[10px] font-bold">
-                        <div class="rounded-xl bg-emerald-500/15 px-2 py-1.5 text-emerald-700 dark:text-emerald-300">1. Diambil</div>
-                        <div
-                            :class="[
-                                'rounded-xl px-2 py-1.5',
-                                o.status === 'on_delivery' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground',
-                            ]"
-                        >
-                            2. OTW ke Hub
+                    <!-- Per-Booth Steps inside Transaction -->
+                    <div class="my-3 space-y-2">
+                        <div v-for="o in b.orders" :key="`act-ord-${o.id}`" class="rounded-2xl border bg-muted/30 p-3 text-xs">
+                            <div class="flex flex-wrap items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="font-extrabold text-foreground">{{ o.tenant_name }} ({{ o.booth_number }})</span>
+                                        <span :class="['rounded-full px-2 py-0.5 text-[10px] font-extrabold', orderStatusBadge(o.status).classes]">
+                                            {{ orderStatusBadge(o.status).label }}
+                                        </span>
+                                    </div>
+                                    <div class="mt-0.5 font-mono text-[10.5px] text-muted-foreground">
+                                        {{ o.order_number }} · PIN <strong class="text-foreground">{{ o.pickup_pin }}</strong>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mt-1.5 font-semibold text-foreground">
+                                {{ o.items.map((i) => `${i.qty}x ${i.name}`).join(', ') }}
+                            </div>
+
+                            <div
+                                v-if="o.status === 'waiting_tenant' || o.status === 'preparing'"
+                                class="mt-2 rounded-xl bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300"
+                            >
+                                Dikunci untuk Anda — notif akan masuk otomatis saat booth ini selesai masak.
+                            </div>
+
+                            <div v-else-if="o.status === 'claimed_by_runner' || o.status === 'on_delivery'" class="mt-2.5 flex flex-wrap gap-2">
+                                <button
+                                    v-if="o.status === 'claimed_by_runner'"
+                                    type="button"
+                                    :disabled="isBusy"
+                                    @click="pickupOrder(o.id)"
+                                    class="shadow-xs flex-1 cursor-pointer rounded-xl bg-primary px-3 py-2 text-[11px] font-black text-primary-foreground transition active:scale-95 disabled:opacity-50"
+                                >
+                                    {{ processingOrderId === o.id ? 'Memproses...' : 'Ambil di Booth → OTW' }}
+                                </button>
+                                <button
+                                    type="button"
+                                    :disabled="isBusy"
+                                    @click="arriveAtHub(o.id)"
+                                    :class="[
+                                        'flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl px-3 py-2 text-[11px] font-black transition active:scale-95 disabled:opacity-50',
+                                        o.status === 'on_delivery'
+                                            ? 'shadow-xs bg-emerald-600 text-white hover:bg-emerald-500'
+                                            : 'border border-emerald-600/40 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/30 dark:text-emerald-300',
+                                    ]"
+                                >
+                                    <CheckCircle2 class="h-3.5 w-3.5" />
+                                    <span>Tiba di Hub</span>
+                                </button>
+                            </div>
                         </div>
-                        <div class="rounded-xl bg-muted px-2 py-1.5 text-muted-foreground">3. Tiba Hub</div>
                     </div>
 
-                    <!-- Route & Buyer Contact -->
+                    <!-- Destination Hub & Buyer Contact -->
                     <div class="my-3 space-y-2 rounded-2xl bg-muted/35 p-3 text-xs">
                         <div>
-                            <span class="text-muted-foreground">Ambil di:</span>
-                            <strong class="ml-1 text-foreground">{{ o.tenant_name }} ({{ o.booth_number }})</strong>
-                        </div>
-                        <div>
                             <span class="text-muted-foreground">Antar ke:</span>
-                            <strong class="ml-1 text-cyan-700 dark:text-cyan-400">{{ o.hub_name }}</strong>
-                            <span v-if="o.hub_zone_note" class="text-muted-foreground"> — {{ o.hub_zone_note }}</span>
+                            <strong class="ml-1 text-cyan-700 dark:text-cyan-400">{{ b.hub_name }}</strong>
+                            <span v-if="b.hub_zone_note" class="text-muted-foreground"> — {{ b.hub_zone_note }}</span>
                         </div>
-                        <div class="border-t pt-2 font-semibold text-foreground">
-                            {{ o.items.map((i) => `${i.qty}x ${i.name}`).join(', ') }}
+                        <div v-if="b.buyer_note" class="rounded-xl bg-amber-500/10 px-2.5 py-1.5 font-medium text-amber-800 dark:text-amber-300">
+                            Catatan: {{ b.buyer_note }}
                         </div>
-                        <div v-if="o.buyer_note" class="rounded-xl bg-amber-500/10 px-2.5 py-1.5 font-medium text-amber-800 dark:text-amber-300">
-                            Catatan: {{ o.buyer_note }}
-                        </div>
-
                         <div class="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
                             <div class="min-w-0">
                                 <span class="text-muted-foreground">Pemesan:</span>
-                                <strong class="ml-1">{{ o.buyer_name }}</strong>
+                                <strong class="ml-1">{{ b.buyer_name }}</strong>
                             </div>
-                            <div v-if="o.buyer_phone" class="flex shrink-0 items-center gap-1.5">
+                            <div v-if="b.buyer_phone" class="flex shrink-0 items-center gap-1.5">
                                 <a
-                                    :href="`tel:${o.buyer_phone}`"
+                                    :href="`tel:${b.buyer_phone}`"
                                     class="inline-flex items-center gap-1 rounded-xl border bg-background px-2.5 py-1 text-[11px] font-bold text-foreground hover:bg-muted"
                                 >
                                     <Phone class="h-3 w-3 text-primary" />
                                     <span>Telpon</span>
                                 </a>
                                 <a
-                                    :href="whatsappUrl(o.buyer_phone, o.order_number)"
+                                    :href="whatsappUrl(b.buyer_phone, b.batch_number)"
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     class="inline-flex items-center gap-1 rounded-xl bg-emerald-600/15 px-2.5 py-1 text-[11px] font-bold text-emerald-700 hover:bg-emerald-600/25 dark:text-emerald-300"
@@ -701,64 +868,73 @@ const portalTheme = ROLE_THEMES.runner;
                         </div>
                     </div>
 
-                    <div class="space-y-2">
+                    <!-- Batch-level Bulk Actions when >= 2 booths ready -->
+                    <div v-if="b.claimed_count + b.on_delivery_count >= 2" class="space-y-2 border-t pt-3">
                         <button
-                            v-if="o.status === 'claimed_by_runner'"
+                            v-if="b.claimed_count >= 2"
                             type="button"
-                            :disabled="processingOrderId !== null"
-                            @click="pickupOrder(o.id)"
-                            class="w-full cursor-pointer rounded-2xl bg-primary px-4 py-3.5 text-xs font-black text-primary-foreground shadow-sm transition active:scale-[0.99] disabled:opacity-50 sm:text-sm lg:rounded-xl lg:py-3"
+                            :disabled="isBusy"
+                            @click="pickupBatch(b.batch_id)"
+                            class="w-full cursor-pointer rounded-2xl bg-primary px-4 py-3 text-xs font-black text-primary-foreground shadow-sm transition active:scale-[0.99] disabled:opacity-50 sm:text-sm lg:rounded-xl"
                         >
-                            {{ processingOrderId === o.id ? 'Memproses...' : 'Sudah Diambil di Booth → OTW ke Hub' }}
+                            {{ processingBatchId === b.batch_id ? 'Memproses...' : `Ambil Semua yang Siap (${b.claimed_count} Booth) → OTW Hub` }}
                         </button>
                         <button
                             type="button"
-                            :disabled="processingOrderId !== null"
-                            @click="arriveAtHub(o.id)"
-                            :class="[
-                                'flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-3.5 text-xs font-black transition active:scale-[0.99] disabled:opacity-50 sm:text-sm lg:rounded-xl lg:py-3',
-                                o.status === 'on_delivery'
-                                    ? 'bg-emerald-600 text-white shadow-sm hover:bg-emerald-500'
-                                    : 'border border-emerald-600/40 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/30 dark:text-emerald-300',
-                            ]"
+                            :disabled="isBusy"
+                            @click="arriveBatch(b.batch_id)"
+                            class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 text-xs font-black text-white shadow-sm transition hover:bg-emerald-500 active:scale-[0.99] disabled:opacity-50 sm:text-sm lg:rounded-xl"
                         >
                             <CheckCircle2 class="h-4 w-4" />
-                            <span>Sampai di {{ o.hub_name }} (Selesai Antar)</span>
+                            <span>Semua Tiba di {{ b.hub_name }} ({{ b.claimed_count + b.on_delivery_count }} Booth)</span>
                         </button>
                     </div>
                 </div>
             </div>
 
-            <!-- History -->
+            <!-- History (Per Transaction) -->
             <div v-else class="space-y-3">
                 <div
-                    v-if="filteredHistoryOrders.length === 0"
+                    v-if="filteredHistoryBatches.length === 0"
                     class="rounded-3xl border border-dashed bg-card/50 p-10 text-center text-xs text-muted-foreground lg:rounded-2xl"
                 >
                     <Clock class="mx-auto mb-2 h-7 w-7 opacity-35" />
                     {{ searchQuery ? 'Tidak ada riwayat yang cocok.' : 'Belum ada riwayat pengantaran.' }}
                 </div>
                 <div
-                    v-for="o in filteredHistoryOrders"
-                    :key="o.id"
+                    v-for="b in filteredHistoryBatches"
+                    :key="`hist-batch-${b.batch_id}`"
                     class="flex flex-col justify-between gap-2 rounded-3xl border border-slate-200/80 bg-card p-4 text-xs dark:border-border sm:flex-row sm:items-center lg:rounded-2xl"
                 >
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
-                            <span class="font-mono font-black">{{ o.order_number }}</span>
-                            <span class="font-bold text-foreground">{{ o.tenant_name }}</span>
+                            <span class="font-mono font-black">{{ b.batch_number }}</span>
+                            <span
+                                v-if="b.total_booths_count > 1"
+                                class="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-bold text-indigo-700"
+                            >
+                                {{ b.total_booths_count }} Booth
+                            </span>
+                            <span class="font-bold text-foreground">{{ b.buyer_name }}</span>
                         </div>
                         <div class="mt-0.5 text-[11px] text-muted-foreground">
-                            Ke {{ o.hub_name }} · Tiba {{ o.arrived_at || '-' }} · PIN <strong class="font-mono">{{ o.pickup_pin }}</strong>
+                            Ke {{ b.hub_name }} · Tiba {{ b.arrived_at || '-' }}
+                            <span v-if="b.runner_fee_amount > 0">
+                                · Fee <strong class="text-emerald-700">{{ formatRupiah(b.runner_fee_amount) }}</strong></span
+                            >
                         </div>
-                        <div class="mt-0.5 truncate text-[11px] text-muted-foreground">
-                            {{ o.items.map((i) => `${i.qty}x ${i.name}`).join(', ') }}
+                        <div class="mt-1 space-y-0.5 text-[11px] text-muted-foreground">
+                            <div v-for="o in b.orders" :key="`hist-ord-${o.id}`" class="truncate">
+                                <strong>{{ o.tenant_name }}</strong> (PIN <span class="font-mono">{{ o.pickup_pin }}</span
+                                >):
+                                {{ o.items.map((i) => `${i.qty}x ${i.name}`).join(', ') }}
+                            </div>
                         </div>
                     </div>
                     <span
                         class="inline-flex w-fit shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-3 py-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300"
                     >
-                        <PackageCheck class="h-3 w-3" /> {{ o.status_label }}
+                        <PackageCheck class="h-3 w-3" /> Selesai Antar
                     </span>
                 </div>
             </div>
@@ -786,10 +962,10 @@ const portalTheme = ROLE_THEMES.runner;
                     >
                         <Store class="h-4 w-4" />
                         <span
-                            v-if="availableOrders.length > 0"
+                            v-if="availableBatches.length > 0"
                             class="py-0.2 absolute -top-0.5 right-0.5 rounded-full bg-amber-500 px-1.5 text-[9px] font-black leading-tight text-slate-950"
                         >
-                            {{ availableOrders.length }}
+                            {{ availableBatches.length }}
                         </span>
                     </span>
                     <span>Siap Ambil</span>
@@ -811,10 +987,10 @@ const portalTheme = ROLE_THEMES.runner;
                     >
                         <Bike class="h-4 w-4" />
                         <span
-                            v-if="myActiveOrders.length > 0"
+                            v-if="myActiveBatches.length > 0"
                             class="py-0.2 absolute -top-0.5 right-0.5 rounded-full bg-emerald-600 px-1.5 text-[9px] font-black leading-tight text-white"
                         >
-                            {{ myActiveOrders.length }}
+                            {{ myActiveBatches.length }}
                         </span>
                     </span>
                     <span>Tugas Saya</span>
@@ -836,10 +1012,10 @@ const portalTheme = ROLE_THEMES.runner;
                     >
                         <Clock class="h-4 w-4" />
                         <span
-                            v-if="historyOrders.length > 0"
+                            v-if="historyBatches.length > 0"
                             class="py-0.2 absolute -top-0.5 right-0.5 rounded-full bg-slate-700 px-1.5 text-[9px] font-black leading-tight text-white"
                         >
-                            {{ historyOrders.length }}
+                            {{ historyBatches.length }}
                         </span>
                     </span>
                     <span>Riwayat</span>

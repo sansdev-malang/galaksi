@@ -279,6 +279,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/orders/{foodOrder}/claim', [RunnerPortalController::class, 'claim'])->name('orders.claim');
             Route::post('/orders/{foodOrder}/pickup', [RunnerPortalController::class, 'pickup'])->name('orders.pickup');
             Route::post('/orders/{foodOrder}/arrive', [RunnerPortalController::class, 'arrive'])->name('orders.arrive');
+            Route::post('/batches/{foodPaymentBatch}/claim', [RunnerPortalController::class, 'claimBatch'])->name('batches.claim');
+            Route::post('/batches/{foodPaymentBatch}/pickup', [RunnerPortalController::class, 'pickupBatch'])->name('batches.pickup');
+            Route::post('/batches/{foodPaymentBatch}/arrive', [RunnerPortalController::class, 'arriveBatch'])->name('batches.arrive');
         });
 });
 

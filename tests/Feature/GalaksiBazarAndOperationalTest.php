@@ -12,6 +12,7 @@ use App\Models\FoodPaymentBatch;
 use App\Models\Hub;
 use App\Models\MenuItem;
 use App\Models\Payment;
+use App\Models\Runner;
 use App\Models\SponsorInquiry;
 use App\Models\Tenant;
 use App\Models\Ticket;
@@ -719,5 +720,174 @@ class GalaksiBazarAndOperationalTest extends TestCase
             ])
             ->assertRedirect()
             ->assertSessionHasNoErrors();
+    }
+
+    public function test_admin_user_management_auto_syncs_runner_profile_when_creating_or_promoting_runner(): void
+    {
+        $admin = User::where('email', 'admin@galaksi.test')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->post('/admin/users', [
+                'name' => 'Runner Dari Menu User',
+                'email' => 'runner.user@galaksi.test',
+                'phone' => '081288887771',
+                'role' => UserRole::RUNNER->value,
+                'password' => 'password123',
+                'is_active' => true,
+            ])
+            ->assertRedirect();
+
+        $createdUser = User::where('email', 'runner.user@galaksi.test')->firstOrFail();
+        $this->assertDatabaseHas('runners', ['user_id' => $createdUser->id]);
+
+        $this->actingAs($createdUser)->get('/runner')->assertOk();
+
+        $promoted = User::factory()->create([
+            'name' => 'Calon Runner',
+            'email' => 'calon.runner@galaksi.test',
+            'phone' => '081288887772',
+            'role' => UserRole::BUYER,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->post("/admin/users/{$promoted->id}/update", [
+                'name' => $promoted->name,
+                'email' => $promoted->email,
+                'phone' => $promoted->phone,
+                'role' => UserRole::RUNNER->value,
+                'is_active' => true,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('runners', ['user_id' => $promoted->id]);
+    }
+
+    public function test_multi_booth_transaction_locks_whole_batch_to_single_runner_and_keeps_single_fee(): void
+    {
+        $buyerUser = User::where('email', 'pengunjung@galaksi.test')->firstOrFail();
+        $this->grantCheckedInTicket($buyerUser->name, $buyerUser->phone, $buyerUser->email);
+
+        $event = Event::where('is_active', true)->firstOrFail();
+        $hub = Hub::where('is_active', true)->firstOrFail();
+        $tenantUser1 = User::where('email', 'tenant1@galaksi.test')->firstOrFail();
+        $tenantUser2 = User::where('email', 'tenant2@galaksi.test')->firstOrFail();
+        $runnerUser1 = User::where('email', 'runner1@galaksi.test')->firstOrFail();
+        $runner1 = Runner::where('user_id', $runnerUser1->id)->firstOrFail();
+
+        $runnerUser2 = User::create([
+            'name' => 'Runner Kedua',
+            'email' => 'runner2@galaksi.test',
+            'phone' => '081200000022',
+            'password' => 'password',
+            'role' => UserRole::RUNNER,
+            'is_active' => true,
+        ]);
+        $runner2 = Runner::ensureForUser($event->id, $runnerUser2);
+        $this->assertNotNull($runner2);
+
+        $tenant1 = Tenant::where('user_id', $tenantUser1->id)->firstOrFail();
+        $tenant2 = Tenant::where('user_id', $tenantUser2->id)->firstOrFail();
+        $menu1 = MenuItem::where('tenant_id', $tenant1->id)->firstOrFail();
+        $menu2 = MenuItem::where('tenant_id', $tenant2->id)->firstOrFail();
+        $menu1->update(['stock_qty' => 20, 'is_available' => true]);
+        $menu2->update(['stock_qty' => 20, 'is_available' => true]);
+
+        $this->actingAs($buyerUser)->post('/bazar/checkout', [
+            'hub_id' => $hub->id,
+            'name' => $buyerUser->name,
+            'phone' => $buyerUser->phone,
+            'items' => [
+                ['menu_item_id' => $menu1->id, 'qty' => 1],
+                ['menu_item_id' => $menu2->id, 'qty' => 1],
+            ],
+        ])->assertRedirect();
+
+        $payment = Payment::latest('id')->firstOrFail();
+        $this->post("/payments/{$payment->payment_code}/simulate-paid")
+            ->assertRedirect();
+
+        $batch = FoodPaymentBatch::findOrFail($payment->payable_id);
+        $order1 = FoodOrder::where('batch_id', $batch->id)->where('tenant_id', $tenant1->id)->firstOrFail();
+        $order2 = FoodOrder::where('batch_id', $batch->id)->where('tenant_id', $tenant2->id)->firstOrFail();
+
+        $this->actingAs($tenantUser1)->post("/tenant/orders/{$order1->id}/confirm")->assertRedirect();
+        $this->actingAs($tenantUser1)->post("/tenant/orders/{$order1->id}/ready")->assertRedirect();
+
+        $this->actingAs($tenantUser2)->post("/tenant/orders/{$order2->id}/confirm")->assertRedirect();
+
+        $this->actingAs($runnerUser1)
+            ->get('/runner')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('stats.available_count', 1)
+                ->has('availableBatches', 1)
+                ->where('availableBatches.0.batch_id', $batch->id)
+                ->where('availableBatches.0.total_booths_count', 2)
+                ->where('availableBatches.0.ready_count', 1)
+            );
+
+        $this->actingAs($runnerUser1)
+            ->post("/runner/batches/{$batch->id}/claim")
+            ->assertRedirect();
+
+        $this->assertSame(FoodOrderStatus::CLAIMED_BY_RUNNER, $order1->fresh()->status);
+        $this->assertSame($runner1->id, $order1->fresh()->runner_id);
+        $this->assertSame(FoodOrderStatus::PREPARING, $order2->fresh()->status);
+        $this->assertSame($runner1->id, $order2->fresh()->runner_id);
+
+        $this->actingAs($runnerUser2)
+            ->post("/runner/batches/{$batch->id}/claim")
+            ->assertSessionHasErrors('order');
+
+        $this->actingAs($runnerUser2)
+            ->post("/runner/orders/{$order1->id}/claim")
+            ->assertSessionHasErrors('order');
+
+        $this->actingAs($tenantUser2)
+            ->post("/tenant/orders/{$order2->id}/ready")
+            ->assertRedirect();
+
+        $this->assertSame(FoodOrderStatus::CLAIMED_BY_RUNNER, $order2->fresh()->status);
+        $this->assertSame($runner1->id, $order2->fresh()->runner_id);
+
+        $this->actingAs($runnerUser2)
+            ->get('/runner')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('stats.available_count', 0)
+                ->has('availableBatches', 0)
+            );
+
+        $this->actingAs($runnerUser1)
+            ->post("/runner/batches/{$batch->id}/pickup")
+            ->assertRedirect();
+
+        $this->assertSame(FoodOrderStatus::ON_DELIVERY, $order1->fresh()->status);
+        $this->assertSame(FoodOrderStatus::ON_DELIVERY, $order2->fresh()->status);
+
+        $this->actingAs($runnerUser1)
+            ->post("/runner/batches/{$batch->id}/arrive")
+            ->assertRedirect();
+
+        $this->assertSame(FoodOrderStatus::ARRIVED_AT_HUB, $order1->fresh()->status);
+        $this->assertSame(FoodOrderStatus::ARRIVED_AT_HUB, $order2->fresh()->status);
+        $this->assertSame('online', $runner1->fresh()->availability_status);
+
+        $this->actingAs($runnerUser1)
+            ->get('/runner')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('stats.completed_count', 1)
+                ->where('stats.estimated_earnings', (int) $batch->runner_fee_amount)
+            );
+
+        $this->actingAs($runnerUser2)
+            ->get('/runner')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('stats.completed_count', 0)
+                ->where('stats.estimated_earnings', 0)
+            );
     }
 }

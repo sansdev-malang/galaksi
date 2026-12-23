@@ -11,6 +11,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 interface HubOrder {
     id: number;
+    batch_number?: string | null;
     order_number: string;
     pickup_pin: string;
     status: string;
@@ -105,6 +106,7 @@ function filterList(list: HubOrder[]): HubOrder[] {
     return list.filter(
         (o) =>
             o.order_number.toLowerCase().includes(q) ||
+            (o.batch_number || '').toLowerCase().includes(q) ||
             o.pickup_pin.toLowerCase().includes(q) ||
             (o.buyer_name || '').toLowerCase().includes(q) ||
             (o.buyer_phone || '').toLowerCase().includes(q) ||
@@ -391,6 +393,12 @@ const portalTheme = ROLE_THEMES.hub_officer;
                         <div class="min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="font-mono text-sm font-black text-primary">{{ o.order_number }}</span>
+                                <span
+                                    v-if="o.batch_number"
+                                    class="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                                >
+                                    {{ o.batch_number }}
+                                </span>
                                 <span class="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
                                     Tiba {{ o.arrived_at || '-' }}
                                 </span>
@@ -478,6 +486,12 @@ const portalTheme = ROLE_THEMES.hub_officer;
                     <div class="min-w-0 space-y-1">
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="font-mono font-black text-primary">{{ o.order_number }}</span>
+                            <span
+                                v-if="o.batch_number"
+                                class="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                            >
+                                {{ o.batch_number }}
+                            </span>
                             <span class="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-700">{{ o.status_label }}</span>
                             <span class="font-mono text-[11px] font-bold text-muted-foreground">PIN: {{ o.pickup_pin }}</span>
                         </div>
