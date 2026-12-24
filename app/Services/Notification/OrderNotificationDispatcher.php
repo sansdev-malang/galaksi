@@ -260,4 +260,42 @@ class OrderNotificationDispatcher
             );
         }
     }
+
+    public function notifyManualTicketIssued(TicketOrder $order): void
+    {
+        $order->loadMissing(['buyer', 'tickets.currentTier']);
+        $buyer = $order->buyer;
+        if (! $buyer) {
+            return;
+        }
+
+        $portalUrl = route('buyer.portal', $buyer->portal_token);
+        $ticketSummary = $order->tickets
+            ->map(fn ($t) => $t->ticket_code.' ('.($t->currentTier?->name ?? 'Tiket').($t->seat_code ? " · Kursi {$t->seat_code}" : '').')')
+            ->implode(', ');
+
+        $this->webPush->sendToSubscribable(
+            $buyer,
+            "e-Ticket {$order->order_number} Aktif!",
+            'Tiket Anda telah diterbitkan oleh panitia. Buka portal untuk melihat QR Check-in.',
+            $portalUrl,
+            'ticket_order.manual_issued',
+            ['order_number' => $order->order_number]
+        );
+
+        $targetPhone = $order->tickets->pluck('holder_phone')->filter()->first() ?: $buyer->phone;
+        if ($targetPhone) {
+            $waMessage = "Halo {$buyer->name}! e-Ticket *{$order->order_number}* untuk acara *GALAKSI 2027* sudah aktif.\n"
+                ."Detail Tiket: {$ticketSummary}\n\n"
+                ."Buka e-Ticket & QR Check-in Anda di:\n{$portalUrl}";
+
+            $this->fonnte->send(
+                $targetPhone,
+                $waMessage,
+                'ticket_order.manual_issued',
+                $buyer,
+                ['order_number' => $order->order_number]
+            );
+        }
+    }
 }

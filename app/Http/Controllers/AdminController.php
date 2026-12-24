@@ -35,6 +35,7 @@ use App\Services\Payment\PaymentFulfillmentService;
 use App\Services\Payment\WinpayDriver;
 use App\Services\Payment\WinpayVaChannels;
 use App\Services\Settings\SiteSettingService;
+use App\Services\Ticketing\AdminManualTicketingService;
 use App\Services\Ticketing\TicketPurchaseService;
 use App\Support\PhoneNumber;
 use Carbon\Carbon;
@@ -565,6 +566,7 @@ class AdminController extends Controller
                         'type' => match ($o->channel) {
                             'kk_vvip' => 'War Kursi VVIP',
                             'kk_claim' => 'Klaim & Upgrade KK',
+                            'manual' => 'Input Manual Admin',
                             default => 'Pembelian Tiket',
                         },
                         'buyer_name' => $o->family?->parent_name ?? $o->buyer?->name ?? '-',
@@ -724,7 +726,7 @@ class AdminController extends Controller
                 'buyer:id,name,phone,email,portal_token',
                 'family:id,kk_number,parent_name',
                 'payment:id,payable_type,payable_id,payment_code,gateway,status,paid_at',
-                'tickets:id,ticket_order_id,initial_tier_id,current_tier_id,ticket_code,seat_code,status',
+                'tickets:id,ticket_order_id,initial_tier_id,current_tier_id,ticket_code,holder_name,holder_phone,seat_code,status,total_paid_amount',
                 'tickets.currentTier:id,name,code',
             ])
             ->latest()
@@ -741,8 +743,11 @@ class AdminController extends Controller
                     'id' => $o->id,
                     'order_number' => $o->order_number,
                     'channel' => $o->channel,
+                    'is_manual' => $o->channel === 'manual',
+                    'family_id' => $o->family_id,
                     'buyer_name' => $o->buyer?->name ?? $o->family?->parent_name ?? '-',
                     'buyer_phone' => $o->buyer?->phone ?? '-',
+                    'buyer_email' => $o->buyer?->email,
                     'portal_token' => $o->buyer?->portal_token,
                     'kk_number' => $o->family?->kk_number,
                     'tickets_count' => $o->tickets->count(),
@@ -754,12 +759,24 @@ class AdminController extends Controller
                     'payment_gateway' => $o->payment?->gateway,
                     'created_at' => $o->created_at?->format('d M Y, H:i'),
                     'paid_at' => $o->paid_at?->format('d M Y, H:i'),
+                    'tickets' => $o->tickets->map(fn (Ticket $t) => [
+                        'id' => $t->id,
+                        'ticket_code' => $t->ticket_code,
+                        'holder_name' => $t->holder_name,
+                        'holder_phone' => $t->holder_phone,
+                        'tier_id' => $t->current_tier_id,
+                        'tier_name' => $t->currentTier?->name,
+                        'seat_code' => $t->seat_code,
+                        'status' => $t->status->value,
+                        'total_paid_amount' => (int) $t->total_paid_amount,
+                    ])->values()->all(),
                 ];
             });
 
         $issuedTickets = Ticket::where('event_id', $event->id)
             ->with([
                 'buyer:id,name,phone,portal_token',
+                'order:id,order_number,channel,status',
                 'currentTier:id,name,code,wristband_color',
                 'initialTier:id,name',
             ])
@@ -768,11 +785,16 @@ class AdminController extends Controller
             ->get()
             ->map(fn (Ticket $t) => [
                 'id' => $t->id,
+                'ticket_order_id' => $t->ticket_order_id,
+                'order_number' => $t->order?->order_number,
+                'order_channel' => $t->order?->channel,
+                'order_status' => $t->order?->status,
                 'ticket_code' => $t->ticket_code,
                 'holder_name' => $t->holder_name,
                 'holder_phone' => $t->holder_phone ?? $t->buyer?->phone,
                 'portal_token' => $t->buyer?->portal_token,
                 'channel' => $t->channel,
+                'current_tier_id' => $t->current_tier_id,
                 'tier_code' => $t->currentTier?->code,
                 'tier_name' => $t->currentTier?->name,
                 'initial_tier_name' => $t->initialTier?->name,
@@ -944,6 +966,7 @@ class AdminController extends Controller
             'currentUserRole' => $request->user()?->role?->value ?? 'admin',
             'vvipSeatStats' => $vvipSeatStats,
             'vvipSeats' => $vvipSeats,
+            'vipSeatMap' => VipSeat::mapPayloadForEvent($event->id),
             'ticketOrders' => $ticketOrders,
             'issuedTickets' => $issuedTickets,
             'ticketUpgrades' => $ticketUpgrades,
@@ -2952,5 +2975,77 @@ class AdminController extends Controller
         });
 
         return back()->with('success', 'Penempatan kursi VVIP berhasil diperbarui.');
+    }
+
+    public function storeManualTicketOrder(Request $request, AdminManualTicketingService $manualService): RedirectResponse
+    {
+        $event = Event::where('is_active', true)->firstOrFail();
+
+        $validated = $request->validate([
+            'family_id' => 'nullable|integer|exists:families,id',
+            'buyer_name' => 'required|string|max:120',
+            'buyer_phone' => 'required|string|max:30',
+            'buyer_email' => 'nullable|email|max:255',
+            'tier_id' => 'required|integer|exists:ticket_tiers,id',
+            'qty' => 'required|integer|min:1|max:20',
+            'total_amount' => 'required|integer|min:0',
+            'seat_codes' => 'nullable|array',
+            'seat_codes.*' => 'string|max:24',
+            'send_notification' => 'boolean',
+        ]);
+
+        $order = $manualService->createManualOrder($event, $validated);
+
+        return back()->with('success', "Tiket manual {$order->order_number} ({$order->tickets->count()} e-Ticket) berhasil dibuat tanpa payment gateway dan langsung aktif.");
+    }
+
+    public function updateTicketOrder(Request $request, TicketOrder $ticketOrder, AdminManualTicketingService $manualService): RedirectResponse
+    {
+        $validated = $request->validate([
+            'family_id' => 'nullable|integer|exists:families,id',
+            'buyer_name' => 'required|string|max:120',
+            'buyer_phone' => 'required|string|max:30',
+            'buyer_email' => 'nullable|email|max:255',
+            'total_amount' => 'nullable|integer|min:0',
+            'tickets' => 'nullable|array',
+            'tickets.*.id' => 'required|integer',
+            'tickets.*.holder_name' => 'required|string|max:120',
+            'tickets.*.holder_phone' => 'nullable|string|max:30',
+        ]);
+
+        $updated = $manualService->updateOrder($ticketOrder, $validated);
+
+        return back()->with('success', "Data order tiket {$updated->order_number} berhasil diperbarui.");
+    }
+
+    public function destroyTicketOrder(TicketOrder $ticketOrder, AdminManualTicketingService $manualService): RedirectResponse
+    {
+        $orderNumber = $ticketOrder->order_number;
+        $manualService->deleteOrder($ticketOrder);
+
+        return back()->with('success', "Order tiket {$orderNumber} berhasil dihapus dan kuota/kursi telah dikembalikan.");
+    }
+
+    public function updateTicket(Request $request, Ticket $ticket, AdminManualTicketingService $manualService): RedirectResponse
+    {
+        $validated = $request->validate([
+            'holder_name' => 'required|string|max:120',
+            'holder_phone' => 'nullable|string|max:30',
+            'tier_id' => 'required|integer|exists:ticket_tiers,id',
+            'seat_code' => 'nullable|string|max:24',
+            'total_paid_amount' => 'nullable|integer|min:0',
+        ]);
+
+        $updated = $manualService->updateTicket($ticket, $validated);
+
+        return back()->with('success', "e-Ticket {$updated->ticket_code} berhasil diperbarui.");
+    }
+
+    public function destroyTicket(Ticket $ticket, AdminManualTicketingService $manualService): RedirectResponse
+    {
+        $ticketCode = $ticket->ticket_code;
+        $manualService->deleteTicket($ticket);
+
+        return back()->with('success', "e-Ticket {$ticketCode} berhasil dihapus dan kuota/kursi dikembalikan.");
     }
 }

@@ -184,6 +184,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/editions', [AdminController::class, 'storeEdition'])->name('editions.store');
             Route::post('/editions/{event}/activate', [AdminController::class, 'activateEdition'])->name('editions.activate');
             Route::post('/tiers/{tier}', [AdminController::class, 'updateTier'])->name('tiers.update');
+            Route::post('/ticket-orders/manual', [AdminController::class, 'storeManualTicketOrder'])->name('ticket-orders.manual.store');
+            Route::post('/ticket-orders/{ticketOrder}/update', [AdminController::class, 'updateTicketOrder'])->name('ticket-orders.update');
+            Route::post('/ticket-orders/{ticketOrder}/delete', [AdminController::class, 'destroyTicketOrder'])->name('ticket-orders.destroy');
+            Route::post('/tickets/{ticket}/update', [AdminController::class, 'updateTicket'])->name('tickets.update');
+            Route::post('/tickets/{ticket}/delete', [AdminController::class, 'destroyTicket'])->name('tickets.destroy');
             Route::post('/tickets/{ticket}/assign-vvip-seat', [AdminController::class, 'assignVvipSeat'])->name('tickets.assign-vvip-seat');
             Route::post('/upgrade-rules/{rule}', [AdminController::class, 'updateUpgradeRule'])->name('upgrade-rules.update');
             Route::post('/hubs', [AdminController::class, 'storeHub'])->name('hubs.store');

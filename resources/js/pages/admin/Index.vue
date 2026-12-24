@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AuditoriumSeatPicker, { type VipSeatMapPayload } from '@/components/AuditoriumSeatPicker.vue';
 import FloatingSelect from '@/components/FloatingSelect.vue';
 import QrCodeCanvas from '@/components/QrCodeCanvas.vue';
 import { useRoleTheme } from '@/composables/useRoleTheme';
@@ -202,12 +203,16 @@ interface Props {
         ticket_code: string | null;
         holder_name: string | null;
     }>;
+    vipSeatMap?: VipSeatMapPayload;
     ticketOrders: Array<{
         id: number;
         order_number: string;
         channel: string;
+        is_manual?: boolean;
+        family_id?: number | null;
         buyer_name: string;
         buyer_phone: string;
+        buyer_email?: string | null;
         portal_token: string | null;
         kk_number: string | null;
         tickets_count: number;
@@ -219,14 +224,30 @@ interface Props {
         payment_gateway: string | null;
         created_at: string | null;
         paid_at: string | null;
+        tickets?: Array<{
+            id: number;
+            ticket_code: string;
+            holder_name: string;
+            holder_phone: string | null;
+            tier_id: number;
+            tier_name: string | null;
+            seat_code: string | null;
+            status: string;
+            total_paid_amount: number;
+        }>;
     }>;
     issuedTickets: Array<{
         id: number;
+        ticket_order_id?: number;
+        order_number?: string | null;
+        order_channel?: string | null;
+        order_status?: string | null;
         ticket_code: string;
         holder_name: string;
         holder_phone: string | null;
         portal_token: string | null;
         channel: string;
+        current_tier_id?: number;
         tier_code?: string | null;
         tier_name: string | null;
         initial_tier_name: string | null;
@@ -721,7 +742,7 @@ function refreshAdminSection() {
 
 const ticketSalesTab = ref<'orders' | 'tickets' | 'upgrades' | 'vvip'>('orders');
 const ticketSearch = ref('');
-const ticketStatusFilter = ref<'all' | 'paid' | 'pending_payment' | 'expired'>('all');
+const ticketStatusFilter = ref<'all' | 'paid' | 'pending_payment' | 'expired' | 'manual'>('all');
 const vvipSeatStatusFilter = ref<'ALL' | 'AVAILABLE' | 'HELD' | 'SOLD'>('ALL');
 const familySearch = ref('');
 const familyUnitFilter = ref<'ALL' | 'PAUD' | 'SD' | 'SMP' | 'MULTI'>('ALL');
@@ -767,7 +788,9 @@ function normalizeChildUnit(unit?: string | null): 'PAUD' | 'SD' | 'SMP' {
 const filteredTicketOrders = computed(() => {
     const q = ticketSearch.value.trim().toLowerCase();
     return props.ticketOrders.filter((o) => {
-        if (ticketStatusFilter.value !== 'all' && o.status !== ticketStatusFilter.value) {
+        if (ticketStatusFilter.value === 'manual') {
+            if (o.channel !== 'manual') return false;
+        } else if (ticketStatusFilter.value !== 'all' && o.status !== ticketStatusFilter.value) {
             return false;
         }
         if (!q) return true;
@@ -776,7 +799,8 @@ const filteredTicketOrders = computed(() => {
             o.buyer_name.toLowerCase().includes(q) ||
             o.buyer_phone.toLowerCase().includes(q) ||
             (o.payment_code || '').toLowerCase().includes(q) ||
-            (o.kk_number || '').toLowerCase().includes(q)
+            (o.kk_number || '').toLowerCase().includes(q) ||
+            o.seat_codes.some((s) => s.toLowerCase().includes(q))
         );
     });
 });
@@ -951,9 +975,303 @@ function channelLabel(ch: string): string {
             return 'KK Seat Map VVIP';
         case 'vvip':
             return 'VVIP Wali Murid';
+        case 'manual':
+            return 'Manual Admin';
         default:
             return 'Umum / Publik';
     }
+}
+
+// Admin Manual Ticket Purchase & CRUD Modals
+const showManualTicketModal = ref(false);
+const showManualVipSeatPicker = ref(false);
+const manualBuyerMode = ref<'public' | 'parent'>('public');
+const manualFamilyQuery = ref('');
+const manualAmountTouched = ref(false);
+
+const manualTicketForm = useForm({
+    family_id: '' as string | number,
+    buyer_name: '',
+    buyer_phone: '',
+    buyer_email: '',
+    tier_id: props.tiers.find((t) => t.is_active)?.id ?? props.tiers[0]?.id ?? 0,
+    qty: 1,
+    total_amount: 0,
+    seat_codes: [] as string[],
+    send_notification: false,
+});
+
+const selectedManualTier = computed(() => props.tiers.find((t) => t.id === Number(manualTicketForm.tier_id)) ?? null);
+
+const filteredManualFamilies = computed(() => {
+    const q = manualFamilyQuery.value.trim().toLowerCase();
+    const active = props.families.filter((f) => f.is_active);
+    if (!q) return active.slice(0, 80);
+    return active
+        .filter(
+            (f) =>
+                f.parent_name.toLowerCase().includes(q) ||
+                f.kk_number.toLowerCase().includes(q) ||
+                (f.phone || '').toLowerCase().includes(q) ||
+                f.children.some((c) => c.name.toLowerCase().includes(q)),
+        )
+        .slice(0, 80);
+});
+
+const manualFamilyOptions = computed(() => [
+    { value: '', label: 'Pilih Keluarga / Wali Murid (KK)...' },
+    ...filteredManualFamilies.value.map((f) => ({
+        value: String(f.id),
+        label: `${f.parent_name} · KK ${f.kk_number}${f.phone ? ` (${f.phone})` : ''}`,
+    })),
+]);
+
+const manualTierOptions = computed(() =>
+    props.tiers
+        .filter((t) => t.is_active)
+        .map((t) => ({
+            value: String(t.id),
+            label: `${t.name} (${t.code}) — Sisa ${t.available_quota}`,
+        })),
+);
+
+function suggestedManualUnitPrice(): number {
+    const tier = selectedManualTier.value;
+    if (!tier) return 0;
+    if (tier.code === 'VVIP') {
+        return Math.round((tier.min_price || tier.price || 1000000) / 2);
+    }
+    if (manualBuyerMode.value === 'parent') {
+        if (tier.code === 'FESTIVAL') return 0;
+        return Number(tier.kk_upgrade_price || tier.public_price || tier.price || 0);
+    }
+    return Number(tier.public_price || tier.price || 0);
+}
+
+function recalculateManualAmount(force = false) {
+    if (manualAmountTouched.value && !force) return;
+    const tier = selectedManualTier.value;
+    const qty = Math.max(1, Number(manualTicketForm.qty || 1));
+    if (tier?.code === 'VVIP') {
+        manualTicketForm.total_amount = Math.max(Number(tier.min_price || 1000000), suggestedManualUnitPrice() * qty);
+        return;
+    }
+    manualTicketForm.total_amount = suggestedManualUnitPrice() * qty;
+}
+
+function openManualTicketModal(defaultTierId?: number) {
+    manualTicketForm.clearErrors();
+    manualBuyerMode.value = 'public';
+    manualFamilyQuery.value = '';
+    manualAmountTouched.value = false;
+    showManualVipSeatPicker.value = false;
+    manualTicketForm.family_id = '';
+    manualTicketForm.buyer_name = '';
+    manualTicketForm.buyer_phone = '';
+    manualTicketForm.buyer_email = '';
+    manualTicketForm.tier_id = defaultTierId ?? props.tiers.find((t) => t.is_active)?.id ?? props.tiers[0]?.id ?? 0;
+    manualTicketForm.qty = selectedManualTier.value?.code === 'VVIP' ? 2 : 1;
+    manualTicketForm.seat_codes = [];
+    manualTicketForm.send_notification = false;
+    recalculateManualAmount(true);
+    showManualTicketModal.value = true;
+}
+
+watch(
+    () => manualTicketForm.family_id,
+    (famId) => {
+        if (!famId) return;
+        const fam = props.families.find((f) => String(f.id) === String(famId));
+        if (fam) {
+            manualTicketForm.buyer_name = fam.parent_name;
+            manualTicketForm.buyer_phone = fam.phone || '';
+        }
+    },
+);
+
+watch(
+    () => [manualTicketForm.tier_id, manualTicketForm.qty, manualBuyerMode.value],
+    ([newTier], [oldTier]) => {
+        if (newTier !== oldTier) {
+            manualTicketForm.seat_codes = [];
+            showManualVipSeatPicker.value = false;
+        } else if (manualTicketForm.seat_codes.length > Number(manualTicketForm.qty || 1)) {
+            manualTicketForm.seat_codes = manualTicketForm.seat_codes.slice(0, Number(manualTicketForm.qty || 1));
+        }
+        recalculateManualAmount(false);
+    },
+);
+
+function toggleManualVvipSeat(seatCode: string) {
+    const idx = manualTicketForm.seat_codes.indexOf(seatCode);
+    if (idx >= 0) {
+        manualTicketForm.seat_codes.splice(idx, 1);
+        return;
+    }
+    const maxQty = Math.max(1, Number(manualTicketForm.qty || 1));
+    if (manualTicketForm.seat_codes.length >= maxQty) {
+        manualTicketForm.seat_codes = [...manualTicketForm.seat_codes.slice(1), seatCode];
+    } else {
+        manualTicketForm.seat_codes.push(seatCode);
+    }
+}
+
+function submitManualTicketOrder() {
+    manualTicketForm.post('/admin/ticket-orders/manual', {
+        preserveScroll: true,
+        onSuccess: () => {
+            showManualTicketModal.value = false;
+            showManualVipSeatPicker.value = false;
+        },
+    });
+}
+
+// Edit Order Modal
+const editingTicketOrder = ref<Props['ticketOrders'][number] | null>(null);
+const orderEditForm = useForm({
+    family_id: '' as string | number,
+    buyer_name: '',
+    buyer_phone: '',
+    buyer_email: '',
+    total_amount: 0,
+    tickets: [] as Array<{ id: number; ticket_code: string; holder_name: string; holder_phone: string }>,
+});
+
+function openEditTicketOrder(o: Props['ticketOrders'][number]) {
+    orderEditForm.clearErrors();
+    orderEditForm.family_id = o.family_id ? String(o.family_id) : '';
+    orderEditForm.buyer_name = o.buyer_name === '-' ? '' : o.buyer_name;
+    orderEditForm.buyer_phone = o.buyer_phone === '-' ? '' : o.buyer_phone;
+    orderEditForm.buyer_email = o.buyer_email || '';
+    orderEditForm.total_amount = o.total_amount;
+    orderEditForm.tickets = (o.tickets || []).map((tk) => ({
+        id: tk.id,
+        ticket_code: tk.ticket_code,
+        holder_name: tk.holder_name,
+        holder_phone: tk.holder_phone || '',
+    }));
+    editingTicketOrder.value = o;
+}
+
+function submitEditTicketOrder() {
+    if (!editingTicketOrder.value) return;
+    orderEditForm.post(`/admin/ticket-orders/${editingTicketOrder.value.id}/update`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            editingTicketOrder.value = null;
+        },
+    });
+}
+
+const deletingTicketOrderId = ref<number | null>(null);
+function confirmDeleteTicketOrder(o: Props['ticketOrders'][number]) {
+    if (!window.confirm(`Hapus order ${o.order_number} (${o.buyer_name})? Kuota dan kursi tiket terkait akan dikembalikan.`)) return;
+    deletingTicketOrderId.value = o.id;
+    router.post(
+        `/admin/ticket-orders/${o.id}/delete`,
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                deletingTicketOrderId.value = null;
+            },
+        },
+    );
+}
+
+// Edit Single e-Ticket Modal
+const editingTicket = ref<Props['issuedTickets'][number] | null>(null);
+const ticketEditForm = useForm({
+    holder_name: '',
+    holder_phone: '',
+    tier_id: 0,
+    seat_code: '',
+    total_paid_amount: 0,
+});
+
+function openEditTicket(tk: Props['issuedTickets'][number]) {
+    ticketEditForm.clearErrors();
+    ticketEditForm.holder_name = tk.holder_name;
+    ticketEditForm.holder_phone = tk.holder_phone || '';
+    ticketEditForm.tier_id = tk.current_tier_id ?? props.tiers.find((t) => t.code === tk.tier_code)?.id ?? props.tiers[0]?.id ?? 0;
+    ticketEditForm.seat_code = tk.seat_code || '';
+    ticketEditForm.total_paid_amount = tk.total_paid_amount;
+    editingTicket.value = tk;
+}
+
+const ticketEditTargetTier = computed(() => props.tiers.find((t) => t.id === Number(ticketEditForm.tier_id)) ?? null);
+
+const ticketEditSeatOptions = computed(() => {
+    const tierCode = ticketEditTargetTier.value?.code;
+    const currentSeat = editingTicket.value?.seat_code || '';
+    const sameTier = editingTicket.value?.tier_code === tierCode;
+
+    if (tierCode === 'FESTIVAL' || !tierCode) {
+        return [{ value: '', label: 'Tanpa kursi (Area Festival)' }];
+    }
+
+    if (tierCode === 'VVIP') {
+        const opts = props.vvipSeats
+            .filter((s) => s.status === 'AVAILABLE' || (sameTier && s.seat_code === currentSeat))
+            .map((s) => ({
+                value: s.seat_code,
+                label: s.seat_code === currentSeat ? `${s.seat_code} (Kursi Saat Ini)` : s.seat_code,
+            }));
+        return [{ value: '', label: 'Belum ditentukan / Kosongkan kursi VVIP' }, ...opts];
+    }
+
+    const vipNodes =
+        tierCode === 'VIP1'
+            ? (props.vipSeatMap?.vip1Rows ?? []).flatMap((r) => [...r.leftSeats, ...r.rightSeats])
+            : (props.vipSeatMap?.vip2Rows ?? []).flatMap((r) => [...r.leftSeats, ...r.rightSeats]);
+
+    const availableVip = vipNodes
+        .filter((s) => s.status === 'AVAILABLE' || (sameTier && s.seat_code === currentSeat))
+        .map((s) => ({
+            value: s.seat_code,
+            label: s.seat_code === currentSeat ? `${s.seat_code} (Kursi Saat Ini)` : s.seat_code,
+        }));
+
+    return [{ value: '', label: 'Otomatis pilih kursi tersedia terdepan' }, ...availableVip];
+});
+
+watch(
+    () => ticketEditForm.tier_id,
+    (newTierId) => {
+        if (!editingTicket.value) return;
+        const newTier = props.tiers.find((t) => t.id === Number(newTierId));
+        if (newTier && newTier.code !== editingTicket.value.tier_code) {
+            ticketEditForm.seat_code = '';
+        } else if (newTier && newTier.code === editingTicket.value.tier_code) {
+            ticketEditForm.seat_code = editingTicket.value.seat_code || '';
+        }
+    },
+);
+
+function submitEditTicket() {
+    if (!editingTicket.value) return;
+    ticketEditForm.post(`/admin/tickets/${editingTicket.value.id}/update`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            editingTicket.value = null;
+        },
+    });
+}
+
+const deletingTicketId = ref<number | null>(null);
+function confirmDeleteTicket(tk: Props['issuedTickets'][number]) {
+    if (!window.confirm(`Hapus e-Ticket ${tk.ticket_code} (${tk.holder_name})? Kursi dan kuota akan dikembalikan.`)) return;
+    deletingTicketId.value = tk.id;
+    router.post(
+        `/admin/tickets/${tk.id}/delete`,
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                deletingTicketId.value = null;
+            },
+        },
+    );
 }
 
 // Event Settings Form
@@ -2907,9 +3225,19 @@ const { roleTheme } = useRoleTheme();
                                 Total kuota, terjual lunas, di-hold checkout, check-in gate, dan sisa kursi siap beli.
                             </p>
                         </div>
-                        <span class="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
-                            Total Pemasukan Tiket + Upgrade: {{ formatRupiah(stats.ticket_revenue) }}
-                        </span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button
+                                type="button"
+                                @click="openManualTicketModal()"
+                                class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-black text-primary-foreground shadow-sm transition hover:bg-primary/90 active:scale-95"
+                            >
+                                <Plus class="h-3.5 w-3.5" />
+                                <span>Input Tiket Manual</span>
+                            </button>
+                            <span class="rounded-full bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary">
+                                Total Pemasukan Tiket + Upgrade: {{ formatRupiah(stats.ticket_revenue) }}
+                            </span>
+                        </div>
                     </div>
 
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -2984,6 +3312,7 @@ const { roleTheme } = useRoleTheme();
                                     :options="[
                                         { value: 'all', label: 'Semua Status' },
                                         { value: 'paid', label: 'Lunas (Paid)' },
+                                        { value: 'manual', label: 'Input Manual Admin' },
                                         { value: 'pending_payment', label: 'Menunggu Bayar' },
                                         { value: 'expired', label: 'Kedaluwarsa' },
                                     ]"
@@ -3011,7 +3340,15 @@ const { roleTheme } = useRoleTheme();
                             >
                                 <div class="flex items-start justify-between gap-2">
                                     <div>
-                                        <div class="font-mono font-bold">{{ o.order_number }}</div>
+                                        <div class="flex items-center gap-1.5">
+                                            <span class="font-mono font-bold">{{ o.order_number }}</span>
+                                            <span
+                                                v-if="o.channel === 'manual'"
+                                                class="rounded bg-indigo-500/15 px-1.5 py-0.5 text-[9px] font-extrabold text-indigo-700 dark:text-indigo-300"
+                                            >
+                                                Manual
+                                            </span>
+                                        </div>
                                         <div class="text-[10px] text-muted-foreground">{{ o.created_at }} · {{ channelLabel(o.channel) }}</div>
                                     </div>
                                     <span
@@ -3035,8 +3372,8 @@ const { roleTheme } = useRoleTheme();
                                         Kursi: {{ o.seat_codes.join(', ') }}
                                     </div>
                                 </div>
-                                <div class="flex items-center justify-between border-t pt-2 text-[11px]">
-                                    <div>
+                                <div class="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-[11px]">
+                                    <div class="flex items-center gap-2">
                                         <a
                                             v-if="o.payment_code"
                                             :href="`/payments/${o.payment_code}`"
@@ -3045,11 +3382,39 @@ const { roleTheme } = useRoleTheme();
                                         >
                                             {{ o.payment_code }} ↗
                                         </a>
-                                        <span v-else class="text-muted-foreground">Tanpa Invoice</span>
+                                        <a
+                                            v-else-if="o.portal_token"
+                                            :href="`/my/${o.portal_token}`"
+                                            target="_blank"
+                                            class="inline-flex items-center gap-1 font-bold text-primary hover:underline"
+                                        >
+                                            <span>e-Ticket</span>
+                                            <ExternalLink class="h-3 w-3" />
+                                        </a>
+                                        <span v-else class="text-muted-foreground">Tanpa Gateway</span>
                                     </div>
-                                    <span class="text-xs font-black text-primary">
-                                        {{ o.total_amount === 0 ? 'Gratis' : formatRupiah(o.total_amount) }}
-                                    </span>
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-xs font-black text-primary">
+                                            {{ o.total_amount === 0 ? 'Gratis' : formatRupiah(o.total_amount) }}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            @click="openEditTicketOrder(o)"
+                                            class="inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold hover:bg-muted"
+                                        >
+                                            <Pencil class="h-3 w-3" />
+                                            <span>Edit</span>
+                                        </button>
+                                        <button
+                                            v-if="o.channel === 'manual' || o.status !== 'paid'"
+                                            type="button"
+                                            :disabled="deletingTicketOrderId === o.id"
+                                            @click="confirmDeleteTicketOrder(o)"
+                                            class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-rose-500/30 px-2 py-1 text-[10px] font-bold text-rose-600 hover:bg-rose-500/10 disabled:opacity-50"
+                                        >
+                                            <Trash2 class="h-3 w-3" />
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
                             <div v-if="filteredTicketOrders.length === 0" class="py-6 text-center text-xs text-muted-foreground">
@@ -3071,13 +3436,22 @@ const { roleTheme } = useRoleTheme();
                                         <th class="py-2.5 pr-3">Nominal</th>
                                         <th class="py-2.5 pr-3">Pembayaran</th>
                                         <th class="py-2.5 pr-3">Status</th>
+                                        <th class="py-2.5 pr-3 text-right">Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y">
                                     <tr v-for="(o, idx) in filteredTicketOrders" :key="o.id" class="hover:bg-muted/25">
                                         <td class="py-2.5 pl-3 pr-2 font-mono text-[11px] tabular-nums text-muted-foreground">{{ idx + 1 }}</td>
                                         <td class="py-2.5 pr-3">
-                                            <div class="font-mono font-bold">{{ o.order_number }}</div>
+                                            <div class="flex items-center gap-1.5">
+                                                <span class="font-mono font-bold">{{ o.order_number }}</span>
+                                                <span
+                                                    v-if="o.channel === 'manual'"
+                                                    class="rounded bg-indigo-500/15 px-1.5 py-0.5 text-[9px] font-extrabold text-indigo-700 dark:text-indigo-300"
+                                                >
+                                                    Manual
+                                                </span>
+                                            </div>
                                             <div class="text-[10px] text-muted-foreground">{{ o.created_at }}</div>
                                         </td>
                                         <td class="py-2.5 pr-3">
@@ -3104,10 +3478,19 @@ const { roleTheme } = useRoleTheme();
                                             >
                                                 {{ o.payment_code }}
                                             </a>
+                                            <a
+                                                v-else-if="o.portal_token"
+                                                :href="`/my/${o.portal_token}`"
+                                                target="_blank"
+                                                class="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline"
+                                            >
+                                                <span>e-Ticket</span>
+                                                <ExternalLink class="h-3 w-3" />
+                                            </a>
                                             <span v-else class="text-[11px] text-muted-foreground">-</span>
                                             <div v-if="o.paid_at" class="text-[10px] text-muted-foreground">Lunas {{ o.paid_at }}</div>
                                         </td>
-                                        <td class="py-2.5">
+                                        <td class="py-2.5 pr-3">
                                             <span
                                                 :class="[
                                                     'rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase',
@@ -3121,9 +3504,32 @@ const { roleTheme } = useRoleTheme();
                                                 {{ o.status === 'paid' ? 'Lunas' : o.status === 'pending_payment' ? 'Pending' : o.status }}
                                             </span>
                                         </td>
+                                        <td class="py-2.5 pr-3 text-right">
+                                            <div class="inline-flex items-center justify-end gap-1.5">
+                                                <button
+                                                    type="button"
+                                                    @click="openEditTicketOrder(o)"
+                                                    title="Edit Order & Data Pemegang"
+                                                    class="inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold hover:bg-muted"
+                                                >
+                                                    <Pencil class="h-3 w-3" />
+                                                    <span>Edit</span>
+                                                </button>
+                                                <button
+                                                    v-if="o.channel === 'manual' || o.status !== 'paid'"
+                                                    type="button"
+                                                    :disabled="deletingTicketOrderId === o.id"
+                                                    @click="confirmDeleteTicketOrder(o)"
+                                                    title="Hapus Order & Kembalikan Kuota"
+                                                    class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-rose-500/30 px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-500/10 disabled:opacity-50"
+                                                >
+                                                    <Trash2 class="h-3 w-3" />
+                                                </button>
+                                            </div>
+                                        </td>
                                     </tr>
                                     <tr v-if="filteredTicketOrders.length === 0">
-                                        <td colspan="8" class="py-8 text-center text-muted-foreground">Belum ada transaksi pembelian/klaim tiket.</td>
+                                        <td colspan="9" class="py-8 text-center text-muted-foreground">Belum ada transaksi pembelian/klaim tiket.</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -3166,12 +3572,42 @@ const { roleTheme } = useRoleTheme();
                                     <div class="font-bold">{{ tk.holder_name }}</div>
                                     <div class="text-[11px] text-muted-foreground">{{ tk.holder_phone || '-' }}</div>
                                 </div>
-                                <div class="flex items-center justify-between border-t pt-2 text-[11px]">
+                                <div class="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-[11px]">
                                     <div>
                                         <span class="font-bold">{{ tk.tier_name }}</span>
                                         <span v-if="tk.seat_code" class="ml-1.5 font-mono font-bold text-amber-600">({{ tk.seat_code }})</span>
                                     </div>
-                                    <span class="font-black">{{ tk.total_paid_amount === 0 ? 'Gratis' : formatRupiah(tk.total_paid_amount) }}</span>
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="font-black">{{
+                                            tk.total_paid_amount === 0 ? 'Gratis' : formatRupiah(tk.total_paid_amount)
+                                        }}</span>
+                                        <a
+                                            v-if="tk.portal_token"
+                                            :href="`/my/${tk.portal_token}`"
+                                            target="_blank"
+                                            class="inline-flex items-center gap-0.5 rounded-lg border px-2 py-1 text-[10px] font-bold text-primary hover:bg-muted"
+                                        >
+                                            <ExternalLink class="h-3 w-3" />
+                                        </a>
+                                        <button
+                                            v-if="tk.status !== 'cancelled'"
+                                            type="button"
+                                            @click="openEditTicket(tk)"
+                                            class="inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-bold hover:bg-muted"
+                                        >
+                                            <Pencil class="h-3 w-3" />
+                                            <span>Edit</span>
+                                        </button>
+                                        <button
+                                            v-if="(tk.order_channel === 'manual' || tk.order_status !== 'paid') && tk.status !== 'checked_in'"
+                                            type="button"
+                                            :disabled="deletingTicketId === tk.id"
+                                            @click="confirmDeleteTicket(tk)"
+                                            class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-rose-500/30 px-2 py-1 text-[10px] font-bold text-rose-600 hover:bg-rose-500/10 disabled:opacity-50"
+                                        >
+                                            <Trash2 class="h-3 w-3" />
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
                             <div v-if="filteredIssuedTickets.length === 0" class="py-6 text-center text-xs text-muted-foreground">
@@ -3192,13 +3628,22 @@ const { roleTheme } = useRoleTheme();
                                         <th class="py-2.5 pr-3">Kursi</th>
                                         <th class="py-2.5 pr-3">Nilai Total</th>
                                         <th class="py-2.5 pr-3">Status Check-in</th>
+                                        <th class="py-2.5 pr-3 text-right">Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y">
                                     <tr v-for="(tk, idx) in filteredIssuedTickets" :key="tk.id" class="hover:bg-muted/25">
                                         <td class="py-2.5 pl-3 pr-2 font-mono text-[11px] tabular-nums text-muted-foreground">{{ idx + 1 }}</td>
                                         <td class="py-2.5 pr-3">
-                                            <div class="font-mono font-bold text-primary">{{ tk.ticket_code }}</div>
+                                            <div class="flex items-center gap-1.5">
+                                                <span class="font-mono font-bold text-primary">{{ tk.ticket_code }}</span>
+                                                <span
+                                                    v-if="tk.channel === 'manual'"
+                                                    class="rounded bg-indigo-500/15 px-1.5 py-0.5 text-[9px] font-extrabold text-indigo-700 dark:text-indigo-300"
+                                                >
+                                                    Manual
+                                                </span>
+                                            </div>
                                             <div class="text-[10px] text-muted-foreground">{{ tk.created_at }}</div>
                                         </td>
                                         <td class="py-2.5 pr-3">
@@ -3218,7 +3663,7 @@ const { roleTheme } = useRoleTheme();
                                         <td class="py-2.5 pr-3 font-bold">
                                             {{ tk.total_paid_amount === 0 ? 'Gratis' : formatRupiah(tk.total_paid_amount) }}
                                         </td>
-                                        <td class="py-2.5">
+                                        <td class="py-2.5 pr-3">
                                             <span
                                                 :class="[
                                                     'rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase',
@@ -3238,9 +3683,42 @@ const { roleTheme } = useRoleTheme();
                                                 }}
                                             </span>
                                         </td>
+                                        <td class="py-2.5 pr-3 text-right">
+                                            <div class="inline-flex items-center justify-end gap-1.5">
+                                                <a
+                                                    v-if="tk.portal_token"
+                                                    :href="`/my/${tk.portal_token}`"
+                                                    target="_blank"
+                                                    title="Buka Portal e-Ticket Pembeli"
+                                                    class="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold text-primary hover:bg-muted"
+                                                >
+                                                    <ExternalLink class="h-3 w-3" />
+                                                </a>
+                                                <button
+                                                    v-if="tk.status !== 'cancelled'"
+                                                    type="button"
+                                                    @click="openEditTicket(tk)"
+                                                    title="Edit Nama, Kelas, atau Kursi e-Ticket"
+                                                    class="inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold hover:bg-muted"
+                                                >
+                                                    <Pencil class="h-3 w-3" />
+                                                    <span>Edit</span>
+                                                </button>
+                                                <button
+                                                    v-if="(tk.order_channel === 'manual' || tk.order_status !== 'paid') && tk.status !== 'checked_in'"
+                                                    type="button"
+                                                    :disabled="deletingTicketId === tk.id"
+                                                    @click="confirmDeleteTicket(tk)"
+                                                    title="Hapus e-Ticket & Kembalikan Kursi"
+                                                    class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-rose-500/30 px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-500/10 disabled:opacity-50"
+                                                >
+                                                    <Trash2 class="h-3 w-3" />
+                                                </button>
+                                            </div>
+                                        </td>
                                     </tr>
                                     <tr v-if="filteredIssuedTickets.length === 0">
-                                        <td colspan="7" class="py-8 text-center text-muted-foreground">Belum ada e-Ticket yang diterbitkan.</td>
+                                        <td colspan="8" class="py-8 text-center text-muted-foreground">Belum ada e-Ticket yang diterbitkan.</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -10951,6 +11429,472 @@ const { roleTheme } = useRoleTheme();
                         <Loader2 v-if="userEditForm.processing" class="h-3.5 w-3.5 animate-spin" />
                         <Save v-else class="h-3.5 w-3.5" />
                         <span>{{ userEditForm.processing ? 'Menyimpan...' : 'Simpan Perubahan Akun' }}</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Modal Input Manual Pembelian Tiket (Tanpa Payment Gateway) -->
+        <div
+            v-if="showManualTicketModal"
+            class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
+            @click.self="showManualTicketModal = false"
+        >
+            <div
+                class="galaksi-sheet-enter flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border bg-card shadow-2xl sm:rounded-2xl"
+            >
+                <div class="flex items-center justify-between border-b px-5 py-4">
+                    <div>
+                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-primary">Input Offline · Tanpa Payment Gateway</div>
+                        <h3 class="text-sm font-black">Input Pembelian Tiket Manual</h3>
+                    </div>
+                    <button type="button" @click="showManualTicketModal = false" class="cursor-pointer rounded-full p-1 hover:bg-muted">
+                        <X class="h-4 w-4" />
+                    </button>
+                </div>
+
+                <form
+                    @submit.prevent="submitManualTicketOrder"
+                    class="flex-1 space-y-4 overflow-y-auto p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-xs sm:pb-5"
+                >
+                    <!-- Kategori Pembeli -->
+                    <div>
+                        <label class="mb-1.5 block text-xs font-bold">Kategori Pembeli</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button
+                                type="button"
+                                @click="
+                                    manualBuyerMode = 'public';
+                                    manualTicketForm.family_id = '';
+                                "
+                                :class="[
+                                    'cursor-pointer rounded-xl border px-3 py-2 text-xs font-bold transition',
+                                    manualBuyerMode === 'public'
+                                        ? 'border-primary bg-primary/10 text-primary'
+                                        : 'bg-background text-muted-foreground hover:text-foreground',
+                                ]"
+                            >
+                                Pengunjung Umum
+                            </button>
+                            <button
+                                type="button"
+                                @click="manualBuyerMode = 'parent'"
+                                :class="[
+                                    'cursor-pointer rounded-xl border px-3 py-2 text-xs font-bold transition',
+                                    manualBuyerMode === 'parent'
+                                        ? 'border-primary bg-primary/10 text-primary'
+                                        : 'bg-background text-muted-foreground hover:text-foreground',
+                                ]"
+                            >
+                                Wali Murid (KK)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Pilih KK Wali Murid -->
+                    <div v-if="manualBuyerMode === 'parent'" class="space-y-2 rounded-xl border bg-muted/25 p-3">
+                        <label class="block text-[11px] font-bold">Tautkan Data Keluarga / KK Wali Murid</label>
+                        <input
+                            v-model="manualFamilyQuery"
+                            type="text"
+                            placeholder="Cari nama wali / No. KK / nama anak..."
+                            class="w-full rounded-lg border bg-background px-3 py-1.5 text-xs"
+                        />
+                        <FloatingSelect v-model="manualTicketForm.family_id" compact theme="admin" :options="manualFamilyOptions" />
+                    </div>
+
+                    <!-- Data Pembeli -->
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Nama Pembeli / Pemegang Tiket</label>
+                            <input
+                                v-model="manualTicketForm.buyer_name"
+                                type="text"
+                                required
+                                placeholder="Misal: Ibu Aisyah"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">No. WhatsApp / HP</label>
+                            <input
+                                v-model="manualTicketForm.buyer_phone"
+                                type="text"
+                                required
+                                placeholder="08xxxxxxxxxx"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="mb-1 block text-xs font-bold">Email (Opsional)</label>
+                        <input
+                            v-model="manualTicketForm.buyer_email"
+                            type="email"
+                            placeholder="email@contoh.com (jika ada)"
+                            class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                        />
+                    </div>
+
+                    <!-- Kelas, Jumlah, & Nominal -->
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div class="sm:col-span-2">
+                            <label class="mb-1 block text-xs font-bold">Kelas Tiket</label>
+                            <FloatingSelect v-model="manualTicketForm.tier_id" compact theme="admin" :options="manualTierOptions" />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Jumlah Tiket</label>
+                            <input
+                                v-model.number="manualTicketForm.qty"
+                                type="number"
+                                min="1"
+                                max="20"
+                                required
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold tabular-nums"
+                            />
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="mb-1 flex items-center justify-between gap-2">
+                            <label class="text-xs font-bold">Nominal Total Diterima (Rp)</label>
+                            <button
+                                v-if="manualAmountTouched"
+                                type="button"
+                                @click="
+                                    manualAmountTouched = false;
+                                    recalculateManualAmount(true);
+                                "
+                                class="cursor-pointer text-[11px] font-bold text-primary hover:underline"
+                            >
+                                Hitung ulang otomatis
+                            </button>
+                        </div>
+                        <input
+                            v-model.number="manualTicketForm.total_amount"
+                            @input="manualAmountTouched = true"
+                            type="number"
+                            min="0"
+                            step="1000"
+                            required
+                            class="w-full rounded-xl border bg-background px-3 py-2 text-sm font-black tabular-nums text-primary"
+                        />
+                        <p class="mt-1 text-[11px] text-muted-foreground">
+                            Isi <code>0</code> jika gratis / komplimen. Transaksi ini langsung berstatus <strong>Lunas</strong> tanpa melalui payment
+                            gateway WINPAY.
+                        </p>
+                    </div>
+
+                    <!-- Pilihan Kursi VIP1 / VIP2 -->
+                    <div
+                        v-if="selectedManualTier && (selectedManualTier.code === 'VIP1' || selectedManualTier.code === 'VIP2') && vipSeatMap"
+                        class="space-y-2 rounded-xl border bg-muted/20 p-3"
+                    >
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <div class="text-xs font-bold">Pilihan Kursi {{ selectedManualTier.name }}</div>
+                                <div class="text-[11px] text-muted-foreground">
+                                    {{
+                                        manualTicketForm.seat_codes.length > 0
+                                            ? `Terpilih (${manualTicketForm.seat_codes.length}/${manualTicketForm.qty}): ${manualTicketForm.seat_codes.join(', ')}`
+                                            : 'Kosongkan untuk otomatis dipilihkan kursi kosong terdepan.'
+                                    }}
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                @click="showManualVipSeatPicker = true"
+                                class="cursor-pointer rounded-lg border bg-background px-3 py-1.5 text-[11px] font-bold text-primary hover:bg-muted"
+                            >
+                                {{ manualTicketForm.seat_codes.length > 0 ? 'Ubah Kursi di Denah' : 'Pilih Kursi di Denah' }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Pilihan Kursi VVIP (Opsional saat create) -->
+                    <div v-else-if="selectedManualTier && selectedManualTier.code === 'VVIP'" class="space-y-2 rounded-xl border bg-muted/20 p-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="text-xs font-bold">Kursi VVIP (Opsional · Maks {{ manualTicketForm.qty }})</div>
+                            <button
+                                v-if="manualTicketForm.seat_codes.length > 0"
+                                type="button"
+                                @click="manualTicketForm.seat_codes = []"
+                                class="cursor-pointer text-[11px] font-bold text-rose-600 hover:underline"
+                            >
+                                Kosongkan pilihan
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-muted-foreground">
+                            Bisa dipilih sekarang atau dibiarkan kosong untuk diatur nanti pada tab <strong>Kursi VVIP</strong>. Setiap tiket VVIP
+                            otomatis mendapat 1 Voucher Bazar Rp 25.000.
+                        </p>
+                        <div class="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto pt-1">
+                            <button
+                                v-for="s in availableVvipSeatsForAssign"
+                                :key="`man-vvip-${s.id}`"
+                                type="button"
+                                @click="toggleManualVvipSeat(s.seat_code)"
+                                :class="[
+                                    'cursor-pointer rounded-lg border px-2 py-1 font-mono text-[10px] font-bold transition',
+                                    manualTicketForm.seat_codes.includes(s.seat_code)
+                                        ? 'border-amber-500 bg-amber-500 text-slate-950'
+                                        : 'bg-background text-foreground hover:border-amber-400',
+                                ]"
+                            >
+                                {{ s.seat_code }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <label class="flex cursor-pointer items-center gap-2 rounded-xl border bg-muted/15 px-3 py-2.5 text-xs font-semibold">
+                        <input v-model="manualTicketForm.send_notification" type="checkbox" class="rounded" />
+                        <span>Kirim tautan e-Ticket otomatis via WhatsApp / Push ke pembeli</span>
+                    </label>
+
+                    <div v-if="Object.keys(manualTicketForm.errors).length > 0" class="space-y-0.5 text-xs font-bold text-rose-600">
+                        <div v-for="(err, k) in manualTicketForm.errors" :key="k">{{ err }}</div>
+                    </div>
+
+                    <button
+                        type="submit"
+                        :disabled="manualTicketForm.processing"
+                        class="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-xs font-black text-primary-foreground transition active:scale-95 disabled:opacity-60"
+                    >
+                        <Loader2 v-if="manualTicketForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                        <Save v-else class="h-3.5 w-3.5" />
+                        <span>{{ manualTicketForm.processing ? 'Menerbitkan e-Ticket...' : 'Simpan & Terbitkan e-Ticket Sekarang' }}</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Modal Denah Pemilihan Kursi VIP 1 / VIP 2 untuk Input Manual -->
+        <div
+            v-if="showManualVipSeatPicker && vipSeatMap && selectedManualTier"
+            class="backdrop-blur-xs fixed inset-0 z-[60] flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-4"
+            @click.self="showManualVipSeatPicker = false"
+        >
+            <div
+                class="flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl border bg-white text-slate-900 shadow-2xl sm:rounded-2xl"
+            >
+                <div class="flex items-center justify-between border-b px-5 py-3.5">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Pemilihan Kursi Manual</div>
+                        <h3 class="text-sm font-black">
+                            Pilih {{ manualTicketForm.qty }} Kursi {{ selectedManualTier.name }}
+                            <span class="ml-1 text-primary">({{ manualTicketForm.seat_codes.length }}/{{ manualTicketForm.qty }})</span>
+                        </h3>
+                    </div>
+                    <button
+                        type="button"
+                        @click="showManualVipSeatPicker = false"
+                        class="cursor-pointer rounded-xl bg-primary px-3.5 py-1.5 text-xs font-black text-white"
+                    >
+                        Selesai
+                    </button>
+                </div>
+                <div class="flex-1 overflow-y-auto p-4">
+                    <AuditoriumSeatPicker
+                        :seat-map="vipSeatMap"
+                        :vip1-target-count="selectedManualTier.code === 'VIP1' ? Number(manualTicketForm.qty || 1) : 0"
+                        :vip2-target-count="selectedManualTier.code === 'VIP2' ? Number(manualTicketForm.qty || 1) : 0"
+                        :focus-tier="selectedManualTier.code === 'VIP1' ? 'VIP1' : 'VIP2'"
+                        v-model:selected-seat-codes="manualTicketForm.seat_codes"
+                    />
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal Edit Order Tiket -->
+        <div
+            v-if="editingTicketOrder"
+            class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
+            @click.self="editingTicketOrder = null"
+        >
+            <div
+                class="galaksi-sheet-enter flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border bg-card shadow-2xl sm:rounded-2xl"
+            >
+                <div class="flex items-center justify-between border-b px-5 py-4">
+                    <div>
+                        <div class="font-mono text-[10px] font-bold uppercase text-primary">{{ editingTicketOrder.order_number }}</div>
+                        <h3 class="text-sm font-black">Edit Order &amp; Data Pembeli</h3>
+                    </div>
+                    <button type="button" @click="editingTicketOrder = null" class="cursor-pointer rounded-full p-1 hover:bg-muted">
+                        <X class="h-4 w-4" />
+                    </button>
+                </div>
+
+                <form
+                    @submit.prevent="submitEditTicketOrder"
+                    class="flex-1 space-y-3.5 overflow-y-auto p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-xs sm:pb-5"
+                >
+                    <div>
+                        <label class="mb-1 block text-xs font-bold">Nama Pembeli / Wali</label>
+                        <input
+                            v-model="orderEditForm.buyer_name"
+                            type="text"
+                            required
+                            class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                        />
+                    </div>
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">No. WhatsApp / HP</label>
+                            <input
+                                v-model="orderEditForm.buyer_phone"
+                                type="text"
+                                required
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Email (Opsional)</label>
+                            <input
+                                v-model="orderEditForm.buyer_email"
+                                type="email"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="mb-1 block text-xs font-bold">Tautan KK Wali Murid (Opsional)</label>
+                        <FloatingSelect
+                            v-model="orderEditForm.family_id"
+                            compact
+                            theme="admin"
+                            :options="[
+                                { value: '', label: 'Tidak ditautkan ke KK (Pengunjung Umum)' },
+                                ...families.map((f) => ({ value: String(f.id), label: `${f.parent_name} · KK ${f.kk_number}` })),
+                            ]"
+                        />
+                    </div>
+
+                    <div v-if="editingTicketOrder.channel === 'manual'">
+                        <label class="mb-1 block text-xs font-bold">Nominal Total Order (Rp)</label>
+                        <input
+                            v-model.number="orderEditForm.total_amount"
+                            type="number"
+                            min="0"
+                            step="1000"
+                            required
+                            class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-black tabular-nums text-primary"
+                        />
+                    </div>
+
+                    <div v-if="orderEditForm.tickets.length > 0" class="space-y-2 rounded-xl border bg-muted/20 p-3">
+                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
+                            Pemegang Per e-Ticket ({{ orderEditForm.tickets.length }})
+                        </div>
+                        <div
+                            v-for="tk in orderEditForm.tickets"
+                            :key="tk.id"
+                            class="grid grid-cols-1 gap-2 rounded-lg border bg-background p-2.5 sm:grid-cols-2"
+                        >
+                            <div>
+                                <div class="mb-1 font-mono text-[10px] font-bold text-primary">{{ tk.ticket_code }}</div>
+                                <input
+                                    v-model="tk.holder_name"
+                                    type="text"
+                                    required
+                                    placeholder="Nama pemegang"
+                                    class="w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs"
+                                />
+                            </div>
+                            <div>
+                                <div class="mb-1 text-[10px] font-semibold text-muted-foreground">No. HP Pemegang</div>
+                                <input
+                                    v-model="tk.holder_phone"
+                                    type="text"
+                                    placeholder="08xxxxxxxxxx"
+                                    class="w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs"
+                                />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div v-if="Object.keys(orderEditForm.errors).length > 0" class="space-y-0.5 text-xs font-bold text-rose-600">
+                        <div v-for="(err, k) in orderEditForm.errors" :key="k">{{ err }}</div>
+                    </div>
+
+                    <button
+                        type="submit"
+                        :disabled="orderEditForm.processing"
+                        class="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-xs font-black text-primary-foreground transition active:scale-95 disabled:opacity-60"
+                    >
+                        <Loader2 v-if="orderEditForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                        <Save v-else class="h-3.5 w-3.5" />
+                        <span>{{ orderEditForm.processing ? 'Menyimpan...' : 'Simpan Perubahan Order' }}</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Modal Edit e-Ticket (Pemegang, Kelas & Kursi) -->
+        <div
+            v-if="editingTicket"
+            class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
+            @click.self="editingTicket = null"
+        >
+            <div
+                class="galaksi-sheet-enter w-full max-w-md rounded-t-3xl border bg-card p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-xl sm:rounded-2xl sm:pb-5"
+            >
+                <div class="flex items-center justify-between border-b pb-3">
+                    <div>
+                        <div class="font-mono text-[10px] font-bold uppercase text-primary">{{ editingTicket.ticket_code }}</div>
+                        <h3 class="text-sm font-black">Edit e-Ticket: {{ editingTicket.holder_name }}</h3>
+                    </div>
+                    <button type="button" @click="editingTicket = null" class="cursor-pointer rounded-full p-1 hover:bg-muted">
+                        <X class="h-4 w-4" />
+                    </button>
+                </div>
+
+                <form @submit.prevent="submitEditTicket" class="mt-4 space-y-3 text-xs">
+                    <div>
+                        <label class="mb-1 block text-xs font-bold">Nama Pemegang Tiket</label>
+                        <input
+                            v-model="ticketEditForm.holder_name"
+                            type="text"
+                            required
+                            class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                        />
+                    </div>
+                    <div>
+                        <label class="mb-1 block text-xs font-bold">No. HP / WhatsApp</label>
+                        <input v-model="ticketEditForm.holder_phone" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                    </div>
+                    <div>
+                        <label class="mb-1 block text-xs font-bold">Kelas Tiket</label>
+                        <FloatingSelect v-model="ticketEditForm.tier_id" compact theme="admin" :options="manualTierOptions" />
+                    </div>
+                    <div>
+                        <label class="mb-1 block text-xs font-bold">Nomor Kursi ({{ ticketEditTargetTier?.name || '-' }})</label>
+                        <FloatingSelect v-model="ticketEditForm.seat_code" compact theme="admin" :options="ticketEditSeatOptions" />
+                    </div>
+                    <div v-if="editingTicket.order_channel === 'manual'">
+                        <label class="mb-1 block text-xs font-bold">Nilai Tiket Ini (Rp)</label>
+                        <input
+                            v-model.number="ticketEditForm.total_paid_amount"
+                            type="number"
+                            min="0"
+                            step="1000"
+                            class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-black tabular-nums text-primary"
+                        />
+                    </div>
+
+                    <div v-if="Object.keys(ticketEditForm.errors).length > 0" class="space-y-0.5 text-xs font-bold text-rose-600">
+                        <div v-for="(err, k) in ticketEditForm.errors" :key="k">{{ err }}</div>
+                    </div>
+
+                    <button
+                        type="submit"
+                        :disabled="ticketEditForm.processing"
+                        class="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-xs font-black text-primary-foreground transition active:scale-95 disabled:opacity-60"
+                    >
+                        <Loader2 v-if="ticketEditForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                        <Save v-else class="h-3.5 w-3.5" />
+                        <span>{{ ticketEditForm.processing ? 'Menyimpan...' : 'Simpan Perubahan e-Ticket' }}</span>
                     </button>
                 </form>
             </div>

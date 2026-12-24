@@ -1042,4 +1042,162 @@ class GalaksiTicketingFlowTest extends TestCase
             'phone' => '081277770001',
         ])->assertRedirect();
     }
+
+    public function test_admin_and_superadmin_can_crud_manual_tickets_without_payment_gateway(): void
+    {
+        $admin = User::where('role', UserRole::ADMIN)->firstOrFail();
+        $superAdmin = User::where('role', UserRole::SUPER_ADMIN)->firstOrFail();
+        $nonAdmin = User::where('role', UserRole::BUYER)->firstOrFail();
+
+        $vip1 = TicketTier::where('code', 'VIP1')->firstOrFail();
+        $vip2 = TicketTier::where('code', 'VIP2')->firstOrFail();
+        $vvip = TicketTier::where('code', 'VVIP')->firstOrFail();
+        $family = Family::where('kk_number', '3573011205120001')->firstOrFail();
+
+        // Non-admin cannot access manual ticketing endpoints
+        $this->actingAs($nonAdmin)
+            ->post('/admin/ticket-orders/manual', [
+                'buyer_name' => 'Blocked',
+                'buyer_phone' => '081233339999',
+                'tier_id' => $vip2->id,
+                'qty' => 1,
+                'total_amount' => 150000,
+            ])
+            ->assertForbidden();
+
+        $initialPaymentCount = Payment::count();
+
+        // 1. Admin creates 2 manual VIP2 tickets with chosen seats & notification enabled
+        $this->actingAs($admin)
+            ->post('/admin/ticket-orders/manual', [
+                'buyer_name' => 'Bapak Ahmad Offline',
+                'buyer_phone' => '081299990001',
+                'buyer_email' => 'ahmad.offline@example.test',
+                'tier_id' => $vip2->id,
+                'qty' => 2,
+                'total_amount' => 300000,
+                'seat_codes' => ['VIP2-K-L01', 'VIP2-K-L02'],
+                'send_notification' => true,
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        // No payment gateway invoice row was created
+        $this->assertSame($initialPaymentCount, Payment::count());
+
+        $vip2Order = TicketOrder::latest('id')->firstOrFail();
+        $this->assertSame('manual', $vip2Order->channel);
+        $this->assertSame('paid', $vip2Order->status);
+        $this->assertSame(300000, (int) $vip2Order->total_amount);
+        $this->assertSame(2, $vip2->fresh()->sold_count);
+        $this->assertSame('SOLD', VipSeat::where('seat_code', 'VIP2-K-L01')->value('status'));
+        $this->assertSame('SOLD', VipSeat::where('seat_code', 'VIP2-K-L02')->value('status'));
+
+        $this->assertDatabaseHas('notification_logs', [
+            'channel' => 'fonnte',
+            'event_key' => 'ticket_order.manual_issued',
+            'target' => '6281299990001',
+        ]);
+
+        // 2. SuperAdmin creates 2 manual VVIP tickets linked to a Wali Murid KK
+        $this->actingAs($superAdmin)
+            ->post('/admin/ticket-orders/manual', [
+                'family_id' => $family->id,
+                'buyer_name' => $family->parent_name,
+                'buyer_phone' => $family->phone,
+                'tier_id' => $vvip->id,
+                'qty' => 2,
+                'total_amount' => 1000000,
+                'seat_codes' => ['A-L01', 'A-L02'],
+                'send_notification' => false,
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($initialPaymentCount, Payment::count());
+        $vvipOrder = TicketOrder::latest('id')->firstOrFail();
+        $this->assertSame($family->id, $vvipOrder->family_id);
+        $this->assertSame(2, $vvip->fresh()->sold_count);
+        $this->assertSame('SOLD', VvipSeat::where('seat_code', 'A-L01')->value('status'));
+        $this->assertSame(2, BazarVoucher::whereIn('ticket_id', $vvipOrder->tickets()->pluck('id'))->count());
+
+        // 3. Admin updates the VIP2 order buyer details, total_amount & holder names
+        $firstTicket = $vip2Order->tickets()->orderBy('id')->firstOrFail();
+        $secondTicket = $vip2Order->tickets()->orderBy('id')->skip(1)->firstOrFail();
+
+        $this->actingAs($admin)
+            ->post("/admin/ticket-orders/{$vip2Order->id}/update", [
+                'buyer_name' => 'Bapak Ahmad Updated',
+                'buyer_phone' => '081299990099',
+                'buyer_email' => 'updated@example.test',
+                'total_amount' => 350000,
+                'tickets' => [
+                    ['id' => $firstTicket->id, 'holder_name' => 'Pemegang Pertama', 'holder_phone' => '081299990011'],
+                    ['id' => $secondTicket->id, 'holder_name' => 'Pemegang Kedua', 'holder_phone' => '081299990012'],
+                ],
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('Bapak Ahmad Updated', $vip2Order->fresh()->buyer->name);
+        $this->assertSame(350000, (int) $vip2Order->fresh()->total_amount);
+        $this->assertSame('Pemegang Pertama', $firstTicket->fresh()->holder_name);
+
+        // 4. Admin updates single ticket (tier VIP2 -> VIP1 & picks VIP1-D-L05): old VIP2 seat freed, new VIP1 seat sold
+        $this->actingAs($admin)
+            ->post("/admin/tickets/{$firstTicket->id}/update", [
+                'holder_name' => 'Pemegang VIP 1 Baru',
+                'holder_phone' => '081299990011',
+                'tier_id' => $vip1->id,
+                'seat_code' => 'VIP1-D-L05',
+                'total_paid_amount' => 250000,
+            ])
+            ->assertRedirect();
+
+        $firstTicket->refresh();
+        $this->assertSame($vip1->id, $firstTicket->current_tier_id);
+        $this->assertSame('VIP1-D-L05', $firstTicket->seat_code);
+        $this->assertSame('AVAILABLE', VipSeat::where('seat_code', 'VIP2-K-L01')->value('status'));
+        $this->assertSame('SOLD', VipSeat::where('seat_code', 'VIP1-D-L05')->value('status'));
+        $this->assertSame(1, $vip1->fresh()->sold_count);
+        $this->assertSame(1, $vip2->fresh()->sold_count);
+
+        // 5. Delete single manual ticket -> frees VIP1-D-L05 and decrements VIP1 sold_count + recalculates order total
+        $this->actingAs($admin)
+            ->post("/admin/tickets/{$firstTicket->id}/delete")
+            ->assertRedirect();
+
+        $this->assertNull(Ticket::find($firstTicket->id));
+        $this->assertSame('AVAILABLE', VipSeat::where('seat_code', 'VIP1-D-L05')->value('status'));
+        $this->assertSame(0, $vip1->fresh()->sold_count);
+        $this->assertSame(175000, (int) $vip2Order->fresh()->total_amount);
+
+        // 6. Delete remaining manual VVIP order -> frees VVIP seats, deletes vouchers, decrements VVIP sold_count
+        $this->actingAs($superAdmin)
+            ->post("/admin/ticket-orders/{$vvipOrder->id}/delete")
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertNull(TicketOrder::find($vvipOrder->id));
+        $this->assertSame(0, $vvip->fresh()->sold_count);
+        $this->assertSame('AVAILABLE', VvipSeat::where('seat_code', 'A-L01')->value('status'));
+        $this->assertSame('AVAILABLE', VvipSeat::where('seat_code', 'A-L02')->value('status'));
+        $this->assertSame(0, BazarVoucher::count());
+
+        // 7. Gateway-paid orders remain protected from deletion
+        $festival = TicketTier::where('code', 'FESTIVAL')->firstOrFail();
+        $buyerUser = User::factory()->create(['role' => UserRole::BUYER]);
+        $this->actingAs($buyerUser)->post('/tickets/public/checkout', [
+            'quantities' => [$festival->id => 1],
+            'name' => 'Pembeli Gateway',
+            'phone' => '081211119999',
+        ])->assertRedirect();
+        $gwPay = Payment::latest('id')->firstOrFail();
+        $this->post("/payments/{$gwPay->payment_code}/simulate-paid")->assertRedirect();
+        $gwOrder = TicketOrder::findOrFail($gwPay->payable_id);
+
+        $this->actingAs($admin)
+            ->post("/admin/ticket-orders/{$gwOrder->id}/delete")
+            ->assertSessionHasErrors('order');
+        $this->assertNotNull(TicketOrder::find($gwOrder->id));
+    }
 }
