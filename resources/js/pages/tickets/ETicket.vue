@@ -1622,7 +1622,10 @@ void handleMobileCheckoutClick;
                                 <div
                                     v-for="item in selectedLineItems"
                                     :key="item.tier.code"
-                                    :class="['flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs', tierAccent(item.tier.wristbandColor).softBox]"
+                                    :class="[
+                                        'flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs',
+                                        tierAccent(item.tier.wristbandColor).softBox,
+                                    ]"
                                 >
                                     <div class="flex min-w-0 items-center gap-1.5">
                                         <span :class="['h-2 w-2 shrink-0 rounded-full', tierDotColor(item.tier.wristbandColor)]" />
@@ -2294,101 +2297,101 @@ void handleMobileCheckoutClick;
                 <div
                     class="galaksi-bottom-sheet-panel flex h-[92dvh] max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border-t border-slate-200 bg-white text-[#14201E] shadow-2xl"
                 >
-                <div class="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-slate-200" />
-                <!-- Sticky Modal Header -->
-                <div class="flex shrink-0 items-center justify-between gap-2 border-b border-[#EEF1EF] bg-white px-4 py-3">
-                <div class="min-w-0">
-                    <h3 class="truncate text-sm font-extrabold text-[#14201E]">
-                        {{ eventMeta.ticketSalesOpen && needsSeatSelection ? 'Pilih Kursi Auditorium' : 'Denah Kursi Auditorium' }}
-                    </h3>
-                    <div v-if="eventMeta.ticketSalesOpen && needsSeatSelection" class="mt-0.5 flex flex-wrap items-center gap-1.5">
-                        <span
-                            v-if="vip1Qty > 0"
-                            :class="[
-                                'rounded-full px-2 py-0.5 text-[10px] font-extrabold tabular-nums',
-                                vip1SelectedCodes.length === vip1Qty ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800',
-                            ]"
-                        >
-                            VIP 1: {{ vip1SelectedCodes.length }}/{{ vip1Qty }}
-                        </span>
-                        <span
-                            v-if="vip2Qty > 0"
-                            :class="[
-                                'rounded-full px-2 py-0.5 text-[10px] font-extrabold tabular-nums',
-                                vip2SelectedCodes.length === vip2Qty ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-100 text-sky-800',
-                            ]"
-                        >
-                            VIP 2: {{ vip2SelectedCodes.length }}/{{ vip2Qty }}
-                        </span>
+                    <div class="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-slate-200" />
+                    <!-- Sticky Modal Header -->
+                    <div class="flex shrink-0 items-center justify-between gap-2 border-b border-[#EEF1EF] bg-white px-4 py-3">
+                        <div class="min-w-0">
+                            <h3 class="truncate text-sm font-extrabold text-[#14201E]">
+                                {{ eventMeta.ticketSalesOpen && needsSeatSelection ? 'Pilih Kursi Auditorium' : 'Denah Kursi Auditorium' }}
+                            </h3>
+                            <div v-if="eventMeta.ticketSalesOpen && needsSeatSelection" class="mt-0.5 flex flex-wrap items-center gap-1.5">
+                                <span
+                                    v-if="vip1Qty > 0"
+                                    :class="[
+                                        'rounded-full px-2 py-0.5 text-[10px] font-extrabold tabular-nums',
+                                        vip1SelectedCodes.length === vip1Qty ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800',
+                                    ]"
+                                >
+                                    VIP 1: {{ vip1SelectedCodes.length }}/{{ vip1Qty }}
+                                </span>
+                                <span
+                                    v-if="vip2Qty > 0"
+                                    :class="[
+                                        'rounded-full px-2 py-0.5 text-[10px] font-extrabold tabular-nums',
+                                        vip2SelectedCodes.length === vip2Qty ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-100 text-sky-800',
+                                    ]"
+                                >
+                                    VIP 2: {{ vip2SelectedCodes.length }}/{{ vip2Qty }}
+                                </span>
+                            </div>
+                            <p v-else class="text-[11px] text-[#60706D]">Pratinjau posisi kursi (hanya baca)</p>
+                        </div>
+
+                        <div class="flex shrink-0 items-center gap-1.5">
+                            <button
+                                type="button"
+                                @click="refreshVipSeatMap"
+                                :disabled="refreshingSeats"
+                                aria-label="Segarkan kursi"
+                                class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#DCE3E0] bg-[#FAFBF9] text-[#2E3C39] active:scale-90 disabled:opacity-50"
+                            >
+                                <RefreshCw :class="['h-4 w-4', refreshingSeats ? 'animate-spin' : '']" />
+                            </button>
+                        </div>
                     </div>
-                    <p v-else class="text-[11px] text-[#60706D]">Pratinjau posisi kursi (hanya baca)</p>
-                </div>
 
-                <div class="flex shrink-0 items-center gap-1.5">
-                    <button
-                        type="button"
-                        @click="refreshVipSeatMap"
-                        :disabled="refreshingSeats"
-                        aria-label="Segarkan kursi"
-                        class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#DCE3E0] bg-[#FAFBF9] text-[#2E3C39] active:scale-90 disabled:opacity-50"
-                    >
-                        <RefreshCw :class="['h-4 w-4', refreshingSeats ? 'animate-spin' : '']" />
-                    </button>
-                </div>
-            </div>
+                    <!-- Scrollable Seat Picker Canvas -->
+                    <div class="flex-1 overflow-y-auto px-3 py-3">
+                        <AuditoriumSeatPicker
+                            :seat-map="liveVipSeatMap"
+                            :vip1-target-count="eventMeta.ticketSalesOpen ? vip1Qty : 0"
+                            :vip2-target-count="eventMeta.ticketSalesOpen ? vip2Qty : 0"
+                            :readonly="!eventMeta.ticketSalesOpen"
+                            :focus-tier="selectedTier.code === 'VIP1' || selectedTier.code === 'VIP2' ? selectedTier.code : null"
+                            v-model:selected-seat-codes="selectedSeatCodes"
+                            embedded-fullscreen
+                            compact
+                        />
+                    </div>
 
-            <!-- Scrollable Seat Picker Canvas -->
-            <div class="flex-1 overflow-y-auto px-3 py-3">
-                <AuditoriumSeatPicker
-                    :seat-map="liveVipSeatMap"
-                    :vip1-target-count="eventMeta.ticketSalesOpen ? vip1Qty : 0"
-                    :vip2-target-count="eventMeta.ticketSalesOpen ? vip2Qty : 0"
-                    :readonly="!eventMeta.ticketSalesOpen"
-                    :focus-tier="selectedTier.code === 'VIP1' || selectedTier.code === 'VIP2' ? selectedTier.code : null"
-                    v-model:selected-seat-codes="selectedSeatCodes"
-                    embedded-fullscreen
-                    compact
-                />
-            </div>
+                    <!-- Sticky Modal Footer -->
+                    <div class="shrink-0 border-t border-[#EEF1EF] bg-white px-4 pb-[max(0.9rem,env(safe-area-inset-bottom))] pt-3">
+                        <div v-if="eventMeta.ticketSalesOpen && selectedSeatCodes.length > 0" class="mb-2.5 flex flex-wrap items-center gap-1.5">
+                            <span class="text-[11px] font-bold text-[#60706D]">Dipilih:</span>
+                            <button
+                                v-for="code in selectedSeatCodes"
+                                :key="`sheet-chip-${code}`"
+                                type="button"
+                                @click="selectedSeatCodes = selectedSeatCodes.filter((c) => c !== code)"
+                                class="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#EBF6F3] px-2.5 py-0.5 font-mono text-[11px] font-extrabold text-[#064E3B] ring-1 ring-[#007B69]/25"
+                            >
+                                <span>{{ code }}</span>
+                                <X class="h-3 w-3" />
+                            </button>
+                        </div>
 
-            <!-- Sticky Modal Footer -->
-            <div class="shrink-0 border-t border-[#EEF1EF] bg-white px-4 pb-[max(0.9rem,env(safe-area-inset-bottom))] pt-3">
-                <div v-if="eventMeta.ticketSalesOpen && selectedSeatCodes.length > 0" class="mb-2.5 flex flex-wrap items-center gap-1.5">
-                    <span class="text-[11px] font-bold text-[#60706D]">Dipilih:</span>
-                    <button
-                        v-for="code in selectedSeatCodes"
-                        :key="`sheet-chip-${code}`"
-                        type="button"
-                        @click="selectedSeatCodes = selectedSeatCodes.filter((c) => c !== code)"
-                        class="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#EBF6F3] px-2.5 py-0.5 font-mono text-[11px] font-extrabold text-[#064E3B] ring-1 ring-[#007B69]/25"
-                    >
-                        <span>{{ code }}</span>
-                        <X class="h-3 w-3" />
-                    </button>
-                </div>
-
-                <button
-                    v-if="eventMeta.ticketSalesOpen && needsSeatSelection"
-                    type="button"
-                    :disabled="!allRequiredSeatsPicked"
-                    @click="
-                        formError = '';
-                        showMobileSeatSheet = false;
-                    "
-                    class="flex h-12 w-full cursor-pointer items-center justify-center rounded-full bg-[#007B69] text-sm font-extrabold text-white shadow-sm transition active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
-                >
-                    <template v-if="allRequiredSeatsPicked"> Simpan Kursi ({{ selectedSeatCodes.length }}/{{ vip1Qty + vip2Qty }}) </template>
-                    <template v-else> Pilih {{ vip1Qty + vip2Qty - selectedSeatCodes.length }} Kursi Lagi di Denah </template>
-                </button>
-                <button
-                    v-else
-                    type="button"
-                    @click="showMobileSeatSheet = false"
-                    class="flex h-11 w-full cursor-pointer items-center justify-center rounded-full bg-slate-100 text-sm font-extrabold text-slate-700 active:scale-[0.99]"
-                >
-                    Tutup Pratinjau
-                </button>
-            </div>
+                        <button
+                            v-if="eventMeta.ticketSalesOpen && needsSeatSelection"
+                            type="button"
+                            :disabled="!allRequiredSeatsPicked"
+                            @click="
+                                formError = '';
+                                showMobileSeatSheet = false;
+                            "
+                            class="flex h-12 w-full cursor-pointer items-center justify-center rounded-full bg-[#007B69] text-sm font-extrabold text-white shadow-sm transition active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
+                        >
+                            <template v-if="allRequiredSeatsPicked"> Simpan Kursi ({{ selectedSeatCodes.length }}/{{ vip1Qty + vip2Qty }}) </template>
+                            <template v-else> Pilih {{ vip1Qty + vip2Qty - selectedSeatCodes.length }} Kursi Lagi di Denah </template>
+                        </button>
+                        <button
+                            v-else
+                            type="button"
+                            @click="showMobileSeatSheet = false"
+                            class="flex h-11 w-full cursor-pointer items-center justify-center rounded-full bg-slate-100 text-sm font-extrabold text-slate-700 active:scale-[0.99]"
+                        >
+                            Tutup Pratinjau
+                        </button>
+                    </div>
                 </div>
             </div>
         </Transition>
