@@ -167,6 +167,23 @@ html {
     }
 }
 
+.galaksi-bottom-sheet-enter-active,
+.galaksi-bottom-sheet-leave-active {
+    transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.galaksi-bottom-sheet-enter-from,
+.galaksi-bottom-sheet-leave-to {
+    opacity: 0;
+}
+.galaksi-bottom-sheet-enter-active .galaksi-bottom-sheet-panel,
+.galaksi-bottom-sheet-leave-active .galaksi-bottom-sheet-panel {
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.galaksi-bottom-sheet-enter-from .galaksi-bottom-sheet-panel,
+.galaksi-bottom-sheet-leave-to .galaksi-bottom-sheet-panel {
+    transform: translateY(100%);
+}
+
 .safe-pb-nav {
     padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }

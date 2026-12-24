@@ -8,6 +8,7 @@ import PublicLayout from '@/layouts/PublicLayout.vue';
 import { formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import {
+    Armchair,
     ArrowLeft,
     Calendar,
     CheckCircle2,
@@ -236,6 +237,7 @@ const purchasableTiers = computed<StaticTier[]>(() => {
             parentPrice: db.kk_upgrade_price >= 0 ? db.kk_upgrade_price : fb.parentPrice,
             minPrice: db.min_price > 0 ? db.min_price : fb.minPrice,
             isPublicPurchasable: db.is_public_purchasable ?? fb.isPublicPurchasable,
+            wristbandColor: normalizeTierColor(db.wristband_color ?? fb.wristbandColor),
             available: db.available_quota,
             total: db.quota,
             benefits: db.benefits && db.benefits.length > 0 ? db.benefits : fb.benefits,
@@ -707,6 +709,71 @@ function tierDotColor(color: string | null | undefined): string {
     }
 }
 
+function tierAccent(color: string | null | undefined) {
+    switch (normalizeTierColor(color)) {
+        case 'sky':
+            return {
+                heroStrip: 'bg-[#1D3B66]',
+                pillBadge: 'bg-[#E0F2FE] text-[#075985]',
+                solidBg: 'bg-[#155E95] text-white hover:bg-[#114B78]',
+                solidShadow: 'shadow-[0_8px_22px_rgba(21,94,149,0.28)]',
+                qtyBtnHover: 'hover:bg-[#155E95] hover:text-white',
+                activeCard: 'bg-[#F2F8FD] ring-2 ring-[#155E95]/45',
+                softBox: 'bg-[#F2F8FD] ring-1 ring-[#155E95]/20',
+                softSurface: 'bg-[#F1F7FC]',
+                text: 'text-[#155E95]',
+                iconText: 'text-[#155E95]',
+                dot: 'bg-[#155E95]',
+                outlineBtn: 'border-[#155E95]/40 text-[#155E95] hover:bg-[#F2F8FD]',
+            };
+        case 'violet':
+            return {
+                heroStrip: 'bg-[#5E1D24]',
+                pillBadge: 'bg-[#FEE2E2] text-[#991B1B]',
+                solidBg: 'bg-[#991B1B] text-white hover:bg-[#7F1D1D]',
+                solidShadow: 'shadow-[0_8px_22px_rgba(153,27,27,0.28)]',
+                qtyBtnHover: 'hover:bg-[#991B1B] hover:text-white',
+                activeCard: 'bg-[#FDF4F4] ring-2 ring-[#B91C1C]/40',
+                softBox: 'bg-[#FDF4F4] ring-1 ring-[#B91C1C]/20',
+                softSurface: 'bg-[#FDF3F3]',
+                text: 'text-[#991B1B]',
+                iconText: 'text-[#B91C1C]',
+                dot: 'bg-[#B91C1C]',
+                outlineBtn: 'border-[#B91C1C]/40 text-[#991B1B] hover:bg-[#FDF4F4]',
+            };
+        case 'amber':
+            return {
+                heroStrip: 'bg-[#4E3412]',
+                pillBadge: 'bg-[#FEF3C7] text-[#92400E]',
+                solidBg: 'bg-[#B87D14] text-white hover:bg-[#9A670E]',
+                solidShadow: 'shadow-[0_8px_22px_rgba(184,125,20,0.28)]',
+                qtyBtnHover: 'hover:bg-[#B87D14] hover:text-white',
+                activeCard: 'bg-[#FDF9EE] ring-2 ring-[#D4A024]/55',
+                softBox: 'bg-[#FDF9EE] ring-1 ring-[#D4A024]/30',
+                softSurface: 'bg-[#FDF8EC]',
+                text: 'text-[#9A6E14]',
+                iconText: 'text-[#B87D14]',
+                dot: 'bg-[#D4A024]',
+                outlineBtn: 'border-[#D4A024]/45 text-[#9A6E14] hover:bg-[#FDF9EE]',
+            };
+        default:
+            return {
+                heroStrip: 'bg-[#064E3B]',
+                pillBadge: 'bg-[#D1FAE5] text-[#065F46]',
+                solidBg: 'bg-[#007B69] text-white hover:bg-[#006153]',
+                solidShadow: 'shadow-[0_8px_22px_rgba(0,123,105,0.28)]',
+                qtyBtnHover: 'hover:bg-[#007B69] hover:text-white',
+                activeCard: 'bg-[#F3FAF8] ring-2 ring-[#007B69]/45',
+                softBox: 'bg-[#F3FAF8] ring-1 ring-[#007B69]/20',
+                softSurface: 'bg-[#F2F9F6]',
+                text: 'text-[#006858]',
+                iconText: 'text-[#007B69]',
+                dot: 'bg-[#007B69]',
+                outlineBtn: 'border-[#007B69]/40 text-[#006858] hover:bg-[#F3FAF8]',
+            };
+    }
+}
+
 const showMobileCheckoutSheet = ref(false);
 const showMobileSeatSheet = ref(false);
 const showMobileTicketSheet = ref(props.initialTab === 'my');
@@ -740,7 +807,7 @@ function tierHeroStripBg(code: StaticTier['code']): string {
         case 'VVIP':
             return 'bg-[#4E3412]';
         default:
-            return 'bg-[#4D2A12]';
+            return 'bg-[#064E3B]';
     }
 }
 
@@ -949,8 +1016,14 @@ void handleMobileCheckoutClick;
                             <h1 class="truncate text-[22px] font-bold leading-tight tracking-[-0.02em] text-[#1E242B]">
                                 {{ shortTierName(selectedTier) }}
                             </h1>
-                            <div class="mt-1.5 inline-flex items-center rounded-full bg-[#FDEEE2] px-3 py-1 text-[12.5px] font-medium text-[#7D4D2B]">
-                                {{ tierCategoryPill(selectedTier) }}
+                            <div
+                                :class="[
+                                    'mt-1.5 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-semibold transition-colors',
+                                    tierAccent(selectedTier.wristbandColor).pillBadge,
+                                ]"
+                            >
+                                <span :class="['h-2 w-2 shrink-0 rounded-full', tierAccent(selectedTier.wristbandColor).dot]" />
+                                <span>{{ tierCategoryPill(selectedTier) }}</span>
                             </div>
                         </div>
                     </div>
@@ -965,16 +1038,22 @@ void handleMobileCheckoutClick;
                             :class="[
                                 'relative flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold transition active:scale-95',
                                 selectedTierCode === tier.code
-                                    ? 'bg-[#1E242B] text-white shadow-sm'
+                                    ? [tierAccent(tier.wristbandColor).solidBg, 'shadow-sm']
                                     : 'bg-[#F3F4F6] text-[#4B5563] hover:bg-[#E5E7EB]',
                             ]"
                         >
+                            <span
+                                :class="[
+                                    'h-2 w-2 shrink-0 rounded-full',
+                                    selectedTierCode === tier.code ? 'bg-white/90' : tierAccent(tier.wristbandColor).dot,
+                                ]"
+                            />
                             <span>{{ shortPillLabel(tier) }}</span>
                             <span
                                 v-if="tier.code !== 'VVIP' && (tierQuantities[tier.code] || 0) > 0"
                                 :class="[
                                     'flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums',
-                                    selectedTierCode === tier.code ? 'bg-[#F47B25] text-white' : 'bg-[#F47B25]/15 text-[#D96B27]',
+                                    selectedTierCode === tier.code ? 'bg-white/25 text-white' : tierAccent(tier.wristbandColor).pillBadge,
                                 ]"
                             >
                                 {{ tierQuantities[tier.code] }}
@@ -994,18 +1073,26 @@ void handleMobileCheckoutClick;
                             <button
                                 type="button"
                                 @click="descExpanded = !descExpanded"
-                                class="ml-1 cursor-pointer whitespace-nowrap font-semibold text-[#E87122]"
+                                :class="['ml-1 cursor-pointer whitespace-nowrap font-semibold', tierAccent(selectedTier.wristbandColor).text]"
                             >
                                 {{ descExpanded ? 'ringkas' : 'baca selengkapnya...' }}
                             </button>
                         </p>
                     </section>
 
-                    <!-- Soft Warm Blush Card (only shown when VVIP OR purchase schedule is open) -->
-                    <section v-if="selectedTier.code === 'VVIP' || eventMeta.ticketSalesOpen" class="mt-5 rounded-[20px] bg-[#F7F2EE] p-4">
+                    <!-- Soft Tier-Tinted Card (only shown when VVIP OR purchase schedule is open) -->
+                    <section
+                        v-if="selectedTier.code === 'VVIP' || eventMeta.ticketSalesOpen"
+                        :class="['mt-5 rounded-[20px] p-4 transition-colors', tierAccent(selectedTier.wristbandColor).softSurface]"
+                    >
                         <div v-if="selectedTier.code === 'VVIP'" class="flex items-center justify-between gap-3">
                             <div class="flex min-w-0 items-center gap-3.5">
-                                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-[#D96B27] shadow-sm">
+                                <span
+                                    :class="[
+                                        'flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white shadow-sm',
+                                        tierAccent(selectedTier.wristbandColor).iconText,
+                                    ]"
+                                >
                                     <Crown class="h-5 w-5" />
                                 </span>
                                 <div class="min-w-0">
@@ -1015,7 +1102,10 @@ void handleMobileCheckoutClick;
                             </div>
                             <Link
                                 :href="vvipHref"
-                                class="shrink-0 rounded-full bg-[#1F9D5B] px-4 py-2 text-[12.5px] font-bold text-white transition active:scale-95"
+                                :class="[
+                                    'shrink-0 rounded-full px-4 py-2 text-[12.5px] font-bold transition active:scale-95',
+                                    tierAccent(selectedTier.wristbandColor).solidBg,
+                                ]"
                             >
                                 {{ isParentAuth ? 'Pilih Kursi' : 'Klaim' }}
                             </Link>
@@ -1023,7 +1113,12 @@ void handleMobileCheckoutClick;
 
                         <div v-else class="flex items-center justify-between gap-3">
                             <div class="flex min-w-0 items-center gap-3.5">
-                                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-[#1E242B] shadow-sm">
+                                <span
+                                    :class="[
+                                        'flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white shadow-sm',
+                                        tierAccent(selectedTier.wristbandColor).iconText,
+                                    ]"
+                                >
                                     <Ticket class="h-5 w-5 stroke-[1.9]" />
                                 </span>
                                 <div class="min-w-0">
@@ -1055,7 +1150,10 @@ void handleMobileCheckoutClick;
                                     @click="adjustTierQty(selectedTier.code, 1)"
                                     :disabled="totalTicketQty >= 5 || (tierQuantities[selectedTier.code] || 0) >= selectedTier.available"
                                     aria-label="Tambah jumlah"
-                                    class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#1F9D5B] text-white transition active:scale-90 disabled:opacity-40"
+                                    :class="[
+                                        'flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition active:scale-90 disabled:opacity-40',
+                                        tierAccent(selectedTier.wristbandColor).solidBg,
+                                    ]"
                                 >
                                     <Plus class="h-4 w-4" />
                                 </button>
@@ -1154,7 +1252,7 @@ void handleMobileCheckoutClick;
                                     : 'border border-[#007B69]/30 bg-white text-[#005E50] hover:bg-[#EBF6F3]',
                             ]"
                         >
-                            <Ticket class="h-4 w-4" />
+                            <Armchair class="h-4 w-4" />
                             <span v-if="eventMeta.ticketSalesOpen && needsSeatSelection && !allRequiredSeatsPicked">
                                 Pilih Kursi di Denah Auditorium →
                             </span>
@@ -1170,25 +1268,26 @@ void handleMobileCheckoutClick;
                         <h2 class="text-[16px] font-bold tracking-[-0.015em] text-[#1E242B]">Ketentuan &amp; Fasilitas</h2>
                         <div class="mt-2 divide-y divide-black/[0.06]">
                             <div class="flex items-center gap-3.5 py-3.5 text-[14px]">
-                                <Ticket class="h-[19px] w-[19px] shrink-0 text-[#E87122]" />
+                                <Ticket :class="['h-[19px] w-[19px] shrink-0', tierAccent(selectedTier.wristbandColor).iconText]" />
                                 <span class="text-[#5C6570]">Jenis Tiket</span>
                                 <span class="text-[#B8BFC7]">•</span>
                                 <strong class="font-bold text-[#1E242B]">{{ selectedTier.code === 'VVIP' ? 'Paket 2 Kursi' : 'Per Kursi' }}</strong>
                             </div>
                             <div class="flex items-center gap-3.5 py-3.5 text-[14px]">
-                                <Sparkles class="h-[19px] w-[19px] shrink-0 text-[#E87122]" />
+                                <Sparkles :class="['h-[19px] w-[19px] shrink-0', tierAccent(selectedTier.wristbandColor).iconText]" />
                                 <span class="text-[#5C6570]">Gelang Akses</span>
                                 <span class="text-[#B8BFC7]">•</span>
+                                <span :class="['h-2.5 w-2.5 shrink-0 rounded-full', tierAccent(selectedTier.wristbandColor).dot]" />
                                 <strong class="font-bold text-[#1E242B]">{{ wristbandLabel(selectedTier.wristbandColor) }}</strong>
                             </div>
                             <div class="flex items-center gap-3.5 py-3.5 text-[14px]">
-                                <Clock class="h-[19px] w-[19px] shrink-0 text-[#E87122]" />
+                                <Clock :class="['h-[19px] w-[19px] shrink-0', tierAccent(selectedTier.wristbandColor).iconText]" />
                                 <span class="text-[#5C6570]">Open Gate</span>
                                 <span class="text-[#B8BFC7]">•</span>
                                 <strong class="font-bold text-[#1E242B]">{{ eventMeta.openGate.replace(/^Open Gate\s*/i, '') }}</strong>
                             </div>
                             <div class="flex items-center gap-3.5 py-3.5 text-[14px]">
-                                <MapPin class="h-[19px] w-[19px] shrink-0 text-[#E87122]" />
+                                <MapPin :class="['h-[19px] w-[19px] shrink-0', tierAccent(selectedTier.wristbandColor).iconText]" />
                                 <span class="text-[#5C6570]">Zona</span>
                                 <span class="text-[#B8BFC7]">•</span>
                                 <strong class="truncate font-bold text-[#1E242B]">{{ selectedTier.zoneLabel }}</strong>
@@ -1198,7 +1297,7 @@ void handleMobileCheckoutClick;
                                 :key="`mob-b-${selectedTier.code}-${b}`"
                                 class="flex items-center gap-3.5 py-3.5 text-[14px]"
                             >
-                                <CheckCircle2 class="h-[19px] w-[19px] shrink-0 text-[#1F9D5B]" />
+                                <CheckCircle2 :class="['h-[19px] w-[19px] shrink-0', tierAccent(selectedTier.wristbandColor).iconText]" />
                                 <span class="font-medium text-[#2A323D]">{{ b }}</span>
                             </div>
                         </div>
@@ -1249,7 +1348,7 @@ void handleMobileCheckoutClick;
                             :class="[
                                 'group flex w-full cursor-pointer flex-col gap-3 rounded-2xl p-4 text-left ring-1 transition sm:flex-row sm:items-center sm:justify-between sm:gap-4',
                                 selectedTierCode === tier.code || (tierQuantities[tier.code] || 0) > 0
-                                    ? 'bg-[#F3FAF8] ring-2 ring-[#007B69]/40'
+                                    ? tierAccent(tier.wristbandColor).activeCard
                                     : 'bg-white/85 ring-black/[0.06] hover:bg-[#FAFBF9]',
                             ]"
                         >
@@ -1273,7 +1372,7 @@ void handleMobileCheckoutClick;
                                 </p>
                                 <div
                                     v-if="tier.benefits.length > 0"
-                                    class="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-semibold text-[#006858]"
+                                    :class="['mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-semibold', tierAccent(tier.wristbandColor).text]"
                                 >
                                     <span v-for="b in tier.benefits" :key="b" class="inline-flex items-center gap-1">
                                         <CheckCircle2 class="h-3 w-3 shrink-0" />
@@ -1287,7 +1386,7 @@ void handleMobileCheckoutClick;
                                     <div v-if="tier.code === 'VVIP'" class="text-sm font-extrabold tabular-nums text-[#9A6E14] sm:text-base">
                                         Min. {{ formatRupiah(tier.minPrice ?? 1000000) }}
                                     </div>
-                                    <div v-else class="text-sm font-extrabold tabular-nums text-[#14201E] sm:text-base">
+                                    <div v-else :class="['text-sm font-extrabold tabular-nums sm:text-base', tierAccent(tier.wristbandColor).text]">
                                         {{ formatRupiah(tier.price) }}
                                     </div>
                                     <div class="text-[10.5px] text-[#7D8A87]">
@@ -1311,7 +1410,10 @@ void handleMobileCheckoutClick;
                                         @click="adjustTierQty(tier.code, -1)"
                                         :disabled="(tierQuantities[tier.code] || 0) <= 0"
                                         aria-label="Kurangi jumlah tiket"
-                                        class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-[#F3F5F4] text-[#14201E] transition hover:bg-[#007B69] hover:text-white disabled:opacity-35"
+                                        :class="[
+                                            'flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-[#F3F5F4] text-[#14201E] transition disabled:opacity-35',
+                                            tierAccent(tier.wristbandColor).qtyBtnHover,
+                                        ]"
                                     >
                                         <Minus class="h-3 w-3" />
                                     </button>
@@ -1323,7 +1425,10 @@ void handleMobileCheckoutClick;
                                         @click="adjustTierQty(tier.code, 1)"
                                         :disabled="totalTicketQty >= 5 || (tierQuantities[tier.code] || 0) >= tier.available"
                                         aria-label="Tambah jumlah tiket"
-                                        class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-[#F3F5F4] text-[#14201E] transition hover:bg-[#007B69] hover:text-white disabled:opacity-35"
+                                        :class="[
+                                            'flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-[#F3F5F4] text-[#14201E] transition disabled:opacity-35',
+                                            tierAccent(tier.wristbandColor).qtyBtnHover,
+                                        ]"
                                     >
                                         <Plus class="h-3 w-3" />
                                     </button>
@@ -1517,13 +1622,13 @@ void handleMobileCheckoutClick;
                                 <div
                                     v-for="item in selectedLineItems"
                                     :key="item.tier.code"
-                                    class="flex items-center justify-between gap-2 rounded-xl bg-[#F3FAF8] px-3 py-2 text-xs ring-1 ring-[#007B69]/20"
+                                    :class="['flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs', tierAccent(item.tier.wristbandColor).softBox]"
                                 >
                                     <div class="flex min-w-0 items-center gap-1.5">
                                         <span :class="['h-2 w-2 shrink-0 rounded-full', tierDotColor(item.tier.wristbandColor)]" />
                                         <span class="truncate font-extrabold text-[#14201E]">{{ item.qty }}× {{ item.tier.name }}</span>
                                     </div>
-                                    <span class="shrink-0 font-extrabold tabular-nums text-[#005E50]">
+                                    <span :class="['shrink-0 font-extrabold tabular-nums', tierAccent(item.tier.wristbandColor).text]">
                                         {{ formatRupiah(item.subtotal) }}
                                     </span>
                                 </div>
@@ -1546,7 +1651,14 @@ void handleMobileCheckoutClick;
                                     <span
                                         v-for="code in selectedSeatCodes"
                                         :key="`desk-chip-${code}`"
-                                        class="rounded-full bg-white px-2 py-0.5 font-mono text-[10px] font-extrabold text-[#005E50] ring-1 ring-[#007B69]/25"
+                                        :class="[
+                                            'rounded-full px-2 py-0.5 font-mono text-[10px] font-extrabold',
+                                            code.startsWith('VIP1-')
+                                                ? tierAccent('violet').pillBadge
+                                                : code.startsWith('VIP2-')
+                                                  ? tierAccent('sky').pillBadge
+                                                  : 'bg-white text-[#005E50] ring-1 ring-[#007B69]/25',
+                                        ]"
                                     >
                                         {{ code }}
                                     </span>
@@ -1979,7 +2091,11 @@ void handleMobileCheckoutClick;
                 type="button"
                 @click="handlePrimaryMobileCta"
                 :disabled="selectedTier.code !== 'VVIP' && eventMeta.ticketSalesOpen && needsSeatSelection && !allRequiredSeatsPicked"
-                class="flex h-[52px] flex-1 cursor-pointer items-center justify-center rounded-full bg-[#F47B25] px-6 text-[15.5px] font-bold text-white shadow-[0_8px_22px_rgba(244,123,37,0.28)] transition hover:bg-[#E06A18] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50"
+                :class="[
+                    'flex h-[52px] flex-1 cursor-pointer items-center justify-center rounded-full px-6 text-[15.5px] font-bold transition active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50',
+                    tierAccent(selectedTier.wristbandColor).solidBg,
+                    tierAccent(selectedTier.wristbandColor).solidShadow,
+                ]"
             >
                 <template v-if="selectedTier.code === 'VVIP'">
                     {{ isParentAuth ? 'Pilih Kursi VVIP' : 'Masuk Wali Murid' }}
@@ -1995,7 +2111,10 @@ void handleMobileCheckoutClick;
                 type="button"
                 @click="showMobileTicketSheet = true"
                 aria-label="Lihat e-Ticket Saya"
-                class="relative flex h-[52px] w-[52px] shrink-0 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-[#F47B25]/45 bg-white text-[#F47B25] shadow-sm transition hover:bg-[#FFF5EC] active:scale-95"
+                :class="[
+                    'relative flex h-[52px] w-[52px] shrink-0 cursor-pointer items-center justify-center rounded-full border-[1.5px] bg-white shadow-sm transition active:scale-95',
+                    tierAccent(selectedTier.wristbandColor).outlineBtn,
+                ]"
             >
                 <QrCode class="h-5 w-5 stroke-[2.2]" />
                 <span
@@ -2164,13 +2283,20 @@ void handleMobileCheckoutClick;
         </div>
     </Teleport>
 
-    <!-- Mobile Fullscreen Auditorium Seat Picker Modal (< 1024px) -->
+    <!-- Mobile Bottom-Sheet Auditorium Seat Picker Modal (< 1024px) -->
     <Teleport to="body">
-        <div v-if="showMobileSeatSheet" class="fixed inset-0 z-50 flex flex-col bg-white text-[#14201E] lg:hidden">
-            <!-- Sticky Modal Header -->
+        <Transition name="galaksi-bottom-sheet">
             <div
-                class="flex shrink-0 items-center justify-between gap-2 border-b border-[#EEF1EF] bg-white px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]"
+                v-if="showMobileSeatSheet"
+                class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 lg:hidden"
+                @click.self="showMobileSeatSheet = false"
             >
+                <div
+                    class="galaksi-bottom-sheet-panel flex h-[92dvh] max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border-t border-slate-200 bg-white text-[#14201E] shadow-2xl"
+                >
+                <div class="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-slate-200" />
+                <!-- Sticky Modal Header -->
+                <div class="flex shrink-0 items-center justify-between gap-2 border-b border-[#EEF1EF] bg-white px-4 py-3">
                 <div class="min-w-0">
                     <h3 class="truncate text-sm font-extrabold text-[#14201E]">
                         {{ eventMeta.ticketSalesOpen && needsSeatSelection ? 'Pilih Kursi Auditorium' : 'Denah Kursi Auditorium' }}
@@ -2207,14 +2333,6 @@ void handleMobileCheckoutClick;
                         class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#DCE3E0] bg-[#FAFBF9] text-[#2E3C39] active:scale-90 disabled:opacity-50"
                     >
                         <RefreshCw :class="['h-4 w-4', refreshingSeats ? 'animate-spin' : '']" />
-                    </button>
-                    <button
-                        type="button"
-                        @click="showMobileSeatSheet = false"
-                        aria-label="Tutup denah"
-                        class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-600 active:scale-90"
-                    >
-                        <X class="h-4 w-4" />
                     </button>
                 </div>
             </div>
@@ -2271,7 +2389,9 @@ void handleMobileCheckoutClick;
                     Tutup Pratinjau
                 </button>
             </div>
-        </div>
+                </div>
+            </div>
+        </Transition>
     </Teleport>
 
     <!-- Guest Login / Register Popup Modal before QRIS Checkout -->
