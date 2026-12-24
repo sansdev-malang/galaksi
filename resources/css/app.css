@@ -731,6 +731,7 @@ html {
     background-color: #ffffff;
     border-color: #d6e0dd;
     color: #14201e;
+    color-scheme: light;
 }
 
 .dark .galaksi-public-shell .galaksi-float-input[readonly]:not(.is-autofill-guard) {

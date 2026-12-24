@@ -1651,7 +1651,7 @@ const { roleTheme } = useRoleTheme();
         <Teleport to="body">
             <div
                 v-if="isFamilyPromptOpen"
-                class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-0 sm:items-center sm:p-4"
+                class="galaksi-public-shell backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-0 sm:items-center sm:p-4"
                 @click.self="dismissFamilyPromptModal('later')"
             >
                 <div
