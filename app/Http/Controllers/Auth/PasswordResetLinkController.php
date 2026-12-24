@@ -8,6 +8,7 @@ use App\Services\Notification\FonnteWhatsappService;
 use App\Support\PhoneNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
@@ -55,7 +56,18 @@ class PasswordResetLinkController extends Controller
                 RateLimiter::hit($throttleKey, 300);
 
                 $token = Password::broker()->createToken($user);
-                $user->sendPasswordResetNotification($token);
+
+                if ($user->email) {
+                    try {
+                        $user->sendPasswordResetNotification($token);
+                    } catch (\Throwable $e) {
+                        Log::warning('Gagal mengirim email reset password; lanjut kirim via WhatsApp bila tersedia.', [
+                            'user_id' => $user->id,
+                            'email' => $user->email,
+                            'error' => $e->getMessage(),
+                        ]);
+                    }
+                }
 
                 if ($user->phone) {
                     $resetUrl = route('password.reset', [

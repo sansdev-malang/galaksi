@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
@@ -109,6 +110,26 @@ class PasswordResetTest extends TestCase
             'channel' => 'fonnte',
             'event_key' => 'auth.password_reset',
             'target' => '6281255556666',
+        ]);
+    }
+
+    public function test_whatsapp_reset_link_still_sends_when_email_delivery_fails(): void
+    {
+        Mail::shouldReceive('mailer')->andThrow(new \RuntimeException('SMTP connection failed'));
+
+        $user = User::factory()->create([
+            'email' => 'smtp-fail@galaksi.test',
+            'phone' => '081266667777',
+        ]);
+
+        $this->post('/forgot-password', ['email' => $user->email])
+            ->assertRedirect()
+            ->assertSessionHas('status');
+
+        $this->assertDatabaseHas('notification_logs', [
+            'channel' => 'fonnte',
+            'event_key' => 'auth.password_reset',
+            'target' => '6281266667777',
         ]);
     }
 }
