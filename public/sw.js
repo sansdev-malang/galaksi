@@ -18,7 +18,7 @@ self.addEventListener('push', (event) => {
     const options = {
         body: data.body || 'Ada pembaruan status pesanan Anda.',
         icon: '/images/logo-galaksi-192.png',
-        badge: '/images/logo-galaksi-192.png',
+        badge: '/images/notification-badge.png',
         ...(vibrate.length > 0 ? { vibrate } : {}),
         tag: data.tag || 'galaksi-update',
         data: { url: data.url || '/' },

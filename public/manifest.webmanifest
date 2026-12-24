@@ -5,7 +5,7 @@
   "start_url": "/",
   "display": "standalone",
   "background_color": "#FBF0CE",
-  "theme_color": "#FBF0CE",
+  "theme_color": "#007B69",
   "icons": [
     {
       "src": "/images/logo-galaksi-192.png",

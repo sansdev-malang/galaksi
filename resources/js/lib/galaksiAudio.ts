@@ -502,7 +502,7 @@ export async function showBrowserNotification(title: string, body: string) {
             await reg.showNotification(title, {
                 body,
                 icon: '/images/logo-galaksi-192.png',
-                badge: '/images/logo-galaksi-192.png',
+                badge: '/images/notification-badge.png',
             });
             return;
         }
