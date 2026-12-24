@@ -65,7 +65,7 @@ const submit = () => {
                     {{ status }}
                 </div>
 
-                <form @submit.prevent="submit" class="galaksi-auth-orange mt-5 flex flex-1 flex-col justify-between gap-6">
+                <form @submit.prevent="submit" autocomplete="off" class="galaksi-auth-orange mt-5 flex flex-1 flex-col justify-between gap-6">
                     <div>
                         <FloatingInput
                             id="email"
@@ -73,8 +73,8 @@ const submit = () => {
                             label="Email atau Nomor WhatsApp"
                             type="text"
                             required
-                            autofocus
-                            autocomplete="username"
+                            autocomplete="off"
+                            prevent-autofill
                             inputmode="email"
                             :icon="Mail"
                             :has-error="Boolean(form.errors.email)"

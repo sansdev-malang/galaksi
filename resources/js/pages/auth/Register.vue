@@ -89,7 +89,7 @@ const submit = () => {
                     </span>
                 </Link>
 
-                <form @submit.prevent="submit" class="galaksi-auth-orange mt-5 flex flex-1 flex-col justify-between gap-6">
+                <form @submit.prevent="submit" autocomplete="off" class="galaksi-auth-orange mt-5 flex flex-1 flex-col justify-between gap-6">
                     <div class="space-y-3.5">
                         <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                             <div>
@@ -99,8 +99,8 @@ const submit = () => {
                                     label="Nama Lengkap"
                                     type="text"
                                     required
-                                    autofocus
-                                    autocomplete="name"
+                                    autocomplete="off"
+                                    prevent-autofill
                                     :icon="User"
                                     :has-error="Boolean(form.errors.name)"
                                 />
@@ -114,7 +114,8 @@ const submit = () => {
                                     label="Nomor WhatsApp"
                                     type="tel"
                                     required
-                                    autocomplete="tel"
+                                    autocomplete="off"
+                                    prevent-autofill
                                     inputmode="tel"
                                     :icon="Phone"
                                     :has-error="Boolean(form.errors.phone)"
@@ -130,7 +131,8 @@ const submit = () => {
                                 label="Alamat Email"
                                 type="email"
                                 required
-                                autocomplete="email"
+                                autocomplete="off"
+                                prevent-autofill
                                 inputmode="email"
                                 :icon="Mail"
                                 :has-error="Boolean(form.errors.email)"
@@ -146,7 +148,8 @@ const submit = () => {
                                     label="Kata Sandi"
                                     type="password"
                                     required
-                                    autocomplete="new-password"
+                                    autocomplete="off"
+                                    prevent-autofill
                                     :icon="Lock"
                                     :has-error="Boolean(form.errors.password)"
                                 />
@@ -160,7 +163,8 @@ const submit = () => {
                                     label="Konfirmasi Sandi"
                                     type="password"
                                     required
-                                    autocomplete="new-password"
+                                    autocomplete="off"
+                                    prevent-autofill
                                     :icon="Lock"
                                     :has-error="Boolean(form.errors.password_confirmation)"
                                 />

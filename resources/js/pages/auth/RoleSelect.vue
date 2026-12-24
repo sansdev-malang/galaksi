@@ -121,6 +121,8 @@ function closeLoginModal() {
 function openVisitorLoginModal() {
     selectedRoleKey.value = '';
     form.intended_role = '';
+    form.email = '';
+    form.password = '';
     form.clearErrors();
     showRegisterModal.value = false;
     showForgotModal.value = false;
@@ -160,6 +162,7 @@ async function openRoleLoginModal(roleKey: string) {
 function openRegisterModal() {
     showEmailForm.value = false;
     showForgotModal.value = false;
+    registerForm.reset();
     registerForm.clearErrors();
     showRegisterModal.value = true;
 }
@@ -168,8 +171,8 @@ function openForgotModal() {
     showEmailForm.value = false;
     showRegisterModal.value = false;
     forgotSentMessage.value = '';
+    forgotForm.email = '';
     forgotForm.clearErrors();
-    forgotForm.email = form.email;
     showForgotModal.value = true;
 }
 
@@ -447,7 +450,7 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                     {{ status }}
                 </div>
 
-                <form @submit.prevent="submitLogin" class="galaksi-auth-orange mt-5 flex flex-1 flex-col justify-between gap-6">
+                <form @submit.prevent="submitLogin" autocomplete="off" class="galaksi-auth-orange mt-5 flex flex-1 flex-col justify-between gap-6">
                     <div class="space-y-3.5">
                         <div>
                             <FloatingInput
@@ -456,9 +459,9 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                                 label="Email atau Nomor WhatsApp"
                                 type="text"
                                 inputmode="email"
-                                autocomplete="username"
+                                autocomplete="off"
+                                prevent-autofill
                                 required
-                                autofocus
                                 :icon="Mail"
                                 :has-error="Boolean(form.errors.email)"
                             />
@@ -471,7 +474,8 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                                 v-model="form.password"
                                 label="Kata Sandi"
                                 type="password"
-                                autocomplete="current-password"
+                                autocomplete="off"
+                                prevent-autofill
                                 required
                                 :icon="Lock"
                                 :has-error="Boolean(form.errors.password)"
@@ -600,7 +604,7 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                     </span>
                 </Link>
 
-                <form @submit.prevent="submitRegister" class="galaksi-auth-orange mt-5 flex flex-1 flex-col justify-between gap-6">
+                <form @submit.prevent="submitRegister" autocomplete="off" class="galaksi-auth-orange mt-5 flex flex-1 flex-col justify-between gap-6">
                     <div class="space-y-3.5">
                         <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                             <div>
@@ -610,8 +614,8 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                                     label="Nama Lengkap"
                                     type="text"
                                     required
-                                    autofocus
-                                    autocomplete="name"
+                                    autocomplete="off"
+                                    prevent-autofill
                                     :icon="User"
                                     :has-error="Boolean(registerForm.errors.name)"
                                 />
@@ -625,7 +629,8 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                                     label="Nomor WhatsApp"
                                     type="tel"
                                     required
-                                    autocomplete="tel"
+                                    autocomplete="off"
+                                    prevent-autofill
                                     inputmode="tel"
                                     :icon="Phone"
                                     :has-error="Boolean(registerForm.errors.phone)"
@@ -641,7 +646,8 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                                 label="Alamat Email"
                                 type="email"
                                 required
-                                autocomplete="email"
+                                autocomplete="off"
+                                prevent-autofill
                                 inputmode="email"
                                 :icon="Mail"
                                 :has-error="Boolean(registerForm.errors.email)"
@@ -657,7 +663,8 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                                     label="Kata Sandi"
                                     type="password"
                                     required
-                                    autocomplete="new-password"
+                                    autocomplete="off"
+                                    prevent-autofill
                                     :icon="Lock"
                                     :has-error="Boolean(registerForm.errors.password)"
                                 />
@@ -671,7 +678,8 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                                     label="Konfirmasi Sandi"
                                     type="password"
                                     required
-                                    autocomplete="new-password"
+                                    autocomplete="off"
+                                    prevent-autofill
                                     :icon="Lock"
                                     :has-error="Boolean(registerForm.errors.password_confirmation)"
                                 />
@@ -756,7 +764,11 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                     {{ forgotSentMessage }}
                 </div>
 
-                <form @submit.prevent="submitForgotPassword" class="galaksi-auth-orange mt-5 flex flex-1 flex-col justify-between gap-6">
+                <form
+                    @submit.prevent="submitForgotPassword"
+                    autocomplete="off"
+                    class="galaksi-auth-orange mt-5 flex flex-1 flex-col justify-between gap-6"
+                >
                     <div>
                         <FloatingInput
                             id="modal-forgot-email"
@@ -764,8 +776,8 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                             label="Email atau Nomor WhatsApp"
                             type="text"
                             required
-                            autofocus
-                            autocomplete="username"
+                            autocomplete="off"
+                            prevent-autofill
                             inputmode="email"
                             :icon="Mail"
                             :has-error="Boolean(forgotForm.errors.email)"

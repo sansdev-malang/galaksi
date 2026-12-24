@@ -11,6 +11,7 @@ interface Props {
     required?: boolean;
     autofocus?: boolean;
     readonly?: boolean;
+    preventAutofill?: boolean;
     autocomplete?: string;
     inputmode?: 'text' | 'search' | 'none' | 'tel' | 'url' | 'email' | 'numeric' | 'decimal';
     hasError?: boolean;
@@ -23,6 +24,7 @@ const props = withDefaults(defineProps<Props>(), {
     required: false,
     autofocus: false,
     readonly: false,
+    preventAutofill: false,
     autocomplete: undefined,
     inputmode: undefined,
     hasError: false,
@@ -35,8 +37,21 @@ const emit = defineEmits<{
 }>();
 
 const showPassword = ref(false);
+const autofillLocked = ref(props.preventAutofill && !props.readonly);
 const isPassword = computed(() => props.type === 'password');
 const resolvedType = computed(() => (isPassword.value ? (showPassword.value ? 'text' : 'password') : props.type));
+const resolvedReadonly = computed(() => props.readonly || autofillLocked.value);
+const resolvedAutofocus = computed(() => (props.preventAutofill ? false : props.autofocus));
+const resolvedAutocomplete = computed(() => props.autocomplete ?? (props.preventAutofill ? 'off' : undefined));
+
+function unlockAutofill(event: Event) {
+    if (!autofillLocked.value) return;
+    autofillLocked.value = false;
+    const target = event.currentTarget as HTMLInputElement | null;
+    if (target && !props.readonly) {
+        target.readOnly = false;
+    }
+}
 </script>
 
 <template>
@@ -45,12 +60,20 @@ const resolvedType = computed(() => (isPassword.value ? (showPassword.value ? 't
             :id="id"
             :value="modelValue"
             @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
+            @pointerdown="unlockAutofill"
+            @touchstart="unlockAutofill"
+            @keydown="unlockAutofill"
+            @focus="unlockAutofill"
             :type="resolvedType"
             :required="required"
-            :autofocus="autofocus"
-            :readonly="readonly"
-            :autocomplete="autocomplete"
+            :autofocus="resolvedAutofocus"
+            :readonly="resolvedReadonly"
+            :autocomplete="resolvedAutocomplete"
             :inputmode="inputmode"
+            :data-1p-ignore="preventAutofill ? 'true' : undefined"
+            :data-lpignore="preventAutofill ? 'true' : undefined"
+            :data-bwignore="preventAutofill ? 'true' : undefined"
+            :data-form-type="preventAutofill ? 'other' : undefined"
             placeholder=" "
             :class="[
                 'galaksi-float-input',
@@ -58,6 +81,7 @@ const resolvedType = computed(() => (isPassword.value ? (showPassword.value ? 't
                     'has-icon': Boolean(icon),
                     'has-trailing': isPassword,
                     'has-error': hasError,
+                    'is-autofill-guard': autofillLocked && !readonly,
                 },
                 inputClass,
             ]"

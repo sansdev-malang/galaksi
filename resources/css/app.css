@@ -614,7 +614,7 @@ html {
         0 0 0 1px #007b69 !important;
 }
 
-.galaksi-float-input[readonly] {
+.galaksi-float-input[readonly]:not(.is-autofill-guard) {
     background-color: #f8fafc;
     color: #64748b;
     cursor: not-allowed;
@@ -733,7 +733,7 @@ html {
     color: #14201e;
 }
 
-.dark .galaksi-public-shell .galaksi-float-input[readonly] {
+.dark .galaksi-public-shell .galaksi-float-input[readonly]:not(.is-autofill-guard) {
     background-color: #f8faf9;
     color: #546460;
 }

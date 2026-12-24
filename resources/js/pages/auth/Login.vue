@@ -103,8 +103,8 @@ const forgotForm = useForm({
 
 function openForgotModal() {
     forgotSentMessage.value = '';
+    forgotForm.email = '';
     forgotForm.clearErrors();
-    forgotForm.email = form.email;
     showForgotModal.value = true;
 }
 
@@ -171,7 +171,7 @@ const submit = () => {
                     {{ status }}
                 </div>
 
-                <form @submit.prevent="submit" class="galaksi-auth-orange mt-5 flex flex-1 flex-col justify-between gap-6">
+                <form @submit.prevent="submit" autocomplete="off" class="galaksi-auth-orange mt-5 flex flex-1 flex-col justify-between gap-6">
                     <div class="space-y-3.5">
                         <div>
                             <FloatingInput
@@ -180,8 +180,8 @@ const submit = () => {
                                 label="Email atau Nomor WhatsApp"
                                 type="text"
                                 required
-                                autofocus
-                                autocomplete="username"
+                                autocomplete="off"
+                                prevent-autofill
                                 inputmode="email"
                                 :icon="Mail"
                                 :has-error="Boolean(form.errors.email)"
@@ -196,7 +196,8 @@ const submit = () => {
                                 label="Kata Sandi"
                                 type="password"
                                 required
-                                autocomplete="current-password"
+                                autocomplete="off"
+                                prevent-autofill
                                 :icon="Lock"
                                 :has-error="Boolean(form.errors.password)"
                             />
@@ -308,7 +309,11 @@ const submit = () => {
                     {{ forgotSentMessage }}
                 </div>
 
-                <form @submit.prevent="submitForgotPassword" class="galaksi-auth-orange mt-5 flex flex-1 flex-col justify-between gap-6">
+                <form
+                    @submit.prevent="submitForgotPassword"
+                    autocomplete="off"
+                    class="galaksi-auth-orange mt-5 flex flex-1 flex-col justify-between gap-6"
+                >
                     <div>
                         <FloatingInput
                             id="role-forgot-email"
@@ -316,8 +321,8 @@ const submit = () => {
                             label="Email atau Nomor WhatsApp"
                             type="text"
                             required
-                            autofocus
-                            autocomplete="username"
+                            autocomplete="off"
+                            prevent-autofill
                             inputmode="email"
                             :icon="Mail"
                             :has-error="Boolean(forgotForm.errors.email)"

@@ -192,7 +192,7 @@ function submitAccount() {
             </form>
 
             <!-- Form 2: Registered General Account Email/WA & Password -->
-            <form v-else @submit.prevent="submitAccount" class="mt-5 space-y-4">
+            <form v-else @submit.prevent="submitAccount" autocomplete="off" class="mt-5 space-y-4">
                 <div>
                     <FloatingInput
                         id="buyer_email"
@@ -200,7 +200,8 @@ function submitAccount() {
                         label="Email atau Nomor WhatsApp"
                         type="text"
                         required
-                        autocomplete="username"
+                        autocomplete="off"
+                        prevent-autofill
                         inputmode="email"
                         :icon="Mail"
                         :has-error="Boolean(accountForm.errors.email)"
@@ -215,7 +216,8 @@ function submitAccount() {
                         label="Kata Sandi"
                         type="password"
                         required
-                        autocomplete="current-password"
+                        autocomplete="off"
+                        prevent-autofill
                         :icon="Lock"
                         :has-error="Boolean(accountForm.errors.password)"
                     />
