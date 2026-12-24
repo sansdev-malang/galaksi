@@ -3,6 +3,7 @@
 namespace App\Services\Ticketing;
 
 use App\Enums\TicketStatus;
+use App\Enums\UserRole;
 use App\Models\BazarVoucher;
 use App\Models\Buyer;
 use App\Models\Event;
@@ -12,17 +13,21 @@ use App\Models\Ticket;
 use App\Models\TicketOrder;
 use App\Models\TicketTier;
 use App\Models\TicketUpgrade;
+use App\Models\User;
 use App\Models\VipSeat;
 use App\Models\VvipSeat;
 use App\Services\Notification\OrderNotificationDispatcher;
 use App\Support\PhoneNumber;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class AdminManualTicketingService
 {
+    public const DEFAULT_BUYER_PASSWORD = 'galaksi2027';
+
     public function __construct(
         private TicketPurchaseService $purchaseService,
         private ParentTicketingService $parentService,
@@ -42,9 +47,15 @@ class AdminManualTicketingService
 
         $totalAmount = max(0, (int) ($data['total_amount'] ?? 0));
         $sendNotification = (bool) ($data['send_notification'] ?? false);
+        $createAccount = array_key_exists('create_account', $data) ? (bool) $data['create_account'] : true;
+        $requestedPassword = isset($data['account_password']) && trim((string) $data['account_password']) !== ''
+            ? trim((string) $data['account_password'])
+            : self::DEFAULT_BUYER_PASSWORD;
+
+        $accountCredentials = null;
 
         /** @var TicketOrder $order */
-        $order = DB::transaction(function () use ($event, $data, $qty, $totalAmount) {
+        $order = DB::transaction(function () use ($event, $data, $qty, $totalAmount, $createAccount, $requestedPassword, &$accountCredentials) {
             /** @var TicketTier|null $tier */
             $tier = TicketTier::where('event_id', $event->id)
                 ->whereKey((int) $data['tier_id'])
@@ -71,6 +82,14 @@ class AdminManualTicketingService
 
             $defaultHubId = $tier->default_hub_id ?: Hub::where('is_active', true)->value('id');
             $buyer = $this->resolveOrCreateBuyer($buyerName, $buyerPhone, $buyerEmail, $family, $defaultHubId);
+            $accountCredentials = $this->ensureBuyerUserAccount(
+                $buyerName,
+                $buyerPhone,
+                $buyerEmail,
+                $family,
+                $requestedPassword,
+                $createAccount
+            );
 
             $allocatedSeats = $this->allocateSeatsForManualCreation(
                 $event->id,
@@ -133,8 +152,12 @@ class AdminManualTicketingService
             return $order->load(['buyer', 'family', 'tickets.currentTier']);
         });
 
+        if ($accountCredentials !== null) {
+            $order->setAttribute('manual_account_info', $accountCredentials);
+        }
+
         if ($sendNotification) {
-            $this->notifier->notifyManualTicketIssued($order);
+            $this->notifier->notifyManualTicketIssued($order, $accountCredentials);
         }
 
         return $order;
@@ -200,6 +223,17 @@ class AdminManualTicketingService
             $lockedOrder->tickets()->update([
                 'family_id' => $family?->id,
             ]);
+
+            if ($family) {
+                $this->ensureBuyerUserAccount(
+                    $buyerName,
+                    $buyerPhone,
+                    $buyerEmail,
+                    $family,
+                    self::DEFAULT_BUYER_PASSWORD,
+                    false
+                );
+            }
 
             if (! empty($data['tickets']) && is_array($data['tickets'])) {
                 $ticketsById = $lockedOrder->tickets->keyBy('id');
@@ -524,6 +558,96 @@ class AdminManualTicketingService
         $trimmed = strtolower(trim((string) $raw));
 
         return $trimmed !== '' ? $trimmed : null;
+    }
+
+    private function ensureBuyerUserAccount(
+        string $name,
+        string $phone,
+        ?string $email,
+        ?Family $family,
+        string $plainPassword,
+        bool $createIfMissing
+    ): ?array {
+        $candidates = PhoneNumber::candidates($phone);
+        $existingUser = $email ? User::where('email', $email)->first() : null;
+        if (! $existingUser && ! empty($candidates)) {
+            $existingUser = User::whereIn('phone', $candidates)->first();
+        }
+
+        if ($existingUser) {
+            if ($existingUser->role === UserRole::BUYER) {
+                $updates = [];
+                if ($phone !== '' && ! $existingUser->phone) {
+                    $updates['phone'] = $phone;
+                }
+                if ($email && str_ends_with((string) $existingUser->email, '@buyer.galaksi.local')) {
+                    if (! User::where('email', $email)->where('id', '!=', $existingUser->id)->exists()) {
+                        $updates['email'] = $email;
+                    }
+                }
+                if ($family && $existingUser->buyer_account_type !== 'parent') {
+                    $updates['buyer_account_type'] = 'parent';
+                }
+                if (! empty($updates)) {
+                    $existingUser->update($updates);
+                }
+            }
+
+            if ($family) {
+                $family->users()->syncWithoutDetaching([
+                    $existingUser->id => [
+                        'relationship_label' => 'Wali Murid',
+                        'linked_at' => now(),
+                    ],
+                ]);
+            }
+
+            return [
+                'created' => false,
+                'user_id' => $existingUser->id,
+                'identifier' => $existingUser->phone ?: $existingUser->email,
+                'password' => null,
+            ];
+        }
+
+        if (! $createIfMissing) {
+            return null;
+        }
+
+        $loginEmail = $email;
+        if (! $loginEmail || User::where('email', $loginEmail)->exists()) {
+            $baseDigits = preg_replace('/\D+/', '', $phone) ?: Str::lower(Str::random(8));
+            $loginEmail = "wa.{$baseDigits}@buyer.galaksi.local";
+            while (User::where('email', $loginEmail)->exists()) {
+                $loginEmail = "wa.{$baseDigits}.".Str::lower(Str::random(4)).'@buyer.galaksi.local';
+            }
+        }
+
+        $user = User::create([
+            'name' => $name,
+            'email' => $loginEmail,
+            'phone' => $phone,
+            'password' => Hash::make($plainPassword),
+            'role' => UserRole::BUYER,
+            'is_active' => true,
+            'buyer_account_type' => $family ? 'parent' : 'general',
+        ]);
+
+        if ($family) {
+            $family->users()->syncWithoutDetaching([
+                $user->id => [
+                    'relationship_label' => 'Wali Murid',
+                    'linked_at' => now(),
+                ],
+            ]);
+        }
+
+        return [
+            'created' => true,
+            'user_id' => $user->id,
+            'identifier' => $phone !== '' ? $phone : $loginEmail,
+            'password' => $plainPassword,
+        ];
     }
 
     private function resolveOrCreateBuyer(string $name, string $phone, ?string $email, ?Family $family, ?int $defaultHubId): Buyer

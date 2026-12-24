@@ -726,10 +726,10 @@ class AdminController extends Controller
                 'buyer:id,name,phone,email,portal_token',
                 'family:id,kk_number,parent_name',
                 'payment:id,payable_type,payable_id,payment_code,gateway,status,paid_at',
-                'tickets:id,ticket_order_id,initial_tier_id,current_tier_id,ticket_code,holder_name,holder_phone,seat_code,status,total_paid_amount',
+                'tickets:id,ticket_order_id,initial_tier_id,current_tier_id,ticket_code,holder_name,holder_phone,seat_code,status,checked_in_at,total_paid_amount',
                 'tickets.currentTier:id,name,code',
             ])
-            ->latest()
+            ->latest('id')
             ->limit(150)
             ->get()
             ->map(function (TicketOrder $o) {
@@ -768,6 +768,7 @@ class AdminController extends Controller
                         'tier_name' => $t->currentTier?->name,
                         'seat_code' => $t->seat_code,
                         'status' => $t->status->value,
+                        'checked_in_at' => $t->checked_in_at?->format('d M Y, H:i'),
                         'total_paid_amount' => (int) $t->total_paid_amount,
                     ])->values()->all(),
                 ];
@@ -780,7 +781,7 @@ class AdminController extends Controller
                 'currentTier:id,name,code,wristband_color',
                 'initialTier:id,name',
             ])
-            ->latest()
+            ->latest('id')
             ->limit(200)
             ->get()
             ->map(fn (Ticket $t) => [
@@ -2992,11 +2993,22 @@ class AdminController extends Controller
             'seat_codes' => 'nullable|array',
             'seat_codes.*' => 'string|max:24',
             'send_notification' => 'boolean',
+            'create_account' => 'boolean',
+            'account_password' => 'nullable|string|min:6|max:50',
         ]);
 
         $order = $manualService->createManualOrder($event, $validated);
+        $accountInfo = $order->getAttribute('manual_account_info');
+        $accountSummary = '';
+        if (is_array($accountInfo)) {
+            if (! empty($accountInfo['created']) && ! empty($accountInfo['password'])) {
+                $accountSummary = " Akun login pengunjung dibuat (Login WA/Email: {$accountInfo['identifier']} · Sandi: {$accountInfo['password']}).";
+            } else {
+                $accountSummary = ' Akun pengunjung sudah tertaut ke user terdaftar.';
+            }
+        }
 
-        return back()->with('success', "Tiket manual {$order->order_number} ({$order->tickets->count()} e-Ticket) berhasil dibuat tanpa payment gateway dan langsung aktif.");
+        return back()->with('success', "Tiket manual {$order->order_number} ({$order->tickets->count()} e-Ticket) berhasil dibuat tanpa payment gateway dan langsung aktif.{$accountSummary}");
     }
 
     public function updateTicketOrder(Request $request, TicketOrder $ticketOrder, AdminManualTicketingService $manualService): RedirectResponse

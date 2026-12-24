@@ -233,6 +233,7 @@ interface Props {
             tier_name: string | null;
             seat_code: string | null;
             status: string;
+            checked_in_at?: string | null;
             total_paid_amount: number;
         }>;
     }>;
@@ -742,7 +743,8 @@ function refreshAdminSection() {
 
 const ticketSalesTab = ref<'orders' | 'tickets' | 'upgrades' | 'vvip'>('orders');
 const ticketSearch = ref('');
-const ticketStatusFilter = ref<'all' | 'paid' | 'pending_payment' | 'expired' | 'manual'>('all');
+const ticketStatusFilter = ref<'paid' | 'manual' | 'pending_payment' | 'expired' | 'cancelled' | 'all'>('paid');
+const issuedTicketStatusFilter = ref<'active_only' | 'active' | 'checked_in' | 'manual' | 'pending_payment' | 'cancelled' | 'all'>('active_only');
 const vvipSeatStatusFilter = ref<'ALL' | 'AVAILABLE' | 'HELD' | 'SOLD'>('ALL');
 const familySearch = ref('');
 const familyUnitFilter = ref<'ALL' | 'PAUD' | 'SD' | 'SMP' | 'MULTI'>('ALL');
@@ -785,6 +787,19 @@ function normalizeChildUnit(unit?: string | null): 'PAUD' | 'SD' | 'SMP' {
     return 'PAUD';
 }
 
+const activeTicketOrdersCount = computed(() => props.ticketOrders.filter((o) => o.status === 'paid').length);
+const activeIssuedTicketsCount = computed(() => props.issuedTickets.filter((t) => t.status === 'active' || t.status === 'checked_in').length);
+const activeOrdersTabLabel = computed(() =>
+    activeTicketOrdersCount.value !== props.ticketOrders.length
+        ? `${activeTicketOrdersCount.value} Aktif / ${props.ticketOrders.length}`
+        : `${activeTicketOrdersCount.value}`,
+);
+const activeTicketsTabLabel = computed(() =>
+    activeIssuedTicketsCount.value !== props.issuedTickets.length
+        ? `${activeIssuedTicketsCount.value} Aktif / ${props.issuedTickets.length}`
+        : `${activeIssuedTicketsCount.value}`,
+);
+
 const filteredTicketOrders = computed(() => {
     const q = ticketSearch.value.trim().toLowerCase();
     return props.ticketOrders.filter((o) => {
@@ -800,22 +815,32 @@ const filteredTicketOrders = computed(() => {
             o.buyer_phone.toLowerCase().includes(q) ||
             (o.payment_code || '').toLowerCase().includes(q) ||
             (o.kk_number || '').toLowerCase().includes(q) ||
-            o.seat_codes.some((s) => s.toLowerCase().includes(q))
+            o.seat_codes.some((s) => s.toLowerCase().includes(q)) ||
+            (o.tickets ?? []).some((t) => t.ticket_code.toLowerCase().includes(q))
         );
     });
 });
 
 const filteredIssuedTickets = computed(() => {
     const q = ticketSearch.value.trim().toLowerCase();
-    if (!q) return props.issuedTickets;
-    return props.issuedTickets.filter(
-        (t) =>
+    return props.issuedTickets.filter((t) => {
+        if (issuedTicketStatusFilter.value === 'active_only') {
+            if (t.status !== 'active' && t.status !== 'checked_in') return false;
+        } else if (issuedTicketStatusFilter.value === 'manual') {
+            if (t.channel !== 'manual' || t.status === 'cancelled') return false;
+        } else if (issuedTicketStatusFilter.value !== 'all' && t.status !== issuedTicketStatusFilter.value) {
+            return false;
+        }
+        if (!q) return true;
+        return (
             t.ticket_code.toLowerCase().includes(q) ||
+            (t.order_number || '').toLowerCase().includes(q) ||
             t.holder_name.toLowerCase().includes(q) ||
             (t.holder_phone || '').toLowerCase().includes(q) ||
             (t.seat_code || '').toLowerCase().includes(q) ||
-            (t.tier_name || '').toLowerCase().includes(q),
-    );
+            (t.tier_name || '').toLowerCase().includes(q)
+        );
+    });
 });
 
 const filteredTicketUpgrades = computed(() => {
@@ -999,31 +1024,52 @@ const manualTicketForm = useForm({
     total_amount: 0,
     seat_codes: [] as string[],
     send_notification: false,
+    create_account: true,
+    account_password: 'galaksi2027',
 });
 
 const selectedManualTier = computed(() => props.tiers.find((t) => t.id === Number(manualTicketForm.tier_id)) ?? null);
 
-const filteredManualFamilies = computed(() => {
-    const q = manualFamilyQuery.value.trim().toLowerCase();
+function formatFamilyDropdownOption(f: Props['families'][number]) {
+    const childList = (f.children ?? [])
+        .map((c) => {
+            const cls = c.class_name || c.unit;
+            return cls ? `${c.name} (${cls})` : c.name;
+        })
+        .filter(Boolean)
+        .join(', ');
+
+    return {
+        value: String(f.id),
+        label: childList || f.parent_name,
+        description: `Wali: ${f.parent_name}${f.phone ? ` · ${f.phone}` : ''}`,
+    };
+}
+
+function filterFamiliesByStudentQuery(query: string) {
+    const q = query.trim().toLowerCase();
     const active = props.families.filter((f) => f.is_active);
     if (!q) return active.slice(0, 80);
     return active
         .filter(
             (f) =>
+                f.children.some(
+                    (c) =>
+                        c.name.toLowerCase().includes(q) ||
+                        (c.class_name || '').toLowerCase().includes(q) ||
+                        (c.unit || '').toLowerCase().includes(q) ||
+                        (c.nis || '').toLowerCase().includes(q),
+                ) ||
                 f.parent_name.toLowerCase().includes(q) ||
-                f.kk_number.toLowerCase().includes(q) ||
                 (f.phone || '').toLowerCase().includes(q) ||
-                f.children.some((c) => c.name.toLowerCase().includes(q)),
+                f.kk_number.toLowerCase().includes(q),
         )
         .slice(0, 80);
-});
+}
 
 const manualFamilyOptions = computed(() => [
-    { value: '', label: 'Pilih Keluarga / Wali Murid (KK)...' },
-    ...filteredManualFamilies.value.map((f) => ({
-        value: String(f.id),
-        label: `${f.parent_name} · KK ${f.kk_number}${f.phone ? ` (${f.phone})` : ''}`,
-    })),
+    { value: '', label: 'Pilih Siswa / Anak (Wali Murid)...' },
+    ...filterFamiliesByStudentQuery(manualFamilyQuery.value).map(formatFamilyDropdownOption),
 ]);
 
 const manualTierOptions = computed(() =>
@@ -1073,6 +1119,8 @@ function openManualTicketModal(defaultTierId?: number) {
     manualTicketForm.qty = selectedManualTier.value?.code === 'VVIP' ? 2 : 1;
     manualTicketForm.seat_codes = [];
     manualTicketForm.send_notification = false;
+    manualTicketForm.create_account = true;
+    manualTicketForm.account_password = 'galaksi2027';
     recalculateManualAmount(true);
     showManualTicketModal.value = true;
 }
@@ -1128,6 +1176,7 @@ function submitManualTicketOrder() {
 
 // Edit Order Modal
 const editingTicketOrder = ref<Props['ticketOrders'][number] | null>(null);
+const editOrderFamilyQuery = ref('');
 const orderEditForm = useForm({
     family_id: '' as string | number,
     buyer_name: '',
@@ -1137,8 +1186,19 @@ const orderEditForm = useForm({
     tickets: [] as Array<{ id: number; ticket_code: string; holder_name: string; holder_phone: string }>,
 });
 
+const editOrderFamilyOptions = computed(() => {
+    const matched = filterFamiliesByStudentQuery(editOrderFamilyQuery.value);
+    const currentFamId = String(orderEditForm.family_id || '');
+    if (currentFamId !== '' && !matched.some((f) => String(f.id) === currentFamId)) {
+        const currentFam = props.families.find((f) => String(f.id) === currentFamId);
+        if (currentFam) matched.unshift(currentFam);
+    }
+    return [{ value: '', label: 'Bukan Wali Murid (Pengunjung Umum)' }, ...matched.map(formatFamilyDropdownOption)];
+});
+
 function openEditTicketOrder(o: Props['ticketOrders'][number]) {
     orderEditForm.clearErrors();
+    editOrderFamilyQuery.value = '';
     orderEditForm.family_id = o.family_id ? String(o.family_id) : '';
     orderEditForm.buyer_name = o.buyer_name === '-' ? '' : o.buyer_name;
     orderEditForm.buyer_phone = o.buyer_phone === '-' ? '' : o.buyer_phone;
@@ -3284,8 +3344,8 @@ const { roleTheme } = useRoleTheme();
                         <div class="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap">
                             <button
                                 v-for="sub in [
-                                    { id: 'orders', label: `Order (${ticketOrders.length})` },
-                                    { id: 'tickets', label: `e-Ticket (${issuedTickets.length})` },
+                                    { id: 'orders', label: `Order (${activeOrdersTabLabel})` },
+                                    { id: 'tickets', label: `e-Ticket (${activeTicketsTabLabel})` },
                                     { id: 'upgrades', label: `Upgrade (${ticketUpgrades.length})` },
                                     { id: 'vvip', label: `Kursi VVIP (${vvipSeatStats.available}/${vvipSeats.length})` },
                                 ] as const"
@@ -3304,17 +3364,34 @@ const { roleTheme } = useRoleTheme();
                         </div>
 
                         <div v-if="ticketSalesTab !== 'vvip'" class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-                            <div v-if="ticketSalesTab === 'orders'" class="w-full sm:w-44">
+                            <div v-if="ticketSalesTab === 'orders'" class="w-full sm:w-48">
                                 <FloatingSelect
                                     v-model="ticketStatusFilter"
                                     compact
                                     theme="admin"
                                     :options="[
-                                        { value: 'all', label: 'Semua Status' },
-                                        { value: 'paid', label: 'Lunas (Paid)' },
+                                        { value: 'paid', label: 'Aktif / Lunas (Paid)' },
                                         { value: 'manual', label: 'Input Manual Admin' },
                                         { value: 'pending_payment', label: 'Menunggu Bayar' },
                                         { value: 'expired', label: 'Kedaluwarsa' },
+                                        { value: 'cancelled', label: 'Dibatalkan (Cancelled)' },
+                                        { value: 'all', label: 'Semua Status' },
+                                    ]"
+                                />
+                            </div>
+                            <div v-else-if="ticketSalesTab === 'tickets'" class="w-full sm:w-52">
+                                <FloatingSelect
+                                    v-model="issuedTicketStatusFilter"
+                                    compact
+                                    theme="admin"
+                                    :options="[
+                                        { value: 'active_only', label: 'Tiket Aktif & Check-in' },
+                                        { value: 'active', label: 'Aktif (Belum Check-in)' },
+                                        { value: 'checked_in', label: 'Sudah Check-in' },
+                                        { value: 'manual', label: 'Input Manual Admin' },
+                                        { value: 'pending_payment', label: 'Menunggu Bayar' },
+                                        { value: 'cancelled', label: 'Dibatalkan (Cancelled)' },
+                                        { value: 'all', label: 'Semua Status' },
                                     ]"
                                 />
                             </div>
@@ -3370,6 +3447,37 @@ const { roleTheme } = useRoleTheme();
                                     <div class="mt-1 text-[11px] font-semibold">{{ o.tier_summary }}</div>
                                     <div v-if="o.seat_codes.length > 0" class="text-[10px] font-bold text-amber-600">
                                         Kursi: {{ o.seat_codes.join(', ') }}
+                                    </div>
+                                    <div v-if="o.tickets && o.tickets.length > 0" class="mt-1.5 flex flex-wrap gap-1.5">
+                                        <span
+                                            v-for="tk in o.tickets"
+                                            :key="`mob-otk-${tk.id}`"
+                                            class="inline-flex items-center gap-1 rounded-lg border bg-background px-2 py-0.5 text-[10px]"
+                                        >
+                                            <span class="font-mono font-bold text-primary">{{ tk.ticket_code }}</span>
+                                            <span
+                                                :class="[
+                                                    'py-0.2 rounded px-1 font-bold uppercase',
+                                                    tk.status === 'checked_in'
+                                                        ? 'bg-emerald-500/15 text-emerald-700'
+                                                        : tk.status === 'active'
+                                                          ? 'bg-sky-500/15 text-sky-700'
+                                                          : tk.status === 'cancelled'
+                                                            ? 'bg-rose-500/10 text-rose-600'
+                                                            : 'bg-amber-500/15 text-amber-700',
+                                                ]"
+                                            >
+                                                {{
+                                                    tk.status === 'checked_in'
+                                                        ? 'Check-in'
+                                                        : tk.status === 'active'
+                                                          ? 'Aktif'
+                                                          : tk.status === 'cancelled'
+                                                            ? 'Batal'
+                                                            : 'Pending'
+                                                }}
+                                            </span>
+                                        </span>
                                     </div>
                                 </div>
                                 <div class="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-[11px]">
@@ -3432,6 +3540,7 @@ const { roleTheme } = useRoleTheme();
                                         <th class="py-2.5 pr-3">Order &amp; Waktu</th>
                                         <th class="py-2.5 pr-3">Pembeli</th>
                                         <th class="py-2.5 pr-3">Jalur</th>
+                                        <th class="py-2.5 pr-3">Kode Tiket &amp; Check-in</th>
                                         <th class="py-2.5 pr-3">Kelas &amp; Kursi</th>
                                         <th class="py-2.5 pr-3">Nominal</th>
                                         <th class="py-2.5 pr-3">Pembayaran</th>
@@ -3460,6 +3569,36 @@ const { roleTheme } = useRoleTheme();
                                             <div v-if="o.kk_number" class="font-mono text-[10px] text-amber-600">KK: {{ o.kk_number }}</div>
                                         </td>
                                         <td class="py-2.5 pr-3 text-[11px] font-semibold">{{ channelLabel(o.channel) }}</td>
+                                        <td class="py-2.5 pr-3">
+                                            <div v-if="o.tickets && o.tickets.length > 0" class="space-y-1">
+                                                <div v-for="tk in o.tickets" :key="`ord-tk-${tk.id}`" class="flex flex-wrap items-center gap-1.5">
+                                                    <span class="font-mono text-[11px] font-bold text-primary">{{ tk.ticket_code }}</span>
+                                                    <span
+                                                        :class="[
+                                                            'rounded-full px-2 py-0.5 text-[9.5px] font-bold uppercase',
+                                                            tk.status === 'checked_in'
+                                                                ? 'bg-emerald-500/15 text-emerald-700'
+                                                                : tk.status === 'active'
+                                                                  ? 'bg-sky-500/15 text-sky-700'
+                                                                  : tk.status === 'cancelled'
+                                                                    ? 'bg-rose-500/10 text-rose-600'
+                                                                    : 'bg-amber-500/15 text-amber-700',
+                                                        ]"
+                                                    >
+                                                        {{
+                                                            tk.status === 'checked_in'
+                                                                ? `Check-in (${tk.checked_in_at})`
+                                                                : tk.status === 'active'
+                                                                  ? 'Belum Check-in'
+                                                                  : tk.status === 'cancelled'
+                                                                    ? 'Batal'
+                                                                    : 'Pending'
+                                                        }}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <span v-else class="text-[11px] text-muted-foreground">-</span>
+                                        </td>
                                         <td class="py-2.5 pr-3">
                                             <div class="font-semibold">{{ o.tier_summary }}</div>
                                             <div v-if="o.seat_codes.length > 0" class="text-[10px] font-bold text-amber-600">
@@ -3529,7 +3668,9 @@ const { roleTheme } = useRoleTheme();
                                         </td>
                                     </tr>
                                     <tr v-if="filteredTicketOrders.length === 0">
-                                        <td colspan="9" class="py-8 text-center text-muted-foreground">Belum ada transaksi pembelian/klaim tiket.</td>
+                                        <td colspan="10" class="py-8 text-center text-muted-foreground">
+                                            Belum ada transaksi pembelian/klaim tiket.
+                                        </td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -3556,15 +3697,19 @@ const { roleTheme } = useRoleTheme();
                                                 ? 'bg-emerald-500/15 text-emerald-700'
                                                 : tk.status === 'active'
                                                   ? 'bg-sky-500/15 text-sky-700'
-                                                  : 'bg-amber-500/15 text-amber-700',
+                                                  : tk.status === 'cancelled'
+                                                    ? 'bg-rose-500/10 text-rose-600'
+                                                    : 'bg-amber-500/15 text-amber-700',
                                         ]"
                                     >
                                         {{
                                             tk.status === 'checked_in'
                                                 ? `Check-in (${tk.checked_in_at})`
                                                 : tk.status === 'active'
-                                                  ? 'Aktif'
-                                                  : tk.status
+                                                  ? 'Aktif (Belum Check-in)'
+                                                  : tk.status === 'cancelled'
+                                                    ? 'Cancelled'
+                                                    : tk.status
                                         }}
                                     </span>
                                 </div>
@@ -3671,15 +3816,19 @@ const { roleTheme } = useRoleTheme();
                                                         ? 'bg-emerald-500/15 text-emerald-700'
                                                         : tk.status === 'active'
                                                           ? 'bg-sky-500/15 text-sky-700'
-                                                          : 'bg-amber-500/15 text-amber-700',
+                                                          : tk.status === 'cancelled'
+                                                            ? 'bg-rose-500/10 text-rose-600'
+                                                            : 'bg-amber-500/15 text-amber-700',
                                                 ]"
                                             >
                                                 {{
                                                     tk.status === 'checked_in'
                                                         ? `Check-in (${tk.checked_in_at})`
                                                         : tk.status === 'active'
-                                                          ? 'Aktif'
-                                                          : tk.status
+                                                          ? 'Aktif (Belum Check-in)'
+                                                          : tk.status === 'cancelled'
+                                                            ? 'Cancelled'
+                                                            : tk.status
                                                 }}
                                             </span>
                                         </td>
@@ -11491,13 +11640,13 @@ const { roleTheme } = useRoleTheme();
                         </div>
                     </div>
 
-                    <!-- Pilih KK Wali Murid -->
+                    <!-- Pilih Siswa / Anak Wali Murid -->
                     <div v-if="manualBuyerMode === 'parent'" class="space-y-2 rounded-xl border bg-muted/25 p-3">
-                        <label class="block text-[11px] font-bold">Tautkan Data Keluarga / KK Wali Murid</label>
+                        <label class="block text-[11px] font-bold">Pilih Nama Siswa / Anak (Wali Murid)</label>
                         <input
                             v-model="manualFamilyQuery"
                             type="text"
-                            placeholder="Cari nama wali / No. KK / nama anak..."
+                            placeholder="Cari nama anak / kelas / unit / nama wali..."
                             class="w-full rounded-lg border bg-background px-3 py-1.5 text-xs"
                         />
                         <FloatingSelect v-model="manualTicketForm.family_id" compact theme="admin" :options="manualFamilyOptions" />
@@ -11647,9 +11796,32 @@ const { roleTheme } = useRoleTheme();
                         </div>
                     </div>
 
+                    <div class="space-y-2.5 rounded-xl border bg-muted/15 p-3">
+                        <label class="flex cursor-pointer items-center gap-2 text-xs font-bold">
+                            <input v-model="manualTicketForm.create_account" type="checkbox" class="rounded" />
+                            <span>Buatkan Akun Login Portal untuk Pembeli (jika belum terdaftar)</span>
+                        </label>
+                        <div v-if="manualTicketForm.create_account" class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <div>
+                                <label class="mb-1 block text-[11px] font-semibold text-muted-foreground">Kata Sandi Awal Akun</label>
+                                <input
+                                    v-model="manualTicketForm.account_password"
+                                    type="text"
+                                    minlength="6"
+                                    placeholder="galaksi2027"
+                                    class="w-full rounded-lg border bg-background px-2.5 py-1.5 font-mono text-xs"
+                                />
+                            </div>
+                            <div class="flex items-end text-[10.5px] leading-snug text-muted-foreground">
+                                Pembeli bisa login di <strong>/masuk</strong> pakai <strong>No. WA / Email</strong> + sandi ini untuk buka QR Check-in
+                                &amp; pesan Bazar.
+                            </div>
+                        </div>
+                    </div>
+
                     <label class="flex cursor-pointer items-center gap-2 rounded-xl border bg-muted/15 px-3 py-2.5 text-xs font-semibold">
                         <input v-model="manualTicketForm.send_notification" type="checkbox" class="rounded" />
-                        <span>Kirim tautan e-Ticket otomatis via WhatsApp / Push ke pembeli</span>
+                        <span>Kirim link e-Ticket &amp; info login akun via WhatsApp / Push ke pembeli</span>
                     </label>
 
                     <div v-if="Object.keys(manualTicketForm.errors).length > 0" class="space-y-0.5 text-xs font-bold text-rose-600">
@@ -11758,17 +11930,15 @@ const { roleTheme } = useRoleTheme();
                         </div>
                     </div>
 
-                    <div>
-                        <label class="mb-1 block text-xs font-bold">Tautan KK Wali Murid (Opsional)</label>
-                        <FloatingSelect
-                            v-model="orderEditForm.family_id"
-                            compact
-                            theme="admin"
-                            :options="[
-                                { value: '', label: 'Tidak ditautkan ke KK (Pengunjung Umum)' },
-                                ...families.map((f) => ({ value: String(f.id), label: `${f.parent_name} · KK ${f.kk_number}` })),
-                            ]"
+                    <div class="space-y-2 rounded-xl border bg-muted/20 p-3">
+                        <label class="block text-xs font-bold">Tautkan Siswa / Wali Murid (Opsional)</label>
+                        <input
+                            v-model="editOrderFamilyQuery"
+                            type="text"
+                            placeholder="Cari nama anak / kelas / unit / nama wali..."
+                            class="w-full rounded-lg border bg-background px-3 py-1.5 text-xs"
                         />
+                        <FloatingSelect v-model="orderEditForm.family_id" compact theme="admin" :options="editOrderFamilyOptions" />
                     </div>
 
                     <div v-if="editingTicketOrder.channel === 'manual'">

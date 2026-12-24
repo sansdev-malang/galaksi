@@ -55,7 +55,8 @@ class TicketPurchaseService
 
             $buyer = $email !== '' ? Buyer::where('email', $email)->first() : null;
             if (! $buyer && $phone !== '') {
-                $buyer = Buyer::where('phone', $phone)->first();
+                $phoneCandidates = PhoneNumber::candidates($phone);
+                $buyer = ! empty($phoneCandidates) ? Buyer::whereIn('phone', $phoneCandidates)->first() : null;
             }
 
             if (! $buyer) {

@@ -1099,7 +1099,24 @@ class GalaksiTicketingFlowTest extends TestCase
             'target' => '6281299990001',
         ]);
 
-        // 2. SuperAdmin creates 2 manual VVIP tickets linked to a Wali Murid KK
+        // Auto-created BUYER user account can log in with phone & access their portal e-Tickets
+        $manualBuyerUser = User::where('email', 'ahmad.offline@example.test')->firstOrFail();
+        $this->assertSame(UserRole::BUYER, $manualBuyerUser->role);
+        $this->post('/logout');
+
+        $this->post('/login', [
+            'email' => '081299990001',
+            'password' => 'galaksi2027',
+        ])->assertRedirect(route('dashboard', absolute: false));
+
+        $this->get('/dashboard')
+            ->assertRedirect(route('buyer.portal', $vip2Order->buyer->portal_token));
+
+        $this->get("/my/{$vip2Order->buyer->portal_token}")
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->has('tickets', 2));
+
+        // 2. SuperAdmin creates 2 manual VVIP tickets linked to a Wali Murid KK without email
         $this->actingAs($superAdmin)
             ->post('/admin/ticket-orders/manual', [
                 'family_id' => $family->id,
@@ -1120,6 +1137,7 @@ class GalaksiTicketingFlowTest extends TestCase
         $this->assertSame(2, $vvip->fresh()->sold_count);
         $this->assertSame('SOLD', VvipSeat::where('seat_code', 'A-L01')->value('status'));
         $this->assertSame(2, BazarVoucher::whereIn('ticket_id', $vvipOrder->tickets()->pluck('id'))->count());
+        $this->assertNotNull(User::where('phone', $family->phone)->first());
 
         // 3. Admin updates the VIP2 order buyer details, total_amount & holder names
         $firstTicket = $vip2Order->tickets()->orderBy('id')->firstOrFail();
@@ -1199,5 +1217,24 @@ class GalaksiTicketingFlowTest extends TestCase
             ->post("/admin/ticket-orders/{$gwOrder->id}/delete")
             ->assertSessionHasErrors('order');
         $this->assertNotNull(TicketOrder::find($gwOrder->id));
+
+        // 8. Manual ticket buyer can check in at Gate and Admin Order table receives ticket_code + checked_in_at
+        $gateOfficer = User::where('role', UserRole::GATE_OFFICER)->firstOrFail();
+        $this->actingAs($gateOfficer)
+            ->postJson('/gate/verify', [
+                'ticket_id' => $secondTicket->id,
+                'action' => 'main_checkin',
+            ])
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+
+        $this->actingAs($admin)
+            ->get('/admin?tab=ticket-sales')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('ticketOrders.1.order_number', $vip2Order->order_number)
+                ->where('ticketOrders.1.tickets.0.ticket_code', $secondTicket->ticket_code)
+                ->where('ticketOrders.1.tickets.0.status', TicketStatus::CHECKED_IN->value)
+            );
     }
 }

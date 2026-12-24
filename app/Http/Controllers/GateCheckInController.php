@@ -163,7 +163,7 @@ class GateCheckInController extends Controller
             $ticket,
             $request->user(),
             $validated['action'],
-            $validated['gate_label'] ?: 'Meja Resepsionis Utama'
+            ($validated['gate_label'] ?? '') ?: 'Meja Resepsionis Utama'
         );
 
         return response()->json($result, $result['ok'] ? 200 : 422);

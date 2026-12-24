@@ -261,7 +261,7 @@ class OrderNotificationDispatcher
         }
     }
 
-    public function notifyManualTicketIssued(TicketOrder $order): void
+    public function notifyManualTicketIssued(TicketOrder $order, ?array $accountCredentials = null): void
     {
         $order->loadMissing(['buyer', 'tickets.currentTier']);
         $buyer = $order->buyer;
@@ -285,9 +285,20 @@ class OrderNotificationDispatcher
 
         $targetPhone = $order->tickets->pluck('holder_phone')->filter()->first() ?: $buyer->phone;
         if ($targetPhone) {
+            $loginLine = '';
+            if (! empty($accountCredentials['created']) && ! empty($accountCredentials['password'])) {
+                $loginUrl = route('login.roles');
+                $loginId = $accountCredentials['identifier'] ?? $targetPhone;
+                $loginLine = "\n\n*Akun Portal Pengunjung Anda:*\n"
+                    ."Login di: {$loginUrl}\n"
+                    ."Email/No. WA: *{$loginId}*\n"
+                    ."Kata Sandi: *{$accountCredentials['password']}*";
+            }
+
             $waMessage = "Halo {$buyer->name}! e-Ticket *{$order->order_number}* untuk acara *GALAKSI 2027* sudah aktif.\n"
                 ."Detail Tiket: {$ticketSummary}\n\n"
-                ."Buka e-Ticket & QR Check-in Anda di:\n{$portalUrl}";
+                ."Buka e-Ticket & QR Check-in Anda di:\n{$portalUrl}"
+                .$loginLine;
 
             $this->fonnte->send(
                 $targetPhone,
