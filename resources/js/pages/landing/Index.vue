@@ -405,16 +405,16 @@ const visibility = computed(() => {
 const quickCircleItems = computed(() => {
     const items: Array<{ key: string; label: string; href: string; image?: string }> = [];
     if (visibility.value.pages.eticket) {
-        items.push({ key: 'tiket', label: 'Tiket', href: '/e-ticket', image: '/images/nav-tiket.jpg' });
+        items.push({ key: 'tiket', label: 'Tiket', href: '/e-ticket', image: '/images/1.png' });
     }
     if (visibility.value.pages.bazar) {
-        items.push({ key: 'bazar', label: 'Bazar', href: '/bazar', image: '/images/nav-bazar.jpg' });
+        items.push({ key: 'bazar', label: 'Bazar', href: '/bazar', image: '/images/3.png' });
     }
     if (visibility.value.pages.informasi) {
-        items.push({ key: 'acara', label: 'Acara', href: '/informasi', image: '/images/nav-acara.jpg' });
+        items.push({ key: 'acara', label: 'Acara', href: '/informasi', image: '/images/2.png' });
     }
     if (visibility.value.pages.info_booth) {
-        items.push({ key: 'booth', label: 'Booth', href: '/info-booth', image: '/images/nav-booth.jpg' });
+        items.push({ key: 'booth', label: 'Booth', href: '/info-booth', image: '/images/4.png' });
     } else if (visibility.value.pages.liputan) {
         items.push({ key: 'liputan', label: 'Liputan', href: '/liputan' });
     }

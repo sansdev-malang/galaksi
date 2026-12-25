@@ -81,38 +81,38 @@ function submitAccount() {
 <template>
     <Head title="Login Pembeli Tiket &amp; Akun Umum — GALAKSI 2027" />
 
-    <main class="relative z-10 mx-auto max-w-xl px-4 pb-28 pt-3 sm:pt-6 lg:max-w-lg lg:pb-16 lg:pt-8">
+    <main class="relative z-10 mx-auto max-w-xl bg-[#F8F9FB] px-4 pb-28 pt-4 sm:pt-6 lg:max-w-lg lg:bg-transparent lg:pb-16 lg:pt-8">
         <div
-            class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-8 lg:border-0 lg:shadow-[0_24px_64px_rgba(16,42,35,0.09)] lg:ring-1 lg:ring-black/[0.06]"
+            class="rounded-[22px] border border-slate-200/75 bg-white p-5 shadow-[0_4px_20px_rgba(15,23,42,0.045)] sm:p-8 lg:border-0 lg:shadow-[0_24px_64px_rgba(15,23,42,0.08)] lg:ring-1 lg:ring-black/[0.06]"
         >
             <div class="mb-4 hidden lg:block">
-                <Link href="/masuk" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#60706D] transition hover:text-[#007B69]">
+                <Link href="/masuk" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#5F6B7A] transition hover:text-[#D96B27]">
                     <ArrowLeft class="h-3.5 w-3.5" />
                     <span>Kembali ke Pilihan Login</span>
                 </Link>
             </div>
 
             <div class="text-center">
-                <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#E3F4F0] text-[#007B69]">
+                <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FFF5EC] text-[#D96B27]">
                     <Ticket class="h-6 w-6" />
                 </div>
-                <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">
+                <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A4E16]">
                     Portal Pengunjung &amp; Pembeli Umum
                 </span>
-                <h1 class="text-galaksi-gold mt-1 inline-block text-2xl font-extrabold tracking-tight sm:text-3xl">Masuk Akun &amp; e-Ticket Saya</h1>
-                <p class="mt-1.5 text-xs leading-relaxed text-[#546460]">
+                <h1 class="mt-1 inline-block text-2xl font-extrabold tracking-tight text-[#1E242B] sm:text-3xl">Masuk Akun &amp; e-Ticket Saya</h1>
+                <p class="mt-1.5 text-xs leading-relaxed text-[#5F6B7A]">
                     Cek e-Ticket QR dan pesanan Bazar F&amp;B Anda memakai kode tiket/HP, atau masuk dengan akun email terdaftar.
                 </p>
             </div>
 
             <!-- Mode Switcher -->
-            <div class="mt-5 grid grid-cols-2 gap-1 rounded-2xl bg-slate-200/70 p-1 lg:mt-6 lg:bg-[#F3F5F4]">
+            <div class="mt-5 grid grid-cols-2 gap-1 rounded-2xl bg-slate-200/70 p-1 lg:mt-6 lg:bg-slate-100">
                 <button
                     type="button"
                     @click="loginMode = 'ticket'"
                     :class="[
                         'cursor-pointer rounded-xl py-2.5 text-xs font-extrabold transition',
-                        loginMode === 'ticket' ? 'shadow-xs bg-white text-[#005E50]' : 'text-[#546460] hover:text-[#14201E]',
+                        loginMode === 'ticket' ? 'shadow-xs bg-white text-[#D96B27]' : 'text-[#5F6B7A] hover:text-[#1E242B]',
                     ]"
                 >
                     Kode e-Ticket / No. HP
@@ -122,7 +122,7 @@ function submitAccount() {
                     @click="loginMode = 'account'"
                     :class="[
                         'cursor-pointer rounded-xl py-2.5 text-xs font-extrabold transition',
-                        loginMode === 'account' ? 'shadow-xs bg-white text-[#005E50]' : 'text-[#546460] hover:text-[#14201E]',
+                        loginMode === 'account' ? 'shadow-xs bg-white text-[#D96B27]' : 'text-[#5F6B7A] hover:text-[#1E242B]',
                     ]"
                 >
                     Email / No. WA &amp; Sandi
@@ -148,7 +148,7 @@ function submitAccount() {
                 <button
                     type="submit"
                     :disabled="lookupForm.processing"
-                    class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#007B69] px-5 py-3.5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] disabled:opacity-50 lg:rounded-full"
+                    class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#F47B25] px-5 py-3.5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(244,123,37,0.25)] transition hover:bg-[#E06816] disabled:opacity-50 lg:rounded-full"
                 >
                     <LoaderCircle v-if="lookupForm.processing" class="h-4 w-4 animate-spin" />
                     <span>{{ lookupForm.processing ? 'Membuka Portal...' : 'Masuk ke Portal e-Ticket Saya' }}</span>
@@ -225,14 +225,14 @@ function submitAccount() {
                 </div>
 
                 <div class="flex items-center justify-between gap-2">
-                    <label class="flex cursor-pointer items-center gap-2 text-xs font-medium text-[#4D5E5A]">
-                        <input v-model="accountForm.remember" type="checkbox" class="rounded border-[#DCE3E0] text-[#007B69]" />
+                    <label class="flex cursor-pointer items-center gap-2 text-xs font-medium text-[#5F6B7A]">
+                        <input v-model="accountForm.remember" type="checkbox" class="rounded border-slate-300 text-[#D96B27]" />
                         <span>Ingat saya di perangkat ini</span>
                     </label>
                     <Link
                         v-if="canResetPassword"
                         :href="route('password.request')"
-                        class="shrink-0 text-[11px] font-semibold text-[#007B69] hover:underline"
+                        class="shrink-0 text-[11px] font-semibold text-[#D96B27] hover:underline"
                     >
                         Lupa kata sandi?
                     </Link>
@@ -241,9 +241,9 @@ function submitAccount() {
                 <button
                     type="submit"
                     :disabled="accountForm.processing"
-                    class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#007B69] px-5 py-3.5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(0,123,105,0.20)] transition hover:bg-[#006153] disabled:opacity-50 lg:rounded-full"
+                    class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#F47B25] px-5 py-3.5 text-sm font-extrabold text-white shadow-[0_10px_24px_rgba(244,123,37,0.25)] transition hover:bg-[#E06816] disabled:opacity-50 lg:rounded-full"
                 >
-                    <KeyRound v-if="!accountForm.processing" class="h-4 w-4 text-[#F2C24E]" />
+                    <KeyRound v-if="!accountForm.processing" class="h-4 w-4 text-white/90" />
                     <LoaderCircle v-else class="h-4 w-4 animate-spin" />
                     <span>{{ accountForm.processing ? 'Memverifikasi...' : 'Masuk Akun Umum' }}</span>
                 </button>
@@ -273,9 +273,9 @@ function submitAccount() {
             </form>
         </div>
 
-        <div class="mt-6 text-center text-xs text-[#6E7C79]">
+        <div class="mt-6 text-center text-xs text-[#5F6B7A]">
             Belum pernah beli tiket atau belum punya akun?
-            <Link href="/e-ticket" class="font-bold text-[#007B69] hover:underline">Pesan e-Ticket di sini →</Link>
+            <Link href="/e-ticket" class="font-bold text-[#D96B27] hover:underline">Pesan e-Ticket di sini →</Link>
         </div>
     </main>
 </template>

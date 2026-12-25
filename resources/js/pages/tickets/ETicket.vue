@@ -811,9 +811,15 @@ function tierHeroStripBg(code: StaticTier['code']): string {
     }
 }
 
+const TIER_THUMB_IMAGES: Record<StaticTier['code'], string> = {
+    FESTIVAL: '/images/icon-tiket/festival.png',
+    VIP2: '/images/icon-tiket/vip2.png',
+    VIP1: '/images/icon-tiket/vip1.png',
+    VVIP: '/images/icon-tiket/vvip.png',
+};
+
 function tierThumbImage(code: StaticTier['code']): string {
-    if (code === 'VVIP' || code === 'VIP1') return '/images/nav-acara.jpg';
-    return '/images/nav-tiket.jpg';
+    return TIER_THUMB_IMAGES[code] ?? '/images/icon-tiket/festival.png';
 }
 
 function tierCategoryPill(tier: StaticTier): string {

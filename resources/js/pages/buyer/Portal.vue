@@ -31,6 +31,7 @@ import {
     Ticket,
     Trash2,
     Truck,
+    UserRound,
     Users,
     UtensilsCrossed,
     Wallet,
@@ -623,123 +624,131 @@ const { roleTheme } = useRoleTheme();
 <template>
     <Head :title="linkedFamily ? `Beranda Wali Murid — ${buyer.name}` : `Beranda — ${buyer.name}`" />
 
-    <main class="relative z-10 mx-auto w-full max-w-xl px-4 pb-20 pt-3 lg:max-w-[1440px] lg:px-14 lg:pb-6 lg:pt-5">
-        <!-- Mobile Compact Portal Hero Card (< 1024px) -->
-        <div class="space-y-3.5 lg:hidden">
-            <section
-                :class="[
-                    'relative overflow-hidden rounded-3xl bg-gradient-to-br p-5 text-white shadow-lg',
-                    roleTheme.heroGradient,
-                    roleTheme.heroShadowClass,
-                ]"
-            >
-                <div class="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/10" />
-                <div class="relative flex items-center justify-between gap-2">
+    <main class="relative z-10 mx-auto w-full max-w-xl bg-[#F8F9FB] pb-24 lg:max-w-[1520px] lg:bg-transparent lg:px-14 lg:pb-16 lg:pt-8">
+        <!-- Mobile Compact Portal Header & Hero (< 1024px) — matches Home, Bazar & Info -->
+        <div class="lg:hidden">
+            <section class="border-b border-[#EEDFB4]/70 bg-[#FBF0CE] px-4 pb-4 pt-[max(1rem,calc(env(safe-area-inset-top)+0.5rem))]">
+                <div class="flex items-center justify-between gap-2">
                     <span
                         :class="[
-                            'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider',
-                            roleTheme.heroBadgeClass,
+                            'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10.5px] font-extrabold uppercase tracking-wider shadow-[0_3px_10px_rgba(15,23,42,0.05)]',
+                            linkedFamily ? 'bg-[#064E3B] text-[#F2C24E]' : 'bg-white text-[#9A4E16] ring-1 ring-black/[0.05]',
                         ]"
                     >
                         {{ linkedFamily ? 'Wali Murid SAANS' : 'Pengunjung GALAKSI' }}
                     </span>
-                    <span
-                        v-if="countdownSummary"
-                        class="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold text-white"
-                    >
-                        <Calendar :class="['h-3 w-3', roleTheme.heroAccentTextClass]" />
-                        <span>{{ countdownSummary.label }}</span>
-                    </span>
+
+                    <div class="flex shrink-0 items-center gap-2">
+                        <span
+                            v-if="countdownSummary"
+                            class="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11px] font-bold text-[#1E242B] shadow-[0_3px_12px_rgba(15,23,42,0.06)] ring-1 ring-black/[0.05]"
+                        >
+                            <Calendar class="h-3.5 w-3.5 text-[#D96B27]" />
+                            <span>{{ countdownSummary.label }}</span>
+                        </span>
+                        <Link
+                            href="/buyer/profile"
+                            aria-label="Profil Akun"
+                            class="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#1E242B] shadow-[0_3px_12px_rgba(15,23,42,0.07)] ring-1 ring-black/[0.05] transition active:scale-95"
+                        >
+                            <UserRound class="h-4 w-4 text-[#D96B27]" />
+                        </Link>
+                    </div>
                 </div>
-                <div class="relative mt-2.5 min-w-0">
-                    <h1 class="truncate text-[16px] font-extrabold leading-tight tracking-tight text-white">{{ buyer.name }}</h1>
-                    <p :class="['mt-1 text-[11px] font-medium leading-relaxed', roleTheme.heroSubtextClass]">
+
+                <div class="mt-3 min-w-0">
+                    <h1 class="truncate text-[19px] font-bold leading-tight tracking-[-0.015em] text-[#1E242B]">{{ buyer.name }}</h1>
+                    <p class="mt-1 text-[12px] font-medium leading-relaxed text-[#5A5344]">
                         <span>{{ buyer.phone }}</span>
                         <template v-if="linkedFamily?.children && linkedFamily.children.length > 0">
-                            <span class="mx-1.5 text-white/40">·</span>
+                            <span class="mx-1.5 text-[#C8B88A]">·</span>
                             <span>Ananda: {{ formatChildLine(linkedFamily.children) }}</span>
                         </template>
                         <template v-if="linkedFamily && linkedFamily.remaining_quota > 0">
-                            <span class="mx-1.5 text-white/40">·</span>
-                            <span :class="['font-bold', roleTheme.heroAccentTextClass]">
+                            <span class="mx-1.5 text-[#C8B88A]">·</span>
+                            <span class="font-bold text-[#006858]">
                                 Kuota gratis {{ linkedFamily.remaining_quota }}/{{ linkedFamily.max_free_tickets }} tiket
                             </span>
                         </template>
                     </p>
                 </div>
 
-                <div class="relative mt-3.5 grid grid-cols-3 gap-2 border-t border-white/15 pt-3 text-center">
-                    <div>
-                        <span :class="['block text-[10px]', roleTheme.heroSecondaryTextClass]">e-Ticket</span>
-                        <span class="font-mono text-sm font-extrabold">{{ tickets.length }}</span>
+                <div class="mt-3.5 grid grid-cols-3 gap-2">
+                    <div class="rounded-2xl bg-white/95 px-2.5 py-2.5 text-center shadow-[0_3px_12px_rgba(15,23,42,0.05)] ring-1 ring-black/[0.05]">
+                        <span class="block text-[10px] font-semibold text-[#64748B]">e-Ticket</span>
+                        <span class="mt-0.5 block font-mono text-[14px] font-extrabold tabular-nums text-[#1E242B]">{{ tickets.length }}</span>
                     </div>
-                    <div>
-                        <span :class="['block text-[10px]', roleTheme.heroSecondaryTextClass]">Pesanan</span>
-                        <span class="font-mono text-sm font-extrabold">{{ activeOrderCount }}</span>
+                    <div class="rounded-2xl bg-white/95 px-2.5 py-2.5 text-center shadow-[0_3px_12px_rgba(15,23,42,0.05)] ring-1 ring-black/[0.05]">
+                        <span class="block text-[10px] font-semibold text-[#64748B]">Pesanan</span>
+                        <span class="mt-0.5 block font-mono text-[14px] font-extrabold tabular-nums text-[#D96B27]">{{ activeOrderCount }}</span>
                     </div>
-                    <div>
-                        <span :class="['block text-[10px]', roleTheme.heroSecondaryTextClass]">Voucher Bazar</span>
-                        <span class="font-mono text-sm font-extrabold">{{ formatRupiah(availableVoucherTotal) }}</span>
+                    <div class="rounded-2xl bg-white/95 px-2.5 py-2.5 text-center shadow-[0_3px_12px_rgba(15,23,42,0.05)] ring-1 ring-black/[0.05]">
+                        <span class="block text-[10px] font-semibold text-[#64748B]">Voucher Bazar</span>
+                        <span class="mt-0.5 block font-mono text-[13px] font-extrabold tabular-nums text-[#006858]">
+                            {{ formatRupiah(availableVoucherTotal) }}
+                        </span>
                     </div>
                 </div>
             </section>
 
-            <!-- Compact PWA Install Prompt (Auto-hides if already installed) -->
-            <PwaInstallCard :app-name="event?.name || 'GALAKSI 2027'" compact />
+            <div class="space-y-3.5 px-4 pt-3.5">
+                <!-- Compact PWA Install Prompt (Auto-hides if already installed) -->
+                <PwaInstallCard :app-name="event?.name || 'GALAKSI 2027'" compact />
 
-            <div
-                v-if="!linkedFamily && canLinkFamily && tickets.length > 0"
-                class="shadow-2xs flex items-center justify-between gap-3 rounded-3xl border border-[#EAD8A6] bg-[#FFFBF0] p-3.5"
-            >
-                <div class="min-w-0">
-                    <div class="text-[11px] font-extrabold text-[#9A6E14]">Wali Murid SAANS?</div>
-                    <p class="mt-0.5 text-[11px] leading-snug text-[#546460]">
-                        {{
-                            matchingFamilies.length > 0
-                                ? `Terdeteksi data keluarga (${matchingFamilies[0].units.join(' · ')}) cocok dengan WA Anda.`
-                                : 'Hubungkan No. KK / NIS & tgl lahir anak untuk klaim 2 tiket gratis.'
-                        }}
-                    </p>
-                </div>
-                <button
-                    type="button"
-                    @click="openFamilyLinkModal(true)"
-                    class="shrink-0 cursor-pointer rounded-2xl bg-[#064E3B] px-3.5 py-2 text-[11px] font-extrabold text-[#F2C24E] active:scale-95"
+                <div
+                    v-if="!linkedFamily && canLinkFamily && tickets.length > 0"
+                    class="flex items-center justify-between gap-3 rounded-[22px] border border-[#EAD8A6] bg-[#FFFBF0] p-3.5 shadow-[0_4px_16px_rgba(15,23,42,0.04)]"
                 >
-                    Hubungkan
-                </button>
-            </div>
-
-            <!-- Ready at Hub Quick Notification Banner (Mobile) -->
-            <div
-                v-if="arrivedHubOrder"
-                class="shadow-2xs flex items-center justify-between gap-3 rounded-3xl border border-[#007B69]/30 bg-[#EBF6F3] p-4"
-            >
-                <div class="min-w-0">
-                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#007B69]">Pesanan Siap Diambil di Hub</div>
-                    <div class="mt-0.5 truncate text-xs font-extrabold text-[#14201E]">
-                        {{ arrivedHubOrder.tenant_name }} · {{ arrivedHubOrder.hub_name }}
+                    <div class="min-w-0">
+                        <div class="text-[11px] font-extrabold text-[#9A6E14]">Wali Murid SAANS?</div>
+                        <p class="mt-0.5 text-[11px] leading-snug text-[#5F6B7A]">
+                            {{
+                                matchingFamilies.length > 0
+                                    ? `Terdeteksi data keluarga (${matchingFamilies[0].units.join(' · ')}) cocok dengan WA Anda.`
+                                    : 'Hubungkan No. KK / NIS & tgl lahir anak untuk klaim 2 tiket gratis.'
+                            }}
+                        </p>
                     </div>
+                    <button
+                        type="button"
+                        @click="openFamilyLinkModal(true)"
+                        class="shrink-0 cursor-pointer rounded-full bg-[#064E3B] px-3.5 py-2 text-[11px] font-extrabold text-[#F2C24E] active:scale-95"
+                    >
+                        Hubungkan
+                    </button>
                 </div>
-                <button
-                    type="button"
-                    @click="scrollToOrdersSection"
-                    class="shrink-0 cursor-pointer rounded-2xl bg-[#064E3B] px-3 py-2 text-center active:scale-95"
+
+                <!-- Ready at Hub Quick Notification Banner (Mobile) -->
+                <div
+                    v-if="arrivedHubOrder"
+                    class="flex items-center justify-between gap-3 rounded-[22px] border border-[#007B69]/30 bg-[#EBF6F3] p-4 shadow-[0_4px_16px_rgba(15,23,42,0.04)]"
                 >
-                    <span class="block text-[9px] font-bold uppercase text-emerald-100/80">PIN Ambil</span>
-                    <span class="font-mono text-sm font-extrabold text-[#F2C24E]">{{ arrivedHubOrder.pickup_pin }}</span>
-                </button>
+                    <div class="min-w-0">
+                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#007B69]">Pesanan Siap Diambil di Hub</div>
+                        <div class="mt-0.5 truncate text-xs font-extrabold text-[#1E242B]">
+                            {{ arrivedHubOrder.tenant_name }} · {{ arrivedHubOrder.hub_name }}
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        @click="scrollToOrdersSection"
+                        class="shrink-0 cursor-pointer rounded-2xl bg-[#064E3B] px-3 py-2 text-center active:scale-95"
+                    >
+                        <span class="block text-[9px] font-bold uppercase text-emerald-100/80">PIN Ambil</span>
+                        <span class="font-mono text-sm font-extrabold text-[#F2C24E]">{{ arrivedHubOrder.pickup_pin }}</span>
+                    </button>
+                </div>
             </div>
         </div>
 
-        <!-- Desktop Editorial Header (>= 1024px — Clean, No KK, No Child Badge, No Sync, No Tabs) -->
-        <div class="hidden items-end justify-between gap-6 border-b border-[#EFECE4] pb-4 lg:flex">
+        <!-- Desktop Editorial Header (>= 1024px) -->
+        <div class="hidden items-end justify-between gap-6 border-b border-slate-200/80 pb-5 lg:flex">
             <div class="min-w-0">
                 <div class="flex items-center gap-2">
                     <span
                         :class="[
-                            'inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.14em]',
-                            roleTheme.badgeClass,
+                            'inline-flex items-center rounded-full px-3 py-1 text-[10.5px] font-extrabold uppercase tracking-[0.14em]',
+                            linkedFamily ? 'bg-[#E6F4F1] text-[#005E50] ring-1 ring-[#007B69]/20' : 'bg-[#FFF5EC] text-[#9A4E16] ring-1 ring-[#D96B27]/15',
                         ]"
                     >
                         {{ linkedFamily ? 'Wali Murid SAANS' : 'Pengunjung GALAKSI' }}
@@ -747,33 +756,33 @@ const { roleTheme } = useRoleTheme();
                 </div>
                 <h1
                     :class="[
-                        linkedFamily ? 'text-galaksi-gold' : 'text-[#1E3A8A]',
-                        'mt-1 inline-block truncate text-2xl font-extrabold tracking-tight lg:text-[28px]',
+                        linkedFamily ? 'text-galaksi-gold' : 'text-[#1E242B]',
+                        'mt-1.5 inline-block truncate text-2xl font-extrabold tracking-tight lg:text-[28px]',
                     ]"
                 >
                     {{ buyer.name }}
                 </h1>
-                <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#546460]">
+                <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#5F6B7A]">
                     <span class="font-medium">{{ buyer.phone }}</span>
                     <template v-if="linkedFamily?.children && linkedFamily.children.length > 0">
-                        <span class="text-[#C7D0CD]">·</span>
+                        <span class="text-slate-300">·</span>
                         <span
-                            >Ananda: <strong class="font-bold text-[#14201E]">{{ formatChildLine(linkedFamily.children) }}</strong></span
+                            >Ananda: <strong class="font-bold text-[#1E242B]">{{ formatChildLine(linkedFamily.children) }}</strong></span
                         >
                     </template>
                     <template v-if="linkedFamily && linkedFamily.remaining_quota > 0">
-                        <span class="text-[#C7D0CD]">·</span>
+                        <span class="text-slate-300">·</span>
                         <span>
                             Kuota gratis tersisa:
                             <strong class="text-[#005E50]">{{ linkedFamily.remaining_quota }}/{{ linkedFamily.max_free_tickets }} tiket</strong>
                         </span>
                     </template>
                     <template v-if="!linkedFamily && canLinkFamily && tickets.length > 0">
-                        <span class="text-[#C7D0CD]">·</span>
+                        <span class="text-slate-300">·</span>
                         <button
                             type="button"
                             @click="openFamilyLinkModal(true)"
-                            class="cursor-pointer font-bold text-[#9A6E14] underline-offset-2 hover:underline"
+                            class="cursor-pointer font-bold text-[#D96B27] underline-offset-2 hover:underline"
                         >
                             Hubungkan Data Siswa SAANS
                         </button>
@@ -783,15 +792,14 @@ const { roleTheme } = useRoleTheme();
 
             <span
                 v-if="countdownSummary"
-                :class="[
-                    'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-extrabold ring-1',
-                    countdownSummary.isToday ? 'bg-[#E6F4F1] text-[#005E50] ring-[#007B69]/20' : 'bg-[#FAF6EC] text-[#9A6E14] ring-[#EAE0C8]',
-                ]"
+                class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#1E242B] shadow-[0_3px_12px_rgba(15,23,42,0.05)] ring-1 ring-black/[0.06]"
             >
-                <Calendar class="h-3.5 w-3.5" />
+                <Calendar class="h-3.5 w-3.5 text-[#D96B27]" />
                 <span>{{ countdownSummary.label }}</span>
             </span>
         </div>
+
+        <div class="px-4 lg:px-0">
 
         <!-- Pending Payment Alert Banner -->
         <div
@@ -1001,32 +1009,24 @@ const { roleTheme } = useRoleTheme();
                             <div class="relative flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
                                 <div class="flex items-start gap-4">
                                     <div
-                                        :class="[
-                                            'flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br shadow-md',
-                                            roleTheme.heroGradient,
-                                            roleTheme.heroShadowClass,
-                                            roleTheme.heroAccentTextClass,
-                                        ]"
+                                        class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#FFF5EC] text-[#D96B27] ring-1 ring-[#D96B27]/15"
                                     >
                                         <Ticket class="h-5 w-5" />
                                     </div>
                                     <div class="min-w-0">
                                         <span
-                                            :class="[
-                                                'inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider',
-                                                roleTheme.badgeClass,
-                                            ]"
+                                            class="inline-flex items-center rounded-full bg-[#FFF5EC] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#9A4E16]"
                                         >
                                             e-Ticket GALAKSI
                                         </span>
-                                        <h2 class="mt-2 text-lg font-extrabold tracking-tight text-[#14201E] sm:text-xl">Belum Ada e-Ticket Aktif</h2>
-                                        <p class="mt-1 max-w-xl text-xs leading-relaxed text-[#546460] sm:text-[13px]">
+                                        <h2 class="mt-2 text-lg font-extrabold tracking-tight text-[#1E242B] sm:text-xl">Belum Ada e-Ticket Aktif</h2>
+                                        <p class="mt-1 max-w-xl text-xs leading-relaxed text-[#5F6B7A] sm:text-[13px]">
                                             Pesan tiket Festival, VIP 2, atau VIP 1 dengan mudah. QR check-in akan tampil otomatis di sini setelah
                                             pembayaran terkonfirmasi.
                                         </p>
-                                        <div :class="['mt-3 flex flex-wrap items-center gap-2 text-[11px] font-bold', roleTheme.publicSoftTextClass]">
-                                            <span class="rounded-full bg-white/90 px-3 py-1 ring-1 ring-black/[0.08]">Check-in QR Instan</span>
-                                            <span class="rounded-full bg-white/90 px-3 py-1 ring-1 ring-black/[0.08]"
+                                        <div class="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-bold text-[#5F6B7A]">
+                                            <span class="rounded-full bg-white/90 px-3 py-1 ring-1 ring-black/[0.06]">Check-in QR Instan</span>
+                                            <span class="rounded-full bg-white/90 px-3 py-1 ring-1 ring-black/[0.06]"
                                                 >QRIS &amp; Virtual Account</span
                                             >
                                         </div>
@@ -1036,12 +1036,9 @@ const { roleTheme } = useRoleTheme();
                                 <div class="flex shrink-0 flex-col gap-2 sm:items-end">
                                     <Link
                                         href="/e-ticket"
-                                        :class="[
-                                            'inline-flex h-11 items-center justify-center gap-2 rounded-2xl px-6 text-xs font-extrabold shadow-md transition active:scale-[0.98] sm:rounded-full',
-                                            roleTheme.publicHeaderBtnClass,
-                                        ]"
+                                        class="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-[#F47B25] px-6 text-xs font-extrabold text-white shadow-[0_8px_20px_rgba(244,123,37,0.25)] transition hover:bg-[#E06816] active:scale-[0.98] sm:rounded-full"
                                     >
-                                        <Ticket :class="['h-4 w-4', roleTheme.pillIconClass]" />
+                                        <Ticket class="h-4 w-4" />
                                         <span>Beli e-Ticket →</span>
                                     </Link>
                                     <button
@@ -1219,17 +1216,14 @@ const { roleTheme } = useRoleTheme();
                         <Link
                             v-if="bazarEligibility.can_order"
                             href="/bazar"
-                            :class="[
-                                'inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-1.5 text-[11px] font-extrabold transition active:scale-95',
-                                roleTheme.publicHeaderBtnClass,
-                            ]"
+                            class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#F47B25] px-4 py-1.5 text-[11px] font-extrabold text-white shadow-[0_6px_14px_rgba(244,123,37,0.22)] transition hover:bg-[#E06816] active:scale-95"
                         >
                             <span>Pesan Menu →</span>
                         </Link>
                         <Link
                             v-else
                             href="/bazar"
-                            class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-[#FAFBF9] px-3.5 py-1.5 text-[11px] font-bold text-[#3F514E] transition hover:bg-slate-100 active:scale-95"
+                            class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-[#F8F9FB] px-3.5 py-1.5 text-[11px] font-bold text-[#1E242B] transition hover:bg-slate-100 active:scale-95"
                         >
                             <span>Lihat Katalog →</span>
                         </Link>
@@ -1237,8 +1231,8 @@ const { roleTheme } = useRoleTheme();
 
                     <template v-else>
                         <div class="flex items-center justify-between gap-2">
-                            <h2 class="text-sm font-extrabold text-[#14201E] sm:text-base">Pesanan Bazar F&amp;B ({{ foodOrders.length }})</h2>
-                            <Link href="/bazar" :class="['text-xs font-extrabold transition hover:underline', roleTheme.publicSoftTextClass]">
+                            <h2 class="text-sm font-extrabold text-[#1E242B] sm:text-base">Pesanan Bazar F&amp;B ({{ foodOrders.length }})</h2>
+                            <Link href="/bazar" class="text-xs font-extrabold text-[#D96B27] transition hover:underline">
                                 Pesan Lagi →
                             </Link>
                         </div>
@@ -1491,6 +1485,7 @@ const { roleTheme } = useRoleTheme();
                     </div>
                 </div>
             </aside>
+        </div>
         </div>
 
         <!-- Light Modal: Ganti Kelas -->

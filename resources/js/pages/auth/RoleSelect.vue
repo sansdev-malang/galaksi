@@ -418,16 +418,21 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                     </button>
                 </div>
 
-                <!-- Left-Aligned Circular Illustration Badge + Heading -->
+                <!-- Left-Aligned Circular Avatar Badge + Heading -->
                 <div class="mt-5">
-                    <div class="h-16 w-16 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white">
-                        <img
-                            src="/images/hero-graha-cakrawala.png"
-                            alt="GALAKSI 2027"
-                            width="64"
-                            height="64"
-                            class="h-full w-full object-cover object-center"
-                        />
+                    <div
+                        class="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#FFF3E8] to-[#FFE2C8] text-[#F47B25] shadow-sm ring-2 ring-white"
+                        aria-hidden="true"
+                    >
+                        <component v-if="activeLoginRole" :is="activeLoginRole.icon" class="h-7 w-7 stroke-[2.1]" />
+                        <svg v-else viewBox="0 0 64 64" fill="none" class="h-full w-full">
+                            <circle cx="32" cy="24" r="11" fill="#F47B25" />
+                            <path
+                                d="M14 54c0-9.941 8.059-18 18-18s18 8.059 18 18v2H14v-2Z"
+                                fill="#F47B25"
+                                fill-opacity="0.88"
+                            />
+                        </svg>
                     </div>
                     <h2 class="mt-4 text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1E242B]">
                         {{ activeLoginRole ? activeLoginRole.modalTitle : 'Masuk ke akun' }}

@@ -53,24 +53,43 @@ function submitPassword() {
 <template>
     <Head title="Profil &amp; Pengaturan Akun — GALAKSI 2027" />
 
-    <main class="relative z-10 mx-auto w-full max-w-xl px-4 pb-32 pt-4 lg:max-w-[1520px] lg:px-14 lg:pb-16 lg:pt-8">
-        <div class="mx-auto max-w-3xl">
+    <main class="relative z-10 mx-auto w-full max-w-xl bg-[#F8F9FB] pb-28 lg:max-w-[1520px] lg:bg-transparent lg:px-14 lg:pb-16 lg:pt-8">
+        <!-- Mobile Top Bar (< 1024px) — matches Bazar & Info -->
+        <header
+            class="border-b border-[#EEDFB4]/70 bg-[#FBF0CE] px-4 py-3 pt-[max(0.85rem,calc(env(safe-area-inset-top)+0.4rem))] lg:hidden"
+        >
+            <div class="flex items-center gap-2.5">
+                <Link
+                    :href="portalHref"
+                    aria-label="Kembali ke Beranda"
+                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#1E242B] shadow-[0_3px_12px_rgba(15,23,42,0.07)] ring-1 ring-black/[0.05] transition active:scale-95"
+                >
+                    <ArrowLeft class="h-5 w-5 stroke-[2.2]" />
+                </Link>
+                <div class="min-w-0">
+                    <div class="text-[10px] font-bold uppercase tracking-[0.14em] text-[#9A4E16]">{{ roleLabel }}</div>
+                    <h1 class="truncate text-[16px] font-bold leading-tight text-[#1E242B]">Profil &amp; Pengaturan Akun</h1>
+                </div>
+            </div>
+        </header>
+
+        <div class="mx-auto max-w-3xl px-4 pt-4 lg:px-0 lg:pt-0">
             <Link
                 :href="portalHref"
-                :class="['hidden items-center gap-1.5 text-xs font-bold transition hover:underline lg:inline-flex', roleTheme.publicSoftTextClass]"
+                class="hidden items-center gap-1.5 text-xs font-bold text-[#D96B27] transition hover:underline lg:inline-flex"
             >
                 <ArrowLeft class="h-3.5 w-3.5" />
                 <span>Kembali ke Beranda</span>
             </Link>
 
-            <div class="mt-3 hidden border-b border-[#EFECE4] pb-5 lg:block">
-                <span :class="['block text-[11px] font-extrabold uppercase tracking-[0.18em]', roleTheme.desktopEyebrowClass]">
+            <div class="mt-3 hidden border-b border-slate-200/80 pb-5 lg:block">
+                <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#D96B27]">
                     {{ roleLabel }}
                 </span>
-                <h1 :class="['mt-1 inline-block text-3xl font-extrabold tracking-tight', roleTheme.publicBrandTitleClass]">
+                <h1 class="mt-1 inline-block text-3xl font-extrabold tracking-tight text-[#1E242B]">
                     Profil &amp; Pengaturan Akun
                 </h1>
-                <p class="mt-1 text-sm text-[#546460]">
+                <p class="mt-1 text-sm text-[#5F6B7A]">
                     Perbarui nama pemegang e-Ticket, nomor WhatsApp untuk notifikasi pesanan, serta kata sandi akun Anda.
                 </p>
             </div>
@@ -82,7 +101,7 @@ function submitPassword() {
                     @click="mobileSection = 'profile'"
                     :class="[
                         'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-extrabold transition',
-                        mobileSection === 'profile' ? ['shadow-xs bg-white', roleTheme.publicSoftTextClass] : 'text-[#546460]',
+                        mobileSection === 'profile' ? 'shadow-xs bg-white text-[#D96B27]' : 'text-[#5F6B7A]',
                     ]"
                 >
                     <UserRound class="h-3.5 w-3.5" />
@@ -93,7 +112,7 @@ function submitPassword() {
                     @click="mobileSection = 'password'"
                     :class="[
                         'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-extrabold transition',
-                        mobileSection === 'password' ? ['shadow-xs bg-white', roleTheme.desktopEyebrowClass] : 'text-[#546460]',
+                        mobileSection === 'password' ? 'shadow-xs bg-white text-[#D96B27]' : 'text-[#5F6B7A]',
                     ]"
                 >
                     <KeyRound class="h-3.5 w-3.5" />
@@ -106,17 +125,17 @@ function submitPassword() {
                 <form
                     @submit.prevent="submitProfile"
                     :class="[
-                        'shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-7 lg:block lg:border-0 lg:shadow-[0_14px_40px_rgba(16,42,35,0.06)] lg:ring-1 lg:ring-black/[0.06]',
+                        'rounded-[22px] border border-slate-200/75 bg-white p-5 shadow-[0_4px_20px_rgba(15,23,42,0.045)] sm:p-7 lg:block lg:border-0 lg:ring-1 lg:ring-black/[0.06]',
                         mobileSection === 'profile' || !hasPasswordLogin ? 'block' : 'hidden',
                     ]"
                 >
-                    <div class="flex items-center gap-2.5 border-b border-[#F0EFEA] pb-4">
-                        <span :class="['flex h-9 w-9 shrink-0 items-center justify-center rounded-xl', roleTheme.desktopIconBoxClass]">
+                    <div class="flex items-center gap-2.5 border-b border-slate-100 pb-4">
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFF5EC] text-[#D96B27]">
                             <UserRound class="h-4 w-4" />
                         </span>
                         <div class="min-w-0">
-                            <h2 class="text-sm font-extrabold text-[#14201E]">Informasi Kontak &amp; Identitas</h2>
-                            <p class="text-[11px] text-[#60706D]">Digunakan otomatis saat pemesanan e-Ticket &amp; Bazar F&amp;B.</p>
+                            <h2 class="text-sm font-extrabold text-[#1E242B]">Informasi Kontak &amp; Identitas</h2>
+                            <p class="text-[11px] text-[#5F6B7A]">Digunakan otomatis saat pemesanan e-Ticket &amp; Bazar F&amp;B.</p>
                         </div>
                     </div>
 
@@ -196,17 +215,17 @@ function submitPassword() {
                     v-if="hasPasswordLogin"
                     @submit.prevent="submitPassword"
                     :class="[
-                        'shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-7 lg:block lg:border-0 lg:shadow-[0_14px_40px_rgba(16,42,35,0.06)] lg:ring-1 lg:ring-black/[0.06]',
+                        'rounded-[22px] border border-slate-200/75 bg-white p-5 shadow-[0_4px_20px_rgba(15,23,42,0.045)] sm:p-7 lg:block lg:border-0 lg:ring-1 lg:ring-black/[0.06]',
                         mobileSection === 'password' ? 'block' : 'hidden',
                     ]"
                 >
-                    <div class="flex items-center gap-2.5 border-b border-[#F0EFEA] pb-4">
+                    <div class="flex items-center gap-2.5 border-b border-slate-100 pb-4">
                         <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FAF3DF] text-[#9A6E14]">
                             <KeyRound class="h-4 w-4" />
                         </span>
                         <div class="min-w-0">
-                            <h2 class="text-sm font-extrabold text-[#14201E]">Ubah Kata Sandi</h2>
-                            <p class="text-[11px] text-[#60706D]">Gunakan minimal 8 karakter untuk menjaga keamanan akun.</p>
+                            <h2 class="text-sm font-extrabold text-[#1E242B]">Ubah Kata Sandi</h2>
+                            <p class="text-[11px] text-[#5F6B7A]">Gunakan minimal 8 karakter untuk menjaga keamanan akun.</p>
                         </div>
                     </div>
 

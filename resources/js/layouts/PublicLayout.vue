@@ -220,6 +220,7 @@ const isTicketDetailPage = computed(() => activePath.value === '/e-ticket' || ac
 const isBazarPage = computed(() => activePath.value === '/bazar');
 const isInfoPage = computed(() => activePath.value === '/informasi' || activePath.value.startsWith('/informasi/'));
 const isInfoBoothPage = computed(() => activePath.value === '/info-booth');
+const isBuyerPortalPage = computed(() => activePath.value.startsWith('/my/') || activePath.value === '/buyer/profile');
 const isAuthModalRoute = computed(
     () =>
         activePath.value === '/register' ||
@@ -233,7 +234,7 @@ function syncThemeColor() {
     if (typeof document === 'undefined' || !document.head) return;
     if (document.getElementById('galaksi-splash')) return;
     const target =
-        isHomePage.value || isBazarPage.value || isInfoPage.value || isInfoBoothPage.value
+        isHomePage.value || isBazarPage.value || isInfoPage.value || isInfoBoothPage.value || isBuyerPortalPage.value
             ? '#FBF0CE'
             : isTicketDetailPage.value
               ? '#F4EFE9'
@@ -245,7 +246,7 @@ function syncThemeColor() {
     document.head.appendChild(meta);
 }
 
-watch([isHomePage, isTicketDetailPage, isBazarPage, isInfoPage, isInfoBoothPage], syncThemeColor);
+watch([isHomePage, isTicketDetailPage, isBazarPage, isInfoPage, isInfoBoothPage, isBuyerPortalPage], syncThemeColor);
 onMounted(syncThemeColor);
 const isLoginPage = computed(
     () =>
