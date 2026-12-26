@@ -404,7 +404,7 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
             @click.self="closeLoginModal"
         >
             <div
-                class="galaksi-sheet-enter flex h-[92dvh] max-h-[92dvh] w-full max-w-xl flex-col overflow-y-auto rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 text-[#1E242B] shadow-2xl lg:h-auto lg:max-h-[90dvh] lg:max-w-[440px] lg:rounded-3xl lg:p-8"
+                class="galaksi-sheet-enter flex h-auto max-h-[92dvh] w-full max-w-xl flex-col overflow-y-auto overscroll-contain rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 text-[#1E242B] shadow-2xl lg:max-h-[90dvh] lg:max-w-[440px] lg:rounded-3xl lg:p-8"
             >
                 <!-- Top-Left Circular Back Button -->
                 <div>
@@ -451,7 +451,7 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                     {{ status }}
                 </div>
 
-                <form @submit.prevent="submitLogin" autocomplete="off" class="galaksi-auth-orange mt-5 flex flex-1 flex-col justify-between gap-6">
+                <form @submit.prevent="submitLogin" autocomplete="off" class="galaksi-auth-orange mt-5 flex flex-col gap-5">
                     <div class="space-y-3.5">
                         <div>
                             <FloatingInput
@@ -560,7 +560,7 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
             @click.self="showRegisterModal = false"
         >
             <div
-                class="galaksi-sheet-enter flex h-[92dvh] max-h-[92dvh] w-full max-w-xl flex-col overflow-y-auto rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 text-[#1E242B] shadow-2xl lg:h-auto lg:max-h-[90dvh] lg:max-w-[460px] lg:rounded-3xl lg:p-8"
+                class="galaksi-sheet-enter flex h-auto max-h-[92dvh] w-full max-w-xl flex-col overflow-y-auto overscroll-contain rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 text-[#1E242B] shadow-2xl lg:max-h-[90dvh] lg:max-w-[460px] lg:rounded-3xl lg:p-8"
             >
                 <div>
                     <button
@@ -605,7 +605,7 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                     </span>
                 </Link>
 
-                <form @submit.prevent="submitRegister" autocomplete="off" class="galaksi-auth-orange mt-5 flex flex-1 flex-col justify-between gap-6">
+                <form @submit.prevent="submitRegister" autocomplete="off" class="galaksi-auth-orange mt-5 flex flex-col gap-5">
                     <div class="space-y-3.5">
                         <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                             <div>
@@ -725,7 +725,7 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
             @click.self="showForgotModal = false"
         >
             <div
-                class="galaksi-sheet-enter flex h-[92dvh] max-h-[92dvh] w-full max-w-xl flex-col overflow-y-auto rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 text-[#1E242B] shadow-2xl lg:h-auto lg:max-h-[90dvh] lg:max-w-[440px] lg:rounded-3xl lg:p-8"
+                class="galaksi-sheet-enter flex h-auto max-h-[92dvh] w-full max-w-xl flex-col overflow-y-auto overscroll-contain rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 text-[#1E242B] shadow-2xl lg:max-h-[90dvh] lg:max-w-[440px] lg:rounded-3xl lg:p-8"
             >
                 <div>
                     <button
@@ -765,11 +765,7 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                     {{ forgotSentMessage }}
                 </div>
 
-                <form
-                    @submit.prevent="submitForgotPassword"
-                    autocomplete="off"
-                    class="galaksi-auth-orange mt-5 flex flex-1 flex-col justify-between gap-6"
-                >
+                <form @submit.prevent="submitForgotPassword" autocomplete="off" class="galaksi-auth-orange mt-5 flex flex-col gap-5">
                     <div>
                         <FloatingInput
                             id="modal-forgot-email"

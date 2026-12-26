@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import AuditoriumSeatPicker, { type VipSeatMapPayload } from '@/components/AuditoriumSeatPicker.vue';
 import DigitalTicketPass from '@/components/DigitalTicketPass.vue';
+import FloatingInput from '@/components/FloatingInput.vue';
+import InputError from '@/components/InputError.vue';
 import PaymentMethodSelector from '@/components/PaymentMethodSelector.vue';
 import QrCodeCanvas from '@/components/QrCodeCanvas.vue';
 import { usePaymentMethodOptions } from '@/composables/usePaymentMethodOptions';
@@ -12,21 +14,26 @@ import {
     ArrowLeft,
     Calendar,
     CheckCircle2,
+    ChevronLeft,
     Clock,
     Crown,
     KeyRound,
     LoaderCircle,
+    Lock,
+    Mail,
     MapPin,
     Minus,
+    Phone,
     Plus,
     QrCode,
     RefreshCw,
     Search,
+    Send,
     ShoppingBag,
     Sparkles,
     Ticket,
     TriangleAlert,
-    UserPlus,
+    User,
     X,
 } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
@@ -50,6 +57,8 @@ interface DbTier {
 interface DemoBuyerAccount {
     name: string;
     email: string;
+    phone?: string | null;
+    role?: string;
 }
 
 interface Props {
@@ -62,6 +71,8 @@ interface Props {
     activeCartCount?: number;
     portalUrl?: string | null;
     demoBuyerAccounts?: DemoBuyerAccount[];
+    demoPasswordHint?: string;
+    canResetPassword?: boolean;
     event?: {
         id: number;
         name: string;
@@ -105,6 +116,8 @@ const props = withDefaults(defineProps<Props>(), {
     activeCartCount: 0,
     portalUrl: null,
     demoBuyerAccounts: () => [],
+    demoPasswordHint: '',
+    canResetPassword: true,
     vipSeatMap: () => ({ vip1Rows: [], vip2Rows: [], vvipTotal: 200 }),
     ticketPurchaseStatus: () => ({
         is_open: true,
@@ -514,9 +527,10 @@ const currentTicket = computed<StaticDigitalTicket | null>(
     () => displayedTickets.value.find((t) => t.code === activeTicketCode.value) ?? displayedTickets.value[0] ?? null,
 );
 
-// Guest Auth Modal (Login / Register before creating QRIS)
+// Guest Auth Modal (Login / Register / Forgot Password before creating QRIS)
 const showAuthModal = ref(false);
-const authModalTab = ref<'login' | 'register'>('login');
+const authModalTab = ref<'login' | 'register' | 'forgot'>('login');
+const modalForgotSentMessage = ref('');
 
 const modalLoginForm = useForm({
     email: '',
@@ -533,6 +547,10 @@ const modalRegisterForm = useForm({
     password: '',
     password_confirmation: '',
     pending_cart: null as { quantities: Record<number, number>; seat_codes?: string[]; name?: string; phone?: string } | null,
+});
+
+const modalForgotForm = useForm({
+    email: '',
 });
 
 function validateSeatSelectionOrSetError(): boolean {
@@ -569,17 +587,46 @@ function openGuestAuthModal() {
     if (!validateSeatSelectionOrSetError()) {
         return;
     }
-    if (buyerName.value.trim()) {
-        modalRegisterForm.name = buyerName.value.trim();
-    }
-    if (buyerPhone.value.trim()) {
-        modalRegisterForm.phone = buyerPhone.value.trim();
-    }
-    if (buyerEmail.value.trim()) {
-        modalLoginForm.email = buyerEmail.value.trim();
-        modalRegisterForm.email = buyerEmail.value.trim();
-    }
+    modalLoginForm.clearErrors();
+    modalRegisterForm.clearErrors();
+    modalForgotForm.clearErrors();
+    modalForgotSentMessage.value = '';
+    modalLoginForm.email = buyerEmail.value.trim();
+    modalLoginForm.password = '';
+    modalRegisterForm.name = buyerName.value.trim();
+    modalRegisterForm.phone = buyerPhone.value.trim();
+    modalRegisterForm.email = buyerEmail.value.trim();
+    modalRegisterForm.password = '';
+    modalRegisterForm.password_confirmation = '';
+    modalForgotForm.email = '';
+    authModalTab.value = 'login';
     showAuthModal.value = true;
+}
+
+function switchAuthModalTab(tab: 'login' | 'register' | 'forgot') {
+    authModalTab.value = tab;
+    modalForgotSentMessage.value = '';
+    modalLoginForm.clearErrors();
+    modalRegisterForm.clearErrors();
+    modalForgotForm.clearErrors();
+    if (tab === 'forgot') {
+        modalForgotForm.email = '';
+    }
+}
+
+function handleAuthModalBack() {
+    if (authModalTab.value === 'login') {
+        showAuthModal.value = false;
+        return;
+    }
+    switchAuthModalTab('login');
+}
+
+function fillCheckoutDemo(acc: DemoBuyerAccount) {
+    modalLoginForm.email = acc.phone || acc.email;
+    if (props.demoPasswordHint) {
+        modalLoginForm.password = props.demoPasswordHint;
+    }
 }
 
 function submitModalLogin() {
@@ -603,6 +650,16 @@ function submitModalRegister() {
     };
     modalRegisterForm.post(route('register'), {
         onFinish: () => modalRegisterForm.reset('password', 'password_confirmation'),
+    });
+}
+
+function submitModalForgotPassword() {
+    modalForgotSentMessage.value = '';
+    modalForgotForm.post(route('password.email'), {
+        preserveScroll: true,
+        onSuccess: () => {
+            modalForgotSentMessage.value = 'Tautan atur ulang kata sandi telah dikirim jika email atau nomor WhatsApp terdaftar.';
+        },
     });
 }
 
@@ -2403,214 +2460,364 @@ void handleMobileCheckoutClick;
         </Transition>
     </Teleport>
 
-    <!-- Guest Login / Register Popup Modal before QRIS Checkout -->
-    <div
-        v-if="showAuthModal"
-        class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4"
-        @click.self="showAuthModal = false"
-    >
+    <!-- Guest Login / Register / Forgot Modal before QRIS Checkout (Unified with /masuk theme) -->
+    <Teleport to="body">
         <div
-            class="galaksi-sheet-enter max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#14201E] shadow-2xl sm:max-w-md sm:rounded-3xl sm:p-7"
+            v-if="showAuthModal"
+            class="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] lg:items-center lg:p-4"
+            @click.self="showAuthModal = false"
         >
-            <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-[#DCE3E0] sm:hidden" />
-            <div class="flex items-start justify-between gap-3">
+            <div
+                :class="[
+                    'galaksi-sheet-enter flex h-auto max-h-[92dvh] w-full max-w-xl flex-col overflow-y-auto overscroll-contain rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 text-[#1E242B] shadow-2xl lg:max-h-[90dvh] lg:rounded-3xl lg:p-8',
+                    authModalTab === 'register' ? 'lg:max-w-[460px]' : 'lg:max-w-[440px]',
+                ]"
+            >
+                <!-- Top-Left Circular Back Button -->
                 <div>
-                    <span class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]"> Konfirmasi Akun Pembeli </span>
-                    <h3 class="mt-0.5 text-lg font-extrabold text-[#14201E]">Masuk atau Daftar Terlebih Dahulu</h3>
+                    <button
+                        type="button"
+                        @click="handleAuthModalBack"
+                        :aria-label="authModalTab === 'login' ? 'Kembali' : 'Kembali ke Masuk'"
+                        class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-[#F3F4F6] text-[#1E242B] transition hover:bg-[#E5E7EB] active:scale-95"
+                    >
+                        <ChevronLeft class="h-5 w-5 stroke-[2.2]" />
+                    </button>
                 </div>
-                <button type="button" @click="showAuthModal = false" class="cursor-pointer rounded-full p-1 text-[#6E7C79] hover:bg-[#F3F5F4]">
-                    <X class="h-5 w-5" />
-                </button>
-            </div>
 
-            <!-- Summary of Selected Tickets to Hold -->
-            <div class="mt-3 rounded-2xl bg-[#EBF6F3] px-4 py-3 text-xs ring-1 ring-[#007B69]/15">
-                <div class="space-y-1 font-extrabold text-[#005E50]">
-                    <div v-for="item in selectedLineItems" :key="item.tier.code" class="flex items-center justify-between">
-                        <span>{{ item.qty }}× {{ item.tier.name }}</span>
-                        <span class="tabular-nums">{{ formatRupiah(item.subtotal) }}</span>
+                <!-- Circular Avatar Badge + Heading -->
+                <div class="mt-5">
+                    <div
+                        v-if="authModalTab === 'login'"
+                        class="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#FFF3E8] to-[#FFE2C8] text-[#F47B25] shadow-sm ring-2 ring-white"
+                        aria-hidden="true"
+                    >
+                        <svg viewBox="0 0 64 64" fill="none" class="h-full w-full">
+                            <circle cx="32" cy="24" r="11" fill="#F47B25" />
+                            <path d="M14 54c0-9.941 8.059-18 18-18s18 8.059 18 18v2H14v-2Z" fill="#F47B25" fill-opacity="0.88" />
+                        </svg>
                     </div>
-                    <div v-if="selectedSeatCodes.length > 0" class="flex flex-wrap items-center gap-1 pt-0.5 text-[10.5px] font-bold">
-                        <span>Kursi:</span>
-                        <span
-                            v-for="code in selectedSeatCodes"
-                            :key="`auth-chip-${code}`"
-                            class="rounded-full bg-white px-2 py-0.5 font-mono text-[#064E3B] ring-1 ring-[#007B69]/25"
-                        >
-                            {{ code }}
+                    <div v-else class="h-16 w-16 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white">
+                        <img
+                            src="/images/hero-graha-cakrawala.png"
+                            alt="GALAKSI 2027"
+                            width="64"
+                            height="64"
+                            class="h-full w-full object-cover object-center"
+                        />
+                    </div>
+
+                    <h2 class="mt-4 text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1E242B]">
+                        <template v-if="authModalTab === 'login'">Masuk ke akun</template>
+                        <template v-else-if="authModalTab === 'register'">Buat akun</template>
+                        <template v-else>Lupa kata sandi</template>
+                    </h2>
+                    <p class="mt-1.5 text-[14px] leading-relaxed text-[#6B7280]">
+                        <template v-if="authModalTab === 'login'">
+                            Masuk terlebih dahulu untuk menyimpan pilihan tiket Anda dan lanjut ke pembayaran.
+                        </template>
+                        <template v-else-if="authModalTab === 'register'">
+                            Buat akun baru untuk menyimpan pesanan tiket ini dan mendapatkan e-Ticket QR Anda.
+                        </template>
+                        <template v-else>
+                            Masukkan <strong>Email</strong> atau <strong>Nomor WhatsApp</strong> terdaftar untuk menerima tautan atur ulang sandi via
+                            WhatsApp &amp; Email.
+                        </template>
+                    </p>
+                </div>
+
+                <!-- Held Cart Summary Pill (when Login / Register) -->
+                <div
+                    v-if="authModalTab !== 'forgot' && selectedLineItems.length > 0"
+                    class="mt-4 rounded-2xl bg-[#FFF7EF] px-3.5 py-2.5 text-xs ring-1 ring-[#F47B25]/20"
+                >
+                    <div class="flex flex-wrap items-center justify-between gap-2 font-bold text-[#9A4D10]">
+                        <span>
+                            {{ selectedLineItems.map((i) => `${i.qty}× ${i.tier.name}`).join(', ') }}
+                            <template v-if="selectedSeatCodes.length > 0"> ({{ selectedSeatCodes.join(', ') }}) </template>
                         </span>
+                        <span class="tabular-nums text-[#D96B27]">{{ formatRupiah(payableAmount) }}</span>
                     </div>
-                    <div class="flex items-center justify-between border-t border-[#007B69]/15 pt-1 text-[11px]">
-                        <span>Total (termasuk biaya QRIS)</span>
-                        <span class="tabular-nums">{{ formatRupiah(payableAmount) }}</span>
-                    </div>
+                    <p class="mt-0.5 text-[11px] text-[#6B7280]">Pilihan tiket &amp; kursi ditahan 5 menit di keranjang setelah Anda masuk.</p>
                 </div>
-                <p class="mt-1.5 text-[11px] leading-relaxed text-[#45615B]">
-                    Setelah login/daftar, pilihan ini masuk <strong>Keranjang Home Portal</strong> Anda dan kuota kursi ditahan selama
-                    <strong>5 menit</strong> sebelum bayar QRIS.
-                </p>
-            </div>
 
-            <!-- Login / Register Switcher -->
-            <div class="mt-4 grid grid-cols-2 rounded-full bg-[#F2F5F4] p-1 text-xs font-bold">
-                <button
-                    type="button"
-                    @click="authModalTab = 'login'"
-                    :class="[
-                        'flex cursor-pointer items-center justify-center gap-1.5 rounded-full py-2 transition',
-                        authModalTab === 'login' ? 'shadow-xs bg-white text-[#005E50]' : 'text-[#5C6B68]',
-                    ]"
+                <!-- Tab 1: Login -->
+                <form
+                    v-if="authModalTab === 'login'"
+                    @submit.prevent="submitModalLogin"
+                    autocomplete="off"
+                    class="galaksi-auth-orange mt-5 flex flex-col gap-5"
                 >
-                    <KeyRound class="h-3.5 w-3.5" />
-                    <span>Sudah Punya Akun</span>
-                </button>
-                <button
-                    type="button"
-                    @click="authModalTab = 'register'"
-                    :class="[
-                        'flex cursor-pointer items-center justify-center gap-1.5 rounded-full py-2 transition',
-                        authModalTab === 'register' ? 'shadow-xs bg-white text-[#005E50]' : 'text-[#5C6B68]',
-                    ]"
-                >
-                    <UserPlus class="h-3.5 w-3.5" />
-                    <span>Daftar Akun Baru</span>
-                </button>
-            </div>
+                    <div class="space-y-3.5">
+                        <div>
+                            <FloatingInput
+                                id="checkout-login-email"
+                                v-model="modalLoginForm.email"
+                                label="Email atau Nomor WhatsApp"
+                                type="text"
+                                inputmode="email"
+                                autocomplete="off"
+                                prevent-autofill
+                                required
+                                :icon="Mail"
+                                :has-error="Boolean(modalLoginForm.errors.email)"
+                            />
+                            <InputError class="mt-1 px-1" :message="modalLoginForm.errors.email" />
+                        </div>
 
-            <!-- Tab 1: Login -->
-            <form v-if="authModalTab === 'login'" @submit.prevent="submitModalLogin" class="mt-4 space-y-3">
-                <div v-if="demoBuyerAccounts && demoBuyerAccounts.length > 0" class="rounded-2xl bg-[#FAF6EC] p-3 ring-1 ring-[#EAE0C8]">
-                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#9A6E14]">Akun Demo Pengunjung (1x Klik)</div>
-                    <div class="mt-1.5 flex flex-wrap gap-1.5">
-                        <button
-                            v-for="acc in demoBuyerAccounts"
-                            :key="acc.email"
-                            type="button"
-                            @click="
-                                modalLoginForm.email = acc.email;
-                                modalLoginForm.password = 'password';
-                            "
-                            class="cursor-pointer rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#14201E] ring-1 ring-black/[0.08] hover:border-[#007B69]"
+                        <div>
+                            <FloatingInput
+                                id="checkout-login-password"
+                                v-model="modalLoginForm.password"
+                                label="Kata Sandi"
+                                type="password"
+                                autocomplete="off"
+                                prevent-autofill
+                                required
+                                :icon="Lock"
+                                :has-error="Boolean(modalLoginForm.errors.password)"
+                            />
+                            <InputError class="mt-1 px-1" :message="modalLoginForm.errors.password" />
+                        </div>
+
+                        <div class="flex items-center justify-between pt-0.5 text-xs">
+                            <label class="flex cursor-pointer items-center gap-2 font-medium text-[#4D5E5A]">
+                                <input
+                                    v-model="modalLoginForm.remember"
+                                    type="checkbox"
+                                    class="h-4 w-4 rounded border-slate-300 text-[#F47B25] focus:ring-[#F47B25]/30"
+                                />
+                                <span>Ingat saya</span>
+                            </label>
+                            <button
+                                v-if="canResetPassword"
+                                type="button"
+                                @click="switchAuthModalTab('forgot')"
+                                class="cursor-pointer font-bold text-[#D96B27] hover:underline"
+                            >
+                                Lupa sandi?
+                            </button>
+                        </div>
+
+                        <!-- Demo Quick-Fill -->
+                        <div
+                            v-if="demoBuyerAccounts && demoBuyerAccounts.length > 0"
+                            class="rounded-2xl border border-dashed border-[#007B69]/25 bg-[#F4FAF8] p-2.5"
                         >
-                            {{ acc.name }}
+                            <div
+                                class="mb-1.5 flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase tracking-wider text-[#006858]"
+                            >
+                                <span>Akun Demo Pengunjung (1x Klik)</span>
+                                <span v-if="demoPasswordHint" class="font-mono lowercase text-[#60706D]">pass: {{ demoPasswordHint }}</span>
+                            </div>
+                            <div class="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
+                                <button
+                                    v-for="acc in demoBuyerAccounts"
+                                    :key="acc.email"
+                                    type="button"
+                                    @click="fillCheckoutDemo(acc)"
+                                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-[#005E50] ring-1 ring-[#007B69]/20 transition hover:bg-[#007B69] hover:text-white"
+                                >
+                                    <span>{{ acc.name }}</span>
+                                    <span v-if="acc.role" class="rounded bg-[#EBF6F3] px-1.5 py-0.5 text-[9px] font-extrabold text-[#007B69]">{{
+                                        acc.role
+                                    }}</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3 pt-1">
+                        <button
+                            type="submit"
+                            :disabled="modalLoginForm.processing"
+                            class="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#F47B25] px-6 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(244,123,37,0.26)] transition hover:bg-[#E06A18] active:scale-[0.985] disabled:opacity-60"
+                        >
+                            <LoaderCircle v-if="modalLoginForm.processing" class="h-4 w-4 animate-spin" />
+                            <span>{{ modalLoginForm.processing ? 'Memverifikasi...' : 'Masuk' }}</span>
                         </button>
+                        <p class="text-center text-[13px] font-medium text-[#5F6B7A]">
+                            Belum punya akun?
+                            <button
+                                type="button"
+                                @click="switchAuthModalTab('register')"
+                                class="cursor-pointer font-bold text-[#D96B27] hover:underline"
+                            >
+                                Daftar
+                            </button>
+                        </p>
+                        <p class="text-center text-[12px] text-[#6B7280]">
+                            Wali Murid SAANS?
+                            <Link :href="waliMuridHref" class="font-bold text-[#D96B27] hover:underline">Masuk di sini</Link>
+                        </p>
                     </div>
-                </div>
+                </form>
 
-                <div>
-                    <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Email</label>
-                    <input
-                        v-model="modalLoginForm.email"
-                        type="email"
-                        required
-                        placeholder="email@contoh.com"
-                        class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2.5 text-sm outline-none focus:border-[#007B69] focus:bg-white"
-                    />
-                    <p v-if="modalLoginForm.errors.email" class="mt-1 text-xs font-semibold text-rose-600">
-                        {{ modalLoginForm.errors.email }}
-                    </p>
-                </div>
-                <div>
-                    <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Kata Sandi</label>
-                    <input
-                        v-model="modalLoginForm.password"
-                        type="password"
-                        required
-                        placeholder="••••••••"
-                        class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2.5 text-sm outline-none focus:border-[#007B69] focus:bg-white"
-                    />
-                </div>
-                <button
-                    type="submit"
-                    :disabled="modalLoginForm.processing"
-                    class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#007B69] px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#006153] disabled:opacity-50"
+                <!-- Tab 2: Register -->
+                <form
+                    v-else-if="authModalTab === 'register'"
+                    @submit.prevent="submitModalRegister"
+                    autocomplete="off"
+                    class="galaksi-auth-orange mt-5 flex flex-col gap-5"
                 >
-                    <LoaderCircle v-if="modalLoginForm.processing" class="h-4 w-4 animate-spin" />
-                    <span>{{ modalLoginForm.processing ? 'Memproses Login...' : 'Login Sekarang' }}</span>
-                </button>
-            </form>
+                    <div class="space-y-3.5">
+                        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                            <div>
+                                <FloatingInput
+                                    id="checkout-reg-name"
+                                    v-model="modalRegisterForm.name"
+                                    label="Nama Lengkap"
+                                    type="text"
+                                    required
+                                    autocomplete="off"
+                                    prevent-autofill
+                                    :icon="User"
+                                    :has-error="Boolean(modalRegisterForm.errors.name)"
+                                />
+                                <InputError class="mt-1 px-1" :message="modalRegisterForm.errors.name" />
+                            </div>
 
-            <!-- Tab 2: Register -->
-            <form v-else @submit.prevent="submitModalRegister" class="mt-4 space-y-2.5">
-                <div>
-                    <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Nama Lengkap</label>
-                    <input
-                        v-model="modalRegisterForm.name"
-                        type="text"
-                        required
-                        placeholder="Nama lengkap Anda"
-                        class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3.5 py-2 text-sm outline-none focus:border-[#007B69] focus:bg-white"
-                    />
-                    <p v-if="modalRegisterForm.errors.name" class="mt-1 text-xs font-semibold text-rose-600">
-                        {{ modalRegisterForm.errors.name }}
-                    </p>
-                </div>
-                <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <div>
-                        <label class="mb-1 block text-xs font-bold text-[#2E3C39]">No. HP / WA</label>
-                        <input
-                            v-model="modalRegisterForm.phone"
-                            type="tel"
-                            required
-                            placeholder="0812xxxxxxxx"
-                            class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3 py-2 text-sm outline-none focus:border-[#007B69] focus:bg-white"
-                        />
-                    </div>
-                    <div>
-                        <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Email</label>
-                        <input
-                            v-model="modalRegisterForm.email"
-                            type="email"
-                            required
-                            placeholder="email@contoh.com"
-                            class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3 py-2 text-sm outline-none focus:border-[#007B69] focus:bg-white"
-                        />
-                    </div>
-                </div>
-                <p v-if="modalRegisterForm.errors.email" class="text-xs font-semibold text-rose-600">
-                    {{ modalRegisterForm.errors.email }}
-                </p>
-                <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <div>
-                        <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Kata Sandi</label>
-                        <input
-                            v-model="modalRegisterForm.password"
-                            type="password"
-                            required
-                            placeholder="Min. 8 karakter"
-                            class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3 py-2 text-sm outline-none focus:border-[#007B69] focus:bg-white"
-                        />
-                    </div>
-                    <div>
-                        <label class="mb-1 block text-xs font-bold text-[#2E3C39]">Ulangi Sandi</label>
-                        <input
-                            v-model="modalRegisterForm.password_confirmation"
-                            type="password"
-                            required
-                            placeholder="Konfirmasi"
-                            class="w-full rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] px-3 py-2 text-sm outline-none focus:border-[#007B69] focus:bg-white"
-                        />
-                    </div>
-                </div>
-                <p v-if="modalRegisterForm.errors.password" class="text-xs font-semibold text-rose-600">
-                    {{ modalRegisterForm.errors.password }}
-                </p>
-                <button
-                    type="submit"
-                    :disabled="modalRegisterForm.processing"
-                    class="mt-1 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#064E3B] px-5 py-3 text-sm font-extrabold text-[#F2C24E] shadow-sm transition hover:brightness-110 disabled:opacity-50"
-                >
-                    <LoaderCircle v-if="modalRegisterForm.processing" class="h-4 w-4 animate-spin" />
-                    <span>{{ modalRegisterForm.processing ? 'Mendaftarkan Akun...' : 'Daftar Sekarang' }}</span>
-                </button>
-            </form>
+                            <div>
+                                <FloatingInput
+                                    id="checkout-reg-phone"
+                                    v-model="modalRegisterForm.phone"
+                                    label="Nomor WhatsApp"
+                                    type="tel"
+                                    required
+                                    autocomplete="off"
+                                    prevent-autofill
+                                    inputmode="tel"
+                                    :icon="Phone"
+                                    :has-error="Boolean(modalRegisterForm.errors.phone)"
+                                />
+                                <InputError class="mt-1 px-1" :message="modalRegisterForm.errors.phone" />
+                            </div>
+                        </div>
 
-            <div class="mt-4 border-t border-[#F0EFEA] pt-3 text-center text-[11px] text-[#60706D]">
-                Wali Murid SAANS?
-                <Link :href="waliMuridHref" class="font-extrabold text-[#007B69] hover:underline"> Masuk / Klaim Wali Murid → </Link>
+                        <div>
+                            <FloatingInput
+                                id="checkout-reg-email"
+                                v-model="modalRegisterForm.email"
+                                label="Alamat Email"
+                                type="email"
+                                required
+                                autocomplete="off"
+                                prevent-autofill
+                                inputmode="email"
+                                :icon="Mail"
+                                :has-error="Boolean(modalRegisterForm.errors.email)"
+                            />
+                            <InputError class="mt-1 px-1" :message="modalRegisterForm.errors.email" />
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                            <div>
+                                <FloatingInput
+                                    id="checkout-reg-password"
+                                    v-model="modalRegisterForm.password"
+                                    label="Kata Sandi"
+                                    type="password"
+                                    required
+                                    autocomplete="off"
+                                    prevent-autofill
+                                    :icon="Lock"
+                                    :has-error="Boolean(modalRegisterForm.errors.password)"
+                                />
+                                <InputError class="mt-1 px-1" :message="modalRegisterForm.errors.password" />
+                            </div>
+
+                            <div>
+                                <FloatingInput
+                                    id="checkout-reg-password-confirmation"
+                                    v-model="modalRegisterForm.password_confirmation"
+                                    label="Konfirmasi Sandi"
+                                    type="password"
+                                    required
+                                    autocomplete="off"
+                                    prevent-autofill
+                                    :icon="Lock"
+                                    :has-error="Boolean(modalRegisterForm.errors.password_confirmation)"
+                                />
+                                <InputError class="mt-1 px-1" :message="modalRegisterForm.errors.password_confirmation" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3 pt-1">
+                        <button
+                            type="submit"
+                            :disabled="modalRegisterForm.processing"
+                            class="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#F47B25] px-6 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(244,123,37,0.26)] transition hover:bg-[#E06A18] active:scale-[0.985] disabled:opacity-60"
+                        >
+                            <LoaderCircle v-if="modalRegisterForm.processing" class="h-4 w-4 animate-spin" />
+                            <span>{{ modalRegisterForm.processing ? 'Membuat Akun...' : 'Daftar' }}</span>
+                        </button>
+                        <p class="text-center text-[13px] font-medium text-[#5F6B7A]">
+                            Sudah punya akun?
+                            <button
+                                type="button"
+                                @click="switchAuthModalTab('login')"
+                                class="cursor-pointer font-bold text-[#D96B27] hover:underline"
+                            >
+                                Masuk
+                            </button>
+                        </p>
+                    </div>
+                </form>
+
+                <!-- Tab 3: Forgot Password -->
+                <div v-else class="mt-4">
+                    <div
+                        v-if="modalForgotSentMessage"
+                        class="mb-4 rounded-2xl bg-[#EBF6F3] px-4 py-2.5 text-center text-xs font-bold text-[#005E50] ring-1 ring-[#007B69]/20"
+                    >
+                        {{ modalForgotSentMessage }}
+                    </div>
+
+                    <form @submit.prevent="submitModalForgotPassword" autocomplete="off" class="galaksi-auth-orange flex flex-col gap-5">
+                        <div>
+                            <FloatingInput
+                                id="checkout-forgot-email"
+                                v-model="modalForgotForm.email"
+                                label="Email atau Nomor WhatsApp"
+                                type="text"
+                                required
+                                autocomplete="off"
+                                prevent-autofill
+                                inputmode="email"
+                                :icon="Mail"
+                                :has-error="Boolean(modalForgotForm.errors.email)"
+                            />
+                            <InputError class="mt-1 px-1" :message="modalForgotForm.errors.email" />
+                        </div>
+
+                        <div class="space-y-3 pt-1">
+                            <button
+                                type="submit"
+                                :disabled="modalForgotForm.processing"
+                                class="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#F47B25] px-6 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(244,123,37,0.26)] transition hover:bg-[#E06A18] active:scale-[0.985] disabled:opacity-60"
+                            >
+                                <LoaderCircle v-if="modalForgotForm.processing" class="h-4 w-4 animate-spin" />
+                                <Send v-else class="h-4 w-4" />
+                                <span>{{ modalForgotForm.processing ? 'Mengirim Tautan...' : 'Kirim Tautan Atur Ulang' }}</span>
+                            </button>
+
+                            <p class="text-center text-[13px] font-medium text-[#5F6B7A]">
+                                Sudah ingat kata sandi?
+                                <button
+                                    type="button"
+                                    @click="switchAuthModalTab('login')"
+                                    class="cursor-pointer font-bold text-[#D96B27] hover:underline"
+                                >
+                                    Kembali masuk
+                                </button>
+                            </p>
+                        </div>
+                    </form>
+                </div>
             </div>
         </div>
-    </div>
+    </Teleport>
 
     <!-- Mobile e-Ticket Bottom Sheet (< 1024px, replaces separate e-Ticket page) -->
     <Teleport to="body">

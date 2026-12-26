@@ -28,6 +28,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -129,14 +130,10 @@ class TicketCheckoutController extends Controller
             ? $purchaseService->searchPublicTickets($searchQuery, 10)->map(fn (Ticket $t) => $this->formatDigitalTicket($t, $redactPublicSearch))
             : collect();
 
-        $demoBuyerAccounts = app()->environment('local', 'testing')
-            ? User::where('role', UserRole::BUYER)
-                ->where('is_active', true)
-                ->orderBy('id')
-                ->limit(3)
-                ->get(['name', 'email'])
-                ->map(fn (User $u) => ['name' => $u->name, 'email' => $u->email])
-            : collect();
+        $loginDemo = $siteSettings->getLoginDemoSettings();
+        $demoBuyerAccounts = ($loginDemo['enabled'] ?? false)
+            ? $siteSettings->getDemoAccountsForRole('buyer', 10)
+            : [];
 
         return Inertia::render('tickets/ETicket', [
             'initialTab' => $request->query('tab') === 'my' ? 'my' : 'order',
@@ -148,6 +145,8 @@ class TicketCheckoutController extends Controller
             'activeCartCount' => $activeCartCount,
             'portalUrl' => $visitorBuyer ? route('buyer.portal', $visitorBuyer->portal_token) : null,
             'demoBuyerAccounts' => $demoBuyerAccounts,
+            'demoPasswordHint' => ($loginDemo['enabled'] ?? false) ? ($loginDemo['demo_password_hint'] ?? '') : '',
+            'canResetPassword' => Route::has('password.request'),
             'event' => [
                 'id' => $event?->id ?? 1,
                 'name' => $event?->name ?? 'GALAKSI 2027',

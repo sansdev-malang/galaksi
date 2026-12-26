@@ -42,7 +42,7 @@ const submit = () => {
             @click.self="router.visit('/masuk')"
         >
             <div
-                class="galaksi-sheet-enter flex h-[92dvh] max-h-[92dvh] w-full max-w-xl flex-col overflow-y-auto rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 text-[#1E242B] shadow-2xl lg:h-auto lg:max-h-[90dvh] lg:max-w-[460px] lg:rounded-3xl lg:p-8"
+                class="galaksi-sheet-enter flex h-auto max-h-[92dvh] w-full max-w-xl flex-col overflow-y-auto overscroll-contain rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 text-[#1E242B] shadow-2xl lg:max-h-[90dvh] lg:max-w-[460px] lg:rounded-3xl lg:p-8"
             >
                 <!-- Top-Left Circular Back Button -->
                 <div>
@@ -89,7 +89,7 @@ const submit = () => {
                     </span>
                 </Link>
 
-                <form @submit.prevent="submit" autocomplete="off" class="galaksi-auth-orange mt-5 flex flex-1 flex-col justify-between gap-6">
+                <form @submit.prevent="submit" autocomplete="off" class="galaksi-auth-orange mt-5 flex flex-col gap-5">
                     <div class="space-y-3.5">
                         <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                             <div>
