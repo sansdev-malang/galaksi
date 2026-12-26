@@ -427,11 +427,7 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                         <component v-if="activeLoginRole" :is="activeLoginRole.icon" class="h-7 w-7 stroke-[2.1]" />
                         <svg v-else viewBox="0 0 64 64" fill="none" class="h-full w-full">
                             <circle cx="32" cy="24" r="11" fill="#F47B25" />
-                            <path
-                                d="M14 54c0-9.941 8.059-18 18-18s18 8.059 18 18v2H14v-2Z"
-                                fill="#F47B25"
-                                fill-opacity="0.88"
-                            />
+                            <path d="M14 54c0-9.941 8.059-18 18-18s18 8.059 18 18v2H14v-2Z" fill="#F47B25" fill-opacity="0.88" />
                         </svg>
                     </div>
                     <h2 class="mt-4 text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1E242B]">

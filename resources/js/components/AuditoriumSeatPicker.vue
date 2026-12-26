@@ -479,10 +479,7 @@ const rowBadgeStickyClass = computed(() => {
 
         <!-- Scrollable Auditorium Grid with Horizontal Edge Indicators -->
         <div class="relative mt-3">
-            <div
-                v-if="canScrollLeft"
-                class="pointer-events-none absolute inset-y-0 left-0 z-20 w-5 bg-gradient-to-r from-white/95 to-transparent"
-            />
+            <div v-if="canScrollLeft" class="pointer-events-none absolute inset-y-0 left-0 z-20 w-5 bg-gradient-to-r from-white/95 to-transparent" />
             <div
                 v-if="canScrollRight"
                 class="pointer-events-none absolute inset-y-0 right-0 z-20 w-5 bg-gradient-to-l from-white/95 to-transparent"
@@ -557,7 +554,9 @@ const rowBadgeStickyClass = computed(() => {
                                     ]"
                                     :title="`Blok VVIP Kanan Baris ${row.rowLabel} (${row.vvipRight} kursi diatur panitia)`"
                                 >
-                                    <span v-if="row.vvipRight >= 2">{{ isMobileViewport ? `VVIP · ${row.vvipRight}` : `VVIP (${row.vvipRight})` }}</span>
+                                    <span v-if="row.vvipRight >= 2">{{
+                                        isMobileViewport ? `VVIP · ${row.vvipRight}` : `VVIP (${row.vvipRight})`
+                                    }}</span>
                                 </div>
                                 <div
                                     v-if="row.rightSeats.length > 0"

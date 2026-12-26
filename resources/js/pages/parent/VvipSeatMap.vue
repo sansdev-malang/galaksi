@@ -447,9 +447,7 @@ function submitHold() {
             <div class="min-w-0">
                 <div class="flex items-start justify-between gap-2">
                     <div class="min-w-0">
-                        <span class="block truncate text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">
-                            Graha Cakrawala UM
-                        </span>
+                        <span class="block truncate text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]"> Graha Cakrawala UM </span>
                         <h1 class="text-galaksi-gold mt-0.5 truncate text-xl font-extrabold tracking-tight sm:text-2xl lg:text-3xl">
                             Denah Auditorium VVIP &amp; VIP
                         </h1>
@@ -578,18 +576,18 @@ function submitHold() {
             >
                 <span class="pl-2 text-[10.5px] font-extrabold uppercase tracking-wider text-[#005E50]">Nomor:</span>
                 <div class="grid flex-1 grid-cols-4 gap-1">
-                        <button
-                            v-for="opt in mobileRangeOptions"
-                            :key="opt.id"
-                            type="button"
-                            @click="mobileSeatRange = opt.id"
-                            :class="[
-                                'h-7 cursor-pointer rounded-xl text-[10.5px] font-extrabold transition',
-                                mobileSeatRange === opt.id ? 'bg-[#064E3B] text-[#F2C24E]' : 'bg-[#F2F5F4] text-[#546460]',
-                            ]"
-                        >
-                            {{ opt.label }}
-                        </button>
+                    <button
+                        v-for="opt in mobileRangeOptions"
+                        :key="opt.id"
+                        type="button"
+                        @click="mobileSeatRange = opt.id"
+                        :class="[
+                            'h-7 cursor-pointer rounded-xl text-[10.5px] font-extrabold transition',
+                            mobileSeatRange === opt.id ? 'bg-[#064E3B] text-[#F2C24E]' : 'bg-[#F2F5F4] text-[#546460]',
+                        ]"
+                    >
+                        {{ opt.label }}
+                    </button>
                 </div>
             </div>
 
@@ -1196,7 +1194,9 @@ function submitHold() {
                         </div>
                     </div>
 
-                    <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#FAFBF9] px-3 py-2 text-[10.5px] font-bold ring-1 ring-[#DCE3E0]">
+                    <div
+                        class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#FAFBF9] px-3 py-2 text-[10.5px] font-bold ring-1 ring-[#DCE3E0]"
+                    >
                         <span class="text-[#991B1B]">Sayap Kiri VIP 1: {{ vip1ZoneStats.available }}/{{ vip1ZoneStats.quota }}</span>
                         <span class="text-[#155E95]">Belakang VIP 2: {{ vip2ZoneStats.available }}/{{ vip2ZoneStats.quota }}</span>
                     </div>
@@ -1268,7 +1268,9 @@ function submitHold() {
                         </div>
                     </div>
 
-                    <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#FAFBF9] px-3 py-2 text-[10.5px] font-bold ring-1 ring-[#DCE3E0]">
+                    <div
+                        class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#FAFBF9] px-3 py-2 text-[10.5px] font-bold ring-1 ring-[#DCE3E0]"
+                    >
                         <span class="text-[#991B1B]">Sayap Kanan VIP 1: {{ vip1ZoneStats.available }}/{{ vip1ZoneStats.quota }}</span>
                         <span class="text-[#155E95]">Belakang VIP 2: {{ vip2ZoneStats.available }}/{{ vip2ZoneStats.quota }}</span>
                     </div>

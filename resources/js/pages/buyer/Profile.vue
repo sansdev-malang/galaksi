@@ -55,9 +55,7 @@ function submitPassword() {
 
     <main class="relative z-10 mx-auto w-full max-w-xl bg-[#F8F9FB] pb-28 lg:max-w-[1520px] lg:bg-transparent lg:px-14 lg:pb-16 lg:pt-8">
         <!-- Mobile Top Bar (< 1024px) — matches Bazar & Info -->
-        <header
-            class="border-b border-[#EEDFB4]/70 bg-[#FBF0CE] px-4 py-3 pt-[max(0.85rem,calc(env(safe-area-inset-top)+0.4rem))] lg:hidden"
-        >
+        <header class="border-b border-[#EEDFB4]/70 bg-[#FBF0CE] px-4 py-3 pt-[max(0.85rem,calc(env(safe-area-inset-top)+0.4rem))] lg:hidden">
             <div class="flex items-center gap-2.5">
                 <Link
                     :href="portalHref"
@@ -74,10 +72,7 @@ function submitPassword() {
         </header>
 
         <div class="mx-auto max-w-3xl px-4 pt-4 lg:px-0 lg:pt-0">
-            <Link
-                :href="portalHref"
-                class="hidden items-center gap-1.5 text-xs font-bold text-[#D96B27] transition hover:underline lg:inline-flex"
-            >
+            <Link :href="portalHref" class="hidden items-center gap-1.5 text-xs font-bold text-[#D96B27] transition hover:underline lg:inline-flex">
                 <ArrowLeft class="h-3.5 w-3.5" />
                 <span>Kembali ke Beranda</span>
             </Link>
@@ -86,9 +81,7 @@ function submitPassword() {
                 <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#D96B27]">
                     {{ roleLabel }}
                 </span>
-                <h1 class="mt-1 inline-block text-3xl font-extrabold tracking-tight text-[#1E242B]">
-                    Profil &amp; Pengaturan Akun
-                </h1>
+                <h1 class="mt-1 inline-block text-3xl font-extrabold tracking-tight text-[#1E242B]">Profil &amp; Pengaturan Akun</h1>
                 <p class="mt-1 text-sm text-[#5F6B7A]">
                     Perbarui nama pemegang e-Ticket, nomor WhatsApp untuk notifikasi pesanan, serta kata sandi akun Anda.
                 </p>
