@@ -605,7 +605,9 @@ const parentTheme = ROLE_THEMES.parent;
                                 v-for="opt in slotOptions"
                                 :key="opt.code"
                                 type="button"
-                                :disabled="opt.available_quota < 1 || (opt.code !== 'FESTIVAL' && !ticketPurchaseStatus.is_open)"
+                                :disabled="
+                                    (opt.code !== 'FESTIVAL' && opt.available_quota < 1) || (opt.code !== 'FESTIVAL' && !ticketPurchaseStatus.is_open)
+                                "
                                 @click="slotSelections[idx] = opt.code"
                                 :class="[
                                     'flex cursor-pointer flex-col justify-between rounded-xl p-3 text-left ring-1 transition disabled:cursor-not-allowed disabled:opacity-45',
@@ -636,9 +638,11 @@ const parentTheme = ROLE_THEMES.parent;
                                     </div>
                                     <div class="text-[10px] font-medium text-[#7D8A87]">
                                         {{
-                                            opt.code !== 'FESTIVAL' && !ticketPurchaseStatus.is_open
-                                                ? 'Sesuai jadwal buka'
-                                                : `Sisa ${opt.available_quota} kursi`
+                                            opt.code === 'FESTIVAL'
+                                                ? 'Hak klaim KK'
+                                                : !ticketPurchaseStatus.is_open
+                                                  ? 'Sesuai jadwal buka'
+                                                  : `Sisa ${opt.available_quota} kursi`
                                         }}
                                     </div>
                                 </div>

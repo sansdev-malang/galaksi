@@ -140,7 +140,7 @@ class ParentTicketingService
                 if (! $tier) {
                     throw ValidationException::withMessages(['slots' => "Kategori tiket {$code} tidak tersedia."]);
                 }
-                if ($tier->availableQuota() < $needed) {
+                if (Ticket::countsAgainstTierQuota('kk_claim', $code) && $tier->availableQuota() < $needed) {
                     throw ValidationException::withMessages([
                         'slots' => "Sisa kuota {$tier->name} tinggal {$tier->availableQuota()} kursi.",
                     ]);
@@ -239,10 +239,12 @@ class ParentTicketingService
                 $tier = $tiersByCode->get($code);
                 $unitPrice = $code === 'FESTIVAL' ? 0 : (int) $tier->kk_upgrade_price;
 
-                if ($isFree) {
-                    $tier->increment('sold_count');
-                } else {
-                    $tier->increment('reserved_count');
+                if (Ticket::countsAgainstTierQuota('kk_claim', $code)) {
+                    if ($isFree) {
+                        $tier->increment('sold_count');
+                    } else {
+                        $tier->increment('reserved_count');
+                    }
                 }
 
                 /** @var VipSeat|null $vipSeat */

@@ -1237,4 +1237,129 @@ class GalaksiTicketingFlowTest extends TestCase
                 ->where('ticketOrders.1.tickets.0.status', TicketStatus::CHECKED_IN->value)
             );
     }
+
+    public function test_parent_claimed_festival_tickets_do_not_consume_public_festival_quota_while_upgrades_and_public_purchases_do(): void
+    {
+        $festival = TicketTier::where('code', 'FESTIVAL')->firstOrFail();
+        $vip2 = TicketTier::where('code', 'VIP2')->firstOrFail();
+        $vip1 = TicketTier::where('code', 'VIP1')->firstOrFail();
+
+        $initialFestivalQuota = (int) $festival->quota;
+        $initialVip2Quota = (int) $vip2->quota;
+        $initialVip1Quota = (int) $vip1->quota;
+
+        // 1. Public purchase of 2 FESTIVAL tickets (general purchase) MUST consume Festival quota
+        $publicBuyerUser = User::factory()->create(['role' => UserRole::BUYER]);
+        $this->actingAs($publicBuyerUser)->post('/tickets/public/checkout', [
+            'quantities' => [$festival->id => 2],
+            'name' => 'Pembeli Umum Festival',
+            'phone' => '081355551111',
+        ])->assertRedirect();
+
+        $publicPay = Payment::latest('id')->firstOrFail();
+        $this->post("/payments/{$publicPay->payment_code}/simulate-paid")->assertRedirect();
+
+        $this->assertSame(2, $festival->fresh()->sold_count);
+        $this->assertSame($initialFestivalQuota - 2, $festival->fresh()->availableQuota());
+
+        // 2. Parent claims 2 free FESTIVAL tickets via KK -> MUST NOT reduce Festival public quota
+        $family = Family::where('kk_number', '3573011205120001')->firstOrFail();
+        $this->post('/parent/login', [
+            'kk_number' => $family->kk_number,
+            'access_code' => $family->access_code,
+        ])->assertRedirect(route('parent.dashboard'));
+
+        $this->post('/parent/redeem-festival', [
+            'slots' => ['FESTIVAL', 'FESTIVAL'],
+        ])->assertRedirect(route('parent.dashboard'));
+
+        $family->refresh();
+        $this->assertSame(2, $family->claimed_count);
+        $this->assertSame(2, $festival->fresh()->sold_count);
+        $this->assertSame($initialFestivalQuota - 2, $festival->fresh()->availableQuota());
+
+        // 3. Even if public Festival quota reaches 0, another Parent can STILL claim 2 free FESTIVAL tickets
+        $festival->update(['sold_count' => $initialFestivalQuota]);
+        $this->assertSame(0, $festival->fresh()->availableQuota());
+
+        $family2 = Family::where('id', '!=', $family->id)->firstOrFail();
+        $this->post('/parent/logout');
+        $this->post('/parent/login', [
+            'kk_number' => $family2->kk_number,
+            'access_code' => $family2->access_code,
+        ])->assertRedirect(route('parent.dashboard'));
+
+        $this->post('/parent/redeem-festival', [
+            'slots' => ['FESTIVAL', 'FESTIVAL'],
+        ])->assertRedirect(route('parent.dashboard'))->assertSessionHasNoErrors();
+
+        $this->assertSame(2, $family2->fresh()->claimed_count);
+        $this->assertSame($initialFestivalQuota, $festival->fresh()->sold_count);
+
+        // Restore Festival sold_count to actual 2 public tickets for upgrade assertion
+        $festival->update(['sold_count' => 2]);
+
+        // 4. Parent upgrades 1 claimed Festival ticket to VIP 2:
+        //    - VIP 2 stock MUST increment (+1)
+        //    - Festival stock MUST stay 2 (claimed Festival was not in Festival public stock)
+        $claimedTicket = Ticket::where('family_id', $family->id)
+            ->where('channel', 'kk_claim')
+            ->where('current_tier_id', $festival->id)
+            ->firstOrFail();
+
+        $this->post('/parent/logout');
+        $this->post('/parent/login', [
+            'kk_number' => $family->kk_number,
+            'access_code' => $family->access_code,
+        ]);
+
+        $parentPortalBuyer = Buyer::findOrFail($family->buyer_id);
+
+        $this->post("/my/{$parentPortalBuyer->portal_token}/tickets/{$claimedTicket->id}/upgrade", [
+            'to_tier_id' => $vip2->id,
+            'seat_code' => 'VIP2-K-L01',
+        ])->assertRedirect();
+
+        $upgradePay = Payment::latest('id')->firstOrFail();
+        $this->assertSame(1, $vip2->fresh()->reserved_count);
+
+        $this->post("/payments/{$upgradePay->payment_code}/simulate-paid")->assertRedirect();
+
+        $this->assertSame(0, $vip2->fresh()->reserved_count);
+        $this->assertSame(1, $vip2->fresh()->sold_count);
+        $this->assertSame($initialVip2Quota - 1, $vip2->fresh()->availableQuota());
+        $this->assertSame(2, $festival->fresh()->sold_count);
+        $this->assertSame($initialFestivalQuota - 2, $festival->fresh()->availableQuota());
+
+        // 5. Upgrading that VIP 2 ticket onward to VIP 1 releases VIP 2 and consumes VIP 1
+        $this->post("/my/{$parentPortalBuyer->portal_token}/tickets/{$claimedTicket->id}/upgrade", [
+            'to_tier_id' => $vip1->id,
+            'seat_code' => 'VIP1-D-L01',
+        ])->assertRedirect();
+        $vip1Pay = Payment::latest('id')->firstOrFail();
+        $this->post("/payments/{$vip1Pay->payment_code}/simulate-paid")->assertRedirect();
+
+        $this->assertSame(0, $vip2->fresh()->sold_count);
+        $this->assertSame($initialVip2Quota, $vip2->fresh()->availableQuota());
+        $this->assertSame(1, $vip1->fresh()->sold_count);
+        $this->assertSame($initialVip1Quota - 1, $vip1->fresh()->availableQuota());
+        $this->assertSame(2, $festival->fresh()->sold_count);
+
+        // 6. When a Wali Murid buys FESTIVAL through public /e-ticket checkout (not KK claim), Festival quota IS consumed
+        $parentUser = User::factory()->create(['role' => UserRole::BUYER]);
+        $parentBuyer = Buyer::where('id', $family->buyer_id)->firstOrFail();
+        $this->actingAs($parentUser)
+            ->withSession(['buyer_portal_id' => $parentBuyer->id])
+            ->post('/tickets/public/checkout', [
+                'quantities' => [$festival->id => 1],
+                'name' => $family->parent_name,
+                'phone' => $parentBuyer->phone,
+            ])->assertRedirect();
+
+        $parentPublicPay = Payment::latest('id')->firstOrFail();
+        $this->post("/payments/{$parentPublicPay->payment_code}/simulate-paid")->assertRedirect();
+
+        $this->assertSame(3, $festival->fresh()->sold_count);
+        $this->assertSame($initialFestivalQuota - 3, $festival->fresh()->availableQuota());
+    }
 }

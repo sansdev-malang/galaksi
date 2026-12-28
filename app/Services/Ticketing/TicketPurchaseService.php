@@ -459,9 +459,13 @@ class TicketPurchaseService
     {
         $tickets = Ticket::where('ticket_order_id', $order->id)
             ->where('status', '!=', TicketStatus::CANCELLED->value)
+            ->with('currentTier')
             ->get();
 
-        $countsByTier = $tickets->groupBy('current_tier_id')->map->count();
+        $countsByTier = $tickets
+            ->filter(fn (Ticket $t) => $t->consumesQuotaForTier($t->currentTier))
+            ->groupBy('current_tier_id')
+            ->map->count();
         $tierIds = $countsByTier->keys()->sort()->values();
 
         foreach ($tierIds as $tierId) {

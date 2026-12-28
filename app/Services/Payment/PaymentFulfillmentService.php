@@ -124,8 +124,14 @@ class PaymentFulfillmentService
             'paid_at' => now(),
         ]);
 
-        $tickets = Ticket::where('ticket_order_id', $lockedOrder->id)->lockForUpdate()->get();
-        $tierCounts = $tickets->groupBy('current_tier_id')->map->count();
+        $tickets = Ticket::where('ticket_order_id', $lockedOrder->id)
+            ->with('currentTier')
+            ->lockForUpdate()
+            ->get();
+        $tierCounts = $tickets
+            ->filter(fn (Ticket $ticket) => $ticket->consumesQuotaForTier($ticket->currentTier))
+            ->groupBy('current_tier_id')
+            ->map->count();
         $tierIds = $tierCounts->keys()->sort()->values();
 
         foreach ($tierIds as $tierId) {
@@ -278,13 +284,13 @@ class PaymentFulfillmentService
         /** @var TicketTier|null $toTier */
         $toTier = $tiers->get($lockedUpgrade->to_tier_id);
 
-        if ($fromTier) {
+        if ($fromTier && Ticket::countsAgainstTierQuota($ticket->channel, $fromTier->code)) {
             $fromTier->update([
                 'sold_count' => max(0, (int) $fromTier->sold_count - 1),
             ]);
         }
 
-        if ($toTier) {
+        if ($toTier && Ticket::countsAgainstTierQuota($ticket->channel, $toTier->code)) {
             $toTier->update([
                 'reserved_count' => $wasPending
                     ? max(0, (int) $toTier->reserved_count - 1)

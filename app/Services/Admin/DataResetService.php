@@ -597,16 +597,22 @@ class DataResetService
     {
         $tiers = TicketTier::where('event_id', $eventId)->lockForUpdate()->get();
         foreach ($tiers as $tier) {
-            $soldCount = Ticket::where('event_id', $eventId)
+            $soldQuery = Ticket::where('event_id', $eventId)
                 ->where('current_tier_id', $tier->id)
-                ->whereIn('status', [TicketStatus::ACTIVE->value, TicketStatus::CHECKED_IN->value])
-                ->count();
+                ->whereIn('status', [TicketStatus::ACTIVE->value, TicketStatus::CHECKED_IN->value]);
 
-            $pendingTicketReserved = Ticket::where('event_id', $eventId)
+            $pendingTicketQuery = Ticket::where('event_id', $eventId)
                 ->where('current_tier_id', $tier->id)
                 ->where('status', TicketStatus::PENDING_PAYMENT->value)
-                ->whereHas('order', fn ($q) => $q->whereIn('status', ['in_cart', 'pending_payment']))
-                ->count();
+                ->whereHas('order', fn ($q) => $q->whereIn('status', ['in_cart', 'pending_payment']));
+
+            if ($tier->code === 'FESTIVAL') {
+                $soldQuery->where('channel', '!=', 'kk_claim');
+                $pendingTicketQuery->where('channel', '!=', 'kk_claim');
+            }
+
+            $soldCount = $soldQuery->count();
+            $pendingTicketReserved = $pendingTicketQuery->count();
 
             $pendingUpgradeReserved = TicketUpgrade::where('to_tier_id', $tier->id)
                 ->where('status', 'pending_payment')
@@ -619,10 +625,10 @@ class DataResetService
             ]);
         }
 
-        // Recompute claimed_count for families on this event from remaining free KK tickets
+        // Recompute claimed_count for families on this event from active/pending KK claim tickets
         $claimedByFamily = Ticket::where('event_id', $eventId)
             ->whereNotNull('family_id')
-            ->where('channel', 'kk_free')
+            ->where('channel', 'kk_claim')
             ->whereIn('status', [TicketStatus::ACTIVE->value, TicketStatus::CHECKED_IN->value, TicketStatus::PENDING_PAYMENT->value])
             ->selectRaw('family_id, COUNT(*) as cnt')
             ->groupBy('family_id')

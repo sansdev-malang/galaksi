@@ -334,10 +334,12 @@ class AdminManualTicketingService
                 }
 
                 $countField = $lockedTicket->status === TicketStatus::PENDING_PAYMENT ? 'reserved_count' : 'sold_count';
-                if ($oldTier) {
+                if ($oldTier && Ticket::countsAgainstTierQuota($lockedTicket->channel, $oldTier->code)) {
                     $oldTier->update([$countField => max(0, (int) $oldTier->{$countField} - 1)]);
                 }
-                $newTier->increment($countField);
+                if ($newTier && Ticket::countsAgainstTierQuota($lockedTicket->channel, $newTier->code)) {
+                    $newTier->increment($countField);
+                }
             }
 
             $seatCodeProvided = array_key_exists('seat_code', $data);
@@ -396,7 +398,10 @@ class AdminManualTicketingService
                 ]);
             }
 
-            $tickets = Ticket::where('ticket_order_id', $lockedOrder->id)->lockForUpdate()->get();
+            $tickets = Ticket::where('ticket_order_id', $lockedOrder->id)
+                ->with('currentTier')
+                ->lockForUpdate()
+                ->get();
             foreach ($tickets as $ticket) {
                 $this->assertTicketSafeToDelete($ticket);
             }
@@ -435,10 +440,11 @@ class AdminManualTicketingService
                     'ticket_id' => null,
                 ]);
 
-            // Return quota for non-cancelled tickets
+            // Return quota for non-cancelled tickets that consumed tier stock
             $nonCancelled = $tickets->where('status', '!=', TicketStatus::CANCELLED->value);
-            if ($nonCancelled->isNotEmpty()) {
-                $countsByTier = $nonCancelled->groupBy('current_tier_id')->map->count();
+            $quotaConsumingTickets = $nonCancelled->filter(fn (Ticket $t) => $t->consumesQuotaForTier($t->currentTier));
+            if ($quotaConsumingTickets->isNotEmpty()) {
+                $countsByTier = $quotaConsumingTickets->groupBy('current_tier_id')->map->count();
                 $tierIds = $countsByTier->keys()->sort()->values();
                 $countField = $lockedOrder->status === 'paid' ? 'sold_count' : (in_array($lockedOrder->status, ['in_cart', 'pending_payment'], true) ? 'reserved_count' : null);
 
@@ -477,7 +483,7 @@ class AdminManualTicketingService
         DB::transaction(function () use ($ticket) {
             /** @var Ticket $lockedTicket */
             $lockedTicket = Ticket::whereKey($ticket->id)
-                ->with('order.payment')
+                ->with(['order.payment', 'currentTier'])
                 ->lockForUpdate()
                 ->firstOrFail();
 
@@ -493,7 +499,7 @@ class AdminManualTicketingService
 
             if ($lockedTicket->status !== TicketStatus::CANCELLED) {
                 $tier = TicketTier::whereKey($lockedTicket->current_tier_id)->lockForUpdate()->first();
-                if ($tier) {
+                if ($tier && $lockedTicket->consumesQuotaForTier($tier)) {
                     $countField = $lockedTicket->status === TicketStatus::PENDING_PAYMENT ? 'reserved_count' : 'sold_count';
                     $tier->update([$countField => max(0, (int) $tier->{$countField} - 1)]);
                 }

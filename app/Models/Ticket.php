@@ -79,4 +79,21 @@ class Ticket extends Model
     {
         return $this->hasOne(BazarVoucher::class);
     }
+
+    /**
+     * Free parent-claimed Festival tickets (channel = kk_claim, tier = FESTIVAL)
+     * do not consume public Festival stock; public purchases and all paid/upgraded
+     * tiers (VIP 2, VIP 1, VVIP) still consume their tier quota.
+     */
+    public static function countsAgainstTierQuota(?string $channel, ?string $tierCode): bool
+    {
+        return ! ($channel === 'kk_claim' && strtoupper((string) $tierCode) === 'FESTIVAL');
+    }
+
+    public function consumesQuotaForTier(?TicketTier $tier = null): bool
+    {
+        $tierCode = $tier?->code ?? $this->currentTier?->code;
+
+        return self::countsAgainstTierQuota($this->channel, $tierCode);
+    }
 }
