@@ -66,6 +66,7 @@ const roleDemoHint = ref<string>(props.demoPasswordHint || '');
 const showRegisterModal = ref(false);
 const showForgotModal = ref(false);
 const forgotSentMessage = ref('');
+const isTyping = ref(false);
 
 const form = useForm({
     email: '',
@@ -114,11 +115,13 @@ function submitLogin() {
 }
 
 function closeLoginModal() {
+    isTyping.value = false;
     showEmailForm.value = false;
     form.clearErrors();
 }
 
 function openVisitorLoginModal() {
+    isTyping.value = false;
     selectedRoleKey.value = '';
     form.intended_role = '';
     form.email = '';
@@ -130,6 +133,7 @@ function openVisitorLoginModal() {
 }
 
 async function openRoleLoginModal(roleKey: string) {
+    isTyping.value = false;
     selectedRoleKey.value = roleKey;
     form.intended_role = roleKey;
     form.email = '';
@@ -160,6 +164,7 @@ async function openRoleLoginModal(roleKey: string) {
 }
 
 function openRegisterModal() {
+    isTyping.value = false;
     showEmailForm.value = false;
     showForgotModal.value = false;
     registerForm.reset();
@@ -168,6 +173,7 @@ function openRegisterModal() {
 }
 
 function openForgotModal() {
+    isTyping.value = false;
     showEmailForm.value = false;
     showRegisterModal.value = false;
     forgotSentMessage.value = '';
@@ -406,8 +412,8 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
             <div
                 class="galaksi-sheet-enter flex h-auto max-h-[92dvh] w-full max-w-xl flex-col overflow-y-auto overscroll-contain rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 text-[#1E242B] shadow-2xl lg:max-h-[90dvh] lg:max-w-[440px] lg:rounded-3xl lg:p-8"
             >
-                <!-- Top-Left Circular Back Button -->
-                <div>
+                <!-- Top-Left Circular Back Button (+ Compact Top-Right Avatar when typing on mobile) -->
+                <div class="flex items-center justify-between gap-3">
                     <button
                         type="button"
                         @click="closeLoginModal"
@@ -416,12 +422,26 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                     >
                         <ChevronLeft class="h-5 w-5 stroke-[2.2]" />
                     </button>
+                    <div
+                        v-if="isTyping"
+                        class="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#FFF3E8] to-[#FFE2C8] text-[#F47B25] shadow-sm ring-2 ring-white lg:hidden"
+                        aria-hidden="true"
+                    >
+                        <component v-if="activeLoginRole" :is="activeLoginRole.icon" class="h-5 w-5 stroke-[2.1]" />
+                        <svg v-else viewBox="0 0 64 64" fill="none" class="h-full w-full">
+                            <circle cx="32" cy="24" r="11" fill="#F47B25" />
+                            <path d="M14 54c0-9.941 8.059-18 18-18s18 8.059 18 18v2H14v-2Z" fill="#F47B25" fill-opacity="0.88" />
+                        </svg>
+                    </div>
                 </div>
 
                 <!-- Left-Aligned Circular Avatar Badge + Heading -->
-                <div class="mt-5">
+                <div :class="isTyping ? 'mt-2.5 lg:mt-5' : 'mt-5'">
                     <div
-                        class="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#FFF3E8] to-[#FFE2C8] text-[#F47B25] shadow-sm ring-2 ring-white"
+                        :class="[
+                            'h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#FFF3E8] to-[#FFE2C8] text-[#F47B25] shadow-sm ring-2 ring-white',
+                            isTyping ? 'hidden lg:flex' : 'flex',
+                        ]"
                         aria-hidden="true"
                     >
                         <component v-if="activeLoginRole" :is="activeLoginRole.icon" class="h-7 w-7 stroke-[2.1]" />
@@ -430,10 +450,15 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                             <path d="M14 54c0-9.941 8.059-18 18-18s18 8.059 18 18v2H14v-2Z" fill="#F47B25" fill-opacity="0.88" />
                         </svg>
                     </div>
-                    <h2 class="mt-4 text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1E242B]">
+                    <h2
+                        :class="[
+                            'font-bold leading-tight tracking-[-0.02em] text-[#1E242B]',
+                            isTyping ? 'text-[20px] lg:mt-4 lg:text-[24px]' : 'mt-4 text-[24px]',
+                        ]"
+                    >
                         {{ activeLoginRole ? activeLoginRole.modalTitle : 'Masuk ke akun' }}
                     </h2>
-                    <p class="mt-1.5 text-[14px] leading-relaxed text-[#6B7280]">
+                    <p :class="['text-[14px] leading-relaxed text-[#6B7280]', isTyping ? 'hidden lg:mt-1.5 lg:block' : 'mt-1.5']">
                         <template v-if="activeLoginRole">
                             {{ activeLoginRole.modalDesc }}
                         </template>
@@ -451,8 +476,13 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                     {{ status }}
                 </div>
 
-                <form @submit.prevent="submitLogin" autocomplete="off" class="galaksi-auth-orange mt-5 flex flex-col gap-5">
-                    <div class="space-y-3.5">
+                <form
+                    @submit.prevent="submitLogin"
+                    @focusin="isTyping = true"
+                    autocomplete="off"
+                    :class="['galaksi-auth-orange flex flex-col', isTyping ? 'mt-3.5 gap-4 lg:mt-5 lg:gap-5' : 'mt-5 gap-5']"
+                >
+                    <div :class="isTyping ? 'space-y-3 lg:space-y-3.5' : 'space-y-3.5'">
                         <div>
                             <FloatingInput
                                 id="unified-login-email"
@@ -562,19 +592,36 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
             <div
                 class="galaksi-sheet-enter flex h-auto max-h-[92dvh] w-full max-w-xl flex-col overflow-y-auto overscroll-contain rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 text-[#1E242B] shadow-2xl lg:max-h-[90dvh] lg:max-w-[460px] lg:rounded-3xl lg:p-8"
             >
-                <div>
+                <div class="flex items-center justify-between gap-3">
                     <button
                         type="button"
-                        @click="showRegisterModal = false"
+                        @click="
+                            showRegisterModal = false;
+                            isTyping = false;
+                        "
                         aria-label="Kembali"
                         class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-[#F3F4F6] text-[#1E242B] transition hover:bg-[#E5E7EB] active:scale-95"
                     >
                         <ChevronLeft class="h-5 w-5 stroke-[2.2]" />
                     </button>
+                    <div v-if="isTyping" class="h-10 w-10 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white lg:hidden">
+                        <img
+                            src="/images/hero-graha-cakrawala.png"
+                            alt="GALAKSI 2027"
+                            width="40"
+                            height="40"
+                            class="h-full w-full object-cover object-center"
+                        />
+                    </div>
                 </div>
 
-                <div class="mt-5">
-                    <div class="h-16 w-16 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white">
+                <div :class="isTyping ? 'mt-2.5 lg:mt-5' : 'mt-5'">
+                    <div
+                        :class="[
+                            'h-16 w-16 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white',
+                            isTyping ? 'hidden lg:block' : 'block',
+                        ]"
+                    >
                         <img
                             src="/images/hero-graha-cakrawala.png"
                             alt="GALAKSI 2027"
@@ -583,8 +630,15 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                             class="h-full w-full object-cover object-center"
                         />
                     </div>
-                    <h2 class="mt-4 text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1E242B]">Buat akun</h2>
-                    <p class="mt-1.5 text-[14px] leading-relaxed text-[#6B7280]">
+                    <h2
+                        :class="[
+                            'font-bold leading-tight tracking-[-0.02em] text-[#1E242B]',
+                            isTyping ? 'text-[20px] lg:mt-4 lg:text-[24px]' : 'mt-4 text-[24px]',
+                        ]"
+                    >
+                        Buat akun
+                    </h2>
+                    <p :class="['text-[14px] leading-relaxed text-[#6B7280]', isTyping ? 'hidden lg:mt-1.5 lg:block' : 'mt-1.5']">
                         Sepertinya ini pertama kalinya kamu di sini!<br />
                         Buat akun baru untuk melanjutkan
                     </p>
@@ -593,7 +647,10 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                 <Link
                     v-if="showInfoBooth"
                     href="/info-booth#form-daftar-tenant"
-                    class="mt-4 flex items-center justify-between gap-2 rounded-2xl bg-[#FFF7EF] px-3.5 py-2.5 text-[12px] ring-1 ring-[#F47B25]/20 transition hover:bg-[#FFEFE0]"
+                    :class="[
+                        'items-center justify-between gap-2 rounded-2xl bg-[#FFF7EF] px-3.5 py-2.5 text-[12px] ring-1 ring-[#F47B25]/20 transition hover:bg-[#FFEFE0]',
+                        isTyping ? 'hidden lg:mt-4 lg:flex' : 'mt-4 flex',
+                    ]"
                 >
                     <div class="flex min-w-0 items-center gap-2 text-[#4B5563]">
                         <Store class="h-3.5 w-3.5 shrink-0 text-[#D96B27]" />
@@ -605,8 +662,13 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                     </span>
                 </Link>
 
-                <form @submit.prevent="submitRegister" autocomplete="off" class="galaksi-auth-orange mt-5 flex flex-col gap-5">
-                    <div class="space-y-3.5">
+                <form
+                    @submit.prevent="submitRegister"
+                    @focusin="isTyping = true"
+                    autocomplete="off"
+                    :class="['galaksi-auth-orange flex flex-col', isTyping ? 'mt-3.5 gap-4 lg:mt-5 lg:gap-5' : 'mt-5 gap-5']"
+                >
+                    <div :class="isTyping ? 'space-y-3 lg:space-y-3.5' : 'space-y-3.5'">
                         <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                             <div>
                                 <FloatingInput
@@ -727,22 +789,37 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
             <div
                 class="galaksi-sheet-enter flex h-auto max-h-[92dvh] w-full max-w-xl flex-col overflow-y-auto overscroll-contain rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 text-[#1E242B] shadow-2xl lg:max-h-[90dvh] lg:max-w-[440px] lg:rounded-3xl lg:p-8"
             >
-                <div>
+                <div class="flex items-center justify-between gap-3">
                     <button
                         type="button"
                         @click="
                             showForgotModal = false;
                             showEmailForm = true;
+                            isTyping = false;
                         "
                         aria-label="Kembali ke Masuk"
                         class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-[#F3F4F6] text-[#1E242B] transition hover:bg-[#E5E7EB] active:scale-95"
                     >
                         <ChevronLeft class="h-5 w-5 stroke-[2.2]" />
                     </button>
+                    <div v-if="isTyping" class="h-10 w-10 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white lg:hidden">
+                        <img
+                            src="/images/hero-graha-cakrawala.png"
+                            alt="GALAKSI 2027"
+                            width="40"
+                            height="40"
+                            class="h-full w-full object-cover object-center"
+                        />
+                    </div>
                 </div>
 
-                <div class="mt-5">
-                    <div class="h-16 w-16 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white">
+                <div :class="isTyping ? 'mt-2.5 lg:mt-5' : 'mt-5'">
+                    <div
+                        :class="[
+                            'h-16 w-16 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white',
+                            isTyping ? 'hidden lg:block' : 'block',
+                        ]"
+                    >
                         <img
                             src="/images/hero-graha-cakrawala.png"
                             alt="GALAKSI 2027"
@@ -751,8 +828,15 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                             class="h-full w-full object-cover object-center"
                         />
                     </div>
-                    <h2 class="mt-4 text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1E242B]">Lupa kata sandi</h2>
-                    <p class="mt-1.5 text-[14px] leading-relaxed text-[#6B7280]">
+                    <h2
+                        :class="[
+                            'font-bold leading-tight tracking-[-0.02em] text-[#1E242B]',
+                            isTyping ? 'text-[20px] lg:mt-4 lg:text-[24px]' : 'mt-4 text-[24px]',
+                        ]"
+                    >
+                        Lupa kata sandi
+                    </h2>
+                    <p :class="['text-[14px] leading-relaxed text-[#6B7280]', isTyping ? 'hidden lg:mt-1.5 lg:block' : 'mt-1.5']">
                         Masukkan <strong>Email</strong> atau <strong>Nomor WhatsApp</strong> terdaftar untuk menerima tautan atur ulang sandi via
                         WhatsApp &amp; Email.
                     </p>
@@ -765,7 +849,12 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                     {{ forgotSentMessage }}
                 </div>
 
-                <form @submit.prevent="submitForgotPassword" autocomplete="off" class="galaksi-auth-orange mt-5 flex flex-col gap-5">
+                <form
+                    @submit.prevent="submitForgotPassword"
+                    @focusin="isTyping = true"
+                    autocomplete="off"
+                    :class="['galaksi-auth-orange flex flex-col', isTyping ? 'mt-3.5 gap-4 lg:mt-5 lg:gap-5' : 'mt-5 gap-5']"
+                >
                     <div>
                         <FloatingInput
                             id="modal-forgot-email"

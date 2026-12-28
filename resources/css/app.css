@@ -231,15 +231,15 @@ html {
         --sidebar-accent-foreground: 36 78% 28%;
         --sidebar-border: 214 22% 91%;
         --sidebar-ring: 38 78% 46%;
-        --galaksi-accent: #007b69;
-        --galaksi-accent-hover: #006153;
-        --galaksi-deep: #064e3b;
-        --galaksi-deep-text: #f2c24e;
-        --galaksi-soft-bg: #ebf6f3;
-        --galaksi-soft-bg-alt: #f3faf8;
-        --galaksi-soft-text: #005e50;
-        --galaksi-soft-border: rgba(0, 123, 105, 0.25);
-        --galaksi-shadow: rgba(0, 123, 105, 0.2);
+        --galaksi-accent: #f47b25;
+        --galaksi-accent-hover: #e06a18;
+        --galaksi-deep: #9a4e16;
+        --galaksi-deep-text: #ffffff;
+        --galaksi-soft-bg: #fff7ef;
+        --galaksi-soft-bg-alt: #fffaf4;
+        --galaksi-soft-text: #d96b27;
+        --galaksi-soft-border: rgba(244, 123, 37, 0.25);
+        --galaksi-shadow: rgba(244, 123, 37, 0.22);
     }
 
     .dark {
@@ -332,15 +332,15 @@ html {
         --sidebar-accent-foreground: 165 82% 20%;
         --sidebar-border: 162 24% 89%;
         --sidebar-ring: 168 85% 28%;
-        --galaksi-accent: #007b69;
-        --galaksi-accent-hover: #006153;
-        --galaksi-deep: #064e3b;
-        --galaksi-deep-text: #f2c24e;
-        --galaksi-soft-bg: #ebf6f3;
-        --galaksi-soft-bg-alt: #f3faf8;
-        --galaksi-soft-text: #005e50;
-        --galaksi-soft-border: rgba(0, 123, 105, 0.25);
-        --galaksi-shadow: rgba(0, 123, 105, 0.2);
+        --galaksi-accent: #f47b25;
+        --galaksi-accent-hover: #e06a18;
+        --galaksi-deep: #9a4e16;
+        --galaksi-deep-text: #ffffff;
+        --galaksi-soft-bg: #fff7ef;
+        --galaksi-soft-bg-alt: #fffaf4;
+        --galaksi-soft-text: #d96b27;
+        --galaksi-soft-border: rgba(244, 123, 37, 0.25);
+        --galaksi-shadow: rgba(244, 123, 37, 0.22);
     }
     .dark[data-role-theme='admin'] {
         --background: 166 26% 7%;
@@ -519,30 +519,30 @@ html {
     }
 
     :root[data-role-theme='parent'] {
-        --galaksi-accent: #007b69;
-        --galaksi-accent-hover: #006153;
-        --galaksi-deep: #064e3b;
-        --galaksi-deep-text: #f2c24e;
-        --galaksi-soft-bg: #ebf6f3;
-        --galaksi-soft-bg-alt: #f3faf8;
-        --galaksi-soft-text: #005e50;
-        --galaksi-soft-border: rgba(0, 123, 105, 0.25);
-        --galaksi-shadow: rgba(0, 123, 105, 0.2);
+        --galaksi-accent: #f47b25;
+        --galaksi-accent-hover: #e06a18;
+        --galaksi-deep: #9a4e16;
+        --galaksi-deep-text: #ffffff;
+        --galaksi-soft-bg: #fff7ef;
+        --galaksi-soft-bg-alt: #fffaf4;
+        --galaksi-soft-text: #d96b27;
+        --galaksi-soft-border: rgba(244, 123, 37, 0.25);
+        --galaksi-shadow: rgba(244, 123, 37, 0.22);
     }
 
     :root[data-role-theme='buyer'] {
-        --primary: 221 83% 46%;
+        --primary: 25 90% 55%;
         --primary-foreground: 0 0% 100%;
-        --ring: 221 83% 53%;
-        --galaksi-accent: #1d4ed8;
-        --galaksi-accent-hover: #1e40af;
-        --galaksi-deep: #1e3a8a;
-        --galaksi-deep-text: #bae6fd;
-        --galaksi-soft-bg: #eff6ff;
-        --galaksi-soft-bg-alt: #f5f9ff;
-        --galaksi-soft-text: #1e40af;
-        --galaksi-soft-border: rgba(29, 78, 216, 0.25);
-        --galaksi-shadow: rgba(29, 78, 216, 0.2);
+        --ring: 25 90% 55%;
+        --galaksi-accent: #f47b25;
+        --galaksi-accent-hover: #e06a18;
+        --galaksi-deep: #9a4e16;
+        --galaksi-deep-text: #ffffff;
+        --galaksi-soft-bg: #fff7ef;
+        --galaksi-soft-bg-alt: #fffaf4;
+        --galaksi-soft-text: #d96b27;
+        --galaksi-soft-border: rgba(244, 123, 37, 0.25);
+        --galaksi-shadow: rgba(244, 123, 37, 0.22);
     }
 }
 

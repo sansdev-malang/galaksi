@@ -15,6 +15,10 @@
         'settings',
         'settings/*',
     ]);
+
+    $splashTargetTheme = request()->is('/', 'bazar', 'informasi', 'informasi/*', 'info-booth', 'my/*', 'profil', 'parent/*')
+        ? '#FBF0CE'
+        : (request()->is('e-ticket', 'tickets/public') ? '#F4EFE9' : '#ffffff');
 @endphp
 
 @if ($showGalaksiSplash)
@@ -287,7 +291,7 @@
                 head.appendChild(meta);
             }
 
-            var targetTheme = @json(request()->is('/') ? '#FBF0CE' : (request()->is('e-ticket', 'tickets/public') ? '#F4EFE9' : '#ffffff'));
+            var targetTheme = @json($splashTargetTheme);
             setThemeColor('#FBF0CE');
 
             var htmlEl = document.documentElement;
@@ -311,6 +315,7 @@
                     if (splash && splash.parentNode) {
                         splash.parentNode.removeChild(splash);
                     }
+                    window.dispatchEvent(new CustomEvent('galaksi:splash-dismissed'));
                 }, fadeMs);
             }
 

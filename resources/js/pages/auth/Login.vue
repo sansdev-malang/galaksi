@@ -96,12 +96,14 @@ function fillDemo(acc: DemoAccount) {
 
 const showForgotModal = ref(false);
 const forgotSentMessage = ref('');
+const isTyping = ref(false);
 
 const forgotForm = useForm({
     email: '',
 });
 
 function openForgotModal() {
+    isTyping.value = false;
     forgotSentMessage.value = '';
     forgotForm.email = '';
     forgotForm.clearErrors();
@@ -139,7 +141,7 @@ const submit = () => {
                 class="galaksi-sheet-enter flex h-auto max-h-[92dvh] w-full max-w-xl flex-col overflow-y-auto overscroll-contain rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 text-[#1E242B] shadow-2xl lg:max-h-[90dvh] lg:max-w-[460px] lg:rounded-3xl lg:p-8"
             >
                 <!-- Top-Left Circular Back Button -->
-                <div>
+                <div class="flex items-center justify-between gap-3">
                     <Link
                         href="/masuk"
                         aria-label="Kembali ke Pilihan Login"
@@ -147,11 +149,25 @@ const submit = () => {
                     >
                         <ChevronLeft class="h-5 w-5 stroke-[2.2]" />
                     </Link>
+                    <div v-if="isTyping" class="relative h-10 w-10 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white lg:hidden">
+                        <img
+                            src="/images/hero-graha-cakrawala.png"
+                            alt="GALAKSI 2027"
+                            width="40"
+                            height="40"
+                            class="h-full w-full object-cover object-center"
+                        />
+                    </div>
                 </div>
 
                 <!-- Circular Illustration Badge + Heading -->
-                <div class="mt-5">
-                    <div class="relative h-16 w-16 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white">
+                <div :class="isTyping ? 'mt-2.5 lg:mt-5' : 'mt-5'">
+                    <div
+                        :class="[
+                            'relative h-16 w-16 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white',
+                            isTyping ? 'hidden lg:block' : 'block',
+                        ]"
+                    >
                         <img
                             src="/images/hero-graha-cakrawala.png"
                             alt="GALAKSI 2027"
@@ -161,8 +177,15 @@ const submit = () => {
                         />
                     </div>
 
-                    <h1 class="mt-4 text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1E242B]">{{ currentRoleMeta.title }}</h1>
-                    <p class="mt-1.5 text-[14px] leading-relaxed text-[#6B7280]">
+                    <h1
+                        :class="[
+                            'font-bold leading-tight tracking-[-0.02em] text-[#1E242B]',
+                            isTyping ? 'text-[20px] lg:mt-4 lg:text-[24px]' : 'mt-4 text-[24px]',
+                        ]"
+                    >
+                        {{ currentRoleMeta.title }}
+                    </h1>
+                    <p :class="['text-[14px] leading-relaxed text-[#6B7280]', isTyping ? 'hidden lg:mt-1.5 lg:block' : 'mt-1.5']">
                         {{ currentRoleMeta.description }}
                     </p>
                 </div>
@@ -171,8 +194,13 @@ const submit = () => {
                     {{ status }}
                 </div>
 
-                <form @submit.prevent="submit" autocomplete="off" class="galaksi-auth-orange mt-5 flex flex-col gap-5">
-                    <div class="space-y-3.5">
+                <form
+                    @submit.prevent="submit"
+                    @focusin="isTyping = true"
+                    autocomplete="off"
+                    :class="['galaksi-auth-orange flex flex-col', isTyping ? 'mt-3.5 gap-4 lg:mt-5 lg:gap-5' : 'mt-5 gap-5']"
+                >
+                    <div :class="isTyping ? 'space-y-3 lg:space-y-3.5' : 'space-y-3.5'">
                         <div>
                             <FloatingInput
                                 id="email"
@@ -275,19 +303,36 @@ const submit = () => {
                 v-else
                 class="galaksi-sheet-enter flex h-auto max-h-[92dvh] w-full max-w-xl flex-col overflow-y-auto overscroll-contain rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 text-[#1E242B] shadow-2xl lg:max-h-[90dvh] lg:max-w-[440px] lg:rounded-3xl lg:p-8"
             >
-                <div>
+                <div class="flex items-center justify-between gap-3">
                     <button
                         type="button"
-                        @click="showForgotModal = false"
+                        @click="
+                            showForgotModal = false;
+                            isTyping = false;
+                        "
                         aria-label="Kembali ke Login"
                         class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-[#F3F4F6] text-[#1E242B] transition hover:bg-[#E5E7EB] active:scale-95"
                     >
                         <ChevronLeft class="h-5 w-5 stroke-[2.2]" />
                     </button>
+                    <div v-if="isTyping" class="h-10 w-10 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white lg:hidden">
+                        <img
+                            src="/images/hero-graha-cakrawala.png"
+                            alt="GALAKSI 2027"
+                            width="40"
+                            height="40"
+                            class="h-full w-full object-cover object-center"
+                        />
+                    </div>
                 </div>
 
-                <div class="mt-5">
-                    <div class="h-16 w-16 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white">
+                <div :class="isTyping ? 'mt-2.5 lg:mt-5' : 'mt-5'">
+                    <div
+                        :class="[
+                            'h-16 w-16 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white',
+                            isTyping ? 'hidden lg:block' : 'block',
+                        ]"
+                    >
                         <img
                             src="/images/hero-graha-cakrawala.png"
                             alt="GALAKSI 2027"
@@ -296,8 +341,15 @@ const submit = () => {
                             class="h-full w-full object-cover object-center"
                         />
                     </div>
-                    <h2 class="mt-4 text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1E242B]">Lupa kata sandi</h2>
-                    <p class="mt-1.5 text-[14px] leading-relaxed text-[#6B7280]">
+                    <h2
+                        :class="[
+                            'font-bold leading-tight tracking-[-0.02em] text-[#1E242B]',
+                            isTyping ? 'text-[20px] lg:mt-4 lg:text-[24px]' : 'mt-4 text-[24px]',
+                        ]"
+                    >
+                        Lupa kata sandi
+                    </h2>
+                    <p :class="['text-[14px] leading-relaxed text-[#6B7280]', isTyping ? 'hidden lg:mt-1.5 lg:block' : 'mt-1.5']">
                         Masukkan email atau WhatsApp terdaftar untuk menerima tautan atur ulang kata sandi.
                     </p>
                 </div>
@@ -309,7 +361,12 @@ const submit = () => {
                     {{ forgotSentMessage }}
                 </div>
 
-                <form @submit.prevent="submitForgotPassword" autocomplete="off" class="galaksi-auth-orange mt-5 flex flex-col gap-5">
+                <form
+                    @submit.prevent="submitForgotPassword"
+                    @focusin="isTyping = true"
+                    autocomplete="off"
+                    :class="['galaksi-auth-orange flex flex-col', isTyping ? 'mt-3.5 gap-4 lg:mt-5 lg:gap-5' : 'mt-5 gap-5']"
+                >
                     <div>
                         <FloatingInput
                             id="role-forgot-email"

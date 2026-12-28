@@ -19,6 +19,7 @@ import {
     ArrowUpCircle,
     Calendar,
     CheckCircle2,
+    ChevronLeft,
     Clock,
     CreditCard,
     GraduationCap,
@@ -31,7 +32,6 @@ import {
     Ticket,
     Trash2,
     Truck,
-    UserRound,
     Users,
     UtensilsCrossed,
     Wallet,
@@ -423,6 +423,7 @@ const claimPortalHref = computed(() => '/parent/dashboard');
 
 // Wali Murid SAANS linking & post-registration confirmation prompt
 const isFamilyPromptOpen = ref(Boolean(props.showParentPrompt || props.autoOpenFamilyModal));
+const isTypingFamily = ref(false);
 const familyPromptStep = ref<'ask' | 'verify'>(
     props.autoOpenFamilyModal || (props.matchingFamilies && props.matchingFamilies.length > 0) ? 'verify' : 'ask',
 );
@@ -439,6 +440,7 @@ const linkFamilyForm = useForm({
 const selectedMatchingHint = computed(() => (props.matchingFamilies || []).find((f) => f.id === selectedHintFamilyId.value) ?? null);
 
 function openFamilyLinkModal(preferHint = true) {
+    isTypingFamily.value = false;
     linkFamilyForm.clearErrors();
     if (preferHint && props.matchingFamilies && props.matchingFamilies.length > 0) {
         selectedHintFamilyId.value = props.matchingFamilies[0].id;
@@ -453,6 +455,7 @@ function openFamilyLinkModal(preferHint = true) {
 }
 
 function chooseManualKkEntry() {
+    isTypingFamily.value = false;
     selectedHintFamilyId.value = null;
     linkFamilyForm.family_id = null;
     linkFamilyForm.clearErrors();
@@ -460,6 +463,7 @@ function chooseManualKkEntry() {
 }
 
 function dismissFamilyPromptModal(choice: 'later' | 'general' = 'later') {
+    isTypingFamily.value = false;
     isFamilyPromptOpen.value = false;
     router.post('/portal/dismiss-family-prompt', { choice }, { preserveScroll: true });
 }
@@ -632,27 +636,19 @@ const { roleTheme } = useRoleTheme();
                     <span
                         :class="[
                             'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10.5px] font-extrabold uppercase tracking-wider shadow-[0_3px_10px_rgba(15,23,42,0.05)]',
-                            linkedFamily ? 'bg-[#064E3B] text-[#F2C24E]' : 'bg-white text-[#9A4E16] ring-1 ring-black/[0.05]',
+                            linkedFamily ? 'bg-[#F47B25] text-white' : 'bg-white text-[#9A4E16] ring-1 ring-black/[0.05]',
                         ]"
                     >
                         {{ linkedFamily ? 'Wali Murid SAANS' : 'Pengunjung GALAKSI' }}
                     </span>
 
-                    <div class="flex shrink-0 items-center gap-2">
+                    <div v-if="countdownSummary" class="flex shrink-0 items-center">
                         <span
-                            v-if="countdownSummary"
                             class="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11px] font-bold text-[#1E242B] shadow-[0_3px_12px_rgba(15,23,42,0.06)] ring-1 ring-black/[0.05]"
                         >
                             <Calendar class="h-3.5 w-3.5 text-[#D96B27]" />
                             <span>{{ countdownSummary.label }}</span>
                         </span>
-                        <Link
-                            href="/buyer/profile"
-                            aria-label="Profil Akun"
-                            class="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#1E242B] shadow-[0_3px_12px_rgba(15,23,42,0.07)] ring-1 ring-black/[0.05] transition active:scale-95"
-                        >
-                            <UserRound class="h-4 w-4 text-[#D96B27]" />
-                        </Link>
                     </div>
                 </div>
 
@@ -666,7 +662,7 @@ const { roleTheme } = useRoleTheme();
                         </template>
                         <template v-if="linkedFamily && linkedFamily.remaining_quota > 0">
                             <span class="mx-1.5 text-[#C8B88A]">·</span>
-                            <span class="font-bold text-[#006858]">
+                            <span class="font-bold text-[#D96B27]">
                                 Kuota gratis {{ linkedFamily.remaining_quota }}/{{ linkedFamily.max_free_tickets }} tiket
                             </span>
                         </template>
@@ -684,7 +680,7 @@ const { roleTheme } = useRoleTheme();
                     </div>
                     <div class="rounded-2xl bg-white/95 px-2.5 py-2.5 text-center shadow-[0_3px_12px_rgba(15,23,42,0.05)] ring-1 ring-black/[0.05]">
                         <span class="block text-[10px] font-semibold text-[#64748B]">Voucher Bazar</span>
-                        <span class="mt-0.5 block font-mono text-[13px] font-extrabold tabular-nums text-[#006858]">
+                        <span class="mt-0.5 block font-mono text-[13px] font-extrabold tabular-nums text-[#9A4E16]">
                             {{ formatRupiah(availableVoucherTotal) }}
                         </span>
                     </div>
@@ -712,7 +708,7 @@ const { roleTheme } = useRoleTheme();
                     <button
                         type="button"
                         @click="openFamilyLinkModal(true)"
-                        class="shrink-0 cursor-pointer rounded-full bg-[#064E3B] px-3.5 py-2 text-[11px] font-extrabold text-[#F2C24E] active:scale-95"
+                        class="shrink-0 cursor-pointer rounded-full bg-[#F47B25] px-3.5 py-2 text-[11px] font-extrabold text-white shadow-sm transition hover:bg-[#E06A18] active:scale-95"
                     >
                         Hubungkan
                     </button>
@@ -721,10 +717,10 @@ const { roleTheme } = useRoleTheme();
                 <!-- Ready at Hub Quick Notification Banner (Mobile) -->
                 <div
                     v-if="arrivedHubOrder"
-                    class="flex items-center justify-between gap-3 rounded-[22px] border border-[#007B69]/30 bg-[#EBF6F3] p-4 shadow-[0_4px_16px_rgba(15,23,42,0.04)]"
+                    class="flex items-center justify-between gap-3 rounded-[22px] border border-[#F47B25]/30 bg-[#FFF7EF] p-4 shadow-[0_4px_16px_rgba(15,23,42,0.04)]"
                 >
                     <div class="min-w-0">
-                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#007B69]">Pesanan Siap Diambil di Hub</div>
+                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#D96B27]">Pesanan Siap Diambil di Hub</div>
                         <div class="mt-0.5 truncate text-xs font-extrabold text-[#1E242B]">
                             {{ arrivedHubOrder.tenant_name }} · {{ arrivedHubOrder.hub_name }}
                         </div>
@@ -732,10 +728,10 @@ const { roleTheme } = useRoleTheme();
                     <button
                         type="button"
                         @click="scrollToOrdersSection"
-                        class="shrink-0 cursor-pointer rounded-2xl bg-[#064E3B] px-3 py-2 text-center active:scale-95"
+                        class="shrink-0 cursor-pointer rounded-2xl bg-[#F47B25] px-3 py-2 text-center text-white active:scale-95"
                     >
-                        <span class="block text-[9px] font-bold uppercase text-emerald-100/80">PIN Ambil</span>
-                        <span class="font-mono text-sm font-extrabold text-[#F2C24E]">{{ arrivedHubOrder.pickup_pin }}</span>
+                        <span class="block text-[9px] font-bold uppercase text-white/85">PIN Ambil</span>
+                        <span class="font-mono text-sm font-extrabold text-white">{{ arrivedHubOrder.pickup_pin }}</span>
                     </button>
                 </div>
             </div>
@@ -749,19 +745,14 @@ const { roleTheme } = useRoleTheme();
                         :class="[
                             'inline-flex items-center rounded-full px-3 py-1 text-[10.5px] font-extrabold uppercase tracking-[0.14em]',
                             linkedFamily
-                                ? 'bg-[#E6F4F1] text-[#005E50] ring-1 ring-[#007B69]/20'
+                                ? 'bg-[#FFF3E8] text-[#D96B27] ring-1 ring-[#F47B25]/25'
                                 : 'bg-[#FFF5EC] text-[#9A4E16] ring-1 ring-[#D96B27]/15',
                         ]"
                     >
                         {{ linkedFamily ? 'Wali Murid SAANS' : 'Pengunjung GALAKSI' }}
                     </span>
                 </div>
-                <h1
-                    :class="[
-                        linkedFamily ? 'text-galaksi-gold' : 'text-[#1E242B]',
-                        'mt-1.5 inline-block truncate text-2xl font-extrabold tracking-tight lg:text-[28px]',
-                    ]"
-                >
+                <h1 class="mt-1.5 inline-block truncate text-2xl font-extrabold tracking-tight text-[#1E242B] lg:text-[28px]">
                     {{ buyer.name }}
                 </h1>
                 <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#5F6B7A]">
@@ -776,7 +767,7 @@ const { roleTheme } = useRoleTheme();
                         <span class="text-slate-300">·</span>
                         <span>
                             Kuota gratis tersisa:
-                            <strong class="text-[#005E50]">{{ linkedFamily.remaining_quota }}/{{ linkedFamily.max_free_tickets }} tiket</strong>
+                            <strong class="text-[#D96B27]">{{ linkedFamily.remaining_quota }}/{{ linkedFamily.max_free_tickets }} tiket</strong>
                         </span>
                     </template>
                     <template v-if="!linkedFamily && canLinkFamily && tickets.length > 0">
@@ -826,7 +817,7 @@ const { roleTheme } = useRoleTheme();
                 </div>
                 <Link
                     :href="`/payments/${pendingPayments[0].payment_code}`"
-                    class="shadow-xs inline-flex h-10 w-full shrink-0 items-center justify-center rounded-2xl bg-[#064E3B] px-5 text-xs font-extrabold text-[#F2C24E] transition hover:brightness-110 active:scale-[0.98] sm:h-auto sm:w-auto sm:rounded-full sm:py-2.5"
+                    class="shadow-xs inline-flex h-10 w-full shrink-0 items-center justify-center rounded-full bg-[#F47B25] px-5 text-xs font-extrabold text-white transition hover:bg-[#E06A18] active:scale-[0.98] sm:h-auto sm:w-auto sm:py-2.5"
                 >
                     Lanjut Bayar →
                 </Link>
@@ -955,13 +946,13 @@ const { roleTheme } = useRoleTheme();
                                 <div class="relative flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
                                     <div class="flex items-start gap-4">
                                         <div
-                                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#064E3B] to-[#007B69] text-[#F2C24E] shadow-md shadow-[#064E3B]/20"
+                                            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#F47B25] to-[#D96B27] text-white shadow-md shadow-[#F47B25]/25"
                                         >
                                             <KeyRound class="h-5 w-5" />
                                         </div>
                                         <div class="min-w-0">
                                             <span
-                                                class="inline-flex items-center rounded-full bg-[#E6F4F1] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#005E50]"
+                                                class="inline-flex items-center rounded-full bg-[#FFEFE4] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#D96B27]"
                                             >
                                                 Hak Wali Murid SAANS
                                             </span>
@@ -985,11 +976,11 @@ const { roleTheme } = useRoleTheme();
                                                     }}). Anda masih dapat memesan tiket tambahan atau Kursi VVIP.
                                                 </template>
                                             </p>
-                                            <div class="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-bold text-[#005E50]">
-                                                <span class="rounded-full bg-white/90 px-3 py-1 ring-1 ring-[#007B69]/15">
+                                            <div class="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-bold text-[#9A4E16]">
+                                                <span class="rounded-full bg-white/90 px-3 py-1 ring-1 ring-[#F47B25]/20">
                                                     Kuota Gratis: {{ linkedFamily.remaining_quota }}/{{ linkedFamily.max_free_tickets }}
                                                 </span>
-                                                <span class="rounded-full bg-white/90 px-3 py-1 ring-1 ring-[#007B69]/15"> Akses Kursi VVIP </span>
+                                                <span class="rounded-full bg-white/90 px-3 py-1 ring-1 ring-[#F47B25]/20"> Akses Kursi VVIP </span>
                                             </div>
                                         </div>
                                     </div>
@@ -997,7 +988,7 @@ const { roleTheme } = useRoleTheme();
                                     <div class="flex shrink-0 flex-col sm:items-end">
                                         <Link
                                             :href="claimPortalHref"
-                                            class="inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-[#064E3B] px-6 text-xs font-extrabold text-[#F2C24E] shadow-md shadow-[#064E3B]/15 transition hover:brightness-110 active:scale-[0.98] sm:rounded-full"
+                                            class="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#F47B25] px-6 text-xs font-extrabold text-white shadow-md shadow-[#F47B25]/25 transition hover:bg-[#E06A18] active:scale-[0.98]"
                                         >
                                             <KeyRound class="h-4 w-4" />
                                             <span>{{
@@ -1125,7 +1116,7 @@ const { roleTheme } = useRoleTheme();
                                         class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FDF9EE] px-3 py-2 text-[11px] ring-1 ring-[#EFE2BD]"
                                     >
                                         <div class="font-extrabold text-[#14201E]">
-                                            Voucher <span class="font-mono text-[#064E3B]">{{ t.bazar_voucher.code }}</span> ·
+                                            Voucher <span class="font-mono text-[#D96B27]">{{ t.bazar_voucher.code }}</span> ·
                                             {{ formatRupiah(t.bazar_voucher.amount) }}
                                         </div>
 
@@ -1133,7 +1124,7 @@ const { roleTheme } = useRoleTheme();
                                             v-if="t.bazar_voucher.status === 'active'"
                                             type="button"
                                             @click="useVoucherInBazar(t.bazar_voucher.code)"
-                                            class="cursor-pointer rounded-full bg-[#064E3B] px-3 py-1 text-[10.5px] font-extrabold text-[#F2C24E] transition hover:brightness-110"
+                                            class="cursor-pointer rounded-full bg-[#F47B25] px-3 py-1 text-[10.5px] font-extrabold text-white transition hover:bg-[#E06A18]"
                                         >
                                             Pakai →
                                         </button>
@@ -1157,7 +1148,7 @@ const { roleTheme } = useRoleTheme();
                                         <Link
                                             v-if="t.pending_upgrade_payment_code"
                                             :href="`/payments/${t.pending_upgrade_payment_code}`"
-                                            class="flex w-full items-center justify-center gap-2 rounded-full bg-[#064E3B] px-4 py-2 text-xs font-extrabold text-[#F2C24E]"
+                                            class="flex w-full items-center justify-center gap-2 rounded-full bg-[#F47B25] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#E06A18]"
                                         >
                                             <span>Lanjutkan Pembayaran</span>
                                         </Link>
@@ -1286,33 +1277,33 @@ const { roleTheme } = useRoleTheme();
 
                                     <!-- 5-Step Progress Bar -->
                                     <div v-else class="mt-4 grid grid-cols-5 gap-1 text-center text-[9px] sm:text-[10px]">
-                                        <div :class="stepReached(o.status, 1) ? 'font-bold text-[#007B69]' : 'text-[#8E9A97]'">
+                                        <div :class="stepReached(o.status, 1) ? 'font-bold text-[#D96B27]' : 'text-[#8E9A97]'">
                                             <div
                                                 :class="[
                                                     'mx-auto mb-1 flex h-7 w-7 items-center justify-center rounded-full border',
-                                                    stepReached(o.status, 1) ? 'border-[#007B69] bg-[#E6F4F1]' : 'border-[#E2E7E5]',
+                                                    stepReached(o.status, 1) ? 'border-[#F47B25] bg-[#FFF7EF]' : 'border-[#E2E7E5]',
                                                 ]"
                                             >
                                                 <CheckCircle2 class="h-3.5 w-3.5" />
                                             </div>
                                             Dibayar
                                         </div>
-                                        <div :class="stepReached(o.status, 2) ? 'font-bold text-[#007B69]' : 'text-[#8E9A97]'">
+                                        <div :class="stepReached(o.status, 2) ? 'font-bold text-[#D96B27]' : 'text-[#8E9A97]'">
                                             <div
                                                 :class="[
                                                     'mx-auto mb-1 flex h-7 w-7 items-center justify-center rounded-full border',
-                                                    stepReached(o.status, 2) ? 'border-[#007B69] bg-[#E6F4F1]' : 'border-[#E2E7E5]',
+                                                    stepReached(o.status, 2) ? 'border-[#F47B25] bg-[#FFF7EF]' : 'border-[#E2E7E5]',
                                                 ]"
                                             >
                                                 <UtensilsCrossed class="h-3.5 w-3.5" />
                                             </div>
                                             Dibuat
                                         </div>
-                                        <div :class="stepReached(o.status, 3) ? 'font-bold text-[#155E95]' : 'text-[#8E9A97]'">
+                                        <div :class="stepReached(o.status, 3) ? 'font-bold text-[#D96B27]' : 'text-[#8E9A97]'">
                                             <div
                                                 :class="[
                                                     'mx-auto mb-1 flex h-7 w-7 items-center justify-center rounded-full border',
-                                                    stepReached(o.status, 3) ? 'border-[#155E95] bg-[#E8F3FC]' : 'border-[#E2E7E5]',
+                                                    stepReached(o.status, 3) ? 'border-[#F47B25] bg-[#FFF7EF]' : 'border-[#E2E7E5]',
                                                 ]"
                                             >
                                                 <Truck class="h-3.5 w-3.5" />
@@ -1330,11 +1321,11 @@ const { roleTheme } = useRoleTheme();
                                             </div>
                                             Di Hub
                                         </div>
-                                        <div :class="stepReached(o.status, 5) ? 'font-bold text-[#007B69]' : 'text-[#8E9A97]'">
+                                        <div :class="stepReached(o.status, 5) ? 'font-bold text-[#D96B27]' : 'text-[#8E9A97]'">
                                             <div
                                                 :class="[
                                                     'mx-auto mb-1 flex h-7 w-7 items-center justify-center rounded-full border',
-                                                    stepReached(o.status, 5) ? 'border-[#007B69] bg-[#E6F4F1]' : 'border-[#E2E7E5]',
+                                                    stepReached(o.status, 5) ? 'border-[#F47B25] bg-[#FFF7EF]' : 'border-[#E2E7E5]',
                                                 ]"
                                             >
                                                 <CheckCircle2 class="h-3.5 w-3.5" />
@@ -1347,7 +1338,7 @@ const { roleTheme } = useRoleTheme();
                                         class="mt-4 flex items-center justify-between rounded-xl bg-[#FAFBF9] px-3.5 py-2 text-xs ring-1 ring-black/[0.04]"
                                     >
                                         <span class="font-bold text-[#2E3C39]">{{ o.status_label }}</span>
-                                        <span v-if="o.runner_name" class="text-[11px] font-bold text-[#007B69]">Runner: {{ o.runner_name }}</span>
+                                        <span v-if="o.runner_name" class="text-[11px] font-bold text-[#D96B27]">Runner: {{ o.runner_name }}</span>
                                     </div>
 
                                     <div class="mt-3 space-y-1.5 text-xs text-[#546460]">
@@ -1441,7 +1432,7 @@ const { roleTheme } = useRoleTheme();
                                     v-if="v.status === 'available'"
                                     type="button"
                                     @click="useVoucherInBazar(v.code)"
-                                    class="shrink-0 cursor-pointer rounded-full bg-[#064E3B] px-3 py-1.5 text-[11px] font-extrabold text-[#F2C24E] transition hover:brightness-110"
+                                    class="shrink-0 cursor-pointer rounded-full bg-[#F47B25] px-3 py-1.5 text-[11px] font-extrabold text-white transition hover:bg-[#E06A18]"
                                 >
                                     Pakai
                                 </button>
@@ -1657,78 +1648,105 @@ const { roleTheme } = useRoleTheme();
             </div>
         </Teleport>
 
-        <!-- Responsive Modal / Bottom Sheet: Konfirmasi & Tautkan Wali Murid SAANS (Mobile + Desktop) -->
+        <!-- Responsive Modal / Bottom Sheet: Konfirmasi & Tautkan Wali Murid SAANS (Unified Auth Theme) -->
         <Teleport to="body">
             <div
                 v-if="isFamilyPromptOpen"
-                class="galaksi-public-shell backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-0 sm:items-center sm:p-4"
+                class="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] lg:items-center lg:p-4"
                 @click.self="dismissFamilyPromptModal('later')"
             >
                 <div
-                    :class="[
-                        'galaksi-sheet-enter max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#14201E] shadow-2xl sm:rounded-3xl sm:border-t-0 sm:p-6',
-                        upgradeTargetNeedsSeat ? 'max-w-5xl' : 'max-w-xl sm:max-w-md',
-                    ]"
+                    class="galaksi-sheet-enter flex h-auto max-h-[92dvh] w-full max-w-xl flex-col overflow-y-auto overscroll-contain rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 text-[#1E242B] shadow-2xl lg:max-h-[90dvh] lg:max-w-[460px] lg:rounded-3xl lg:p-8"
                 >
-                    <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-[#DCE3E0] sm:hidden" />
-
-                    <div class="flex items-center justify-between gap-2.5">
-                        <div class="flex min-w-0 items-center gap-2.5">
-                            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E3F4F0] text-[#007B69]">
-                                <GraduationCap class="h-4.5 w-4.5" />
-                            </div>
-                            <h3 class="truncate text-[15px] font-extrabold leading-tight text-[#14201E] sm:text-base">
-                                {{ familyPromptStep === 'ask' ? 'Apakah Anda Wali Murid SAANS?' : 'Verifikasi Data Siswa SAANS' }}
-                            </h3>
-                        </div>
+                    <div class="flex items-center justify-between gap-3">
                         <button
                             type="button"
-                            @click="dismissFamilyPromptModal('later')"
-                            aria-label="Tutup popup"
-                            class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-[#6E7C79] hover:bg-slate-200"
+                            @click="
+                                familyPromptStep === 'verify' && !autoOpenFamilyModal && !canLinkFamily
+                                    ? (familyPromptStep = 'ask')
+                                    : dismissFamilyPromptModal('later')
+                            "
+                            :aria-label="familyPromptStep === 'verify' ? 'Tutup verifikasi' : 'Tutup popup'"
+                            class="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-[#F3F4F6] text-[#1E242B] transition hover:bg-[#E5E7EB] active:scale-95"
                         >
-                            <X class="h-4 w-4" />
+                            <ChevronLeft class="h-5 w-5 stroke-[2.2]" />
                         </button>
+                        <div
+                            v-if="isTypingFamily && familyPromptStep === 'verify'"
+                            class="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-[#FFF3E8] to-[#FFE2C8] text-[#F47B25] shadow-sm ring-2 ring-white lg:hidden"
+                            aria-hidden="true"
+                        >
+                            <GraduationCap class="h-5 w-5" />
+                        </div>
                     </div>
 
-                    <!-- Step 1: Post-Register Confirmation Question -->
-                    <div v-if="familyPromptStep === 'ask'" class="mt-3.5 space-y-4">
-                        <p class="text-xs leading-relaxed text-[#546460]">
+                    <div :class="isTypingFamily && familyPromptStep === 'verify' ? 'mt-2.5 lg:mt-5' : 'mt-5'">
+                        <div
+                            :class="[
+                                'h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-[#FFF3E8] to-[#FFE2C8] text-[#F47B25] shadow-sm ring-2 ring-white',
+                                isTypingFamily && familyPromptStep === 'verify' ? 'hidden lg:flex' : 'flex',
+                            ]"
+                            aria-hidden="true"
+                        >
+                            <GraduationCap class="h-7 w-7 stroke-[2.1]" />
+                        </div>
+                        <h3
+                            :class="[
+                                'font-bold leading-tight tracking-[-0.02em] text-[#1E242B]',
+                                isTypingFamily && familyPromptStep === 'verify' ? 'text-[20px] lg:mt-4 lg:text-[24px]' : 'mt-4 text-[24px]',
+                            ]"
+                        >
+                            {{ familyPromptStep === 'ask' ? 'Apakah Anda Wali Murid SAANS?' : 'Verifikasi Data Siswa SAANS' }}
+                        </h3>
+                        <p v-if="familyPromptStep === 'ask'" class="mt-1.5 text-[14px] leading-relaxed text-[#6B7280]">
                             Verifikasi data putra/putri Anda untuk <strong>otomatis mengklaim 2 tiket Festival gratis</strong> per keluarga serta
                             membuka akses kursi <strong>VVIP</strong>.
                         </p>
+                        <p v-else :class="['text-[14px] leading-relaxed text-[#6B7280]', isTypingFamily ? 'hidden lg:mt-1.5 lg:block' : 'mt-1.5']">
+                            Masukkan <strong>Nomor KK atau NIS anak</strong> beserta <strong>Tanggal Lahir</strong> untuk menautkan akun keluarga.
+                        </p>
+                    </div>
 
-                        <div class="space-y-2">
-                            <button
-                                type="button"
-                                @click="familyPromptStep = 'verify'"
-                                class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#007B69] px-4 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#006153] active:scale-[0.99]"
-                            >
-                                <Users class="h-4 w-4" />
-                                <span>Ya, Saya Wali Murid SAANS</span>
-                            </button>
-                            <button
-                                type="button"
-                                @click="dismissFamilyPromptModal('general')"
-                                class="flex w-full cursor-pointer items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-extrabold text-[#4D5E5A] transition hover:bg-slate-50 active:scale-[0.99]"
-                            >
-                                Bukan, Saya Pengunjung Umum
-                            </button>
-                        </div>
+                    <!-- Step 1: Post-Register Confirmation Question -->
+                    <div v-if="familyPromptStep === 'ask'" class="mt-6 flex flex-col gap-3">
+                        <button
+                            type="button"
+                            @click="
+                                isTypingFamily = false;
+                                familyPromptStep = 'verify';
+                            "
+                            class="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#F47B25] px-6 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(244,123,37,0.26)] transition hover:bg-[#E06A18] active:scale-[0.985]"
+                        >
+                            <Users class="h-4 w-4" />
+                            <span>Ya, Saya Wali Murid SAANS</span>
+                        </button>
+                        <button
+                            type="button"
+                            @click="dismissFamilyPromptModal('general')"
+                            class="flex h-11 w-full cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-white px-5 text-[13px] font-bold text-[#5F6B7A] transition hover:bg-slate-50 active:scale-[0.985]"
+                        >
+                            Bukan, Saya Pengunjung Umum
+                        </button>
                     </div>
 
                     <!-- Step 2: Verify Auto-Detected Family OR Manual KK / NIS + Child DOB -->
-                    <form v-else @submit.prevent="submitLinkFamily" class="mt-3.5 space-y-3.5">
+                    <form
+                        v-else
+                        @submit.prevent="submitLinkFamily"
+                        @focusin="isTypingFamily = true"
+                        autocomplete="off"
+                        :class="['galaksi-auth-orange flex flex-col', isTypingFamily ? 'mt-3.5 gap-3.5 lg:mt-5 lg:gap-4' : 'mt-5 gap-4']"
+                    >
                         <!-- Auto-Detected Family Box (Matching Phone/Email) -->
-                        <div v-if="selectedMatchingHint" class="rounded-2xl border border-[#007B69]/25 bg-[#EBF6F3] p-3.5 text-xs">
+                        <div v-if="selectedMatchingHint" class="rounded-2xl border border-[#F47B25]/25 bg-[#FFF7EF] p-3.5 text-xs">
                             <div class="flex items-center justify-between gap-2">
-                                <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#007B69]"> Keluarga Terdeteksi </span>
-                                <span class="rounded-full bg-white px-2 py-0.5 text-[10px] font-extrabold text-[#005E50]">
+                                <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#D96B27]"> Keluarga Terdeteksi </span>
+                                <span class="rounded-full bg-white px-2 py-0.5 text-[10px] font-extrabold text-[#9A4E16] ring-1 ring-[#F47B25]/20">
                                     {{ selectedMatchingHint.units.join(' · ') }}
                                 </span>
                             </div>
-                            <div class="mt-1 font-extrabold text-[#14201E]">{{ selectedMatchingHint.parent_name }}</div>
-                            <div class="text-[11px] text-[#45615B]">
+                            <div class="mt-1 font-extrabold text-[#1E242B]">{{ selectedMatchingHint.parent_name }}</div>
+                            <div class="text-[11px] text-[#5F6B7A]">
                                 KK <span class="font-mono font-bold">{{ selectedMatchingHint.masked_kk }}</span> ·
                                 {{ selectedMatchingHint.children_count }} anak · Sisa kuota
                                 <strong>{{ selectedMatchingHint.remaining_quota }} tiket</strong>
@@ -1736,28 +1754,25 @@ const { roleTheme } = useRoleTheme();
                             <button
                                 type="button"
                                 @click="chooseManualKkEntry"
-                                class="mt-1.5 cursor-pointer text-[11px] font-bold text-[#007B69] underline"
+                                class="mt-1.5 cursor-pointer text-[11px] font-bold text-[#D96B27] underline"
                             >
                                 Input No. KK / NIS manual →
                             </button>
                         </div>
 
-                        <div v-else class="space-y-3">
-                            <p class="text-xs leading-relaxed text-[#546460]">
-                                Masukkan <strong>Nomor KK atau NIS anak</strong> beserta <strong>Tanggal Lahir</strong> untuk verifikasi.
-                            </p>
-                            <div>
-                                <FloatingInput
-                                    id="link-family-identifier"
-                                    v-model="linkFamilyForm.identifier"
-                                    label="Nomor KK atau NIS Anak"
-                                    type="text"
-                                    required
-                                    :icon="KeyRound"
-                                    :has-error="Boolean(linkFamilyForm.errors.identifier)"
-                                />
-                                <InputError class="mt-1" :message="linkFamilyForm.errors.identifier" />
-                            </div>
+                        <div v-else>
+                            <FloatingInput
+                                id="link-family-identifier"
+                                v-model="linkFamilyForm.identifier"
+                                label="Nomor KK atau NIS Anak"
+                                type="text"
+                                required
+                                autocomplete="off"
+                                prevent-autofill
+                                :icon="KeyRound"
+                                :has-error="Boolean(linkFamilyForm.errors.identifier)"
+                            />
+                            <InputError class="mt-1 px-1" :message="linkFamilyForm.errors.identifier" />
                         </div>
 
                         <div v-if="!selectedMatchingHint || selectedMatchingHint.has_birth_dates">
@@ -1770,7 +1785,7 @@ const { roleTheme } = useRoleTheme();
                                 :icon="Calendar"
                                 :has-error="Boolean(linkFamilyForm.errors.birth_date)"
                             />
-                            <InputError class="mt-1" :message="linkFamilyForm.errors.birth_date" />
+                            <InputError class="mt-1 px-1" :message="linkFamilyForm.errors.birth_date" />
                         </div>
 
                         <div v-else>
@@ -1779,10 +1794,12 @@ const { roleTheme } = useRoleTheme();
                                 v-model="linkFamilyForm.access_code"
                                 label="Kode Akses KK (Jika Tgl Lahir Belum Terisi)"
                                 type="text"
+                                autocomplete="off"
+                                prevent-autofill
                                 :icon="KeyRound"
                                 :has-error="Boolean(linkFamilyForm.errors.access_code)"
                             />
-                            <InputError class="mt-1" :message="linkFamilyForm.errors.access_code" />
+                            <InputError class="mt-1 px-1" :message="linkFamilyForm.errors.access_code" />
                         </div>
 
                         <FloatingSelect
@@ -1798,11 +1815,11 @@ const { roleTheme } = useRoleTheme();
                             ]"
                         />
 
-                        <div class="flex flex-col gap-2 pt-1 sm:flex-row-reverse">
+                        <div class="space-y-2.5 pt-1">
                             <button
                                 type="submit"
                                 :disabled="linkFamilyForm.processing"
-                                class="flex h-11 w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#007B69] px-4 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#006153] active:scale-[0.99] disabled:opacity-60 sm:w-auto sm:flex-1"
+                                class="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#F47B25] px-6 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(244,123,37,0.26)] transition hover:bg-[#E06A18] active:scale-[0.985] disabled:opacity-60"
                             >
                                 <LoaderCircle v-if="linkFamilyForm.processing" class="h-4 w-4 animate-spin" />
                                 <span>Verifikasi &amp; Klaim 2 Tiket</span>
@@ -1810,7 +1827,7 @@ const { roleTheme } = useRoleTheme();
                             <button
                                 type="button"
                                 @click="dismissFamilyPromptModal('later')"
-                                class="flex h-11 w-full shrink-0 cursor-pointer items-center justify-center rounded-2xl border border-slate-200 bg-white px-4 text-xs font-bold text-[#60706D] hover:bg-slate-50 sm:w-auto"
+                                class="flex h-11 w-full cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-white px-5 text-[13px] font-bold text-[#5F6B7A] transition hover:bg-slate-50 active:scale-[0.985]"
                             >
                                 Lewati
                             </button>

@@ -220,7 +220,9 @@ const isTicketDetailPage = computed(() => activePath.value === '/e-ticket' || ac
 const isBazarPage = computed(() => activePath.value === '/bazar');
 const isInfoPage = computed(() => activePath.value === '/informasi' || activePath.value.startsWith('/informasi/'));
 const isInfoBoothPage = computed(() => activePath.value === '/info-booth');
-const isBuyerPortalPage = computed(() => activePath.value.startsWith('/my/') || activePath.value === '/buyer/profile');
+const isBuyerPortalPage = computed(
+    () => activePath.value.startsWith('/my/') || activePath.value === '/profil' || activePath.value.startsWith('/parent/'),
+);
 const isAuthModalRoute = computed(
     () =>
         activePath.value === '/register' ||
@@ -247,7 +249,13 @@ function syncThemeColor() {
 }
 
 watch([isHomePage, isTicketDetailPage, isBazarPage, isInfoPage, isInfoBoothPage, isBuyerPortalPage], syncThemeColor);
-onMounted(syncThemeColor);
+onMounted(() => {
+    syncThemeColor();
+    window.addEventListener('galaksi:splash-dismissed', syncThemeColor);
+});
+onBeforeUnmount(() => {
+    window.removeEventListener('galaksi:splash-dismissed', syncThemeColor);
+});
 const isLoginPage = computed(
     () =>
         activePath.value === '/masuk' || activePath.value === '/login' || activePath.value === '/parent/login' || activePath.value === '/buyer/login',
@@ -666,11 +674,11 @@ function goMobileBack() {
     <div
         :class="[
             'galaksi-public-shell relative flex min-h-dvh w-full flex-col overflow-x-clip text-[#1E242B] selection:bg-[#FFEFE4] selection:text-[#C85A17]',
-            isHomePage || isBazarPage || isInfoPage || isInfoBoothPage
+            isHomePage || isBazarPage || isInfoPage || isInfoBoothPage || isBuyerPortalPage
                 ? 'bg-[#F8F9FB] lg:bg-white'
                 : isTicketDetailPage || isLoginHeroPage
                   ? 'bg-white'
-                  : 'bg-[#f3f6f4] lg:bg-white',
+                  : 'bg-[#f8f9fb] lg:bg-white',
         ]"
     >
         <!-- Continuous Soft Atmospheric Top Glow (Subpages on Desktop Only) -->
@@ -692,11 +700,16 @@ function goMobileBack() {
 
         <!-- NATIVE TOP APP BAR (Mobile & Tablet Subpages Only — Home, e-Ticket, Bazar, & Auth use full-bleed hero) -->
         <header
-            v-if="!isHomePage && !isTicketDetailPage && !isLoginHeroPage && !isBazarPage && !isInfoPage && !isInfoBoothPage"
-            class="relative sticky top-0 z-40 flex h-14 w-full items-center justify-between gap-3 border-b border-slate-200/70 bg-white/95 px-4 backdrop-blur-md lg:hidden"
+            v-if="
+                !isHomePage && !isTicketDetailPage && !isLoginHeroPage && !isBazarPage && !isInfoPage && !isInfoBoothPage && activePath !== '/profil'
+            "
+            :class="[
+                'relative sticky top-0 z-40 flex h-14 w-full items-center justify-between gap-3 border-b px-4 backdrop-blur-md lg:hidden',
+                authSession.isStaff ? 'border-slate-200/70 bg-white/95' : 'border-[#EEDFB4]/70 bg-[#FBF0CE]/95',
+            ]"
         >
             <div
-                v-if="authSession.loggedIn"
+                v-if="authSession.loggedIn && authSession.isStaff"
                 :class="['pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r', roleTheme.accentStripeGradient]"
             />
             <div class="flex min-w-0 items-center gap-2.5">
@@ -739,7 +752,7 @@ function goMobileBack() {
                     rel="noopener noreferrer"
                     title="Lokasi Venue di Google Maps"
                     aria-label="Lokasi Venue di Google Maps"
-                    class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100/90 text-[#007B69] transition-transform active:scale-90"
+                    class="flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-[#D96B27] ring-1 ring-black/[0.06] transition-transform active:scale-90"
                 >
                     <MapPin class="h-[18px] w-[18px]" />
                 </a>
@@ -779,7 +792,7 @@ function goMobileBack() {
                     href="/register"
                     prefetch
                     aria-label="Daftar Akun"
-                    class="inline-flex h-9 items-center rounded-full bg-[#007B69] px-3.5 text-xs font-extrabold text-white transition-transform active:scale-95"
+                    class="inline-flex h-9 items-center rounded-full bg-[#F47B25] px-3.5 text-xs font-extrabold text-white transition-transform hover:bg-[#E06A18] active:scale-95"
                 >
                     Daftar
                 </Link>
@@ -788,7 +801,7 @@ function goMobileBack() {
                     href="/masuk"
                     prefetch
                     aria-label="Masuk Akun"
-                    class="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#007B69] px-3.5 text-xs font-extrabold text-white transition-transform active:scale-95"
+                    class="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#F47B25] px-3.5 text-xs font-extrabold text-white transition-transform hover:bg-[#E06A18] active:scale-95"
                 >
                     <UserRound class="h-3.5 w-3.5" />
                     <span>Masuk</span>
@@ -803,7 +816,10 @@ function goMobileBack() {
                 isScrolled ? 'border-b border-black/[0.05] bg-white/90 shadow-[0_4px_24px_rgba(0,0,0,0.04)] backdrop-blur-xl' : 'bg-transparent',
             ]"
         >
-            <div v-if="authSession.loggedIn" :class="['pointer-events-none h-[3px] w-full bg-gradient-to-r', roleTheme.accentStripeGradient]" />
+            <div
+                v-if="authSession.loggedIn && authSession.isStaff"
+                :class="['pointer-events-none h-[3px] w-full bg-gradient-to-r', roleTheme.accentStripeGradient]"
+            />
             <div class="mx-auto flex w-full max-w-[1520px] items-center justify-between gap-4 px-14 py-3.5">
                 <Link :href="homeHref" prefetch class="flex min-w-0 items-center gap-3">
                     <img
@@ -847,9 +863,9 @@ function goMobileBack() {
                         target="_blank"
                         rel="noopener noreferrer"
                         title="Buka lokasi di Google Maps"
-                        class="shadow-2xs inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3.5 py-1.5 text-[11px] font-bold text-[#243532] ring-1 ring-black/[0.06] backdrop-blur-sm transition hover:bg-white hover:text-[#007B69]"
+                        class="shadow-2xs inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3.5 py-1.5 text-[11px] font-bold text-[#243532] ring-1 ring-black/[0.06] backdrop-blur-sm transition hover:bg-white hover:text-[#D96B27]"
                     >
-                        <MapPin class="h-3.5 w-3.5 shrink-0 text-[#007B69]" />
+                        <MapPin class="h-3.5 w-3.5 shrink-0 text-[#D96B27]" />
                         <span>{{ eventMeta.venueName }}</span>
                     </a>
                     <button
@@ -918,7 +934,7 @@ function goMobileBack() {
                         v-else-if="isLoginPage"
                         href="/register"
                         prefetch
-                        class="shadow-xs inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#007B69] px-5 py-1.5 text-xs font-bold text-white transition hover:bg-[#006153]"
+                        class="shadow-xs inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#F47B25] px-5 py-1.5 text-xs font-bold text-white transition hover:bg-[#E06A18]"
                     >
                         <span>Register</span>
                     </Link>
@@ -928,7 +944,7 @@ function goMobileBack() {
                         v-else
                         href="/masuk"
                         prefetch
-                        class="shadow-xs inline-flex shrink-0 rounded-full bg-[#007B69] px-5 py-1.5 text-xs font-bold text-white transition hover:bg-[#006153]"
+                        class="shadow-xs inline-flex shrink-0 rounded-full bg-[#F47B25] px-5 py-1.5 text-xs font-bold text-white transition hover:bg-[#E06A18]"
                     >
                         Login
                     </Link>
@@ -944,11 +960,11 @@ function goMobileBack() {
                 class="fixed inset-x-4 top-[64px] z-[90] flex items-start gap-2.5 rounded-2xl px-4 py-3 text-xs font-bold shadow-lg ring-1 backdrop-blur-md transition sm:inset-x-auto sm:right-4 sm:top-[72px] sm:w-full sm:max-w-sm"
                 :class="
                     notifToast.tone === 'success'
-                        ? 'bg-[#EBF6F3]/95 text-[#005E50] ring-[#007B69]/25'
+                        ? 'bg-[#FFF7EF]/95 text-[#9A4E16] ring-[#F47B25]/25'
                         : 'bg-[#FFF8EB]/95 text-[#9A4D10] ring-amber-300/80'
                 "
             >
-                <CheckCircle2 v-if="notifToast.tone === 'success'" class="mt-0.5 h-4 w-4 shrink-0 text-[#007B69]" />
+                <CheckCircle2 v-if="notifToast.tone === 'success'" class="mt-0.5 h-4 w-4 shrink-0 text-[#F47B25]" />
                 <TriangleAlert v-else class="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
                 <div class="flex-1 leading-relaxed">{{ notifToast.text }}</div>
                 <button
@@ -1156,7 +1172,7 @@ function goMobileBack() {
         <!-- Seamless Footer (Desktop Web Only — Mobile uses App Menu Sheet) -->
         <footer
             :class="[
-                'relative z-10 hidden w-full border-t border-[#F0EFEA] px-14 text-center text-xs text-[#6E7C79] lg:block',
+                'relative z-10 hidden w-full border-t border-[#EFE7D4] bg-[#FFFDF8] px-14 text-center text-xs text-[#6E7C79] lg:block',
                 isAuthFocusedPage || isCompactPortalPage ? 'py-4' : 'pb-8 pt-6',
             ]"
         >
@@ -1167,7 +1183,7 @@ function goMobileBack() {
                         v-for="sec in secondaryPublicLinks"
                         :key="`footer-${sec.href}`"
                         :href="sec.href"
-                        class="text-[#6E7C79] transition hover:text-[#007B69]"
+                        class="text-[#6E7C79] transition hover:text-[#D96B27]"
                     >
                         {{ sec.label }}
                     </Link>
@@ -1180,7 +1196,7 @@ function goMobileBack() {
                         target="_blank"
                         rel="noopener noreferrer"
                         :title="`${soc.platform}: ${soc.label}`"
-                        class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[#4D5E5A] transition hover:bg-[#F3FAF8] hover:text-[#007B69]"
+                        class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[#4D5E5A] transition hover:bg-[#FFF7EF] hover:text-[#D96B27]"
                     >
                         <SocialBrandIcon :platform="soc.platform" :label="soc.label" :url="soc.url" size-class="h-4 w-4 shrink-0" />
                         <span>{{ soc.label }}</span>
@@ -1213,8 +1229,8 @@ function goMobileBack() {
                                 class="h-8 w-8 object-contain"
                             />
                             <div>
-                                <div class="text-sm font-extrabold text-[#005E50]">{{ eventMeta.name }}</div>
-                                <div class="text-[10px] font-bold uppercase tracking-wider text-[#9A701B]">{{ eventMeta.organizerName }}</div>
+                                <div class="text-sm font-extrabold text-[#1E242B]">{{ eventMeta.name }}</div>
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-[#9A4E16]">{{ eventMeta.organizerName }}</div>
                             </div>
                         </div>
                         <button
@@ -1239,7 +1255,7 @@ function goMobileBack() {
                                 @click="showMobileSheet = false"
                                 class="flex items-center justify-center gap-1.5 rounded-xl bg-white py-2 text-[11px] font-bold text-[#14201E] ring-1 ring-black/[0.06] active:scale-95"
                             >
-                                <Settings class="h-3.5 w-3.5 text-[#007B69]" />
+                                <Settings :class="['h-3.5 w-3.5', roleTheme.publicSoftTextClass]" />
                                 <span>Profil</span>
                             </Link>
                             <button
@@ -1247,10 +1263,10 @@ function goMobileBack() {
                                 @click="toggleNavbarNotif"
                                 :class="[
                                     'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 text-[11px] font-bold ring-1 transition active:scale-95',
-                                    notifEnabled ? 'bg-[#007B69] text-white ring-[#006153]' : 'bg-white text-slate-600 ring-black/[0.06]',
+                                    notifEnabled ? 'bg-[#F47B25] text-white ring-[#E06A18]' : 'bg-white text-slate-600 ring-black/[0.06]',
                                 ]"
                             >
-                                <BellRing v-if="notifEnabled" class="h-3.5 w-3.5 text-[#F2C24E]" />
+                                <BellRing v-if="notifEnabled" class="h-3.5 w-3.5 text-white" />
                                 <BellOff v-else class="h-3.5 w-3.5 text-slate-400" />
                                 <span>{{ notifEnabled ? 'Notif ON' : 'Notif OFF' }}</span>
                             </button>
@@ -1265,14 +1281,14 @@ function goMobileBack() {
                         </div>
                     </div>
 
-                    <div v-else class="mt-4 rounded-2xl bg-[#FAF8F1] p-4 ring-1 ring-[#EAE3CE]">
-                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#9A6E14]">Akses Akun GALAKSI</div>
-                        <p class="mt-1 text-[11px] text-[#5C6B68]">1 pintu masuk untuk Pengunjung Umum &amp; Wali Murid SAANS (PAUD, SD, SMP).</p>
+                    <div v-else class="mt-4 rounded-2xl bg-[#FFF7EF] p-4 ring-1 ring-[#F47B25]/20">
+                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#9A4E16]">Akses Akun GALAKSI</div>
+                        <p class="mt-1 text-[11px] text-[#5F6B7A]">1 pintu masuk untuk Pengunjung Umum &amp; Wali Murid SAANS (PAUD, SD, SMP).</p>
                         <div class="mt-2.5 grid grid-cols-2 gap-2">
                             <Link
                                 href="/masuk"
                                 @click="showMobileSheet = false"
-                                class="flex items-center justify-center gap-1.5 rounded-xl bg-[#007B69] py-2.5 text-xs font-extrabold text-white active:scale-95"
+                                class="flex items-center justify-center gap-1.5 rounded-xl bg-[#F47B25] py-2.5 text-xs font-extrabold text-white active:scale-95"
                             >
                                 <UserRound class="h-3.5 w-3.5" />
                                 <span>Login</span>
@@ -1280,7 +1296,7 @@ function goMobileBack() {
                             <Link
                                 href="/register"
                                 @click="showMobileSheet = false"
-                                class="flex items-center justify-center gap-1.5 rounded-xl bg-white py-2.5 text-xs font-extrabold text-[#005E50] ring-1 ring-[#007B69]/25 active:scale-95"
+                                class="flex items-center justify-center gap-1.5 rounded-xl bg-white py-2.5 text-xs font-extrabold text-[#D96B27] ring-1 ring-[#F47B25]/25 active:scale-95"
                             >
                                 <UserPlus class="h-3.5 w-3.5" />
                                 <span>Daftar Akun</span>
@@ -1319,13 +1335,13 @@ function goMobileBack() {
                                 showMobileSheet = false;
                                 openPwaInstallSheet();
                             "
-                            class="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-xs font-extrabold text-[#007B69] active:bg-slate-100"
+                            class="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-xs font-extrabold text-[#D96B27] active:bg-slate-100"
                         >
                             <span class="flex items-center gap-2.5">
                                 <Smartphone class="h-4 w-4" />
                                 <span>Pasang Aplikasi di HP</span>
                             </span>
-                            <span class="bg-[#007B69]/12 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold">
+                            <span class="bg-[#F47B25]/12 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold">
                                 <Download class="h-3 w-3" />
                                 <span>Install</span>
                             </span>

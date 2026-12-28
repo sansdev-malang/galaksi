@@ -4,9 +4,11 @@ import InputError from '@/components/InputError.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { ChevronLeft, ChevronRight, LoaderCircle, Lock, Mail, Phone, Store, User } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 
 defineOptions({ layout: PublicLayout });
+
+const isTyping = ref(false);
 
 const page = usePage<{
     publicShell?: {
@@ -45,7 +47,7 @@ const submit = () => {
                 class="galaksi-sheet-enter flex h-auto max-h-[92dvh] w-full max-w-xl flex-col overflow-y-auto overscroll-contain rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 text-[#1E242B] shadow-2xl lg:max-h-[90dvh] lg:max-w-[460px] lg:rounded-3xl lg:p-8"
             >
                 <!-- Top-Left Circular Back Button -->
-                <div>
+                <div class="flex items-center justify-between gap-3">
                     <Link
                         href="/masuk"
                         aria-label="Kembali ke Masuk"
@@ -53,11 +55,25 @@ const submit = () => {
                     >
                         <ChevronLeft class="h-5 w-5 stroke-[2.2]" />
                     </Link>
+                    <div v-if="isTyping" class="h-10 w-10 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white lg:hidden">
+                        <img
+                            src="/images/hero-graha-cakrawala.png"
+                            alt="GALAKSI 2027"
+                            width="40"
+                            height="40"
+                            class="h-full w-full object-cover object-center"
+                        />
+                    </div>
                 </div>
 
                 <!-- Left-Aligned Circular Illustration Badge + Heading -->
-                <div class="mt-5">
-                    <div class="h-16 w-16 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white">
+                <div :class="isTyping ? 'mt-2.5 lg:mt-5' : 'mt-5'">
+                    <div
+                        :class="[
+                            'h-16 w-16 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white',
+                            isTyping ? 'hidden lg:block' : 'block',
+                        ]"
+                    >
                         <img
                             src="/images/hero-graha-cakrawala.png"
                             alt="GALAKSI 2027"
@@ -66,8 +82,15 @@ const submit = () => {
                             class="h-full w-full object-cover object-center"
                         />
                     </div>
-                    <h1 class="mt-4 text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1E242B]">Buat akun</h1>
-                    <p class="mt-1.5 text-[14px] leading-relaxed text-[#6B7280]">
+                    <h1
+                        :class="[
+                            'font-bold leading-tight tracking-[-0.02em] text-[#1E242B]',
+                            isTyping ? 'text-[20px] lg:mt-4 lg:text-[24px]' : 'mt-4 text-[24px]',
+                        ]"
+                    >
+                        Buat akun
+                    </h1>
+                    <p :class="['text-[14px] leading-relaxed text-[#6B7280]', isTyping ? 'hidden lg:mt-1.5 lg:block' : 'mt-1.5']">
                         Sepertinya ini pertama kalinya kamu di sini!<br />
                         Buat akun baru untuk melanjutkan
                     </p>
@@ -77,7 +100,10 @@ const submit = () => {
                 <Link
                     v-if="showInfoBooth"
                     href="/info-booth#form-daftar-tenant"
-                    class="mt-4 flex items-center justify-between gap-2 rounded-2xl bg-[#FFF7EF] px-3.5 py-2.5 text-[12px] ring-1 ring-[#F47B25]/20 transition hover:bg-[#FFEFE0]"
+                    :class="[
+                        'items-center justify-between gap-2 rounded-2xl bg-[#FFF7EF] px-3.5 py-2.5 text-[12px] ring-1 ring-[#F47B25]/20 transition hover:bg-[#FFEFE0]',
+                        isTyping ? 'hidden lg:mt-4 lg:flex' : 'mt-4 flex',
+                    ]"
                 >
                     <div class="flex min-w-0 items-center gap-2 text-[#4B5563]">
                         <Store class="h-3.5 w-3.5 shrink-0 text-[#D96B27]" />
@@ -89,8 +115,13 @@ const submit = () => {
                     </span>
                 </Link>
 
-                <form @submit.prevent="submit" autocomplete="off" class="galaksi-auth-orange mt-5 flex flex-col gap-5">
-                    <div class="space-y-3.5">
+                <form
+                    @submit.prevent="submit"
+                    @focusin="isTyping = true"
+                    autocomplete="off"
+                    :class="['galaksi-auth-orange flex flex-col', isTyping ? 'mt-3.5 gap-4 lg:mt-5 lg:gap-5' : 'mt-5 gap-5']"
+                >
+                    <div :class="isTyping ? 'space-y-3 lg:space-y-3.5' : 'space-y-3.5'">
                         <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                             <div>
                                 <FloatingInput

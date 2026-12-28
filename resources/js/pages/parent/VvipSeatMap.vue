@@ -421,20 +421,20 @@ function submitHold() {
         <div class="flex items-center justify-between gap-2.5">
             <Link
                 href="/parent/dashboard"
-                class="shadow-2xs hidden items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#2E3C39] ring-1 ring-black/[0.06] transition hover:text-[#007B69] lg:inline-flex"
+                class="shadow-2xs hidden items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-bold text-[#2E3C39] ring-1 ring-black/[0.06] transition hover:text-[#D96B27] lg:inline-flex"
             >
                 <ArrowLeft class="h-3.5 w-3.5" />
                 <span>Kembali ke Portal Wali Murid</span>
             </Link>
 
             <div
-                class="inline-flex w-full items-center justify-between gap-2 rounded-2xl bg-[#FAF6EC] px-4 py-2 text-xs font-extrabold text-[#9A6E14] ring-1 ring-[#EAE0C8] lg:w-auto lg:justify-center lg:rounded-full"
+                class="inline-flex w-full items-center justify-between gap-2 rounded-2xl bg-[#FFF7EF] px-4 py-2 text-xs font-extrabold text-[#9A4E16] ring-1 ring-[#F47B25]/20 lg:w-auto lg:justify-center lg:rounded-full"
             >
                 <span class="inline-flex items-center gap-1.5">
-                    <Crown class="h-3.5 w-3.5 text-[#D4A024]" />
+                    <Crown class="h-3.5 w-3.5 text-[#F47B25]" />
                     <span>{{ totalSeatsCount.available }} / {{ totalSeatsCount.total }} Kursi VVIP Tersedia</span>
                 </span>
-                <span class="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-bold text-[#005E50] ring-1 ring-[#EAE0C8] lg:hidden">
+                <span class="rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-[#D96B27] ring-1 ring-[#F47B25]/20 lg:hidden">
                     Hold 10m
                 </span>
             </div>
@@ -455,7 +455,7 @@ function submitHold() {
                     <button
                         type="button"
                         @click="showMobileInfo = !showMobileInfo"
-                        class="shrink-0 cursor-pointer rounded-full bg-[#FAFBF9] px-2.5 py-1 text-[10.5px] font-bold text-[#006858] ring-1 ring-[#DCE3E0] lg:hidden"
+                        class="shrink-0 cursor-pointer rounded-full bg-[#FFF7EF] px-2.5 py-1 text-[10.5px] font-bold text-[#D96B27] ring-1 ring-[#F47B25]/25 lg:hidden"
                     >
                         {{ showMobileInfo ? 'Tutup Info' : 'Info Paket' }}
                     </button>
@@ -503,7 +503,7 @@ function submitHold() {
                         @click="wingFilter = 'ALL'"
                         :class="[
                             'h-9 cursor-pointer whitespace-nowrap rounded-xl px-2 transition lg:h-auto lg:rounded-full lg:px-3.5 lg:py-1.5',
-                            wingFilter === 'ALL' ? 'shadow-2xs bg-white text-[#005E50]' : 'text-[#5C6B68]',
+                            wingFilter === 'ALL' ? 'shadow-2xs bg-white text-[#D96B27]' : 'text-[#5C6B68]',
                         ]"
                     >
                         Semua ({{ totalSeatsCount.available }})
@@ -513,7 +513,7 @@ function submitHold() {
                         @click="wingFilter = 'LEFT'"
                         :class="[
                             'h-9 cursor-pointer whitespace-nowrap rounded-xl px-2 transition lg:h-auto lg:rounded-full lg:px-3.5 lg:py-1.5',
-                            wingFilter === 'LEFT' ? 'shadow-2xs bg-white text-[#005E50]' : 'text-[#5C6B68]',
+                            wingFilter === 'LEFT' ? 'shadow-2xs bg-white text-[#D96B27]' : 'text-[#5C6B68]',
                         ]"
                     >
                         Kiri ({{ wingSeatCounts.leftAvailable }})
@@ -523,7 +523,7 @@ function submitHold() {
                         @click="wingFilter = 'RIGHT'"
                         :class="[
                             'h-9 cursor-pointer whitespace-nowrap rounded-xl px-2 transition lg:h-auto lg:rounded-full lg:px-3.5 lg:py-1.5',
-                            wingFilter === 'RIGHT' ? 'shadow-2xs bg-white text-[#005E50]' : 'text-[#5C6B68]',
+                            wingFilter === 'RIGHT' ? 'shadow-2xs bg-white text-[#D96B27]' : 'text-[#5C6B68]',
                         ]"
                     >
                         Kanan ({{ wingSeatCounts.rightAvailable }})
@@ -536,8 +536,11 @@ function submitHold() {
             v-if="pendingPaymentCode"
             class="shadow-xs flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-[#FFFBF0] p-4 text-xs ring-1 ring-[#EAD8A6] sm:p-5"
         >
-            <span class="font-bold text-[#9A6E14]">Anda memiliki pesanan Paket Tiket VVIP yang sedang menunggu pembayaran.</span>
-            <Link :href="`/payments/${pendingPaymentCode}`" class="rounded-full bg-[#064E3B] px-5 py-2.5 font-extrabold text-[#F2C24E]">
+            <span class="font-bold text-[#9A4E16]">Anda memiliki pesanan Paket Tiket VVIP yang sedang menunggu pembayaran.</span>
+            <Link
+                :href="`/payments/${pendingPaymentCode}`"
+                class="rounded-full bg-[#F47B25] px-5 py-2.5 font-extrabold text-white hover:bg-[#E06A18]"
+            >
                 Bayar Paket VVIP Sekarang →
             </Link>
         </div>
@@ -574,7 +577,7 @@ function submitHold() {
                 v-if="wingFilter !== 'ALL'"
                 class="mt-3.5 flex items-center justify-between gap-2 rounded-2xl bg-white/95 p-1.5 shadow-sm ring-1 ring-black/[0.06] lg:hidden"
             >
-                <span class="pl-2 text-[10.5px] font-extrabold uppercase tracking-wider text-[#005E50]">Nomor:</span>
+                <span class="pl-2 text-[10.5px] font-extrabold uppercase tracking-wider text-[#9A4E16]">Nomor:</span>
                 <div class="grid flex-1 grid-cols-4 gap-1">
                     <button
                         v-for="opt in mobileRangeOptions"
@@ -583,7 +586,7 @@ function submitHold() {
                         @click="mobileSeatRange = opt.id"
                         :class="[
                             'h-7 cursor-pointer rounded-xl text-[10.5px] font-extrabold transition',
-                            mobileSeatRange === opt.id ? 'bg-[#064E3B] text-[#F2C24E]' : 'bg-[#F2F5F4] text-[#546460]',
+                            mobileSeatRange === opt.id ? 'bg-[#F47B25] text-white' : 'bg-[#F2F5F4] text-[#546460]',
                         ]"
                     >
                         {{ opt.label }}
@@ -1369,7 +1372,7 @@ function submitHold() {
                 </div>
 
                 <!-- Right: Summary Breakdown & Checkout Button -->
-                <div class="flex flex-col justify-between rounded-2xl bg-[#F4F8F6] p-4 ring-1 ring-[#064E3B]/10 lg:col-span-4">
+                <div class="flex flex-col justify-between rounded-2xl bg-[#FFF7EF] p-4 ring-1 ring-[#F47B25]/20 lg:col-span-4">
                     <div class="space-y-1.5 text-xs">
                         <div class="flex items-center justify-between text-[#546460]">
                             <span>Nominal Paket (2 Kursi)</span>
@@ -1379,7 +1382,7 @@ function submitHold() {
                             <span>Biaya Transaksi</span>
                             <span class="font-semibold tabular-nums text-[#14201E]">{{ formatRupiah(qrisFeeAmount) }}</span>
                         </div>
-                        <div class="flex items-center justify-between border-t border-[#064E3B]/10 pt-2 text-sm font-extrabold text-[#005E50]">
+                        <div class="flex items-center justify-between border-t border-[#F47B25]/20 pt-2 text-sm font-extrabold text-[#D96B27]">
                             <span>Total Bayar ({{ methodBadgeLabel }})</span>
                             <span class="tabular-nums">{{ formatRupiah(totalPayable) }}</span>
                         </div>
@@ -1389,7 +1392,7 @@ function submitHold() {
                         <button
                             type="submit"
                             :disabled="Boolean(pendingPaymentCode) || form.donation_amount < vvipMinPrice || form.processing"
-                            class="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#064E3B] px-5 text-xs font-extrabold text-[#F2C24E] shadow-[0_8px_20px_rgba(6,78,59,0.2)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+                            class="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#F47B25] px-5 text-xs font-extrabold text-white shadow-[0_8px_20px_rgba(244,123,37,0.25)] transition hover:bg-[#E06A18] disabled:cursor-not-allowed disabled:opacity-45"
                         >
                             <Lock class="h-4 w-4" />
                             <span>{{ form.processing ? 'Memproses Pesanan...' : 'Pesan Paket VVIP →' }}</span>
@@ -1404,11 +1407,11 @@ function submitHold() {
     <!-- Mobile Sticky Bottom VVIP Action Bar (< 1024px) -->
     <div v-if="!pendingPaymentCode" class="fixed inset-x-0 bottom-[calc(4.4rem+env(safe-area-inset-bottom))] z-30 px-4 lg:hidden">
         <div
-            class="mx-auto flex w-full max-w-xl items-center justify-between gap-2.5 rounded-2xl border border-emerald-900/10 bg-[#064E3B] px-3.5 py-2.5 text-white shadow-[0_12px_30px_rgba(6,78,59,0.28)]"
+            class="mx-auto flex w-full max-w-xl items-center justify-between gap-2.5 rounded-2xl border border-[#F47B25]/25 bg-white/95 px-3.5 py-2.5 text-[#1E242B] shadow-[0_12px_30px_rgba(15,23,42,0.12)] backdrop-blur-md"
         >
             <div class="min-w-0 flex-1">
-                <div class="text-[11px] font-bold text-[#F2C24E]">Paket 2 Tiket VVIP · Kursi Diatur Panitia</div>
-                <div class="mt-0.5 text-[11px] font-extrabold tabular-nums text-emerald-100">
+                <div class="text-[11px] font-bold text-[#9A4E16]">Paket 2 Tiket VVIP · Kursi Diatur Panitia</div>
+                <div class="mt-0.5 text-[11px] font-extrabold tabular-nums text-[#D96B27]">
                     Total: {{ formatRupiah(totalPayable) }} ({{ methodBadgeLabel }})
                 </div>
             </div>
@@ -1416,7 +1419,7 @@ function submitHold() {
             <button
                 type="button"
                 @click="showMobileCheckoutSheet = true"
-                class="shrink-0 cursor-pointer rounded-xl bg-[#F2C24E] px-3.5 py-2 text-xs font-extrabold text-[#052920] transition active:scale-95"
+                class="shrink-0 cursor-pointer rounded-full bg-[#F47B25] px-4 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#E06A18] active:scale-95"
             >
                 Pesan VVIP →
             </button>
@@ -1427,7 +1430,7 @@ function submitHold() {
     <Teleport to="body">
         <div
             v-if="showMobileCheckoutSheet"
-            class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-[#064E3B]/45 lg:hidden"
+            class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-black/45 lg:hidden"
             @click.self="showMobileCheckoutSheet = false"
         >
             <form
@@ -1499,7 +1502,7 @@ function submitHold() {
                         <span>Biaya Transaksi</span>
                         <span class="tabular-nums">{{ formatRupiah(qrisFeeAmount) }}</span>
                     </div>
-                    <div class="flex justify-between border-t border-[#EEF1EF] pt-2 text-sm font-extrabold text-[#005E50]">
+                    <div class="flex justify-between border-t border-[#EEF1EF] pt-2 text-sm font-extrabold text-[#D96B27]">
                         <span>Total Bayar ({{ methodBadgeLabel }})</span>
                         <span class="tabular-nums">{{ formatRupiah(totalPayable) }}</span>
                     </div>
@@ -1520,7 +1523,7 @@ function submitHold() {
                 <button
                     type="submit"
                     :disabled="Boolean(pendingPaymentCode) || form.donation_amount < vvipMinPrice || form.processing"
-                    class="mt-4 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#064E3B] text-xs font-extrabold text-[#F2C24E] shadow-sm transition active:scale-95 disabled:opacity-50"
+                    class="mt-4 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#F47B25] text-xs font-extrabold text-white shadow-sm transition hover:bg-[#E06A18] active:scale-95 disabled:opacity-50"
                 >
                     <Lock class="h-4 w-4" />
                     <span>{{ form.processing ? 'Memproses...' : `Pesan Paket VVIP (${formatRupiah(totalPayable)})` }}</span>

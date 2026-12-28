@@ -15,13 +15,17 @@
         'settings',
         'settings/*',
     ]);
+
+    $initialThemeColor = request()->is('/', 'bazar', 'informasi', 'informasi/*', 'info-booth', 'my/*', 'profil', 'parent/*')
+        ? '#FBF0CE'
+        : (request()->is('e-ticket', 'tickets/public') ? '#F4EFE9' : '#ffffff');
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-        <meta name="theme-color" content="{{ request()->is('/') ? '#FBF0CE' : (request()->is('e-ticket', 'tickets/public') ? '#F4EFE9' : '#ffffff') }}">
+        <meta name="theme-color" content="{{ $initialThemeColor }}">
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-status-bar-style" content="default">
         <meta name="mobile-web-app-capable" content="yes">

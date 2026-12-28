@@ -4,8 +4,11 @@ import InputError from '@/components/InputError.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ChevronLeft, LoaderCircle, Mail, Send } from 'lucide-vue-next';
+import { ref } from 'vue';
 
 defineOptions({ layout: PublicLayout });
+
+const isTyping = ref(false);
 
 defineProps<{
     status?: string;
@@ -31,7 +34,7 @@ const submit = () => {
             <div
                 class="galaksi-sheet-enter flex h-auto max-h-[92dvh] w-full max-w-xl flex-col overflow-y-auto overscroll-contain rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 text-[#1E242B] shadow-2xl lg:max-h-[90dvh] lg:max-w-[440px] lg:rounded-3xl lg:p-8"
             >
-                <div>
+                <div class="flex items-center justify-between gap-3">
                     <Link
                         href="/masuk"
                         aria-label="Kembali ke Masuk"
@@ -39,10 +42,24 @@ const submit = () => {
                     >
                         <ChevronLeft class="h-5 w-5 stroke-[2.2]" />
                     </Link>
+                    <div v-if="isTyping" class="h-10 w-10 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white lg:hidden">
+                        <img
+                            src="/images/hero-graha-cakrawala.png"
+                            alt="GALAKSI 2027"
+                            width="40"
+                            height="40"
+                            class="h-full w-full object-cover object-center"
+                        />
+                    </div>
                 </div>
 
-                <div class="mt-5">
-                    <div class="h-16 w-16 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white">
+                <div :class="isTyping ? 'mt-2.5 lg:mt-5' : 'mt-5'">
+                    <div
+                        :class="[
+                            'h-16 w-16 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white',
+                            isTyping ? 'hidden lg:block' : 'block',
+                        ]"
+                    >
                         <img
                             src="/images/hero-graha-cakrawala.png"
                             alt="GALAKSI 2027"
@@ -51,8 +68,15 @@ const submit = () => {
                             class="h-full w-full object-cover object-center"
                         />
                     </div>
-                    <h1 class="mt-4 text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1E242B]">Lupa kata sandi</h1>
-                    <p class="mt-1.5 text-[14px] leading-relaxed text-[#6B7280]">
+                    <h1
+                        :class="[
+                            'font-bold leading-tight tracking-[-0.02em] text-[#1E242B]',
+                            isTyping ? 'text-[20px] lg:mt-4 lg:text-[24px]' : 'mt-4 text-[24px]',
+                        ]"
+                    >
+                        Lupa kata sandi
+                    </h1>
+                    <p :class="['text-[14px] leading-relaxed text-[#6B7280]', isTyping ? 'hidden lg:mt-1.5 lg:block' : 'mt-1.5']">
                         Masukkan <strong>Email</strong> atau <strong>Nomor WhatsApp</strong> terdaftar untuk menerima tautan atur ulang sandi via
                         WhatsApp &amp; Email.
                     </p>
@@ -65,7 +89,12 @@ const submit = () => {
                     {{ status }}
                 </div>
 
-                <form @submit.prevent="submit" autocomplete="off" class="galaksi-auth-orange mt-5 flex flex-col gap-5">
+                <form
+                    @submit.prevent="submit"
+                    @focusin="isTyping = true"
+                    autocomplete="off"
+                    :class="['galaksi-auth-orange flex flex-col', isTyping ? 'mt-3.5 gap-4 lg:mt-5 lg:gap-5' : 'mt-5 gap-5']"
+                >
                     <div>
                         <FloatingInput
                             id="email"

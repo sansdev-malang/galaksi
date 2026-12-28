@@ -531,6 +531,7 @@ const currentTicket = computed<StaticDigitalTicket | null>(
 const showAuthModal = ref(false);
 const authModalTab = ref<'login' | 'register' | 'forgot'>('login');
 const modalForgotSentMessage = ref('');
+const isAuthModalTyping = ref(false);
 
 const modalLoginForm = useForm({
     email: '',
@@ -600,10 +601,12 @@ function openGuestAuthModal() {
     modalRegisterForm.password_confirmation = '';
     modalForgotForm.email = '';
     authModalTab.value = 'login';
+    isAuthModalTyping.value = false;
     showAuthModal.value = true;
 }
 
 function switchAuthModalTab(tab: 'login' | 'register' | 'forgot') {
+    isAuthModalTyping.value = false;
     authModalTab.value = tab;
     modalForgotSentMessage.value = '';
     modalLoginForm.clearErrors();
@@ -2474,7 +2477,7 @@ void handleMobileCheckoutClick;
                 ]"
             >
                 <!-- Top-Left Circular Back Button -->
-                <div>
+                <div class="flex items-center justify-between gap-3">
                     <button
                         type="button"
                         @click="handleAuthModalBack"
@@ -2483,13 +2486,9 @@ void handleMobileCheckoutClick;
                     >
                         <ChevronLeft class="h-5 w-5 stroke-[2.2]" />
                     </button>
-                </div>
-
-                <!-- Circular Avatar Badge + Heading -->
-                <div class="mt-5">
                     <div
-                        v-if="authModalTab === 'login'"
-                        class="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#FFF3E8] to-[#FFE2C8] text-[#F47B25] shadow-sm ring-2 ring-white"
+                        v-if="isAuthModalTyping && authModalTab === 'login'"
+                        class="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#FFF3E8] to-[#FFE2C8] text-[#F47B25] shadow-sm ring-2 ring-white lg:hidden"
                         aria-hidden="true"
                     >
                         <svg viewBox="0 0 64 64" fill="none" class="h-full w-full">
@@ -2497,7 +2496,42 @@ void handleMobileCheckoutClick;
                             <path d="M14 54c0-9.941 8.059-18 18-18s18 8.059 18 18v2H14v-2Z" fill="#F47B25" fill-opacity="0.88" />
                         </svg>
                     </div>
-                    <div v-else class="h-16 w-16 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white">
+                    <div
+                        v-else-if="isAuthModalTyping"
+                        class="h-10 w-10 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white lg:hidden"
+                    >
+                        <img
+                            src="/images/hero-graha-cakrawala.png"
+                            alt="GALAKSI 2027"
+                            width="40"
+                            height="40"
+                            class="h-full w-full object-cover object-center"
+                        />
+                    </div>
+                </div>
+
+                <!-- Circular Avatar Badge + Heading -->
+                <div :class="isAuthModalTyping ? 'mt-2.5 lg:mt-5' : 'mt-5'">
+                    <div
+                        v-if="authModalTab === 'login'"
+                        :class="[
+                            'h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#FFF3E8] to-[#FFE2C8] text-[#F47B25] shadow-sm ring-2 ring-white',
+                            isAuthModalTyping ? 'hidden lg:flex' : 'flex',
+                        ]"
+                        aria-hidden="true"
+                    >
+                        <svg viewBox="0 0 64 64" fill="none" class="h-full w-full">
+                            <circle cx="32" cy="24" r="11" fill="#F47B25" />
+                            <path d="M14 54c0-9.941 8.059-18 18-18s18 8.059 18 18v2H14v-2Z" fill="#F47B25" fill-opacity="0.88" />
+                        </svg>
+                    </div>
+                    <div
+                        v-else
+                        :class="[
+                            'h-16 w-16 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white',
+                            isAuthModalTyping ? 'hidden lg:block' : 'block',
+                        ]"
+                    >
                         <img
                             src="/images/hero-graha-cakrawala.png"
                             alt="GALAKSI 2027"
@@ -2507,12 +2541,17 @@ void handleMobileCheckoutClick;
                         />
                     </div>
 
-                    <h2 class="mt-4 text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1E242B]">
+                    <h2
+                        :class="[
+                            'font-bold leading-tight tracking-[-0.02em] text-[#1E242B]',
+                            isAuthModalTyping ? 'text-[20px] lg:mt-4 lg:text-[24px]' : 'mt-4 text-[24px]',
+                        ]"
+                    >
                         <template v-if="authModalTab === 'login'">Masuk ke akun</template>
                         <template v-else-if="authModalTab === 'register'">Buat akun</template>
                         <template v-else>Lupa kata sandi</template>
                     </h2>
-                    <p class="mt-1.5 text-[14px] leading-relaxed text-[#6B7280]">
+                    <p :class="['text-[14px] leading-relaxed text-[#6B7280]', isAuthModalTyping ? 'hidden lg:mt-1.5 lg:block' : 'mt-1.5']">
                         <template v-if="authModalTab === 'login'">
                             Masuk terlebih dahulu untuk menyimpan pilihan tiket Anda dan lanjut ke pembayaran.
                         </template>
@@ -2529,7 +2568,10 @@ void handleMobileCheckoutClick;
                 <!-- Held Cart Summary Pill (when Login / Register) -->
                 <div
                     v-if="authModalTab !== 'forgot' && selectedLineItems.length > 0"
-                    class="mt-4 rounded-2xl bg-[#FFF7EF] px-3.5 py-2.5 text-xs ring-1 ring-[#F47B25]/20"
+                    :class="[
+                        'rounded-2xl bg-[#FFF7EF] px-3.5 py-2.5 text-xs ring-1 ring-[#F47B25]/20',
+                        isAuthModalTyping ? 'mt-2.5 lg:mt-4' : 'mt-4',
+                    ]"
                 >
                     <div class="flex flex-wrap items-center justify-between gap-2 font-bold text-[#9A4D10]">
                         <span>
@@ -2538,15 +2580,18 @@ void handleMobileCheckoutClick;
                         </span>
                         <span class="tabular-nums text-[#D96B27]">{{ formatRupiah(payableAmount) }}</span>
                     </div>
-                    <p class="mt-0.5 text-[11px] text-[#6B7280]">Pilihan tiket &amp; kursi ditahan 5 menit di keranjang setelah Anda masuk.</p>
+                    <p :class="['mt-0.5 text-[11px] text-[#6B7280]', isAuthModalTyping ? 'hidden lg:block' : 'block']">
+                        Pilihan tiket &amp; kursi ditahan 5 menit di keranjang setelah Anda masuk.
+                    </p>
                 </div>
 
                 <!-- Tab 1: Login -->
                 <form
                     v-if="authModalTab === 'login'"
                     @submit.prevent="submitModalLogin"
+                    @focusin="isAuthModalTyping = true"
                     autocomplete="off"
-                    class="galaksi-auth-orange mt-5 flex flex-col gap-5"
+                    :class="['galaksi-auth-orange flex flex-col', isAuthModalTyping ? 'mt-3.5 gap-4 lg:mt-5 lg:gap-5' : 'mt-5 gap-5']"
                 >
                     <div class="space-y-3.5">
                         <div>
@@ -2657,8 +2702,9 @@ void handleMobileCheckoutClick;
                 <form
                     v-else-if="authModalTab === 'register'"
                     @submit.prevent="submitModalRegister"
+                    @focusin="isAuthModalTyping = true"
                     autocomplete="off"
-                    class="galaksi-auth-orange mt-5 flex flex-col gap-5"
+                    :class="['galaksi-auth-orange flex flex-col', isAuthModalTyping ? 'mt-3.5 gap-4 lg:mt-5 lg:gap-5' : 'mt-5 gap-5']"
                 >
                     <div class="space-y-3.5">
                         <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
@@ -2774,7 +2820,12 @@ void handleMobileCheckoutClick;
                         {{ modalForgotSentMessage }}
                     </div>
 
-                    <form @submit.prevent="submitModalForgotPassword" autocomplete="off" class="galaksi-auth-orange flex flex-col gap-5">
+                    <form
+                        @submit.prevent="submitModalForgotPassword"
+                        @focusin="isAuthModalTyping = true"
+                        autocomplete="off"
+                        class="galaksi-auth-orange flex flex-col gap-4 lg:gap-5"
+                    >
                         <div>
                             <FloatingInput
                                 id="checkout-forgot-email"
