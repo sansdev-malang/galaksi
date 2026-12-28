@@ -304,6 +304,7 @@ const wsStatus = useConnectionStatus();
 
 useEchoPublic(`buyer.${props.buyer.portal_token}`, '.ticket.upgraded', () => {
     router.reload({ only: ['tickets'] });
+    window.dispatchEvent(new CustomEvent('galaksi:refresh-notifications'));
 });
 
 useEchoPublic(
@@ -318,6 +319,7 @@ useEchoPublic(
             );
         }
         router.reload({ only: ['foodOrders'] });
+        window.dispatchEvent(new CustomEvent('galaksi:refresh-notifications'));
     },
 );
 

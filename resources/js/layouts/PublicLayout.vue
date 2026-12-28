@@ -5,21 +5,26 @@ import { useRoleTheme } from '@/composables/useRoleTheme';
 import { playAlertChime, showBrowserNotification, subscribeToWebPush } from '@/lib/galaksiAudio';
 import { openPwaInstallSheet, usePwaInstallState } from '@/lib/galaksiPwa';
 import { Link, router, usePage } from '@inertiajs/vue3';
+import axios from 'axios';
 import {
     ArrowLeft,
+    Bell,
     BellOff,
     BellRing,
+    CheckCheck,
     CheckCircle2,
     ChevronDown,
     Download,
     ExternalLink,
     Home,
+    LoaderCircle,
     LogIn,
     LogOut,
     MapPin,
     ReceiptText,
     Settings,
     Smartphone,
+    Ticket,
     TriangleAlert,
     UserPlus,
     UserRound,
@@ -28,15 +33,88 @@ import {
 } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
+interface NotificationFeedItem {
+    id: string;
+    title: string;
+    body: string;
+    url: string;
+    category: 'ticket' | 'bazar' | 'system';
+    time_label: string;
+}
+
 const { shouldShowPwaTriggers } = usePwaInstallState();
 const { roleTheme } = useRoleTheme();
 
-const notifMuted = ref(typeof window !== 'undefined' && window.localStorage.getItem('galaksi_notif_muted') === '1');
 const browserNotifGranted = ref(typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted');
-const notifEnabled = computed(() => browserNotifGranted.value && !notifMuted.value);
+const notifEnabled = computed(() => browserNotifGranted.value);
 const notifBusy = ref(false);
 const notifToast = ref<{ tone: 'success' | 'warn'; text: string } | null>(null);
+const showNotifPanel = ref(false);
+const notifFeed = ref<NotificationFeedItem[]>([]);
+const notifLoading = ref(false);
+const notifMenuRef = ref<HTMLElement | null>(null);
+const seenNotifIds = ref<string[]>(loadSeenNotifIds());
 let notifToastTimer: number | null = null;
+
+function loadSeenNotifIds(): string[] {
+    if (typeof window === 'undefined') return [];
+    try {
+        const raw = window.localStorage.getItem('galaksi_notif_seen_ids');
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
+    } catch {
+        return [];
+    }
+}
+
+function persistSeenNotifIds(ids: string[]) {
+    seenNotifIds.value = ids.slice(-80);
+    if (typeof window !== 'undefined') {
+        try {
+            window.localStorage.setItem('galaksi_notif_seen_ids', JSON.stringify(seenNotifIds.value));
+        } catch {
+            // Ignore storage quota errors
+        }
+    }
+}
+
+const unreadNotifCount = computed(() => notifFeed.value.filter((item) => !seenNotifIds.value.includes(item.id)).length);
+
+function markAllNotificationsRead() {
+    if (notifFeed.value.length === 0) return;
+    const merged = Array.from(new Set([...seenNotifIds.value, ...notifFeed.value.map((i) => i.id)]));
+    persistSeenNotifIds(merged);
+}
+
+function openNotificationTarget(item: NotificationFeedItem) {
+    if (!seenNotifIds.value.includes(item.id)) {
+        persistSeenNotifIds([...seenNotifIds.value, item.id]);
+    }
+    showNotifPanel.value = false;
+    if (item.url) {
+        router.visit(item.url);
+    }
+}
+
+async function fetchNotificationFeed(silent = false) {
+    if (!authSession.value.loggedIn) {
+        notifFeed.value = [];
+        return;
+    }
+    if (!silent) {
+        notifLoading.value = true;
+    }
+    try {
+        const res = await axios.get<{ items?: NotificationFeedItem[] }>('/notifications/feed', {
+            headers: { Accept: 'application/json' },
+        });
+        notifFeed.value = Array.isArray(res.data?.items) ? res.data.items : [];
+    } catch {
+        // Ignore silent background fetch failures
+    } finally {
+        notifLoading.value = false;
+    }
+}
 
 function pushNotifToast(tone: 'success' | 'warn', text: string) {
     notifToast.value = { tone, text };
@@ -53,7 +131,6 @@ function pushNotifToast(tone: 'success' | 'warn', text: string) {
 async function activateNavbarNotif() {
     if (notifBusy.value) return;
     notifBusy.value = true;
-    notifMuted.value = false;
     if (typeof window !== 'undefined') {
         window.localStorage.removeItem('galaksi_notif_muted');
     }
@@ -80,23 +157,36 @@ async function activateNavbarNotif() {
             'success',
             res.subscribed ? 'Notifikasi aktif! Pemberitahuan uji telah dikirim.' : 'Notifikasi browser aktif! Pemberitahuan uji telah dikirim.',
         );
+        void fetchNotificationFeed(true);
     } finally {
         notifBusy.value = false;
     }
 }
 
-function toggleNavbarNotif() {
+function handleNavbarBellClick() {
     if (notifBusy.value) return;
-    if (notifEnabled.value) {
-        notifMuted.value = true;
-        if (typeof window !== 'undefined') {
-            window.localStorage.setItem('galaksi_notif_muted', '1');
-        }
-        pushNotifToast('warn', 'Notifikasi dinonaktifkan. Ketuk kembali kapan saja untuk mengaktifkan.');
+    if (!notifEnabled.value) {
+        void activateNavbarNotif();
         return;
     }
 
-    void activateNavbarNotif();
+    showAccountMenu.value = false;
+    showNotifPanel.value = !showNotifPanel.value;
+    if (showNotifPanel.value) {
+        void fetchNotificationFeed(false);
+    }
+}
+
+function openNotificationsFromSheet() {
+    if (notifBusy.value) return;
+    showMobileSheet.value = false;
+    if (!notifEnabled.value) {
+        void activateNavbarNotif();
+        return;
+    }
+
+    showNotifPanel.value = true;
+    void fetchNotificationFeed(false);
 }
 
 const page = usePage<{
@@ -173,11 +263,25 @@ function handleDocumentClick(e: MouseEvent) {
     if (accountMenuRef.value && !accountMenuRef.value.contains(e.target as Node)) {
         showAccountMenu.value = false;
     }
+    if (notifMenuRef.value && !notifMenuRef.value.contains(e.target as Node)) {
+        showNotifPanel.value = false;
+    }
+}
+
+function handleRefreshNotifications() {
+    void fetchNotificationFeed(true);
 }
 
 onMounted(() => {
+    if (typeof window !== 'undefined') {
+        window.localStorage.removeItem('galaksi_notif_muted');
+    }
     window.addEventListener('scroll', handleScroll, { passive: true });
     document.addEventListener('click', handleDocumentClick);
+    window.addEventListener('galaksi:refresh-notifications', handleRefreshNotifications);
+    if (authSession.value.loggedIn) {
+        void fetchNotificationFeed(true);
+    }
     cleanups.push(router.on('before', (event) => beginNavigation(event.detail.visit)));
     cleanups.push(router.on('start', (event) => beginNavigation(event.detail.visit)));
     cleanups.push(
@@ -190,8 +294,12 @@ onMounted(() => {
     cleanups.push(
         router.on('navigate', () => {
             showAccountMenu.value = false;
+            showNotifPanel.value = false;
             showMobileSheet.value = false;
             stopNavigating();
+            if (authSession.value.loggedIn) {
+                void fetchNotificationFeed(true);
+            }
         }),
     );
     cleanups.push(router.on('invalid', stopNavigating));
@@ -202,6 +310,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
     window.removeEventListener('scroll', handleScroll);
     document.removeEventListener('click', handleDocumentClick);
+    window.removeEventListener('galaksi:refresh-notifications', handleRefreshNotifications);
     cleanups.forEach((off) => off());
     if (safetyTimer !== null) window.clearTimeout(safetyTimer);
 });
@@ -760,8 +869,8 @@ function goMobileBack() {
                     v-else
                     type="button"
                     :disabled="notifBusy"
-                    @click="toggleNavbarNotif"
-                    :title="notifEnabled ? 'Notifikasi Aktif (Ketuk untuk nonaktifkan)' : 'Aktifkan Notifikasi'"
+                    @click.stop="handleNavbarBellClick"
+                    :title="notifEnabled ? 'Buka daftar notifikasi' : 'Aktifkan notifikasi pesanan & tiket'"
                     aria-label="Notifikasi"
                     :class="[
                         'relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-all active:scale-90 disabled:opacity-60',
@@ -772,7 +881,13 @@ function goMobileBack() {
                 >
                     <BellRing v-if="notifEnabled" class="h-[18px] w-[18px] text-[var(--galaksi-accent)]" />
                     <BellOff v-else class="h-[18px] w-[18px] text-slate-500" />
-                    <span v-if="notifEnabled" class="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white" />
+                    <span
+                        v-if="notifEnabled && unreadNotifCount > 0"
+                        class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#F47B25] px-1 text-[9px] font-extrabold text-white ring-2 ring-white"
+                    >
+                        {{ unreadNotifCount > 9 ? '9+' : unreadNotifCount }}
+                    </span>
+                    <span v-else-if="notifEnabled" class="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white" />
                 </button>
 
                 <button
@@ -868,23 +983,107 @@ function goMobileBack() {
                         <MapPin class="h-3.5 w-3.5 shrink-0 text-[#D96B27]" />
                         <span>{{ eventMeta.venueName }}</span>
                     </a>
-                    <button
-                        v-else
-                        type="button"
-                        :disabled="notifBusy"
-                        @click="toggleNavbarNotif"
-                        :title="notifEnabled ? 'Klik untuk nonaktifkan notifikasi' : 'Aktifkan notifikasi pesanan & tiket'"
-                        class="shadow-2xs inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-bold backdrop-blur-sm transition disabled:opacity-70"
-                        :class="
-                            notifEnabled
-                                ? 'bg-[var(--galaksi-accent)] text-white ring-1 ring-[var(--galaksi-accent-hover)] hover:bg-[var(--galaksi-accent-hover)]'
-                                : 'bg-slate-100 text-slate-600 ring-1 ring-slate-200 hover:bg-slate-200/80'
-                        "
-                    >
-                        <BellRing v-if="notifEnabled" :class="['h-3.5 w-3.5 shrink-0', roleTheme.pillIconClass]" />
-                        <BellOff v-else class="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                        <span>{{ notifBusy ? 'Mengaktifkan...' : notifEnabled ? 'Notifikasi Aktif' : 'Notifikasi Mati' }}</span>
-                    </button>
+                    <div v-else ref="notifMenuRef" class="relative">
+                        <button
+                            type="button"
+                            :disabled="notifBusy"
+                            @click.stop="handleNavbarBellClick"
+                            :title="notifEnabled ? 'Buka daftar notifikasi' : 'Aktifkan notifikasi pesanan & tiket'"
+                            class="shadow-2xs inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-bold backdrop-blur-sm transition disabled:opacity-70"
+                            :class="
+                                notifEnabled
+                                    ? 'bg-[var(--galaksi-accent)] text-white ring-1 ring-[var(--galaksi-accent-hover)] hover:bg-[var(--galaksi-accent-hover)]'
+                                    : 'bg-slate-100 text-slate-600 ring-1 ring-slate-200 hover:bg-slate-200/80'
+                            "
+                        >
+                            <BellRing v-if="notifEnabled" :class="['h-3.5 w-3.5 shrink-0', roleTheme.pillIconClass]" />
+                            <BellOff v-else class="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                            <span>{{ notifBusy ? 'Mengaktifkan...' : notifEnabled ? 'Notifikasi' : 'Notifikasi Mati' }}</span>
+                            <span
+                                v-if="notifEnabled && unreadNotifCount > 0"
+                                class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-white px-1 text-[10px] font-extrabold text-[#D96B27]"
+                            >
+                                {{ unreadNotifCount > 9 ? '9+' : unreadNotifCount }}
+                            </span>
+                        </button>
+
+                        <!-- Desktop Notification List Dropdown -->
+                        <div
+                            v-if="showNotifPanel"
+                            class="absolute right-0 z-50 mt-2 hidden w-96 origin-top-right overflow-hidden rounded-2xl bg-white shadow-[0_20px_54px_rgba(15,23,42,0.18)] ring-1 ring-black/[0.08] lg:block"
+                        >
+                            <div class="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-extrabold text-[#1E242B]">Notifikasi</span>
+                                    <span
+                                        v-if="unreadNotifCount > 0"
+                                        class="rounded-full bg-[#FFF7EF] px-2 py-0.5 text-[10px] font-extrabold text-[#D96B27] ring-1 ring-[#F47B25]/25"
+                                    >
+                                        {{ unreadNotifCount }} baru
+                                    </span>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <button
+                                        v-if="unreadNotifCount > 0"
+                                        type="button"
+                                        @click="markAllNotificationsRead"
+                                        class="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-[10.5px] font-bold text-[#D96B27] hover:bg-[#FFF7EF]"
+                                    >
+                                        <CheckCheck class="h-3 w-3" />
+                                        <span>Tandai dibaca</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="max-h-96 divide-y divide-slate-100 overflow-y-auto">
+                                <div v-if="notifLoading" class="flex items-center justify-center gap-2 py-10 text-xs font-semibold text-slate-500">
+                                    <LoaderCircle class="h-4 w-4 animate-spin text-[#F47B25]" />
+                                    <span>Memuat notifikasi...</span>
+                                </div>
+                                <div v-else-if="notifFeed.length === 0" class="px-5 py-9 text-center">
+                                    <Bell class="mx-auto h-7 w-7 text-slate-300" />
+                                    <div class="mt-2 text-xs font-bold text-[#1E242B]">Belum ada notifikasi</div>
+                                    <p class="mt-1 text-[11px] leading-relaxed text-[#5F6B7A]">
+                                        Pembaruan e-Ticket, upgrade kursi, dan status pesanan Bazar akan muncul di sini.
+                                    </p>
+                                </div>
+                                <button
+                                    v-else
+                                    v-for="item in notifFeed"
+                                    :key="item.id"
+                                    type="button"
+                                    @click="openNotificationTarget(item)"
+                                    :class="[
+                                        'flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition hover:bg-[#FFFDF9]',
+                                        !seenNotifIds.includes(item.id) ? 'bg-[#FFF7EF]/60' : 'bg-white',
+                                    ]"
+                                >
+                                    <span
+                                        :class="[
+                                            'mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl',
+                                            item.category === 'ticket'
+                                                ? 'bg-[#FFF3E8] text-[#D96B27]'
+                                                : item.category === 'bazar'
+                                                  ? 'bg-[#FFF7EF] text-[#9A4E16]'
+                                                  : 'bg-slate-100 text-slate-600',
+                                        ]"
+                                    >
+                                        <Ticket v-if="item.category === 'ticket'" class="h-4 w-4" />
+                                        <UtensilsCrossed v-else-if="item.category === 'bazar'" class="h-4 w-4" />
+                                        <BellRing v-else class="h-4 w-4" />
+                                    </span>
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-start justify-between gap-2">
+                                            <span class="truncate text-xs font-extrabold text-[#1E242B]">{{ item.title }}</span>
+                                            <span v-if="!seenNotifIds.includes(item.id)" class="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#F47B25]" />
+                                        </div>
+                                        <p class="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-[#5F6B7A]">{{ item.body }}</p>
+                                        <div class="mt-1 text-[10px] font-semibold text-slate-400">{{ item.time_label }}</div>
+                                    </div>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
 
                     <!-- Logged-in Account Pill + Dropdown -->
                     <div v-if="authSession.loggedIn" ref="accountMenuRef" class="relative">
@@ -1260,7 +1459,7 @@ function goMobileBack() {
                             </Link>
                             <button
                                 type="button"
-                                @click="toggleNavbarNotif"
+                                @click="openNotificationsFromSheet"
                                 :class="[
                                     'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 text-[11px] font-bold ring-1 transition active:scale-95',
                                     notifEnabled ? 'bg-[#F47B25] text-white ring-[#E06A18]' : 'bg-white text-slate-600 ring-black/[0.06]',
@@ -1268,7 +1467,7 @@ function goMobileBack() {
                             >
                                 <BellRing v-if="notifEnabled" class="h-3.5 w-3.5 text-white" />
                                 <BellOff v-else class="h-3.5 w-3.5 text-slate-400" />
-                                <span>{{ notifEnabled ? 'Notif ON' : 'Notif OFF' }}</span>
+                                <span>{{ notifEnabled ? 'Notifikasi' : 'Aktifkan Notif' }}</span>
                             </button>
                             <button
                                 type="button"
@@ -1345,6 +1544,100 @@ function goMobileBack() {
                                 <Download class="h-3 w-3" />
                                 <span>Install</span>
                             </span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </Teleport>
+
+        <!-- Mobile Notification Center Bottom Sheet (< 1024px) -->
+        <Teleport to="body">
+            <div
+                v-if="showNotifPanel"
+                class="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] lg:hidden"
+                @click.self="showNotifPanel = false"
+            >
+                <div
+                    class="galaksi-sheet-enter flex max-h-[82dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-[28px] bg-white text-[#1E242B] shadow-2xl"
+                >
+                    <div class="mx-auto mt-2.5 h-1 w-10 rounded-full bg-slate-200" />
+
+                    <div class="flex items-center justify-between gap-2 border-b border-slate-100 px-5 pb-3 pt-2.5">
+                        <div class="flex items-center gap-2">
+                            <span class="text-sm font-extrabold text-[#1E242B]">Notifikasi</span>
+                            <span
+                                v-if="unreadNotifCount > 0"
+                                class="rounded-full bg-[#FFF7EF] px-2 py-0.5 text-[10px] font-extrabold text-[#D96B27] ring-1 ring-[#F47B25]/25"
+                            >
+                                {{ unreadNotifCount }} baru
+                            </span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button
+                                v-if="unreadNotifCount > 0"
+                                type="button"
+                                @click="markAllNotificationsRead"
+                                class="inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold text-[#D96B27] active:bg-[#FFF7EF]"
+                            >
+                                <CheckCheck class="h-3.5 w-3.5" />
+                                <span>Dibaca</span>
+                            </button>
+                            <button
+                                type="button"
+                                @click="showNotifPanel = false"
+                                aria-label="Tutup daftar notifikasi"
+                                class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-600"
+                            >
+                                <X class="h-4 w-4" />
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex-1 divide-y divide-slate-100 overflow-y-auto pb-[calc(1rem+env(safe-area-inset-bottom))]">
+                        <div v-if="notifLoading" class="flex items-center justify-center gap-2 py-12 text-xs font-semibold text-slate-500">
+                            <LoaderCircle class="h-4 w-4 animate-spin text-[#F47B25]" />
+                            <span>Memuat notifikasi...</span>
+                        </div>
+                        <div v-else-if="notifFeed.length === 0" class="px-6 py-12 text-center">
+                            <Bell class="mx-auto h-8 w-8 text-slate-300" />
+                            <div class="mt-2.5 text-sm font-bold text-[#1E242B]">Belum ada notifikasi</div>
+                            <p class="mt-1 text-xs leading-relaxed text-[#5F6B7A]">
+                                Pembaruan e-Ticket, upgrade kursi, dan status pesanan Bazar akan muncul di sini.
+                            </p>
+                        </div>
+                        <button
+                            v-else
+                            v-for="item in notifFeed"
+                            :key="`mob-${item.id}`"
+                            type="button"
+                            @click="openNotificationTarget(item)"
+                            :class="[
+                                'flex w-full cursor-pointer items-start gap-3 px-5 py-3.5 text-left transition active:bg-[#FFFDF9]',
+                                !seenNotifIds.includes(item.id) ? 'bg-[#FFF7EF]/65' : 'bg-white',
+                            ]"
+                        >
+                            <span
+                                :class="[
+                                    'mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl',
+                                    item.category === 'ticket'
+                                        ? 'bg-[#FFF3E8] text-[#D96B27]'
+                                        : item.category === 'bazar'
+                                          ? 'bg-[#FFF7EF] text-[#9A4E16]'
+                                          : 'bg-slate-100 text-slate-600',
+                                ]"
+                            >
+                                <Ticket v-if="item.category === 'ticket'" class="h-4 w-4" />
+                                <UtensilsCrossed v-else-if="item.category === 'bazar'" class="h-4 w-4" />
+                                <BellRing v-else class="h-4 w-4" />
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-start justify-between gap-2">
+                                    <span class="truncate text-xs font-extrabold text-[#1E242B]">{{ item.title }}</span>
+                                    <span v-if="!seenNotifIds.includes(item.id)" class="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#F47B25]" />
+                                </div>
+                                <p class="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-[#5F6B7A]">{{ item.body }}</p>
+                                <div class="mt-1 text-[10px] font-semibold text-slate-400">{{ item.time_label }}</div>
+                            </div>
                         </button>
                     </div>
                 </div>

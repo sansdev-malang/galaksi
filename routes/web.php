@@ -9,6 +9,7 @@ use App\Http\Controllers\GateCheckInController;
 use App\Http\Controllers\HubPortalController;
 use App\Http\Controllers\InfoController;
 use App\Http\Controllers\LandingController;
+use App\Http\Controllers\NotificationFeedController;
 use App\Http\Controllers\ParentPortalController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\RunnerPortalController;
@@ -132,6 +133,8 @@ Route::middleware('auth')->group(function () {
 Route::post('/push/subscribe', [PushSubscriptionController::class, 'store'])
     ->middleware('throttle:push-subscribe')
     ->name('push.subscribe');
+Route::get('/notifications/feed', NotificationFeedController::class)
+    ->name('notifications.feed');
 
 // Authenticated Operator Portals
 Route::middleware(['auth', 'verified'])->group(function () {
