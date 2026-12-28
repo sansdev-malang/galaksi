@@ -14,6 +14,8 @@ import {
     CheckCheck,
     CheckCircle2,
     ChevronDown,
+    ChevronRight,
+    ClipboardList,
     Download,
     ExternalLink,
     Home,
@@ -329,6 +331,7 @@ const isTicketDetailPage = computed(() => activePath.value === '/e-ticket' || ac
 const isBazarPage = computed(() => activePath.value === '/bazar');
 const isInfoPage = computed(() => activePath.value === '/informasi' || activePath.value.startsWith('/informasi/'));
 const isInfoBoothPage = computed(() => activePath.value === '/info-booth');
+const isSponsorPage = computed(() => activePath.value === '/sponsor');
 const isBuyerPortalPage = computed(
     () => activePath.value.startsWith('/my/') || activePath.value === '/profil' || activePath.value.startsWith('/parent/'),
 );
@@ -345,7 +348,7 @@ function syncThemeColor() {
     if (typeof document === 'undefined' || !document.head) return;
     if (document.getElementById('galaksi-splash')) return;
     const target =
-        isHomePage.value || isBazarPage.value || isInfoPage.value || isInfoBoothPage.value || isBuyerPortalPage.value
+        isHomePage.value || isBazarPage.value || isInfoPage.value || isInfoBoothPage.value || isSponsorPage.value || isBuyerPortalPage.value
             ? '#FBF0CE'
             : isTicketDetailPage.value
               ? '#F4EFE9'
@@ -357,7 +360,7 @@ function syncThemeColor() {
     document.head.appendChild(meta);
 }
 
-watch([isHomePage, isTicketDetailPage, isBazarPage, isInfoPage, isInfoBoothPage, isBuyerPortalPage], syncThemeColor);
+watch([isHomePage, isTicketDetailPage, isBazarPage, isInfoPage, isInfoBoothPage, isSponsorPage, isBuyerPortalPage], syncThemeColor);
 onMounted(() => {
     syncThemeColor();
     window.addEventListener('galaksi:splash-dismissed', syncThemeColor);
@@ -769,6 +772,11 @@ const mobileHeaderMeta = computed<{ showBack: boolean; title: string; subtitle: 
     };
 });
 
+function scrollToPortalOrders() {
+    if (typeof document === 'undefined') return;
+    document.getElementById('pesanan-bazar-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 function goMobileBack() {
     if (typeof window !== 'undefined' && window.history.length > 1) {
         window.history.back();
@@ -783,7 +791,7 @@ function goMobileBack() {
     <div
         :class="[
             'galaksi-public-shell relative flex min-h-dvh w-full flex-col overflow-x-clip text-[#1E242B] selection:bg-[#FFEFE4] selection:text-[#C85A17]',
-            isHomePage || isBazarPage || isInfoPage || isInfoBoothPage || isBuyerPortalPage
+            isHomePage || isBazarPage || isInfoPage || isInfoBoothPage || isSponsorPage || isBuyerPortalPage
                 ? 'bg-[#F8F9FB] lg:bg-white'
                 : isTicketDetailPage || isLoginHeroPage
                   ? 'bg-white'
@@ -810,10 +818,17 @@ function goMobileBack() {
         <!-- NATIVE TOP APP BAR (Mobile & Tablet Subpages Only — Home, e-Ticket, Bazar, & Auth use full-bleed hero) -->
         <header
             v-if="
-                !isHomePage && !isTicketDetailPage && !isLoginHeroPage && !isBazarPage && !isInfoPage && !isInfoBoothPage && activePath !== '/profil'
+                !isHomePage &&
+                !isTicketDetailPage &&
+                !isLoginHeroPage &&
+                !isBazarPage &&
+                !isInfoPage &&
+                !isInfoBoothPage &&
+                !isSponsorPage &&
+                activePath !== '/profil'
             "
             :class="[
-                'relative sticky top-0 z-40 flex h-14 w-full items-center justify-between gap-3 border-b px-4 backdrop-blur-md lg:hidden',
+                'sticky top-0 z-40 flex h-14 w-full items-center justify-between gap-3 border-b px-4 backdrop-blur-md lg:hidden',
                 authSession.isStaff ? 'border-slate-200/70 bg-white/95' : 'border-[#EEDFB4]/70 bg-[#FBF0CE]/95',
             ]"
         >
@@ -891,7 +906,20 @@ function goMobileBack() {
                 </button>
 
                 <button
-                    v-if="authSession.loggedIn"
+                    v-if="authSession.loggedIn && activePath.startsWith('/my/')"
+                    type="button"
+                    @click="scrollToPortalOrders"
+                    title="List Pesanan"
+                    aria-label="List Pesanan"
+                    :class="[
+                        'shadow-xs flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-transform active:scale-90',
+                        roleTheme.pillBgClass,
+                    ]"
+                >
+                    <ClipboardList :class="['h-[18px] w-[18px]', roleTheme.pillIconClass]" />
+                </button>
+                <button
+                    v-else-if="authSession.loggedIn"
                     type="button"
                     @click="showMobileSheet = true"
                     aria-label="Akun &amp; Menu"
@@ -1443,41 +1471,90 @@ function goMobileBack() {
                     </div>
 
                     <!-- Account Status / Quick Auth Card -->
-                    <div v-if="authSession.loggedIn" :class="['mt-4 rounded-2xl border p-4', roleTheme.publicSoftBannerClass]">
-                        <div class="min-w-0">
-                            <div :class="['truncate text-sm font-extrabold', roleTheme.publicBrandTitleClass]">{{ authSession.name }}</div>
-                            <div class="truncate text-[11px] font-semibold text-[#3F514E]">{{ authSession.roleLabel }}</div>
+                    <div v-if="authSession.loggedIn" class="mt-4 space-y-3">
+                        <div class="flex items-center gap-3.5 rounded-2xl border border-[#EEDFB4]/80 bg-gradient-to-br from-[#FFFDF7] to-[#FBF0CE]/55 p-4">
+                            <div class="h-12 w-12 shrink-0 overflow-hidden rounded-full bg-white shadow-sm ring-2 ring-white">
+                                <img
+                                    src="/images/avatar-login.png"
+                                    :alt="authSession.name"
+                                    width="48"
+                                    height="48"
+                                    class="h-full w-full object-cover object-center"
+                                />
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <div :class="['truncate text-[15px] font-extrabold leading-tight', roleTheme.publicBrandTitleClass]">
+                                    {{ authSession.name }}
+                                </div>
+                                <span
+                                    class="mt-1 inline-flex items-center rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-bold text-[#9A4E16] ring-1 ring-[#EEDFB4]"
+                                >
+                                    {{ authSession.roleLabel }}
+                                </span>
+                            </div>
                         </div>
-                        <div class="mt-3 grid grid-cols-3 gap-2">
+
+                        <div class="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_12px_rgba(15,23,42,0.03)]">
                             <Link
                                 :href="authSession.profileHref"
                                 @click="showMobileSheet = false"
-                                class="flex items-center justify-center gap-1.5 rounded-xl bg-white py-2 text-[11px] font-bold text-[#14201E] ring-1 ring-black/[0.06] active:scale-95"
+                                class="flex items-center justify-between gap-3 px-4 py-3.5 transition hover:bg-slate-50 active:bg-slate-100"
                             >
-                                <Settings :class="['h-3.5 w-3.5', roleTheme.publicSoftTextClass]" />
-                                <span>Profil</span>
+                                <div class="flex min-w-0 items-center gap-3">
+                                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF5EC] text-[#D96B27]">
+                                        <Settings class="h-5 w-5" />
+                                    </span>
+                                    <div class="min-w-0">
+                                        <div class="text-[13.5px] font-bold text-[#1E242B]">Profil Akun</div>
+                                        <div class="truncate text-xs text-[#64748B]">Kelola informasi &amp; pengaturan akun</div>
+                                    </div>
+                                </div>
+                                <ChevronRight class="h-4 w-4 shrink-0 text-slate-400" />
                             </Link>
+
                             <button
                                 type="button"
                                 @click="openNotificationsFromSheet"
-                                :class="[
-                                    'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 text-[11px] font-bold ring-1 transition active:scale-95',
-                                    notifEnabled ? 'bg-[#F47B25] text-white ring-[#E06A18]' : 'bg-white text-slate-600 ring-black/[0.06]',
-                                ]"
+                                class="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-slate-50 active:bg-slate-100"
                             >
-                                <BellRing v-if="notifEnabled" class="h-3.5 w-3.5 text-white" />
-                                <BellOff v-else class="h-3.5 w-3.5 text-slate-400" />
-                                <span>{{ notifEnabled ? 'Notifikasi' : 'Aktifkan Notif' }}</span>
-                            </button>
-                            <button
-                                type="button"
-                                @click="handleLogout"
-                                class="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-rose-50 py-2 text-[11px] font-bold text-rose-600 ring-1 ring-rose-200/70 active:scale-95"
-                            >
-                                <LogOut class="h-3.5 w-3.5" />
-                                <span>Logout</span>
+                                <div class="flex min-w-0 items-center gap-3">
+                                    <span
+                                        :class="[
+                                            'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl',
+                                            notifEnabled ? 'bg-[#FFF5EC] text-[#D96B27]' : 'bg-slate-100 text-slate-500',
+                                        ]"
+                                    >
+                                        <BellRing v-if="notifEnabled" class="h-5 w-5" />
+                                        <BellOff v-else class="h-5 w-5" />
+                                    </span>
+                                    <div class="min-w-0">
+                                        <div class="text-[13.5px] font-bold text-[#1E242B]">
+                                            {{ notifEnabled ? 'Notifikasi' : 'Aktifkan Notifikasi' }}
+                                        </div>
+                                        <div class="truncate text-xs text-[#64748B]">
+                                            {{ notifEnabled ? 'Update tiket & pesanan aktif' : 'Info status tiket & pesanan real-time' }}
+                                        </div>
+                                    </div>
+                                </div>
+                                <span
+                                    :class="[
+                                        'shrink-0 rounded-full px-2.5 py-1 text-[11px] font-extrabold',
+                                        notifEnabled ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' : 'bg-[#FFF5EC] text-[#D96B27]',
+                                    ]"
+                                >
+                                    {{ notifEnabled ? 'Aktif' : 'Aktifkan' }}
+                                </span>
                             </button>
                         </div>
+
+                        <button
+                            type="button"
+                            @click="handleLogout"
+                            class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-rose-50 px-4 py-3.5 text-sm font-extrabold text-rose-600 ring-1 ring-rose-200/80 transition hover:bg-rose-100 active:scale-[0.98]"
+                        >
+                            <LogOut class="h-4 w-4" />
+                            <span>Logout</span>
+                        </button>
                     </div>
 
                     <div v-else class="mt-4 rounded-2xl bg-[#FFF7EF] p-4 ring-1 ring-[#F47B25]/20">
@@ -1500,29 +1577,6 @@ function goMobileBack() {
                                 <UserPlus class="h-3.5 w-3.5" />
                                 <span>Daftar Akun</span>
                             </Link>
-                        </div>
-                    </div>
-
-                    <div v-if="eventMeta.socialLinks.length > 0" class="mt-4 border-t border-[#F0EFEA] pt-3">
-                        <div class="mb-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#7D8A87]">Kanal Resmi</div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <a
-                                v-for="(soc, idx) in eventMeta.socialLinks"
-                                :key="`sheet-${soc.platform}`"
-                                :href="soc.url"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                :class="[
-                                    'flex items-center justify-between gap-2 rounded-xl bg-[#FAFBF9] px-3 py-2.5 text-[11px] font-bold text-[#3F514E] ring-1 ring-black/[0.06] transition active:scale-[0.98]',
-                                    eventMeta.socialLinks.length % 2 === 1 && idx === eventMeta.socialLinks.length - 1 ? 'col-span-2' : '',
-                                ]"
-                            >
-                                <span class="flex min-w-0 items-center gap-2">
-                                    <SocialBrandIcon :platform="soc.platform" :label="soc.label" :url="soc.url" size-class="h-4 w-4 shrink-0" />
-                                    <span class="truncate">{{ soc.label }}</span>
-                                </span>
-                                <ExternalLink class="h-3 w-3 shrink-0 opacity-50" />
-                            </a>
                         </div>
                     </div>
 

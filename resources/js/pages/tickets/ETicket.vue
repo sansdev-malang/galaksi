@@ -2491,17 +2491,14 @@ void handleMobileCheckoutClick;
                         class="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#FFF3E8] to-[#FFE2C8] text-[#F47B25] shadow-sm ring-2 ring-white lg:hidden"
                         aria-hidden="true"
                     >
-                        <svg viewBox="0 0 64 64" fill="none" class="h-full w-full">
-                            <circle cx="32" cy="24" r="11" fill="#F47B25" />
-                            <path d="M14 54c0-9.941 8.059-18 18-18s18 8.059 18 18v2H14v-2Z" fill="#F47B25" fill-opacity="0.88" />
-                        </svg>
+                        <img src="/images/avatar-login.png" alt="Avatar" width="40" height="40" class="h-full w-full object-cover object-center" />
                     </div>
                     <div
                         v-else-if="isAuthModalTyping"
                         class="h-10 w-10 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white lg:hidden"
                     >
                         <img
-                            src="/images/hero-graha-cakrawala.png"
+                            src="/images/avatar-login.png"
                             alt="GALAKSI 2027"
                             width="40"
                             height="40"
@@ -2520,10 +2517,7 @@ void handleMobileCheckoutClick;
                         ]"
                         aria-hidden="true"
                     >
-                        <svg viewBox="0 0 64 64" fill="none" class="h-full w-full">
-                            <circle cx="32" cy="24" r="11" fill="#F47B25" />
-                            <path d="M14 54c0-9.941 8.059-18 18-18s18 8.059 18 18v2H14v-2Z" fill="#F47B25" fill-opacity="0.88" />
-                        </svg>
+                        <img src="/images/avatar-login.png" alt="Avatar" width="64" height="64" class="h-full w-full object-cover object-center" />
                     </div>
                     <div
                         v-else
@@ -2533,7 +2527,7 @@ void handleMobileCheckoutClick;
                         ]"
                     >
                         <img
-                            src="/images/hero-graha-cakrawala.png"
+                            src="/images/avatar-login.png"
                             alt="GALAKSI 2027"
                             width="64"
                             height="64"

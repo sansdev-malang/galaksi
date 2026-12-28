@@ -487,7 +487,7 @@ const mainSponsors = computed<SponsorItem[]>(() =>
         ? props.sponsors.main
         : [
               { name: 'PROFAST', image_path: '/images/galaksi/sponsors/sponsor-profast.png' },
-              { name: 'Vauza Tamma Abadi', image_path: '/images/galaksi/sponsors/sponsor-vauza.jpg' },
+              { name: 'Vauza Tamma Abadi', image_path: '/images/galaksi/sponsors/sponsor-vauza.png' },
           ],
 );
 

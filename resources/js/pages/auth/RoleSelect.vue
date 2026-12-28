@@ -428,10 +428,7 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                         aria-hidden="true"
                     >
                         <component v-if="activeLoginRole" :is="activeLoginRole.icon" class="h-5 w-5 stroke-[2.1]" />
-                        <svg v-else viewBox="0 0 64 64" fill="none" class="h-full w-full">
-                            <circle cx="32" cy="24" r="11" fill="#F47B25" />
-                            <path d="M14 54c0-9.941 8.059-18 18-18s18 8.059 18 18v2H14v-2Z" fill="#F47B25" fill-opacity="0.88" />
-                        </svg>
+                        <img v-else src="/images/avatar-login.png" alt="Avatar" width="40" height="40" class="h-full w-full object-cover object-center" />
                     </div>
                 </div>
 
@@ -445,10 +442,7 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                         aria-hidden="true"
                     >
                         <component v-if="activeLoginRole" :is="activeLoginRole.icon" class="h-7 w-7 stroke-[2.1]" />
-                        <svg v-else viewBox="0 0 64 64" fill="none" class="h-full w-full">
-                            <circle cx="32" cy="24" r="11" fill="#F47B25" />
-                            <path d="M14 54c0-9.941 8.059-18 18-18s18 8.059 18 18v2H14v-2Z" fill="#F47B25" fill-opacity="0.88" />
-                        </svg>
+                        <img v-else src="/images/avatar-login.png" alt="Avatar" width="64" height="64" class="h-full w-full object-cover object-center" />
                     </div>
                     <h2
                         :class="[
@@ -606,7 +600,7 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                     </button>
                     <div v-if="isTyping" class="h-10 w-10 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white lg:hidden">
                         <img
-                            src="/images/hero-graha-cakrawala.png"
+                            src="/images/avatar-login.png"
                             alt="GALAKSI 2027"
                             width="40"
                             height="40"
@@ -623,7 +617,7 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                         ]"
                     >
                         <img
-                            src="/images/hero-graha-cakrawala.png"
+                            src="/images/avatar-login.png"
                             alt="GALAKSI 2027"
                             width="64"
                             height="64"
@@ -804,7 +798,7 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                     </button>
                     <div v-if="isTyping" class="h-10 w-10 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white lg:hidden">
                         <img
-                            src="/images/hero-graha-cakrawala.png"
+                            src="/images/avatar-login.png"
                             alt="GALAKSI 2027"
                             width="40"
                             height="40"
@@ -821,7 +815,7 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                         ]"
                     >
                         <img
-                            src="/images/hero-graha-cakrawala.png"
+                            src="/images/avatar-login.png"
                             alt="GALAKSI 2027"
                             width="64"
                             height="64"

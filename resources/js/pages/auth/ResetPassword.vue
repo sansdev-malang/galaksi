@@ -54,7 +54,7 @@ const submit = () => {
                     </Link>
                     <div v-if="isTyping" class="h-10 w-10 overflow-hidden rounded-full bg-[#EAF4FF] shadow-sm ring-2 ring-white lg:hidden">
                         <img
-                            src="/images/hero-graha-cakrawala.png"
+                            src="/images/avatar-login.png"
                             alt="GALAKSI 2027"
                             width="40"
                             height="40"
@@ -71,7 +71,7 @@ const submit = () => {
                         ]"
                     >
                         <img
-                            src="/images/hero-graha-cakrawala.png"
+                            src="/images/avatar-login.png"
                             alt="GALAKSI 2027"
                             width="64"
                             height="64"

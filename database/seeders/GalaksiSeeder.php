@@ -452,7 +452,7 @@ class GalaksiSeeder extends Seeder
 
         $defaultSponsors = [
             ['name' => 'PROFAST', 'tier_type' => 'main', 'role_label' => 'Sponsor Utama Acara', 'image_path' => '/images/galaksi/sponsors/sponsor-profast.png', 'sort_order' => 1],
-            ['name' => 'Vauza Tamma Abadi', 'tier_type' => 'main', 'role_label' => 'Sponsor Utama Perjalanan & Kemitraan', 'image_path' => '/images/galaksi/sponsors/sponsor-vauza.jpg', 'sort_order' => 2],
+            ['name' => 'Vauza Tamma Abadi', 'tier_type' => 'main', 'role_label' => 'Sponsor Utama Perjalanan & Kemitraan', 'image_path' => '/images/galaksi/sponsors/sponsor-vauza.png', 'sort_order' => 2],
             ['name' => 'Arle', 'tier_type' => 'partner', 'role_label' => 'Collaboration Partner', 'image_path' => '/images/galaksi/sponsors/partner-arle.jpg', 'sort_order' => 3],
             ['name' => 'SACLA Official 1', 'tier_type' => 'partner', 'role_label' => 'Collaboration Partner', 'image_path' => '/images/galaksi/sponsors/partner-sacla-1.jpg', 'sort_order' => 4],
             ['name' => 'SACLA Official 2', 'tier_type' => 'partner', 'role_label' => 'Collaboration Partner', 'image_path' => '/images/galaksi/sponsors/partner-sacla-2.jpg', 'sort_order' => 5],

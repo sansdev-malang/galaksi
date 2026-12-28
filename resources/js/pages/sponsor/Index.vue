@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import { Award, CheckCircle2, Handshake, Megaphone, Sparkles, TriangleAlert, Users } from 'lucide-vue-next';
+import { ArrowLeft, Award, CheckCircle2, Handshake, Megaphone, Sparkles, TriangleAlert, Users } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
 
 defineOptions({ layout: PublicLayout });
@@ -61,7 +61,7 @@ const mainSponsors = computed<SponsorItem[]>(() =>
               {
                   name: 'Vauza Tamma Abadi',
                   role_label: 'Sponsor Utama Perjalanan & Kemitraan',
-                  image_path: '/images/galaksi/sponsors/sponsor-vauza.jpg',
+                  image_path: '/images/galaksi/sponsors/sponsor-vauza.png',
               },
           ],
 );
@@ -161,8 +161,35 @@ function submitInquiry() {
 <template>
     <Head title="Sponsor & Mitra GALAKSI 2027 - SAANS" />
 
-    <main class="relative z-10 mx-auto w-full max-w-xl space-y-4 px-4 pb-24 pt-4 lg:max-w-[1520px] lg:space-y-0 lg:px-14 lg:pb-16 lg:pt-8">
-        <!-- Desktop Hero Intro (>= 1024px) -->
+    <main
+        class="galaksi-app-enter relative z-10 mx-auto w-full max-w-xl bg-[#F8F9FB] pb-28 lg:max-w-[1520px] lg:bg-transparent lg:px-14 lg:pb-16 lg:pt-8"
+    >
+        <!-- Fixed Mobile Top Bar (matches Acara / Informasi) -->
+        <header
+            class="fixed inset-x-0 top-0 z-30 mx-auto max-w-xl border-b border-[#EEDFB4]/70 bg-[#FBF0CE] px-4 py-3 pt-[max(0.85rem,calc(env(safe-area-inset-top)+0.4rem))] lg:hidden"
+        >
+            <div class="flex items-center justify-between gap-2.5">
+                <div class="flex min-w-0 items-center gap-2.5">
+                    <Link
+                        href="/"
+                        aria-label="Kembali ke Beranda"
+                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#1E242B] shadow-[0_3px_12px_rgba(15,23,42,0.07)] ring-1 ring-black/[0.05] transition active:scale-95"
+                    >
+                        <ArrowLeft class="h-5 w-5 stroke-[2.2]" />
+                    </Link>
+                    <div class="min-w-0">
+                        <div class="text-[10px] font-bold uppercase tracking-[0.14em] text-[#9A4E16]">
+                            {{ cms?.sponsor_hero_eyebrow || 'Kemitraan & Kolaborasi' }}
+                        </div>
+                        <h1 class="truncate text-[16px] font-bold leading-tight text-[#1E242B]">Sponsor &amp; Mitra</h1>
+                    </div>
+                </div>
+            </div>
+        </header>
+        <div class="h-[calc(70px+env(safe-area-inset-top))] lg:hidden" aria-hidden="true" />
+
+        <div class="space-y-4 px-4 pt-3 lg:space-y-0 lg:px-0 lg:pt-0">
+            <!-- Desktop Hero Intro (>= 1024px) -->
         <div class="mx-auto hidden max-w-3xl text-center lg:block">
             <span class="block text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">
                 {{ cms?.sponsor_hero_eyebrow || 'Kemitraan & Kolaborasi' }}
@@ -180,13 +207,13 @@ function submitInquiry() {
 
         <!-- Mobile Combined Sponsors Card & Desktop Pure Logos -->
         <section
-            class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-5 text-center lg:mt-10 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
+            class="rounded-[22px] border border-slate-200/75 bg-white p-5 text-center shadow-[0_4px_20px_rgba(15,23,42,0.045)] lg:mt-10 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
         >
             <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#9A6E14]">Sponsored By</div>
 
-            <div class="mt-5 flex flex-wrap items-center justify-center gap-6 lg:mt-6 lg:gap-16">
-                <div v-for="sponsor in mainSponsors" :key="sponsor.name" class="flex flex-col items-center gap-2">
-                    <div class="relative flex h-14 min-w-[110px] items-center justify-center sm:h-20 sm:min-w-[140px]">
+            <div class="mt-5 grid grid-cols-2 items-center gap-3 lg:mt-6 lg:flex lg:flex-wrap lg:justify-center lg:gap-16">
+                <div v-for="sponsor in mainSponsors" :key="sponsor.name" class="flex min-w-0 flex-col items-center">
+                    <div class="relative flex h-24 w-full items-center justify-center sm:h-28 lg:h-32 lg:w-auto lg:min-w-[220px]">
                         <div v-if="!loadedImages[`main-${sponsor.image_path}`]" class="absolute inset-0 animate-pulse rounded-2xl bg-[#EEF3F1]" />
                         <img
                             :src="sponsor.image_path"
@@ -196,19 +223,18 @@ function submitInquiry() {
                             @load="markImageLoaded(`main-${sponsor.image_path}`)"
                             @error="markImageLoaded(`main-${sponsor.image_path}`)"
                             :class="[
-                                'relative h-14 w-auto max-w-[190px] object-contain transition duration-300 hover:scale-105 lg:h-20 lg:max-w-[230px]',
+                                'relative h-24 w-auto max-w-full object-contain transition duration-300 hover:scale-105 sm:h-28 lg:h-32 lg:max-w-[320px]',
                                 loadedImages[`main-${sponsor.image_path}`] ? 'opacity-100' : 'opacity-0',
                             ]"
                         />
                     </div>
-                    <div class="text-[11px] font-bold text-[#3F514E] lg:text-xs">{{ sponsor.role_label || 'Sponsor Utama' }}</div>
                 </div>
             </div>
         </section>
 
         <!-- Collaboration Partners -->
         <section
-            class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-5 text-center lg:mt-12 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
+            class="rounded-[22px] border border-slate-200/75 bg-white p-5 text-center shadow-[0_4px_20px_rgba(15,23,42,0.045)] lg:mt-12 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
         >
             <div class="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#7D8A87]">Collaboration Partners</div>
 
@@ -216,7 +242,7 @@ function submitInquiry() {
                 <div
                     v-for="partner in partnerSponsors"
                     :key="partner.name"
-                    class="relative flex h-11 min-w-[68px] items-center justify-center lg:h-14"
+                    class="relative flex h-14 min-w-[84px] items-center justify-center lg:h-16"
                 >
                     <div v-if="!loadedImages[`partner-${partner.image_path}`]" class="absolute inset-0 animate-pulse rounded-xl bg-[#F0F4F2]" />
                     <img
@@ -227,7 +253,7 @@ function submitInquiry() {
                         @load="markImageLoaded(`partner-${partner.image_path}`)"
                         @error="markImageLoaded(`partner-${partner.image_path}`)"
                         :class="[
-                            'relative h-10 w-auto max-w-[115px] rounded-xl object-contain transition duration-300 hover:scale-105 lg:h-14 lg:max-w-[130px]',
+                            'relative h-12 w-auto max-w-[130px] rounded-xl object-contain transition duration-300 hover:scale-105 lg:h-16 lg:max-w-[150px]',
                             loadedImages[`partner-${partner.image_path}`] ? 'opacity-100' : 'opacity-0',
                         ]"
                     />
@@ -240,7 +266,7 @@ function submitInquiry() {
             <div class="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-14">
                 <!-- Left: Benefits -->
                 <div
-                    class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-5 lg:col-span-6 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
+                    class="rounded-[22px] border border-slate-200/75 bg-white p-5 shadow-[0_4px_20px_rgba(15,23,42,0.045)] lg:col-span-6 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
                 >
                     <h2 class="text-galaksi-gold inline-block text-xl font-extrabold tracking-tight sm:text-2xl">
                         Bergabung Sebagai Mitra {{ eventMeta.name }}
@@ -267,7 +293,9 @@ function submitInquiry() {
 
                 <!-- Right: Clean Partnership Inquiry Form -->
                 <div class="lg:col-span-6">
-                    <div class="rounded-3xl bg-white/95 p-5 shadow-[0_20px_56px_rgba(16,42,35,0.08)] ring-1 ring-black/[0.06] sm:p-8">
+                    <div
+                        class="rounded-[22px] border border-slate-200/75 bg-white p-5 shadow-[0_4px_20px_rgba(15,23,42,0.045)] sm:p-8 lg:rounded-3xl lg:border-0 lg:bg-white/95 lg:shadow-[0_20px_56px_rgba(16,42,35,0.08)] lg:ring-1 lg:ring-black/[0.06]"
+                    >
                         <div v-if="showSubmittedCard && submittedInquiry" class="py-6 text-center">
                             <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#E6F4F1] text-[#007B69]">
                                 <CheckCircle2 class="h-6 w-6" />
@@ -397,5 +425,6 @@ function submitInquiry() {
                 </div>
             </div>
         </section>
+        </div>
     </main>
 </template>
