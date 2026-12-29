@@ -258,8 +258,8 @@ watch(
             class="fixed inset-x-4 top-[64px] z-50 flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs font-bold shadow-lg backdrop-blur-md sm:inset-x-auto sm:right-5 sm:top-[68px] sm:w-full sm:max-w-sm"
             :class="
                 toastItem.tone === 'success'
-                    ? 'border-emerald-500/30 bg-white/95 text-emerald-800 dark:border-emerald-700/60 dark:bg-zinc-900/95 dark:text-emerald-200'
-                    : 'border-rose-500/35 bg-white/95 text-rose-800 dark:border-rose-700/60 dark:bg-zinc-900/95 dark:text-rose-200'
+                    ? 'border-emerald-500/40 bg-emerald-50/95 text-emerald-900 dark:border-emerald-700/60 dark:bg-emerald-950/95 dark:text-emerald-100'
+                    : 'border-rose-500/40 bg-rose-50/95 text-rose-900 dark:border-rose-700/60 dark:bg-rose-950/95 dark:text-rose-100'
             "
         >
             <CheckCircle2 v-if="toastItem.tone === 'success'" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />

@@ -92,14 +92,14 @@ function updateScrollEdges() {
 let mobileMql: MediaQueryList | null = null;
 const syncViewport = () => {
     const mobile = window.innerWidth < 640;
-    const wasMobile = isMobileViewport.value;
     isMobileViewport.value = mobile;
-    if (mobile && !wasMobile && viewSide.value === 'ALL') {
-        viewSide.value = 'LEFT';
-    } else if (!mobile && wasMobile && viewSide.value !== 'ALL') {
-        viewSide.value = 'ALL';
-    }
-    void nextTick(updateScrollEdges);
+    void nextTick(() => {
+        if (seatScrollRef.value && mobile && viewSide.value === 'ALL') {
+            const el = seatScrollRef.value;
+            el.scrollLeft = Math.max(0, Math.round((el.scrollWidth - el.clientWidth) / 2));
+        }
+        updateScrollEdges();
+    });
 };
 
 onMounted(() => {
@@ -120,7 +120,8 @@ onBeforeUnmount(() => {
 watch([viewSide, mobileZoneOverride], async () => {
     await nextTick();
     if (seatScrollRef.value) {
-        seatScrollRef.value.scrollLeft = 0;
+        const el = seatScrollRef.value;
+        el.scrollLeft = viewSide.value === 'ALL' ? Math.max(0, Math.round((el.scrollWidth - el.clientWidth) / 2)) : 0;
     }
     updateScrollEdges();
 });
@@ -135,18 +136,6 @@ const activeMobileZone = computed<'ALL' | 'VIP1' | 'VIP2'>(() => {
     }
     if (mobileZoneOverride.value) {
         return mobileZoneOverride.value;
-    }
-    if (props.vip1TargetCount > 0 && props.vip2TargetCount === 0) {
-        return 'VIP1';
-    }
-    if (props.vip2TargetCount > 0 && props.vip1TargetCount === 0) {
-        return 'VIP2';
-    }
-    if (props.vip1TargetCount > 0 && props.vip2TargetCount > 0) {
-        return 'ALL';
-    }
-    if (props.focusTier === 'VIP1' || props.focusTier === 'VIP2') {
-        return props.focusTier;
     }
     return 'ALL';
 });
@@ -277,15 +266,16 @@ const seatBtnSizeClass = computed(() => {
 });
 const vvipBlockStyle = (seatCount: number): Record<string, string> | undefined => {
     if (isMobileViewport.value) {
-        return { width: '72px' };
+        const mobilePitch = isMobileWingZoom.value ? 36 : 27;
+        return { width: `${Math.max(32, seatCount * mobilePitch - 4)}px` };
     }
     const pitch = props.compact ? 22 : 23;
-    return { width: `${Math.max(24, seatCount * pitch - 3)}px` };
+    return { width: `${Math.max(24, seatCount * pitch - 4)}px` };
 };
 const rowBadgeStickyClass = computed(() => {
     if (!isMobileViewport.value) return '';
-    if (viewSide.value === 'LEFT') return 'sticky right-0 z-10 shadow-[-4px_0_8px_rgba(255,255,255,0.92)]';
-    if (viewSide.value === 'RIGHT') return 'sticky left-0 z-10 shadow-[4px_0_8px_rgba(255,255,255,0.92)]';
+    if (viewSide.value === 'LEFT') return 'sticky right-0 z-10 shadow-[-6px_0_10px_rgba(255,255,255,0.96)]';
+    if (viewSide.value === 'RIGHT') return 'sticky left-0 z-10 shadow-[6px_0_10px_rgba(255,255,255,0.96)]';
     return '';
 });
 </script>
@@ -470,8 +460,8 @@ const rowBadgeStickyClass = computed(() => {
             >
                 ↑ Blok VVIP &amp; VIP 1 berada di depan zona VIP 2 ini
             </div>
-            <div v-if="viewSide !== 'ALL'" class="flex items-center justify-between px-1 text-[10px] font-semibold text-[#60706D]">
-                <span>{{ viewSide === 'LEFT' ? '← Sisi Kiri Luar' : '← Tengah / Lorong' }}</span>
+            <div class="flex items-center justify-between px-1 text-[10px] font-semibold text-[#60706D]">
+                <span>{{ viewSide === 'RIGHT' ? '← Tengah / Lorong' : '← Sisi Kiri Luar' }}</span>
                 <span class="font-bold text-[#007B69]">{{ canScrollLeft || canScrollRight ? 'Geser menyamping →' : 'Semua nomor terlihat' }}</span>
                 <span>{{ viewSide === 'LEFT' ? 'Tengah / Lorong →' : 'Sisi Kanan Luar →' }}</span>
             </div>
@@ -485,12 +475,28 @@ const rowBadgeStickyClass = computed(() => {
                 class="pointer-events-none absolute inset-y-0 right-0 z-20 w-5 bg-gradient-to-l from-white/95 to-transparent"
             />
             <div ref="seatScrollRef" @scroll="updateScrollEdges" class="overflow-x-auto overscroll-x-contain pb-2">
-                <div class="mx-auto w-max min-w-full px-0.5">
+                <div :class="['mx-auto w-max px-0.5', viewSide === 'ALL' ? 'min-w-full' : '']">
                     <!-- Desktop Stage Strip (inside canvas for alignment) -->
                     <div
-                        class="shadow-xs mx-auto mb-3 hidden max-w-md rounded-b-2xl bg-gradient-to-b from-[#064E3B] to-[#007B69] py-1.5 text-center text-[10px] font-extrabold uppercase tracking-[0.26em] text-[#F2C24E] sm:block"
+                        :class="[
+                            'shadow-xs mb-3 hidden rounded-b-2xl bg-gradient-to-b from-[#064E3B] to-[#007B69] py-1.5 text-center text-[10px] font-extrabold uppercase tracking-[0.26em] text-[#F2C24E] sm:block',
+                            viewSide === 'ALL' ? 'mx-auto max-w-md' : viewSide === 'LEFT' ? 'ml-auto w-[72%] max-w-md' : 'mr-auto w-[72%] max-w-md',
+                        ]"
                     >
-                        Panggung Utama GALAKSI 2027
+                        {{
+                            viewSide === 'ALL'
+                                ? 'Panggung Utama GALAKSI 2027'
+                                : viewSide === 'LEFT'
+                                  ? 'Panggung Utama (Sisi Kiri)'
+                                  : 'Panggung Utama (Sisi Kanan)'
+                        }}
+                    </div>
+                    <div
+                        v-if="viewSide !== 'ALL'"
+                        class="mb-2 hidden items-center justify-between px-1 text-[10px] font-semibold text-[#60706D] sm:flex"
+                    >
+                        <span>{{ viewSide === 'LEFT' ? '← Sisi Kiri Luar' : '← Tengah / Lorong Utama' }}</span>
+                        <span>{{ viewSide === 'LEFT' ? 'Tengah / Lorong Utama →' : 'Sisi Kanan Luar →' }}</span>
                     </div>
 
                     <!-- Rows A..J: Front VVIP Full/Inverted-Triangle Rows + VIP 1 Wings & Rear Rows -->

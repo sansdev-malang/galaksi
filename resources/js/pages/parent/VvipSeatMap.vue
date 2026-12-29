@@ -422,7 +422,7 @@ function submitHold() {
 <template>
     <Head title="Cinema Seat Map Kursi VVIP — GALAKSI 2027" />
 
-    <main class="relative z-10 mx-auto w-full max-w-xl space-y-3.5 px-4 pb-36 pt-3.5 lg:max-w-[1640px] lg:space-y-6 lg:px-6 lg:pb-16 lg:pt-8 xl:px-8">
+    <main class="relative z-10 mx-auto w-full max-w-xl space-y-3.5 px-4 pb-44 pt-3.5 lg:max-w-[1640px] lg:space-y-6 lg:px-6 lg:pb-16 lg:pt-8 xl:px-8">
         <!-- Back & Availability Pill Bar -->
         <div class="flex items-center justify-between gap-2.5">
             <Link
@@ -853,7 +853,11 @@ function submitHold() {
                     </div>
 
                     <div class="space-y-1.5">
-                        <div v-for="item in frontAuditoriumRows" :key="`DESK-ONE-${item.rowLabel}`" class="flex items-stretch gap-2">
+                        <div
+                            v-for="item in frontAuditoriumRows"
+                            :key="`DESK-ONE-${item.rowLabel}`"
+                            :class="['flex items-stretch gap-2', wingFilter === 'LEFT' ? 'justify-end' : 'justify-start']"
+                        >
                             <div
                                 v-if="wingFilter === 'LEFT' && item.vip1Left.length > 0"
                                 :class="[
@@ -1287,10 +1291,10 @@ function submitHold() {
             </div>
         </section>
 
-        <!-- Bottom Hold & Checkout Card (Desktop >= 1024px) -->
+        <!-- Bottom Hold & Checkout Card (All viewports) -->
         <form
             @submit.prevent="submitHold"
-            class="hidden rounded-3xl bg-white p-5 shadow-[0_18px_48px_rgba(16,42,35,0.08)] ring-1 ring-black/[0.06] sm:p-6 lg:block"
+            class="block rounded-3xl bg-white p-4 shadow-[0_18px_48px_rgba(16,42,35,0.08)] ring-1 ring-black/[0.06] sm:p-6"
         >
             <div class="grid gap-5 lg:grid-cols-12 lg:items-stretch">
                 <!-- Left: VVIP Seat Allocation Info -->
@@ -1326,7 +1330,7 @@ function submitHold() {
                 <div class="flex flex-col justify-between rounded-2xl bg-[#FAFBF9] p-4 ring-1 ring-black/[0.05] lg:col-span-4">
                     <div>
                         <div class="flex items-center justify-between gap-2">
-                            <label for="vvip-nominal-desktop" class="text-[11px] font-extrabold uppercase tracking-wider text-[#546460]">
+                            <label for="vvip-nominal-inline" class="text-[11px] font-extrabold uppercase tracking-wider text-[#546460]">
                                 Nominal Paket 2 Tiket
                             </label>
                             <span class="rounded-full bg-[#FDF9EE] px-2.5 py-0.5 text-[11px] font-extrabold text-[#9A6E14] ring-1 ring-[#EFE2BD]">
@@ -1343,7 +1347,7 @@ function submitHold() {
                                 Rp
                             </span>
                             <input
-                                id="vvip-nominal-desktop"
+                                id="vvip-nominal-inline"
                                 :value="formattedDonationAmount"
                                 @input="handleNominalInput"
                                 type="text"
@@ -1413,7 +1417,7 @@ function submitHold() {
     </main>
 
     <!-- Mobile Sticky Bottom VVIP Action Bar (< 1024px) -->
-    <div v-if="!pendingPaymentCode" class="fixed inset-x-0 bottom-[calc(4.4rem+env(safe-area-inset-bottom))] z-30 px-4 lg:hidden">
+    <div v-if="!pendingPaymentCode" class="fixed inset-x-0 bottom-[calc(4.85rem+max(1rem,env(safe-area-inset-bottom)))] z-30 px-4 lg:hidden">
         <div
             class="mx-auto flex w-full max-w-xl items-center justify-between gap-2.5 rounded-2xl border border-[#F47B25]/25 bg-white/95 px-3.5 py-2.5 text-[#1E242B] shadow-[0_12px_30px_rgba(15,23,42,0.12)] backdrop-blur-md"
         >

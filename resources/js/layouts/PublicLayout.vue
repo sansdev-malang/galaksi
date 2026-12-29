@@ -50,7 +50,7 @@ const { roleTheme } = useRoleTheme();
 const browserNotifGranted = ref(typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted');
 const notifEnabled = computed(() => browserNotifGranted.value);
 const notifBusy = ref(false);
-const notifToast = ref<{ tone: 'success' | 'warn'; text: string } | null>(null);
+const notifToast = ref<{ tone: 'success' | 'warn' | 'error'; text: string } | null>(null);
 const showNotifPanel = ref(false);
 const notifFeed = ref<NotificationFeedItem[]>([]);
 const notifLoading = ref(false);
@@ -118,7 +118,7 @@ async function fetchNotificationFeed(silent = false) {
     }
 }
 
-function pushNotifToast(tone: 'success' | 'warn', text: string) {
+function pushNotifToast(tone: 'success' | 'warn' | 'error', text: string) {
     notifToast.value = { tone, text };
     if (notifToastTimer !== null && typeof window !== 'undefined') {
         window.clearTimeout(notifToastTimer);
@@ -468,7 +468,7 @@ watch(
     () => [page.props.flash?.success, page.props.flash?.error] as const,
     ([successMsg, errorMsg]) => {
         if (errorMsg) {
-            pushNotifToast('warn', errorMsg);
+            pushNotifToast('error', errorMsg);
         } else if (successMsg) {
             pushNotifToast('success', successMsg);
         }
@@ -708,6 +708,7 @@ const mobileHeaderMeta = computed<{ showBack: boolean; title: string; subtitle: 
     if (p === '/parent/vvip') {
         return {
             showBack: true,
+            backHref: '/parent/dashboard',
             title: 'Denah Kursi VVIP',
             subtitle: 'Pilih 2 Kursi Baris Depan',
         };
@@ -722,6 +723,7 @@ const mobileHeaderMeta = computed<{ showBack: boolean; title: string; subtitle: 
     if (p === '/masuk') {
         return {
             showBack: true,
+            backHref: '/',
             title: 'Login',
             subtitle: 'Pengunjung & Wali Murid SAANS',
         };
@@ -729,6 +731,7 @@ const mobileHeaderMeta = computed<{ showBack: boolean; title: string; subtitle: 
     if (p === '/login') {
         return {
             showBack: true,
+            backHref: '/',
             title: 'Login Petugas & Panitia',
             subtitle: 'Akses Portal Operasional',
         };
@@ -736,6 +739,7 @@ const mobileHeaderMeta = computed<{ showBack: boolean; title: string; subtitle: 
     if (p === '/buyer/login') {
         return {
             showBack: true,
+            backHref: '/',
             title: 'Login Pengunjung',
             subtitle: 'Cek Tiket atau Akun Umum',
         };
@@ -743,6 +747,7 @@ const mobileHeaderMeta = computed<{ showBack: boolean; title: string; subtitle: 
     if (p === '/parent/login') {
         return {
             showBack: true,
+            backHref: '/',
             title: 'Login Wali Murid',
             subtitle: 'Masuk dengan Nomor KK',
         };
@@ -750,6 +755,7 @@ const mobileHeaderMeta = computed<{ showBack: boolean; title: string; subtitle: 
     if (p === '/register') {
         return {
             showBack: true,
+            backHref: '/masuk',
             title: 'Daftar Akun',
             subtitle: 'Buat Akun Pengunjung',
         };
@@ -757,6 +763,7 @@ const mobileHeaderMeta = computed<{ showBack: boolean; title: string; subtitle: 
     if (p === '/forgot-password') {
         return {
             showBack: true,
+            backHref: '/masuk',
             title: 'Lupa Kata Sandi',
             subtitle: 'Pemulihan via WhatsApp & Email',
         };
@@ -764,6 +771,7 @@ const mobileHeaderMeta = computed<{ showBack: boolean; title: string; subtitle: 
     if (p.startsWith('/reset-password')) {
         return {
             showBack: true,
+            backHref: '/masuk',
             title: 'Atur Ulang Sandi',
             subtitle: 'Buat Kata Sandi Baru',
         };
@@ -771,6 +779,7 @@ const mobileHeaderMeta = computed<{ showBack: boolean; title: string; subtitle: 
     if (p.startsWith('/payments/')) {
         return {
             showBack: true,
+            backHref: homeHref.value,
             title: 'Pembayaran QRIS',
             subtitle: 'Checkout Otomatis & Instan',
         };
@@ -778,6 +787,7 @@ const mobileHeaderMeta = computed<{ showBack: boolean; title: string; subtitle: 
 
     return {
         showBack: true,
+        backHref: homeHref.value,
         title: eventMeta.value.name,
         subtitle: eventMeta.value.organizerName,
     };
@@ -789,11 +799,18 @@ function scrollToPortalOrders() {
 }
 
 function goMobileBack() {
+    const fallbackHref = mobileHeaderMeta.value.backHref || homeHref.value;
     if (typeof window !== 'undefined' && window.history.length > 1) {
+        const beforeLocation = window.location.pathname + window.location.search;
         window.history.back();
+        window.setTimeout(() => {
+            if (window.location.pathname + window.location.search === beforeLocation) {
+                router.visit(fallbackHref);
+            }
+        }, 160);
         return;
     }
-    router.visit(homeHref.value);
+    router.visit(fallbackHref);
 }
 </script>
 
@@ -1195,15 +1212,17 @@ function goMobileBack() {
             <div
                 v-if="notifToast"
                 role="status"
-                class="fixed inset-x-4 top-[64px] z-[90] flex items-start gap-2.5 rounded-2xl px-4 py-3 text-xs font-bold shadow-lg ring-1 backdrop-blur-md transition sm:inset-x-auto sm:right-4 sm:top-[72px] sm:w-full sm:max-w-sm"
+                class="fixed inset-x-4 top-[64px] z-[90] flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs font-bold shadow-lg backdrop-blur-md transition sm:inset-x-auto sm:right-4 sm:top-[72px] sm:w-full sm:max-w-sm"
                 :class="
                     notifToast.tone === 'success'
-                        ? 'bg-[#FFF7EF]/95 text-[#9A4E16] ring-[#F47B25]/25'
-                        : 'bg-[#FFF8EB]/95 text-[#9A4D10] ring-amber-300/80'
+                        ? 'border-emerald-500/35 bg-emerald-50/95 text-emerald-900'
+                        : notifToast.tone === 'error'
+                          ? 'border-rose-500/35 bg-rose-50/95 text-rose-900'
+                          : 'border-amber-400/60 bg-amber-50/95 text-amber-900'
                 "
             >
-                <CheckCircle2 v-if="notifToast.tone === 'success'" class="mt-0.5 h-4 w-4 shrink-0 text-[#F47B25]" />
-                <TriangleAlert v-else class="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
+                <CheckCircle2 v-if="notifToast.tone === 'success'" class="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                <TriangleAlert v-else :class="['mt-0.5 h-4 w-4 shrink-0', notifToast.tone === 'error' ? 'text-rose-600' : 'text-amber-600']" />
                 <div class="flex-1 leading-relaxed">{{ notifToast.text }}</div>
                 <button
                     type="button"
