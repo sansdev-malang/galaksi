@@ -44,7 +44,7 @@ class GateCheckInService
             } else {
                 $state = 'valid_checkin';
                 $headline = 'SIAP CHECK-IN';
-                $message = "Serahkan gelang warna {$this->wristbandLabel($ticket->currentTier->wristband_color)} ({$ticket->currentTier->name}).";
+                $message = "Serahkan {$ticket->currentTier->resolvedWristbandLabel()} ({$ticket->currentTier->name}).";
                 $canConfirm = true;
                 $actionType = 'main_checkin';
             }
@@ -61,7 +61,7 @@ class GateCheckInService
             } elseif ($unfulfilledUpgrade) {
                 $state = 'upgrade_exchange_pending';
                 $headline = "UPGRADE TERDETEKSI ({$unfulfilledUpgrade->fromTier?->name} → {$unfulfilledUpgrade->toTier?->name})";
-                $message = "Pengunjung sudah upgrade setelah check-in. Tukar gelang lama ke gelang {$this->wristbandLabel($ticket->currentTier->wristband_color)} ({$ticket->currentTier->name}).";
+                $message = "Pengunjung sudah upgrade setelah check-in. Tukar gelang lama ke {$ticket->currentTier->resolvedWristbandLabel()} ({$ticket->currentTier->name}).";
                 $canConfirm = true;
                 $actionType = 'upgrade_exchange';
             } else {
@@ -90,6 +90,8 @@ class GateCheckInService
                 'code' => $ticket->currentTier->code,
                 'level' => $ticket->currentTier->level,
                 'wristband_color' => $ticket->currentTier->wristband_color,
+                'wristband_label' => $ticket->currentTier->resolvedWristbandLabel(),
+                'open_gate_label' => $ticket->currentTier->open_gate_label,
                 'benefits' => $ticket->currentTier->benefits ?? [],
             ],
             'initial_tier_name' => $ticket->initialTier?->name,
@@ -207,16 +209,5 @@ class GateCheckInService
 
             return ['ok' => true, 'message' => "Akses zona {$locked->currentTier->name} terverifikasi.", 'ticket' => $this->inspectTicket($locked, 'zone_usher')];
         });
-    }
-
-    private function wristbandLabel(?string $color): string
-    {
-        return match ($color) {
-            'amber' => 'Emas (Gold)',
-            'violet' => 'Merah Marun',
-            'sky' => 'Biru Safir',
-            'emerald' => 'Hijau Zamrud',
-            default => ucfirst((string) $color),
-        };
     }
 }

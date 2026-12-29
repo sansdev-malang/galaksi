@@ -2,7 +2,7 @@
 import QrCodeCanvas from '@/components/QrCodeCanvas.vue';
 import { useRoleTheme } from '@/composables/useRoleTheme';
 import { useTicketPriceDisplay } from '@/composables/useTicketPriceDisplay';
-import { wristbandLabel } from '@/lib/galaksiFormat';
+import { wristbandLabel as formatWristbandLabel } from '@/lib/galaksiFormat';
 import { Calendar, CheckCircle2, Copy, Crown, Lock, QrCode } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 
@@ -16,6 +16,7 @@ interface Props {
     tierCode: string;
     tierName: string;
     wristbandColor?: string | null;
+    wristbandLabel?: string | null;
     seatLabel: string;
     gateLabel: string;
     status: string;
@@ -33,6 +34,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
     wristbandColor: 'emerald',
+    wristbandLabel: null,
     checkedInAt: null,
     purchasedAt: null,
     eventName: 'GALAKSI 2027',
@@ -157,7 +159,7 @@ const showSeatBadge = computed(() => {
                             class="inline-flex items-center gap-1.5 rounded-full bg-[#FAF9F4] px-2.5 py-0.5 text-[10.5px] font-bold text-[#465552] ring-1 ring-[#E7E5DE]"
                         >
                             <span :class="['h-2 w-2 rounded-full', wristbandDotClass]" />
-                            <span>{{ wristbandLabel(wristbandColor) }}</span>
+                            <span>{{ formatWristbandLabel(wristbandColor, props.wristbandLabel) }}</span>
                         </span>
                     </div>
 

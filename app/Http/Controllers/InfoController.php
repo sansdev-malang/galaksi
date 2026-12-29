@@ -69,6 +69,8 @@ class InfoController extends Controller
                     'quota' => $tier->quota,
                     'available_quota' => $tier->availableQuota(),
                     'wristband_color' => $tier->wristband_color,
+                    'wristband_label' => $tier->wristband_label,
+                    'open_gate_label' => $tier->open_gate_label,
                 ])
             : collect();
 

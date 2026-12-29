@@ -34,12 +34,13 @@ class GateCheckInController extends Controller
                     'code' => $tier->code,
                     'level' => $tier->level,
                     'wristband_color' => $tier->wristband_color,
+                    'wristband_label' => $tier->resolvedWristbandLabel(),
                     'sold_count' => $tier->sold_count,
                     'checked_in_count' => $checkedIn,
                 ];
             });
 
-        $recentLogs = TicketCheckinLog::with(['ticket:id,ticket_code,holder_name', 'tierAtScan:id,name,wristband_color', 'scannedBy:id,name'])
+        $recentLogs = TicketCheckinLog::with(['ticket:id,ticket_code,holder_name', 'tierAtScan:id,name,wristband_color,wristband_label', 'scannedBy:id,name'])
             ->latest('scanned_at')
             ->limit(15)
             ->get()
@@ -50,6 +51,7 @@ class GateCheckInController extends Controller
                 'action' => $log->action,
                 'tier' => $log->tierAtScan?->name,
                 'wristband_color' => $log->tierAtScan?->wristband_color,
+                'wristband_label' => $log->tierAtScan?->resolvedWristbandLabel(),
                 'gate_label' => $log->gate_label,
                 'scanned_by' => $log->scannedBy?->name,
                 'scanned_at' => $log->scanned_at?->timezone('Asia/Jakarta')->format('H:i:s'),
@@ -60,7 +62,7 @@ class GateCheckInController extends Controller
                 $q->where('status', TicketStatus::ACTIVE)
                     ->orWhereHas('upgrades', fn ($uq) => $uq->where('status', 'paid')->whereNull('fulfilled_at'));
             })
-            ->with(['currentTier:id,name,code,wristband_color'])
+            ->with(['currentTier:id,name,code,wristband_color,wristband_label'])
             ->latest('id')
             ->limit(10)
             ->get()
@@ -72,6 +74,7 @@ class GateCheckInController extends Controller
                 'seat_code' => $t->seat_code,
                 'tier_name' => $t->currentTier?->name,
                 'wristband_color' => $t->currentTier?->wristband_color,
+                'wristband_label' => $t->currentTier?->resolvedWristbandLabel(),
                 'status' => $t->status->value,
             ]);
 

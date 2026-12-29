@@ -66,6 +66,8 @@ interface TicketCard {
         name: string;
         level: number;
         wristband_color: string | null;
+        wristband_label?: string | null;
+        open_gate_label?: string | null;
     };
     upgrade_targets: UpgradeTarget[];
     pending_upgrade_payment_code: string | null;
@@ -859,6 +861,8 @@ const parentTheme = ROLE_THEMES.parent;
                     :tier-code="t.current_tier.code"
                     :tier-name="t.current_tier.name"
                     :wristband-color="t.current_tier.wristband_color"
+                    :wristband-label="t.current_tier.wristband_label"
+                    :open-gate-label="t.current_tier.open_gate_label || '07.30 WIB'"
                     :seat-label="t.seat_code ? `Kursi ${t.seat_code}` : t.current_tier.code === 'VVIP' ? 'Kursi Diatur Panitia' : t.current_tier.name"
                     :gate-label="gateLabelForTier(t.current_tier.code)"
                     :status="t.status"

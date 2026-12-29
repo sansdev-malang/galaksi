@@ -58,7 +58,9 @@ class TicketCheckoutController extends Controller
                     'quota' => $t->quota,
                     'available_quota' => $t->availableQuota(),
                     'wristband_color' => $t->wristband_color,
+                    'wristband_label' => $t->wristband_label,
                     'ticket_type_label' => $t->ticket_type_label,
+                    'open_gate_label' => $t->open_gate_label,
                     'zone_label' => $t->zone_label,
                     'benefits' => $t->benefits ?? [],
                 ])
@@ -113,10 +115,10 @@ class TicketCheckoutController extends Controller
             })
                 ->where('status', '!=', TicketStatus::CANCELLED->value)
                 ->where(fn ($oq) => $oq->whereDoesntHave('order')->orWhereHas('order', fn ($q) => $q->where('status', '!=', 'in_cart')))
-                ->with(['currentTier:id,code,name,wristband_color', 'order:id,paid_at,created_at', 'bazarVoucher:id,ticket_id,code,amount,status'])
+                ->with(['currentTier:id,code,name,wristband_color,wristband_label,open_gate_label', 'order:id,paid_at,created_at', 'bazarVoucher:id,ticket_id,code,amount,status'])
                 ->latest()
                 ->get()
-                ->map(fn (Ticket $t) => $this->formatDigitalTicket($t));
+                ->map(fn (Ticket $t) => $this->formatDigitalTicket($t, false, $siteSettings->getCmsContent()['open_gate_label'] ?? null));
 
             if ($visitorBuyer) {
                 $activeCartCount = TicketOrder::where('buyer_id', $visitorBuyer->id)
@@ -128,8 +130,9 @@ class TicketCheckoutController extends Controller
 
         $searchQuery = trim((string) $request->query('q', ''));
         $redactPublicSearch = ($visitorBuyer === null && $linkedFamily === null && ! ($request->user()?->isAdmin() ?? false));
+        $globalOpenGate = $siteSettings->getCmsContent()['open_gate_label'] ?? null;
         $searchedTickets = $searchQuery !== ''
-            ? $purchaseService->searchPublicTickets($searchQuery, 10)->map(fn (Ticket $t) => $this->formatDigitalTicket($t, $redactPublicSearch))
+            ? $purchaseService->searchPublicTickets($searchQuery, 10)->map(fn (Ticket $t) => $this->formatDigitalTicket($t, $redactPublicSearch, $globalOpenGate))
             : collect();
 
         $loginDemo = $siteSettings->getLoginDemoSettings();
@@ -201,7 +204,7 @@ class TicketCheckoutController extends Controller
         ]);
     }
 
-    private function formatDigitalTicket(Ticket $t, bool $redactSensitive = false): array
+    private function formatDigitalTicket(Ticket $t, bool $redactSensitive = false, ?string $globalOpenGate = null): array
     {
         $rawPhone = (string) ($t->holder_phone ?? '');
         $maskedPhone = $rawPhone;
@@ -212,6 +215,11 @@ class TicketCheckoutController extends Controller
                 : str_repeat('*', $len);
         }
 
+        $openGateTime = $t->currentTier?->resolvedOpenGateTime($globalOpenGate) ?? '07.30 WIB';
+        $gatePrefix = $t->currentTier?->code === 'VVIP'
+            ? 'Lounge VVIP Selatan'
+            : (($t->currentTier?->code === 'VIP1' || $t->currentTier?->code === 'VIP2') ? 'Gate VIP Selatan' : 'Gate Utama Timur');
+
         return [
             'id' => $t->id,
             'code' => $t->ticket_code,
@@ -221,8 +229,10 @@ class TicketCheckoutController extends Controller
             'tierCode' => $t->currentTier?->code ?? 'FESTIVAL',
             'tierName' => $t->currentTier?->name ?? 'Festival',
             'wristbandColor' => $t->currentTier?->wristband_color ?? 'emerald',
+            'wristbandLabel' => $t->currentTier?->resolvedWristbandLabel(),
+            'openGateLabel' => $openGateTime,
             'seatLabel' => $t->seat_code ? "Kursi {$t->seat_code}" : ($t->currentTier?->name ?? 'Zona Festival'),
-            'gateLabel' => $t->currentTier?->code === 'VVIP' ? 'Lounge VVIP Selatan · 07.30 WIB' : ($t->currentTier?->code === 'VIP1' || $t->currentTier?->code === 'VIP2' ? 'Gate VIP Selatan · 07.30 WIB' : 'Gate Utama Timur · 07.30 WIB'),
+            'gateLabel' => "{$gatePrefix} · {$openGateTime}",
             'status' => $t->status->value,
             'checkedInAt' => $t->checked_in_at?->timezone('Asia/Jakarta')->format('d M Y, H:i').($t->checked_in_at ? ' WIB' : ''),
             'paidAmount' => (int) $t->total_paid_amount,
@@ -252,7 +262,9 @@ class TicketCheckoutController extends Controller
                 'price' => (int) ($t->public_price > 0 ? $t->public_price : $t->price),
                 'available_quota' => $t->availableQuota(),
                 'wristband_color' => $t->wristband_color,
+                'wristband_label' => $t->wristband_label,
                 'ticket_type_label' => $t->ticket_type_label,
+                'open_gate_label' => $t->open_gate_label,
                 'zone_label' => $t->zone_label,
                 'benefits' => $t->benefits ?? [],
             ]);

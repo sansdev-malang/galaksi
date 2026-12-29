@@ -77,7 +77,10 @@ class GalaksiMultiEditionAndUnifiedAuthTest extends TestCase
             'min_price' => $vvip2029->min_price,
             'quota' => 120,
             'default_hub_id' => $vvip2029->default_hub_id,
+            'wristband_color' => 'amber',
+            'wristband_label' => 'Gelang Gold Prioritas',
             'ticket_type_label' => 'Paket 2 Kursi VIP Khusus',
+            'open_gate_label' => '06.45 WIB',
             'zone_label' => 'Zona Tengah Depan 2029',
             'benefits' => ['Akses VVIP 2029', 'Snack & Coffee Break'],
             'allow_checkin_upgrade' => $vvip2029->allow_checkin_upgrade,
@@ -86,12 +89,18 @@ class GalaksiMultiEditionAndUnifiedAuthTest extends TestCase
         ])->assertRedirect();
 
         $vvip2029->refresh();
+        $this->assertSame('amber', $vvip2029->wristband_color);
+        $this->assertSame('Gelang Gold Prioritas', $vvip2029->wristband_label);
         $this->assertSame('Paket 2 Kursi VIP Khusus', $vvip2029->ticket_type_label);
+        $this->assertSame('06.45 WIB', $vvip2029->open_gate_label);
         $this->assertSame('Zona Tengah Depan 2029', $vvip2029->zone_label);
         $this->assertSame(['Akses VVIP 2029', 'Snack & Coffee Break'], $vvip2029->benefits);
 
         $this->get('/e-ticket')->assertInertia(fn (Assert $page) => $page
+            ->where('tiers.3.wristband_color', 'amber')
+            ->where('tiers.3.wristband_label', 'Gelang Gold Prioritas')
             ->where('tiers.3.ticket_type_label', 'Paket 2 Kursi VIP Khusus')
+            ->where('tiers.3.open_gate_label', '06.45 WIB')
             ->where('tiers.3.zone_label', 'Zona Tengah Depan 2029')
             ->where('tiers.3.benefits', ['Akses VVIP 2029', 'Snack & Coffee Break'])
         );

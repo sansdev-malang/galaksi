@@ -20,7 +20,9 @@ interface PublicTier {
     price: number;
     available_quota: number;
     wristband_color: string | null;
+    wristband_label?: string | null;
     ticket_type_label?: string | null;
+    open_gate_label?: string | null;
     zone_label?: string | null;
     benefits: string[];
 }
@@ -276,7 +278,7 @@ function tierZoneText(tier: PublicTier): string {
                                     <span class="text-[11px] font-semibold text-[#7D8A87]"> · Sisa {{ t.available_quota }} kursi </span>
                                 </div>
                                 <p class="mt-1 text-xs leading-relaxed text-[#546460]">
-                                    {{ tierZoneText(t) }} · {{ wristbandLabel(t.wristband_color) }}
+                                    {{ tierZoneText(t) }} · {{ wristbandLabel(t.wristband_color, t.wristband_label) }}
                                 </p>
                                 <div
                                     v-if="t.benefits && t.benefits.length > 0"

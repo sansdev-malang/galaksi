@@ -35,6 +35,7 @@ interface TierStat {
     code: string;
     level: number;
     wristband_color: string | null;
+    wristband_label?: string | null;
     sold_count: number;
     checked_in_count: number;
 }
@@ -78,6 +79,7 @@ interface LookupTicket {
         code: string;
         level: number;
         wristband_color: string | null;
+        wristband_label?: string | null;
         benefits: string[];
     };
     initial_tier_name: string | null;
@@ -607,7 +609,7 @@ const portalTheme = ROLE_THEMES.gate_officer;
                             <div class="truncate text-xs font-extrabold text-foreground">{{ t.name }}</div>
                             <div class="mt-0.5 inline-flex items-center gap-1.5 text-[10px] font-semibold text-muted-foreground">
                                 <span :class="['h-2 w-2 shrink-0 rounded-full', tierDotClass(t.wristband_color)]" />
-                                <span class="truncate">{{ wristbandLabel(t.wristband_color) }}</span>
+                                <span class="truncate">{{ wristbandLabel(t.wristband_color, t.wristband_label) }}</span>
                             </div>
                         </div>
                     </div>
@@ -950,7 +952,9 @@ const portalTheme = ROLE_THEMES.gate_officer;
                             <div class="flex items-center gap-3 text-right">
                                 <div>
                                     <div class="font-mono text-sm font-extrabold">{{ inspectedTicket.ticket_code }}</div>
-                                    <div class="text-[11px] font-semibold opacity-90">{{ wristbandLabel(inspectedTicket.tier.wristband_color) }}</div>
+                                    <div class="text-[11px] font-semibold opacity-90">
+                                        {{ wristbandLabel(inspectedTicket.tier.wristband_color, inspectedTicket.tier.wristband_label) }}
+                                    </div>
                                 </div>
                                 <button
                                     type="button"
@@ -1177,7 +1181,7 @@ const portalTheme = ROLE_THEMES.gate_officer;
                                 <div>
                                     <div class="font-mono text-xs font-extrabold">{{ inspectedTicket.ticket_code }}</div>
                                     <div class="text-[10px] font-semibold opacity-90">
-                                        {{ wristbandLabel(inspectedTicket.tier.wristband_color) }}
+                                        {{ wristbandLabel(inspectedTicket.tier.wristband_color, inspectedTicket.tier.wristband_label) }}
                                     </div>
                                 </div>
                                 <button

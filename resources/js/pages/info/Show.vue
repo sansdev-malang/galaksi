@@ -37,6 +37,8 @@ interface TierItem {
     quota: number;
     available_quota: number;
     wristband_color: string | null;
+    wristband_label?: string | null;
+    open_gate_label?: string | null;
 }
 
 interface Props {
@@ -459,7 +461,9 @@ function tierNote(code: string): string {
                                     <span :class="['h-2.5 w-2.5 rounded-full', tierAccentColor(t.wristband_color)]" />
                                     <span>{{ t.name }}</span>
                                     <Crown v-if="t.pricing_type === 'donation'" class="h-3.5 w-3.5 text-[#D4A024]" />
-                                    <span class="text-xs font-medium text-[#7D8A87]">· {{ wristbandLabel(t.wristband_color) }}</span>
+                                    <span class="text-xs font-medium text-[#7D8A87]"
+                                        >· {{ wristbandLabel(t.wristband_color, t.wristband_label) }}</span
+                                    >
                                 </div>
                                 <p class="mt-0.5 pl-4 text-xs text-[#546460]">{{ tierNote(t.code) }}</p>
                             </div>

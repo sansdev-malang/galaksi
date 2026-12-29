@@ -49,6 +49,7 @@ interface UpgradeTarget {
     to_tier_code: string;
     to_tier_level: number;
     wristband_color: string | null;
+    wristband_label?: string | null;
     is_donation: boolean;
     available_quota: number;
     calculation_mode: string;
@@ -83,6 +84,8 @@ interface TicketItem {
         name: string;
         level: number;
         wristband_color: string | null;
+        wristband_label?: string | null;
+        open_gate_label?: string | null;
         benefits: string[];
         allow_checkin_upgrade: boolean;
     };
@@ -1107,6 +1110,7 @@ const { isTicketPriceMasked, formatTicketPrice } = useTicketPriceDisplay();
                                 :tier-code="t.current_tier.code"
                                 :tier-name="t.current_tier.name"
                                 :wristband-color="t.current_tier.wristband_color"
+                                :wristband-label="t.current_tier.wristband_label"
                                 :seat-label="
                                     t.seat_code
                                         ? `Kursi ${t.seat_code}`
@@ -1121,7 +1125,7 @@ const { isTicketPriceMasked, formatTicketPrice } = useTicketPriceDisplay();
                                 :purchased-at="t.purchased_at"
                                 :event-name="event?.name || 'GALAKSI 2027'"
                                 :event-date-label="event?.event_date_label || '16 Jan 2027'"
-                                :open-gate-label="event?.open_gate_label || '07.30 WIB'"
+                                :open-gate-label="t.current_tier.open_gate_label || event?.open_gate_label || '07.30 WIB'"
                                 :venue-name="event?.venue_name || 'Graha Cakrawala UM'"
                                 :show-checkin-action="
                                     Boolean(t.qr_token) && (t.status !== 'checked_in' || t.paid_upgrades.some((u) => !u.fulfilled_at))
@@ -1644,7 +1648,7 @@ const { isTicketPriceMasked, formatTicketPrice } = useTicketPriceDisplay();
                             <div>
                                 <div class="text-sm font-extrabold text-[#14201E]">{{ target.to_tier_name }}</div>
                                 <div class="text-[11px] text-[#60706D]">
-                                    Sisa {{ target.available_quota }} kursi · {{ wristbandLabel(target.wristband_color) }}
+                                    Sisa {{ target.available_quota }} kursi · {{ wristbandLabel(target.wristband_color, target.wristband_label) }}
                                 </div>
                             </div>
                             <div class="text-right">

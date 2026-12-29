@@ -208,6 +208,8 @@ class BuyerPortalController extends Controller
                         'name' => $ticket->currentTier->name,
                         'level' => $ticket->currentTier->level,
                         'wristband_color' => $ticket->currentTier->wristband_color,
+                        'wristband_label' => $ticket->currentTier->wristband_label,
+                        'open_gate_label' => $ticket->currentTier->open_gate_label,
                         'benefits' => $ticket->currentTier->benefits ?? [],
                         'allow_checkin_upgrade' => $ticket->currentTier->allow_checkin_upgrade,
                     ],

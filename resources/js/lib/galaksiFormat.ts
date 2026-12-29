@@ -3,7 +3,12 @@ export function formatRupiah(amount: number | string | null | undefined): string
     return 'Rp ' + new Intl.NumberFormat('id-ID').format(Number.isFinite(num) ? num : 0);
 }
 
-export function wristbandLabel(color?: string | null): string {
+export function wristbandLabel(color?: string | null, customLabel?: string | null): string {
+    const custom = (customLabel ?? '').trim();
+    if (custom !== '') {
+        return custom;
+    }
+
     switch (color) {
         case 'amber':
             return 'Gelang Gold (Emas)';

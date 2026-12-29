@@ -235,7 +235,9 @@ class AdminController extends Controller
                     'checked_in_count' => $checkedIn,
                     'default_hub_id' => $t->default_hub_id,
                     'wristband_color' => $t->wristband_color,
+                    'wristband_label' => $t->wristband_label,
                     'ticket_type_label' => $t->ticket_type_label,
+                    'open_gate_label' => $t->open_gate_label,
                     'zone_label' => $t->zone_label,
                     'benefits' => $t->benefits ?? [],
                     'allow_checkin_upgrade' => $t->allow_checkin_upgrade,
@@ -788,7 +790,7 @@ class AdminController extends Controller
             ->with([
                 'buyer:id,name,phone,portal_token',
                 'order:id,order_number,channel,status',
-                'currentTier:id,name,code,wristband_color',
+                'currentTier:id,name,code,wristband_color,wristband_label,open_gate_label',
                 'initialTier:id,name',
             ])
             ->latest('id')
@@ -810,6 +812,7 @@ class AdminController extends Controller
                 'tier_name' => $t->currentTier?->name,
                 'initial_tier_name' => $t->initialTier?->name,
                 'wristband_color' => $t->currentTier?->wristband_color,
+                'wristband_label' => $t->currentTier?->wristband_label,
                 'seat_code' => $t->seat_code,
                 'total_paid_amount' => (int) $t->total_paid_amount,
                 'status' => $t->status->value,
@@ -1245,7 +1248,9 @@ class AdminController extends Controller
                         'reserved_count' => 0,
                         'default_hub_id' => $oldTier->default_hub_id ? ($hubMap[$oldTier->default_hub_id] ?? $defaultHubId) : $defaultHubId,
                         'wristband_color' => $oldTier->wristband_color,
+                        'wristband_label' => $oldTier->wristband_label,
                         'ticket_type_label' => $oldTier->ticket_type_label,
+                        'open_gate_label' => $oldTier->open_gate_label,
                         'zone_label' => $oldTier->zone_label,
                         'benefits' => $oldTier->benefits,
                         'allow_checkin_upgrade' => $oldTier->allow_checkin_upgrade,
@@ -1469,7 +1474,10 @@ class AdminController extends Controller
             'min_price' => 'required|integer|min:0',
             'quota' => 'required|integer|min:0',
             'default_hub_id' => 'nullable|integer|exists:hubs,id',
+            'wristband_color' => 'nullable|string|in:emerald,sky,violet,amber',
+            'wristband_label' => 'nullable|string|max:80',
             'ticket_type_label' => 'nullable|string|max:80',
+            'open_gate_label' => 'nullable|string|max:80',
             'zone_label' => 'nullable|string|max:150',
             'benefits' => 'nullable|array|max:12',
             'benefits.*' => 'nullable|string|max:180',
@@ -1478,8 +1486,17 @@ class AdminController extends Controller
             'is_active' => 'boolean',
         ]);
 
+        if (! array_key_exists('wristband_color', $validated) || ! $validated['wristband_color']) {
+            unset($validated['wristband_color']);
+        }
+        if (array_key_exists('wristband_label', $validated)) {
+            $validated['wristband_label'] = trim((string) ($validated['wristband_label'] ?? '')) ?: null;
+        }
         if (array_key_exists('ticket_type_label', $validated)) {
             $validated['ticket_type_label'] = trim((string) ($validated['ticket_type_label'] ?? '')) ?: null;
+        }
+        if (array_key_exists('open_gate_label', $validated)) {
+            $validated['open_gate_label'] = trim((string) ($validated['open_gate_label'] ?? '')) ?: null;
         }
         if (array_key_exists('zone_label', $validated)) {
             $validated['zone_label'] = trim((string) ($validated['zone_label'] ?? '')) ?: null;

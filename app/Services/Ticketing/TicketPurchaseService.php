@@ -981,7 +981,7 @@ class TicketPurchaseService
                     $q->orWhereHas('buyer', fn ($bq) => $bq->whereRaw('LOWER(email) = ?', [$lower]));
                 }
             })
-            ->with(['currentTier:id,code,name,wristband_color', 'order:id,paid_at,created_at', 'bazarVoucher:id,ticket_id,code,amount,status'])
+            ->with(['currentTier:id,code,name,wristband_color,wristband_label,open_gate_label', 'order:id,paid_at,created_at', 'bazarVoucher:id,ticket_id,code,amount,status'])
             ->latest()
             ->limit($limit)
             ->get();

@@ -44,4 +44,30 @@ class TicketTier extends Model
     {
         return max(0, (int) $this->quota - (int) $this->sold_count - (int) $this->reserved_count);
     }
+
+    public function resolvedWristbandLabel(): string
+    {
+        $custom = trim((string) ($this->wristband_label ?? ''));
+        if ($custom !== '') {
+            return $custom;
+        }
+
+        return match ($this->wristband_color) {
+            'amber' => 'Gelang Gold (Emas)',
+            'violet' => 'Gelang Merah Marun / VIP 1',
+            'sky' => 'Gelang Biru Safir',
+            'emerald' => 'Gelang Hijau Zamrud',
+            default => 'Gelang Peserta',
+        };
+    }
+
+    public function resolvedOpenGateTime(?string $globalCmsOpenGate = null): string
+    {
+        $custom = trim((string) ($this->open_gate_label ?? ''));
+        $raw = $custom !== ''
+            ? $custom
+            : (trim((string) $globalCmsOpenGate) ?: 'Open Gate 07.30 WIB');
+
+        return preg_replace('/^Open Gate\s*/i', '', $raw) ?: '07.30 WIB';
+    }
 }

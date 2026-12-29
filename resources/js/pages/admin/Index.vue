@@ -130,7 +130,9 @@ interface Props {
         checked_in_count: number;
         default_hub_id: number | null;
         wristband_color: string | null;
+        wristband_label: string | null;
         ticket_type_label: string | null;
+        open_gate_label: string | null;
         zone_label: string | null;
         benefits: string[];
         allow_checkin_upgrade: boolean;
@@ -1407,10 +1409,28 @@ function saveEvent() {
 }
 
 // Editable copies of tiers & upgrade rules
+const WRISTBAND_COLOR_OPTIONS = [
+    { value: 'emerald', label: 'Hijau Zamrud' },
+    { value: 'sky', label: 'Biru Safir' },
+    { value: 'violet', label: 'Merah Marun' },
+    { value: 'amber', label: 'Gold (Emas)' },
+];
+
+const DEFAULT_WRISTBAND_LABELS: Record<string, string> = {
+    emerald: 'Gelang Hijau Zamrud',
+    sky: 'Gelang Biru Safir',
+    violet: 'Gelang Merah Marun / VIP 1',
+    amber: 'Gelang Gold (Emas)',
+};
+
 function mapEditableTier(t: Props['tiers'][number]) {
+    const color = t.wristband_color || 'emerald';
     return {
         ...t,
+        wristband_color: color,
+        wristband_label: t.wristband_label || DEFAULT_WRISTBAND_LABELS[color] || 'Gelang Peserta',
         ticket_type_label: t.ticket_type_label || (t.code === 'VVIP' ? 'Paket 2 Kursi' : 'Per Kursi'),
+        open_gate_label: t.open_gate_label || '',
         zone_label: t.zone_label || '',
         benefits: Array.isArray(t.benefits) && t.benefits.length > 0 ? [...t.benefits] : [''],
     };
@@ -1426,6 +1446,16 @@ watch(
     },
     { deep: true },
 );
+
+function onTierWristbandColorChange(t: (typeof tierEdits)[number], nextColor: string | number | null) {
+    const normalized = String(nextColor || 'emerald');
+    const prevDefaults = Object.values(DEFAULT_WRISTBAND_LABELS);
+    const currentText = (t.wristband_label || '').trim();
+    t.wristband_color = normalized;
+    if (currentText === '' || prevDefaults.includes(currentText)) {
+        t.wristband_label = DEFAULT_WRISTBAND_LABELS[normalized] || 'Gelang Peserta';
+    }
+}
 
 function addTierBenefit(t: (typeof tierEdits)[number]) {
     if (t.benefits.length >= 12) return;
@@ -4517,9 +4547,37 @@ const { roleTheme } = useRoleTheme();
                                 </button>
                             </div>
 
-                            <!-- Ketentuan & Fasilitas (Jenis Tiket, Zona, dan Poin Benefits) -->
-                            <div class="grid grid-cols-1 gap-3 border-t border-dashed pt-3 md:grid-cols-12">
+                            <!-- Ketentuan & Fasilitas (Gelang Akses, Open Gate, Jenis Tiket, Zona, dan Poin Benefits) -->
+                            <div class="grid grid-cols-1 gap-3 border-t border-dashed pt-3 sm:grid-cols-2 md:grid-cols-12">
+                                <div class="md:col-span-2">
+                                    <label class="mb-1 block text-[10px] font-bold text-muted-foreground">Warna Gelang</label>
+                                    <FloatingSelect
+                                        :model-value="t.wristband_color"
+                                        @update:model-value="onTierWristbandColorChange(t, $event)"
+                                        compact
+                                        theme="admin"
+                                        :options="WRISTBAND_COLOR_OPTIONS"
+                                    />
+                                </div>
                                 <div class="md:col-span-3">
+                                    <label class="text-[10px] font-bold text-muted-foreground">Label Gelang Akses</label>
+                                    <input
+                                        v-model="t.wristband_label"
+                                        type="text"
+                                        placeholder="Mis. Gelang Hijau Zamrud"
+                                        class="mt-1 w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-semibold"
+                                    />
+                                </div>
+                                <div class="md:col-span-2">
+                                    <label class="text-[10px] font-bold text-muted-foreground">Jam Open Gate (Opsional)</label>
+                                    <input
+                                        v-model="t.open_gate_label"
+                                        type="text"
+                                        :placeholder="cmsForm.open_gate_label || '07.30 WIB'"
+                                        class="mt-1 w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-semibold"
+                                    />
+                                </div>
+                                <div class="md:col-span-2">
                                     <label class="text-[10px] font-bold text-muted-foreground">Jenis Tiket</label>
                                     <input
                                         v-model="t.ticket_type_label"
@@ -4528,7 +4586,7 @@ const { roleTheme } = useRoleTheme();
                                         class="mt-1 w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-semibold"
                                     />
                                 </div>
-                                <div class="md:col-span-4">
+                                <div class="sm:col-span-2 md:col-span-3">
                                     <label class="text-[10px] font-bold text-muted-foreground">Zona Kursi / Area</label>
                                     <input
                                         v-model="t.zone_label"
@@ -4537,43 +4595,44 @@ const { roleTheme } = useRoleTheme();
                                         class="mt-1 w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-semibold"
                                     />
                                 </div>
-                                <div class="md:col-span-5">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <label class="text-[10px] font-bold text-muted-foreground">
-                                            Poin Ketentuan &amp; Fasilitas ({{ t.benefits.length }})
-                                        </label>
+                            </div>
+
+                            <div class="border-t border-dashed pt-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <label class="text-[10px] font-bold text-muted-foreground">
+                                        Poin Ketentuan &amp; Fasilitas ({{ t.benefits.length }})
+                                    </label>
+                                    <button
+                                        type="button"
+                                        @click="addTierBenefit(t)"
+                                        :disabled="t.benefits.length >= 12"
+                                        class="inline-flex cursor-pointer items-center gap-1 rounded-md border bg-background px-2 py-0.5 text-[10px] font-bold hover:bg-muted disabled:opacity-45"
+                                    >
+                                        <Plus class="h-3 w-3" /> Tambah Poin
+                                    </button>
+                                </div>
+                                <div class="mt-1.5 grid grid-cols-1 gap-1.5 md:grid-cols-2">
+                                    <div v-for="(_b, bIdx) in t.benefits" :key="`tier-${t.id}-b-${bIdx}`" class="flex items-center gap-1.5">
+                                        <input
+                                            v-model="t.benefits[bIdx]"
+                                            type="text"
+                                            placeholder="Tulis fasilitas / ketentuan tiket..."
+                                            class="w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs"
+                                        />
                                         <button
                                             type="button"
-                                            @click="addTierBenefit(t)"
-                                            :disabled="t.benefits.length >= 12"
-                                            class="inline-flex cursor-pointer items-center gap-1 rounded-md border bg-background px-2 py-0.5 text-[10px] font-bold hover:bg-muted disabled:opacity-45"
+                                            @click="removeTierBenefit(t, bIdx)"
+                                            title="Hapus poin"
+                                            class="shrink-0 cursor-pointer rounded-lg border border-rose-500/30 bg-rose-500/10 p-1.5 text-rose-600 hover:bg-rose-500/20 dark:text-rose-300"
                                         >
-                                            <Plus class="h-3 w-3" /> Tambah Poin
+                                            <Trash2 class="h-3 w-3" />
                                         </button>
                                     </div>
-                                    <div class="mt-1 space-y-1.5">
-                                        <div v-for="(_b, bIdx) in t.benefits" :key="`tier-${t.id}-b-${bIdx}`" class="flex items-center gap-1.5">
-                                            <input
-                                                v-model="t.benefits[bIdx]"
-                                                type="text"
-                                                placeholder="Tulis fasilitas / ketentuan tiket..."
-                                                class="w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs"
-                                            />
-                                            <button
-                                                type="button"
-                                                @click="removeTierBenefit(t, bIdx)"
-                                                title="Hapus poin"
-                                                class="shrink-0 cursor-pointer rounded-lg border border-rose-500/30 bg-rose-500/10 p-1.5 text-rose-600 hover:bg-rose-500/20 dark:text-rose-300"
-                                            >
-                                                <Trash2 class="h-3 w-3" />
-                                            </button>
-                                        </div>
-                                        <div
-                                            v-if="t.benefits.length === 0"
-                                            class="rounded-lg border border-dashed px-2.5 py-1.5 text-[11px] text-muted-foreground"
-                                        >
-                                            Belum ada poin tambahan. Klik "+ Tambah Poin" jika ingin menambah.
-                                        </div>
+                                    <div
+                                        v-if="t.benefits.length === 0"
+                                        class="rounded-lg border border-dashed px-2.5 py-1.5 text-[11px] text-muted-foreground md:col-span-2"
+                                    >
+                                        Belum ada poin tambahan. Klik "+ Tambah Poin" jika ingin menambah.
                                     </div>
                                 </div>
                             </div>

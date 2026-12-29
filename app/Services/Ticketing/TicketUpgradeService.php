@@ -66,6 +66,8 @@ class TicketUpgradeService
                     'to_tier_code' => $rule->toTier->code,
                     'to_tier_level' => $rule->toTier->level,
                     'wristband_color' => $rule->toTier->wristband_color,
+                    'wristband_label' => $rule->toTier->wristband_label,
+                    'open_gate_label' => $rule->toTier->open_gate_label,
                     'is_donation' => $rule->toTier->isDonation(),
                     'available_quota' => $rule->toTier->availableQuota(),
                     'calculation_mode' => $rule->calculation_mode,

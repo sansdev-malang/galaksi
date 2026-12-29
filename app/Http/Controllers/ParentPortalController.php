@@ -132,6 +132,8 @@ class ParentPortalController extends Controller
                         'name' => $ticket->currentTier->name,
                         'level' => $ticket->currentTier->level,
                         'wristband_color' => $ticket->currentTier->wristband_color,
+                        'wristband_label' => $ticket->currentTier->wristband_label,
+                        'open_gate_label' => $ticket->currentTier->open_gate_label,
                     ],
                     'upgrade_targets' => $upgradeService->availableTargets($ticket, false),
                     'pending_upgrade_payment_code' => $pendingUpgrade?->payment?->payment_code,

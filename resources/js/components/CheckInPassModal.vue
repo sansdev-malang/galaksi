@@ -21,6 +21,7 @@ export interface CheckInTicketItem {
         name: string;
         level?: number;
         wristband_color: string | null;
+        wristband_label?: string | null;
     };
     paid_upgrades?: Array<{
         id: number;
@@ -290,7 +291,7 @@ onBeforeUnmount(() => {
                         </div>
                         <h3 class="mt-1 truncate text-base font-extrabold text-[#14201E]">{{ activeTicket.holder_name }}</h3>
                         <p class="mt-0.5 text-[11px] font-medium text-[#60706D]">
-                            {{ wristbandLabel(activeTicket.current_tier.wristband_color) }} ·
+                            {{ wristbandLabel(activeTicket.current_tier.wristband_color, activeTicket.current_tier.wristband_label) }} ·
                             {{ gateLabelForTier(activeTicket.current_tier.code) }}
                         </p>
                     </div>
