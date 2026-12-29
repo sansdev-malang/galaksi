@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Calendar, Clock, Crown, MapPin, MessageCircle, Sparkles, Users, X } from 'lucide-vue-next';
-import { computed, onBeforeUnmount, onMounted } from 'vue';
+import { Calendar, Clock, Crown, MapPin, MessageCircle, Users, X } from 'lucide-vue-next';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 export interface TicketScheduleStatusInfo {
     audience: 'parent' | 'public';
@@ -93,22 +93,50 @@ const scheduleCards = computed<ScheduleCardItem[]>(() => {
     return cards;
 });
 
-const nextOpeningCountdown = computed<string | null>(() => {
+const nowMs = ref(Date.now());
+let countdownTimer: number | null = null;
+
+function syncCountdownTimer(active: boolean) {
+    if (typeof window === 'undefined') return;
+    if (countdownTimer !== null) {
+        window.clearInterval(countdownTimer);
+        countdownTimer = null;
+    }
+    if (active) {
+        nowMs.value = Date.now();
+        countdownTimer = window.setInterval(() => {
+            nowMs.value = Date.now();
+        }, 1000);
+    }
+}
+
+watch(
+    () => props.open,
+    (isOpen) => syncCountdownTimer(isOpen),
+    { immediate: true },
+);
+
+const countdownParts = computed<{ days: string; hours: string; minutes: string; seconds: string } | null>(() => {
     const candidates = scheduleCards.value
         .map((c) => c.status)
         .filter((s) => s.reason === 'upcoming' && s.starts_at)
         .map((s) => new Date(s.starts_at as string).getTime())
-        .filter((ms) => !Number.isNaN(ms) && ms > Date.now());
+        .filter((ms) => !Number.isNaN(ms) && ms > nowMs.value);
 
     if (candidates.length === 0) return null;
     const earliest = Math.min(...candidates);
-    const diffMs = earliest - Date.now();
-    const days = Math.floor(diffMs / 86400000);
-    const hours = Math.floor((diffMs % 86400000) / 3600000);
+    const totalSeconds = Math.max(0, Math.floor((earliest - nowMs.value) / 1000));
+    const days = Math.floor(totalSeconds / 86400);
+    const hours = Math.floor((totalSeconds % 86400) / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
 
-    if (days > 0) return `Pembukaan dimulai ${days} hari ${hours} jam lagi`;
-    const mins = Math.max(1, Math.floor((diffMs % 3600000) / 60000));
-    return `Pembukaan dimulai ${hours} jam ${mins} menit lagi`;
+    return {
+        days: String(days).padStart(2, '0'),
+        hours: String(hours).padStart(2, '0'),
+        minutes: String(minutes).padStart(2, '0'),
+        seconds: String(seconds).padStart(2, '0'),
+    };
 });
 
 function handleKeydown(e: KeyboardEvent) {
@@ -124,6 +152,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+    syncCountdownTimer(false);
     if (typeof window !== 'undefined') {
         window.removeEventListener('keydown', handleKeydown);
     }
@@ -169,18 +198,22 @@ onBeforeUnmount(() => {
                                 <img
                                     src="/images/logo-galaksi.webp"
                                     alt="Logo GALAKSI"
-                                    class="shadow-xs h-9 w-9 shrink-0 rounded-xl bg-white/85 object-contain p-1 ring-1 ring-[#EAD8A6] sm:h-11 sm:w-11 sm:rounded-2xl sm:p-1.5"
+                                    class="shadow-xs h-10 w-10 shrink-0 rounded-xl bg-white/85 object-contain p-1 ring-1 ring-[#EAD8A6] sm:h-11 sm:w-11 sm:rounded-2xl sm:p-1.5"
                                 />
                                 <div class="min-w-0">
-                                    <span
-                                        class="inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-[0.12em] text-[#9A4E16] ring-1 ring-[#F47B25]/25 sm:px-2.5 sm:text-[10px]"
-                                    >
-                                        <Sparkles class="h-2.5 w-2.5 text-[#F47B25] sm:h-3 sm:w-3" />
-                                        <span>Informasi Jadwal Tiket</span>
-                                    </span>
-                                    <h2 class="mt-1 text-base font-extrabold leading-tight tracking-tight text-[#1E242B] sm:mt-1.5 sm:text-xl">
+                                    <h2 class="text-base font-extrabold leading-tight tracking-tight text-[#1E242B] sm:text-xl">
                                         {{ flyer.event_name }}
                                     </h2>
+                                    <div class="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-semibold text-[#5A5344]">
+                                        <span v-if="flyer.event_date_label" class="inline-flex items-center gap-1">
+                                            <Calendar class="h-3 w-3 text-[#D96B27]" />
+                                            <span>{{ flyer.event_date_label }}</span>
+                                        </span>
+                                        <span v-if="flyer.venue_name" class="inline-flex items-center gap-1">
+                                            <MapPin class="h-3 w-3 text-[#D96B27]" />
+                                            <span>{{ flyer.venue_name }}</span>
+                                        </span>
+                                    </div>
                                 </div>
                             </div>
 
@@ -194,25 +227,36 @@ onBeforeUnmount(() => {
                             </button>
                         </div>
 
+                        <!-- Live Countdown Pembukaan -->
                         <div
-                            class="relative z-10 mt-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-semibold text-[#5A5344] sm:mt-2.5 sm:text-[11.5px]"
+                            v-if="countdownParts"
+                            class="shadow-xs relative z-10 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/95 px-3 py-2 ring-1 ring-[#EAD8A6] sm:px-3.5"
                         >
-                            <span v-if="flyer.event_date_label" class="inline-flex items-center gap-1">
-                                <Calendar class="h-3 w-3 text-[#D96B27] sm:h-3.5 sm:w-3.5" />
-                                <span>{{ flyer.event_date_label }}</span>
+                            <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[#9A4E16] sm:text-xs">
+                                <Clock class="h-3.5 w-3.5 text-[#F47B25]" />
+                                <span>Dibuka dalam</span>
                             </span>
-                            <span v-if="flyer.venue_name" class="inline-flex items-center gap-1">
-                                <MapPin class="h-3 w-3 text-[#D96B27] sm:h-3.5 sm:w-3.5" />
-                                <span>{{ flyer.venue_name }}</span>
-                            </span>
-                        </div>
-
-                        <div
-                            v-if="nextOpeningCountdown"
-                            class="shadow-xs relative z-10 mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11px] font-extrabold text-[#9A4E16] ring-1 ring-[#EAD8A6] sm:mt-2.5 sm:px-3.5 sm:py-1.5 sm:text-[11.5px]"
-                        >
-                            <Clock class="h-3 w-3 text-[#F47B25] sm:h-3.5 sm:w-3.5" />
-                            <span>{{ nextOpeningCountdown }}</span>
+                            <div class="flex items-center gap-1.5 font-mono tabular-nums">
+                                <div class="flex items-baseline gap-0.5 rounded-lg bg-[#FFF7EF] px-2 py-1 ring-1 ring-[#F47B25]/20">
+                                    <span class="text-xs font-extrabold text-[#1E242B] sm:text-sm">{{ countdownParts.days }}</span>
+                                    <span class="font-sans text-[9.5px] font-bold text-[#9A4E16]">h</span>
+                                </div>
+                                <span class="text-xs font-bold text-[#C8B88A]">:</span>
+                                <div class="flex items-baseline gap-0.5 rounded-lg bg-[#FFF7EF] px-2 py-1 ring-1 ring-[#F47B25]/20">
+                                    <span class="text-xs font-extrabold text-[#1E242B] sm:text-sm">{{ countdownParts.hours }}</span>
+                                    <span class="font-sans text-[9.5px] font-bold text-[#9A4E16]">j</span>
+                                </div>
+                                <span class="text-xs font-bold text-[#C8B88A]">:</span>
+                                <div class="flex items-baseline gap-0.5 rounded-lg bg-[#FFF7EF] px-2 py-1 ring-1 ring-[#F47B25]/20">
+                                    <span class="text-xs font-extrabold text-[#1E242B] sm:text-sm">{{ countdownParts.minutes }}</span>
+                                    <span class="font-sans text-[9.5px] font-bold text-[#9A4E16]">m</span>
+                                </div>
+                                <span class="text-xs font-bold text-[#C8B88A]">:</span>
+                                <div class="flex items-baseline gap-0.5 rounded-lg bg-[#F47B25] px-2 py-1 text-white">
+                                    <span class="text-xs font-extrabold sm:text-sm">{{ countdownParts.seconds }}</span>
+                                    <span class="font-sans text-[9.5px] font-bold text-orange-100">d</span>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
