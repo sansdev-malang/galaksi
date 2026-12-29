@@ -3,6 +3,7 @@ import AuditoriumSeatPicker, { type VipSeatMapPayload } from '@/components/Audit
 import FloatingSelect from '@/components/FloatingSelect.vue';
 import QrCodeCanvas from '@/components/QrCodeCanvas.vue';
 import TicketPriceMaskToggleCard from '@/components/TicketPriceMaskToggleCard.vue';
+import TicketScheduleFlyerModal, { type TicketScheduleFlyerPayload } from '@/components/TicketScheduleFlyerModal.vue';
 import { useRoleTheme } from '@/composables/useRoleTheme';
 import AppLayout from '@/layouts/AppLayout.vue';
 import {
@@ -536,6 +537,12 @@ interface Props {
         sponsor_hero_title: string;
         sponsor_hero_desc: string;
         sponsor_impacts: Array<{ key: string; title: string; desc: string; badgeClass: string }>;
+        ticket_schedule_flyer?: {
+            enabled?: boolean;
+            vvip_whatsapp?: string;
+            vvip_contact_name?: string;
+            vvip_note?: string;
+        };
     };
     envSettings?: Record<string, string | boolean | undefined> | null;
     paymentMode?: {
@@ -1369,6 +1376,12 @@ const eventForm = useForm({
     fb_runner_fee: props.event.fb_runner_fee ?? 2000,
     payment_expiry_minutes: props.event.payment_expiry_minutes,
     auto_complete_hub_minutes: props.event.auto_complete_hub_minutes,
+    flyer_enabled: props.cms.ticket_schedule_flyer?.enabled ?? true,
+    flyer_vvip_whatsapp: props.cms.ticket_schedule_flyer?.vvip_whatsapp || '',
+    flyer_vvip_contact_name: props.cms.ticket_schedule_flyer?.vvip_contact_name || 'Panitia Ticketing & VVIP',
+    flyer_vvip_note:
+        props.cms.ticket_schedule_flyer?.vvip_note ||
+        'Khusus tiket VVIP dapat dipesan kapan saja meskipun periode pembelian reguler belum dibuka dengan menghubungi panitia.',
 });
 
 const savingKey = ref<string | null>(null);
@@ -1407,6 +1420,81 @@ function saveEvent() {
         onSuccess: () => markSaved('event'),
     });
 }
+
+const showFlyerPreview = ref(false);
+
+function formatScheduleDatePreview(raw: string): string | null {
+    if (!raw) return null;
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return raw;
+    const formatted = new Intl.DateTimeFormat('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+    }).format(d);
+    return `${formatted.replace('.', ':')} WIB`;
+}
+
+function buildPreviewWaUrl(rawPhone: string, contactName: string, eventName: string): string | null {
+    let digits = rawPhone.replace(/\D+/g, '');
+    if (digits.length < 8) return null;
+    if (digits.startsWith('0062')) digits = `62${digits.slice(4)}`;
+    else if (digits.startsWith('0')) digits = `62${digits.slice(1)}`;
+    else if (digits.startsWith('8')) digits = `62${digits}`;
+    const msg = `Halo ${contactName || 'Panitia Ticketing & VVIP'}, saya ingin menanyakan pemesanan tiket VVIP ${eventName}.`;
+    return `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
+}
+
+const previewFlyerPayload = computed<TicketScheduleFlyerPayload>(() => {
+    const shellFlyer = (page.props.publicShell as { ticket_schedule_flyer?: TicketScheduleFlyerPayload | null } | undefined)?.ticket_schedule_flyer;
+    const parentStartLabel = formatScheduleDatePreview(eventForm.parent_ticket_sales_start_at) ?? shellFlyer?.parent_status?.starts_at_label ?? null;
+    const parentEndLabel = formatScheduleDatePreview(eventForm.parent_ticket_sales_end_at) ?? shellFlyer?.parent_status?.ends_at_label ?? null;
+    const publicStartLabel = formatScheduleDatePreview(eventForm.public_ticket_sales_start_at) ?? shellFlyer?.public_status?.starts_at_label ?? null;
+    const publicEndLabel = formatScheduleDatePreview(eventForm.public_ticket_sales_end_at) ?? shellFlyer?.public_status?.ends_at_label ?? null;
+    const contactName = (eventForm.flyer_vvip_contact_name || '').trim() || 'Panitia Ticketing & VVIP';
+
+    return {
+        enabled: Boolean(eventForm.flyer_enabled),
+        has_upcoming: shellFlyer?.has_upcoming ?? true,
+        signature: shellFlyer?.signature || 'admin-preview',
+        event_id: props.event.id,
+        event_name: eventForm.name || props.event.name,
+        event_date_label: shellFlyer?.event_date_label || 'Sabtu, 16 Januari 2027',
+        open_gate_label: shellFlyer?.open_gate_label || 'Open Gate 07.30 WIB',
+        venue_name: eventForm.venue_name || props.event.venue_name || 'Graha Cakrawala UM',
+        vvip_contact_name: contactName,
+        vvip_whatsapp: eventForm.flyer_vvip_whatsapp,
+        vvip_whatsapp_url: buildPreviewWaUrl(eventForm.flyer_vvip_whatsapp || '', contactName, eventForm.name || props.event.name),
+        vvip_note:
+            (eventForm.flyer_vvip_note || '').trim() ||
+            'Khusus tiket VVIP dapat dipesan kapan saja meskipun periode pembelian reguler belum dibuka dengan menghubungi panitia.',
+        parent_status: {
+            audience: 'parent',
+            audience_label: 'Wali Murid',
+            is_open: props.event.parent_purchase_status?.is_open ?? false,
+            reason: (props.event.parent_purchase_status?.reason as 'open' | 'closed_by_admin' | 'upcoming' | 'ended') || 'upcoming',
+            starts_at: eventForm.parent_ticket_sales_start_at || shellFlyer?.parent_status?.starts_at || null,
+            ends_at: eventForm.parent_ticket_sales_end_at || shellFlyer?.parent_status?.ends_at || null,
+            starts_at_label: parentStartLabel,
+            ends_at_label: parentEndLabel,
+            message: props.event.parent_purchase_status?.message || 'Jadwal pembelian & upgrade Wali Murid SAANS.',
+        },
+        public_status: {
+            audience: 'public',
+            audience_label: 'Pengunjung Umum',
+            is_open: props.event.public_purchase_status?.is_open ?? false,
+            reason: (props.event.public_purchase_status?.reason as 'open' | 'closed_by_admin' | 'upcoming' | 'ended') || 'upcoming',
+            starts_at: eventForm.public_ticket_sales_start_at || shellFlyer?.public_status?.starts_at || null,
+            ends_at: eventForm.public_ticket_sales_end_at || shellFlyer?.public_status?.ends_at || null,
+            starts_at_label: publicStartLabel,
+            ends_at_label: publicEndLabel,
+            message: props.event.public_purchase_status?.message || 'Jadwal pembelian & upgrade Pengunjung Umum.',
+        },
+    };
+});
 
 // Editable copies of tiers & upgrade rules
 const WRISTBAND_COLOR_OPTIONS = [
@@ -4453,6 +4541,83 @@ const { roleTheme } = useRoleTheme();
                                     Reset Jadwal
                                 </button>
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- Pengaturan Popup Flyer Jadwal & VVIP via WhatsApp Panitia -->
+                    <div class="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/[0.04] p-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <div class="text-xs font-black text-amber-900 dark:text-amber-200">
+                                    Popup Flyer Jadwal Pembelian &amp; Pemesanan VVIP via Panitia
+                                </div>
+                                <p class="text-[10.5px] text-muted-foreground">
+                                    Tampil otomatis di halaman publik &amp; portal pengunjung saat salah satu periode jadwal masih berstatus
+                                    <strong>Terjadwal</strong> (tanpa menampilkan harga).
+                                </p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button
+                                    type="button"
+                                    @click="showFlyerPreview = true"
+                                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-amber-500/40 bg-background px-3 py-1.5 text-[11px] font-extrabold text-amber-800 transition hover:bg-amber-500/10 dark:text-amber-200"
+                                >
+                                    <Eye class="h-3.5 w-3.5" />
+                                    <span>Pratinjau Flyer</span>
+                                </button>
+                                <label
+                                    class="flex cursor-pointer items-center gap-2 rounded-full border bg-background px-3 py-1.5 text-[11px] font-bold"
+                                >
+                                    <input v-model="eventForm.flyer_enabled" type="checkbox" class="rounded" />
+                                    <span>Aktifkan Popup Flyer Otomatis</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div
+                            v-if="!eventForm.ticket_sales_open || !props.event.ticket_sales_open"
+                            class="flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-[11px] font-semibold text-amber-900 dark:text-amber-200"
+                        >
+                            <AlertTriangle class="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                            <span>
+                                Agar popup flyer otomatis tampil ke pengunjung (status <strong>Terjadwal</strong>), centang terlebih dahulu
+                                <strong>Aktifkan Pembelian &amp; Upgrade Tiket</strong> di atas lalu klik <strong>Simpan Status Tiket</strong>.
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                            <div>
+                                <label class="mb-1 block text-[11px] font-bold">Nomor WhatsApp Panitia (Khusus VVIP)</label>
+                                <input
+                                    v-model="eventForm.flyer_vvip_whatsapp"
+                                    type="text"
+                                    placeholder="Contoh: 081234567890"
+                                    class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-semibold"
+                                />
+                                <p class="mt-1 text-[10px] text-muted-foreground">
+                                    Menjadi tombol <strong>Hubungi Panitia via WhatsApp</strong> di dalam flyer untuk pemesanan VVIP sebelum jadwal
+                                    dibuka.
+                                </p>
+                            </div>
+                            <div>
+                                <label class="mb-1 block text-[11px] font-bold">Nama Kontak / Label Panitia</label>
+                                <input
+                                    v-model="eventForm.flyer_vvip_contact_name"
+                                    type="text"
+                                    placeholder="Panitia Ticketing & VVIP"
+                                    class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-semibold"
+                                />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="mb-1 block text-[11px] font-bold">Pesan / Catatan VVIP pada Flyer</label>
+                            <textarea
+                                v-model="eventForm.flyer_vvip_note"
+                                rows="2"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-medium"
+                                placeholder="Khusus tiket VVIP dapat dipesan kapan saja meskipun periode pembelian reguler belum dibuka dengan menghubungi panitia."
+                            />
                         </div>
                     </div>
                 </form>
@@ -12578,5 +12743,13 @@ const { roleTheme } = useRoleTheme();
                 </form>
             </div>
         </div>
+
+        <TicketScheduleFlyerModal
+            :open="showFlyerPreview"
+            :flyer="previewFlyerPayload"
+            audience="guest"
+            @close="showFlyerPreview = false"
+            @dismiss-today="showFlyerPreview = false"
+        />
     </AppLayout>
 </template>

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import PwaInstallManager from '@/components/PwaInstallManager.vue';
 import SocialBrandIcon from '@/components/SocialBrandIcon.vue';
+import TicketScheduleFlyerModal, { type TicketScheduleFlyerPayload } from '@/components/TicketScheduleFlyerModal.vue';
 import { usePresenceHeartbeat } from '@/composables/usePresenceHeartbeat';
 import { useRoleTheme } from '@/composables/useRoleTheme';
 import { playAlertChime, showBrowserNotification, subscribeToWebPush } from '@/lib/galaksiAudio';
 import { openPwaInstallSheet, usePwaInstallState } from '@/lib/galaksiPwa';
+import { SCHEDULE_FLYER_OPEN_EVENT } from '@/lib/scheduleFlyer';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 import {
@@ -521,6 +523,7 @@ const eventMeta = computed(() => {
             venue_address?: string;
             organizer_name?: string;
             social_links?: Array<{ platform: string; label: string; url: string }>;
+            ticket_schedule_flyer?: TicketScheduleFlyerPayload | null;
             visibility?: {
                 disabled_behavior?: 'redirect_home' | 'coming_soon';
                 pages?: Record<string, boolean>;
@@ -822,10 +825,134 @@ function goMobileBack() {
     }
     router.visit(fallbackHref);
 }
+
+const showScheduleFlyer = ref(false);
+let flyerAutoTimer: number | null = null;
+
+const scheduleFlyer = computed<TicketScheduleFlyerPayload | null>(() => {
+    const shell = page.props.publicShell as { ticket_schedule_flyer?: TicketScheduleFlyerPayload | null } | undefined;
+    return shell?.ticket_schedule_flyer ?? null;
+});
+
+const flyerAudience = computed<'guest' | 'parent' | 'public'>(() => {
+    if (!authSession.value.loggedIn) return 'guest';
+    return authSession.value.isParent ? 'parent' : 'public';
+});
+
+const flyerEligibleForViewer = computed(() => {
+    const flyer = scheduleFlyer.value;
+    if (!flyer || !flyer.enabled) return false;
+    if (authSession.value.isStaff) return false;
+    if (isAuthFocusedPage.value || activePath.value.startsWith('/parent/vvip') || activePath.value.startsWith('/payments/')) {
+        return false;
+    }
+
+    if (flyerAudience.value === 'parent') {
+        return flyer.parent_status?.reason === 'upcoming';
+    }
+    if (flyerAudience.value === 'public') {
+        return flyer.public_status?.reason === 'upcoming';
+    }
+
+    return flyer.parent_status?.reason === 'upcoming' || flyer.public_status?.reason === 'upcoming';
+});
+
+function flyerStorageKeys(audience: string, signature: string) {
+    return {
+        sessionKey: `galaksi_flyer_session_${audience}_${signature}`,
+        dailyKey: `galaksi_flyer_daily_${audience}_${signature}`,
+    };
+}
+
+function isFlyerSuppressed(audience: string, signature: string): boolean {
+    if (typeof window === 'undefined') return true;
+    const { sessionKey, dailyKey } = flyerStorageKeys(audience, signature);
+    try {
+        if (window.sessionStorage.getItem(sessionKey) === '1') {
+            return true;
+        }
+        const dailyRaw = window.localStorage.getItem(dailyKey);
+        if (dailyRaw && Number(dailyRaw) > Date.now()) {
+            return true;
+        }
+    } catch {
+        // Ignore storage errors
+    }
+    return false;
+}
+
+function evaluateAutoScheduleFlyer() {
+    if (typeof window === 'undefined') return;
+    if (flyerAutoTimer !== null) {
+        window.clearTimeout(flyerAutoTimer);
+        flyerAutoTimer = null;
+    }
+
+    if (!flyerEligibleForViewer.value || !scheduleFlyer.value) {
+        showScheduleFlyer.value = false;
+        return;
+    }
+
+    const audience = flyerAudience.value;
+    const signature = scheduleFlyer.value.signature;
+    if (isFlyerSuppressed(audience, signature)) {
+        return;
+    }
+
+    flyerAutoTimer = window.setTimeout(() => {
+        if (flyerEligibleForViewer.value && scheduleFlyer.value && !isFlyerSuppressed(flyerAudience.value, scheduleFlyer.value.signature)) {
+            showScheduleFlyer.value = true;
+        }
+    }, 350);
+}
+
+function closeScheduleFlyer(suppressToday = false) {
+    showScheduleFlyer.value = false;
+    if (typeof window === 'undefined' || !scheduleFlyer.value) return;
+    const { sessionKey, dailyKey } = flyerStorageKeys(flyerAudience.value, scheduleFlyer.value.signature);
+    try {
+        window.sessionStorage.setItem(sessionKey, '1');
+        if (suppressToday) {
+            window.localStorage.setItem(dailyKey, String(Date.now() + 86400000));
+        }
+    } catch {
+        // Ignore storage errors
+    }
+}
+
+function handleManualOpenScheduleFlyer() {
+    if (scheduleFlyer.value) {
+        showScheduleFlyer.value = true;
+    }
+}
+
+watch([flyerEligibleForViewer, flyerAudience, activePath], () => {
+    evaluateAutoScheduleFlyer();
+});
+
+onMounted(() => {
+    evaluateAutoScheduleFlyer();
+    window.addEventListener(SCHEDULE_FLYER_OPEN_EVENT, handleManualOpenScheduleFlyer);
+});
+
+onBeforeUnmount(() => {
+    if (flyerAutoTimer !== null) {
+        window.clearTimeout(flyerAutoTimer);
+    }
+    window.removeEventListener(SCHEDULE_FLYER_OPEN_EVENT, handleManualOpenScheduleFlyer);
+});
 </script>
 
 <template>
     <PwaInstallManager :app-name="eventMeta.name" />
+    <TicketScheduleFlyerModal
+        v-if="scheduleFlyer"
+        :open="showScheduleFlyer"
+        :flyer="scheduleFlyer"
+        :audience="flyerAudience"
+        @close="closeScheduleFlyer(false)"
+        @dismiss-today="closeScheduleFlyer(true)"
+    />
     <div
         :class="[
             'galaksi-public-shell relative flex min-h-dvh w-full flex-col overflow-x-clip text-[#1E242B] selection:bg-[#FFEFE4] selection:text-[#C85A17]',

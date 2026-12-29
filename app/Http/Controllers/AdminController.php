@@ -1030,8 +1030,9 @@ class AdminController extends Controller
         ]);
     }
 
-    public function updateEvent(Request $request): RedirectResponse
+    public function updateEvent(Request $request, ?SiteSettingService $siteSettings = null): RedirectResponse
     {
+        $siteSettings ??= app(SiteSettingService::class);
         $event = Event::where('is_active', true)->firstOrFail();
 
         $validated = $request->validate([
@@ -1056,7 +1057,29 @@ class AdminController extends Controller
             'fb_runner_fee' => 'nullable|integer|min:0|max:500000',
             'payment_expiry_minutes' => 'required|integer|min:5|max:120',
             'auto_complete_hub_minutes' => 'required|integer|min:5|max:240',
+            'flyer_enabled' => 'nullable|boolean',
+            'flyer_vvip_whatsapp' => 'nullable|string|max:30',
+            'flyer_vvip_contact_name' => 'nullable|string|max:80',
+            'flyer_vvip_note' => 'nullable|string|max:400',
         ]);
+
+        if ($request->hasAny(['flyer_enabled', 'flyer_vvip_whatsapp', 'flyer_vvip_contact_name', 'flyer_vvip_note'])) {
+            $siteSettings->saveCmsContent([
+                'ticket_schedule_flyer' => SiteSettingService::normalizeTicketScheduleFlyer([
+                    'enabled' => $validated['flyer_enabled'] ?? true,
+                    'vvip_whatsapp' => $validated['flyer_vvip_whatsapp'] ?? '',
+                    'vvip_contact_name' => $validated['flyer_vvip_contact_name'] ?? '',
+                    'vvip_note' => $validated['flyer_vvip_note'] ?? '',
+                ]),
+            ], $event->id);
+        }
+
+        unset(
+            $validated['flyer_enabled'],
+            $validated['flyer_vvip_whatsapp'],
+            $validated['flyer_vvip_contact_name'],
+            $validated['flyer_vvip_note']
+        );
 
         foreach ([
             'parent_ticket_sales_start_at',

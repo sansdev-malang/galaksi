@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
+use App\Models\Buyer;
 use App\Models\Coverage;
+use App\Models\Event;
 use App\Models\Family;
 use App\Models\MenuItem;
 use App\Models\NotificationLog;
@@ -813,5 +815,81 @@ class GalaksiAdminCmsAndEnvTest extends TestCase
                 @unlink($uploadedPath);
             }
         }
+    }
+
+    public function test_ticket_schedule_flyer_shares_upcoming_schedules_and_vvip_whatsapp_without_prices(): void
+    {
+        $admin = User::where('role', UserRole::ADMIN)->firstOrFail();
+        $event = Event::where('is_active', true)->firstOrFail();
+
+        $futureStart = now('Asia/Jakarta')->addDays(5)->format('Y-m-d\TH:i');
+        $futureEnd = now('Asia/Jakarta')->addDays(15)->format('Y-m-d\TH:i');
+
+        $this->actingAs($admin)
+            ->post('/admin/event', [
+                'name' => $event->name,
+                'fb_commission_percent' => $event->fb_commission_percent ?? 10,
+                'payment_expiry_minutes' => $event->payment_expiry_minutes ?? 15,
+                'auto_complete_hub_minutes' => $event->auto_complete_hub_minutes ?? 30,
+                'ticket_sales_open' => true,
+                'parent_ticket_sales_start_at' => $futureStart,
+                'parent_ticket_sales_end_at' => $futureEnd,
+                'public_ticket_sales_start_at' => $futureStart,
+                'public_ticket_sales_end_at' => $futureEnd,
+                'flyer_enabled' => true,
+                'flyer_vvip_whatsapp' => '0812-3456-7890',
+                'flyer_vvip_contact_name' => 'Ustadzah Panitia VVIP',
+                'flyer_vvip_note' => 'VVIP dapat dipesan kapan saja lewat panitia resmi.',
+            ])
+            ->assertRedirect();
+
+        $this->get('/')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('publicShell.ticket_schedule_flyer.enabled', true)
+                ->where('publicShell.ticket_schedule_flyer.has_upcoming', true)
+                ->where('publicShell.ticket_schedule_flyer.vvip_contact_name', 'Ustadzah Panitia VVIP')
+                ->where('publicShell.ticket_schedule_flyer.vvip_note', 'VVIP dapat dipesan kapan saja lewat panitia resmi.')
+                ->where('publicShell.ticket_schedule_flyer.parent_status.reason', 'upcoming')
+                ->where('publicShell.ticket_schedule_flyer.public_status.reason', 'upcoming')
+                ->where('publicShell.ticket_schedule_flyer.vvip_whatsapp_url', fn ($url) => is_string($url) && str_starts_with($url, 'https://wa.me/6281234567890?text='))
+                ->missing('publicShell.ticket_schedule_flyer.tiers')
+            );
+
+        $buyer = Buyer::create([
+            'name' => 'Pengunjung Uji Flyer',
+            'phone' => '081299990001',
+            'portal_token' => 'BYR-FLYER001',
+        ]);
+        $this->get("/my/{$buyer->portal_token}")
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('publicShell.ticket_schedule_flyer.enabled', true)
+                ->where('publicShell.ticket_schedule_flyer.has_upcoming', true)
+            );
+
+        // Clearing schedules marks has_upcoming false so auto-popup stops triggering.
+        $this->actingAs($admin)
+            ->post('/admin/event', [
+                'name' => $event->name,
+                'fb_commission_percent' => $event->fb_commission_percent ?? 10,
+                'payment_expiry_minutes' => $event->payment_expiry_minutes ?? 15,
+                'auto_complete_hub_minutes' => $event->auto_complete_hub_minutes ?? 30,
+                'ticket_sales_open' => true,
+                'parent_ticket_sales_start_at' => '',
+                'parent_ticket_sales_end_at' => '',
+                'public_ticket_sales_start_at' => '',
+                'public_ticket_sales_end_at' => '',
+                'flyer_enabled' => true,
+            ])
+            ->assertRedirect();
+
+        $this->get('/')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('publicShell.ticket_schedule_flyer.has_upcoming', false)
+                ->where('publicShell.ticket_schedule_flyer.parent_status.reason', 'open')
+                ->where('publicShell.ticket_schedule_flyer.public_status.reason', 'open')
+            );
     }
 }

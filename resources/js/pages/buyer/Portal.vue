@@ -14,6 +14,7 @@ import PublicLayout from '@/layouts/PublicLayout.vue';
 import { playAlertChime, showBrowserNotification } from '@/lib/galaksiAudio';
 import { formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
 import { downloadTicketQrPng } from '@/lib/qrDownload';
+import { openScheduleFlyer } from '@/lib/scheduleFlyer';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { useConnectionStatus, useEchoPublic } from '@laravel/echo-vue';
 import {
@@ -1461,10 +1462,20 @@ const { isTicketPriceMasked, formatTicketPrice } = useTicketPriceDisplay();
 
                             <div
                                 v-if="hasClosedUpgradeTargets"
-                                class="flex items-start gap-2 border-t border-amber-200/70 bg-amber-50/90 px-4 py-2.5 text-[11px] font-semibold text-amber-900 sm:px-5"
+                                class="flex flex-wrap items-center justify-between gap-2 border-t border-amber-200/70 bg-amber-50/90 px-4 py-2.5 text-[11px] font-semibold text-amber-900 sm:px-5"
                             >
-                                <Clock class="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
-                                <span>Upgrade kelas tiket sementara nonaktif: {{ ticketPurchaseStatus.message }}</span>
+                                <div class="flex items-start gap-2">
+                                    <Clock class="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                                    <span>Upgrade kelas tiket sementara nonaktif: {{ ticketPurchaseStatus.message }}</span>
+                                </div>
+                                <button
+                                    v-if="ticketPurchaseStatus.reason === 'upcoming'"
+                                    type="button"
+                                    @click="openScheduleFlyer"
+                                    class="shrink-0 cursor-pointer rounded-full bg-white px-3 py-1 text-[10.5px] font-extrabold text-[#9A6E14] ring-1 ring-amber-300 transition hover:bg-amber-100/60"
+                                >
+                                    Lihat Jadwal &amp; VVIP →
+                                </button>
                             </div>
                         </div>
                     </section>

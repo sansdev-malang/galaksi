@@ -9,6 +9,7 @@ import { usePaymentMethodOptions } from '@/composables/usePaymentMethodOptions';
 import { useTicketPriceDisplay } from '@/composables/useTicketPriceDisplay';
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { wristbandLabel } from '@/lib/galaksiFormat';
+import { openScheduleFlyer } from '@/lib/scheduleFlyer';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import {
     Armchair,
@@ -1278,6 +1279,14 @@ void handleMobileCheckoutClick;
                                 <p v-if="!isParentAuth && scheduleOverview?.parent?.is_open" class="font-bold text-[#005E50]">
                                     Pembelian untuk Wali Murid SAANS sudah dibuka — silakan tautkan data Wali Murid di bawah.
                                 </p>
+                                <button
+                                    v-if="ticketPurchaseStatus.reason === 'upcoming'"
+                                    type="button"
+                                    @click="openScheduleFlyer"
+                                    class="mt-1 inline-flex cursor-pointer items-center gap-1 rounded-full bg-white px-3 py-1 text-[11px] font-extrabold text-[#9A6E14] ring-1 ring-amber-300 transition hover:bg-amber-100/60"
+                                >
+                                    Lihat Info Jadwal &amp; VVIP →
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -1695,6 +1704,14 @@ void handleMobileCheckoutClick;
                                             Berakhir: <strong>{{ ticketPurchaseStatus.ends_at_label }}</strong>
                                         </span>
                                     </p>
+                                    <button
+                                        v-if="ticketPurchaseStatus.reason === 'upcoming'"
+                                        type="button"
+                                        @click="openScheduleFlyer"
+                                        class="mt-2.5 inline-flex cursor-pointer items-center gap-1 rounded-full bg-white px-3.5 py-1.5 text-[11px] font-extrabold text-[#9A6E14] ring-1 ring-amber-300 transition hover:bg-amber-100/60"
+                                    >
+                                        Lihat Flyer Jadwal &amp; Kontak VVIP →
+                                    </button>
                                 </div>
 
                                 <div

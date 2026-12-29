@@ -120,6 +120,7 @@ class HandleInertiaRequests extends Middleware
                         'mask_ticket_prices' => $siteSettings->isTicketPricesMasked($cms['public_visibility'] ?? null),
                         'notification_sounds' => $cms['notification_sounds'] ?? SiteSettingService::defaultNotificationSounds(),
                         'payment_options' => $siteSettings->getPublicPaymentOptions($activeEvent),
+                        'ticket_schedule_flyer' => $siteSettings->getPublicTicketScheduleFlyer($activeEvent, $cms),
                     ];
                 } catch (\Throwable) {
                     return [
@@ -129,6 +130,7 @@ class HandleInertiaRequests extends Middleware
                         'venue_address' => 'Jl. Ambarawa, Sumbersari, Kec. Lowokwaru, Kota Malang',
                         'organizer_name' => 'Sekolah Alam Anak Saleh',
                         'social_links' => [],
+                        'ticket_schedule_flyer' => null,
                     ];
                 }
             },

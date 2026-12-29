@@ -2,6 +2,7 @@
 import PwaInstallCard from '@/components/PwaInstallCard.vue';
 import { useTicketPriceDisplay } from '@/composables/useTicketPriceDisplay';
 import PublicLayout from '@/layouts/PublicLayout.vue';
+import { openScheduleFlyer } from '@/lib/scheduleFlyer';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { Camera, ChevronRight, Clock, Crown, MapPin, QrCode, Ticket } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
@@ -539,6 +540,19 @@ const partnerSponsors = computed<SponsorItem[]>(() =>
                             : `Sampai jumpa di ${shortVenueName}.`
                     }}
                 </p>
+                <button
+                    v-if="
+                        (page.props.publicShell as { ticket_schedule_flyer?: { enabled?: boolean; has_upcoming?: boolean } })?.ticket_schedule_flyer
+                            ?.enabled &&
+                        (page.props.publicShell as { ticket_schedule_flyer?: { has_upcoming?: boolean } })?.ticket_schedule_flyer?.has_upcoming
+                    "
+                    type="button"
+                    @click="openScheduleFlyer"
+                    class="shadow-xs mt-2.5 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-1.5 text-[11.5px] font-extrabold text-[#9A4E16] ring-1 ring-[#F47B25]/25 transition hover:bg-white active:scale-95"
+                >
+                    <Clock class="h-3.5 w-3.5 text-[#F47B25]" />
+                    <span>Jadwal Tiket &amp; Kontak VVIP →</span>
+                </button>
             </div>
 
             <!-- Graha Cakrawala Illustration (seamlessly blended into sky) -->
@@ -796,6 +810,23 @@ const partnerSponsors = computed<SponsorItem[]>(() =>
                     {{ cms?.event_date_label || 'Sabtu, 16 Januari 2027' }} · {{ staticEvent.venue_name }}
                     <template v-if="visibility.home_sections.countdown && daysUntilEvent > 0"> ({{ daysUntilEvent }} hari lagi)</template>
                 </p>
+                <div
+                    v-if="
+                        (page.props.publicShell as { ticket_schedule_flyer?: { enabled?: boolean; has_upcoming?: boolean } })?.ticket_schedule_flyer
+                            ?.enabled &&
+                        (page.props.publicShell as { ticket_schedule_flyer?: { has_upcoming?: boolean } })?.ticket_schedule_flyer?.has_upcoming
+                    "
+                    class="mt-3"
+                >
+                    <button
+                        type="button"
+                        @click="openScheduleFlyer"
+                        class="shadow-xs inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white/95 px-4 py-1.5 text-xs font-extrabold text-[#9A4E16] ring-1 ring-[#F47B25]/25 transition hover:bg-white active:scale-95"
+                    >
+                        <Clock class="h-3.5 w-3.5 text-[#F47B25]" />
+                        <span>Info Jadwal Tiket &amp; Kontak VVIP →</span>
+                    </button>
+                </div>
 
                 <div class="relative mx-auto mt-4 max-w-[820px]">
                     <div class="pointer-events-none absolute inset-x-0 top-0 z-10 h-8 bg-gradient-to-b from-[#FDF4D6] to-transparent" />

@@ -7,6 +7,7 @@ use App\Models\Event;
 use App\Models\SiteSetting;
 use App\Models\User;
 use App\Services\Payment\WinpayVaChannels;
+use App\Support\PhoneNumber;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -301,6 +302,7 @@ class SiteSettingService
                 ],
             ],
             'notification_sounds' => self::defaultNotificationSounds(),
+            'ticket_schedule_flyer' => self::defaultTicketScheduleFlyer(),
         ];
     }
 
@@ -475,6 +477,7 @@ class SiteSettingService
         $defaults['rundown_items'] = self::normalizeActiveItems($defaults['rundown_items'] ?? []);
         $defaults['venue_guides'] = self::normalizeActiveItems($defaults['venue_guides'] ?? []);
         $defaults['social_links'] = self::normalizeActiveItems($defaults['social_links'] ?? []);
+        $defaults['ticket_schedule_flyer'] = self::normalizeTicketScheduleFlyer($defaults['ticket_schedule_flyer'] ?? []);
 
         try {
             if ($resolvedEventId) {
@@ -568,6 +571,92 @@ class SiteSettingService
         self::forgetAllCaches();
 
         return $normalized;
+    }
+
+    public static function defaultTicketScheduleFlyer(): array
+    {
+        return [
+            'enabled' => true,
+            'vvip_whatsapp' => '',
+            'vvip_contact_name' => 'Panitia Ticketing & VVIP',
+            'vvip_note' => 'Khusus tiket VVIP dapat dipesan kapan saja meskipun periode pembelian reguler belum dibuka dengan menghubungi panitia.',
+        ];
+    }
+
+    public static function normalizeTicketScheduleFlyer(mixed $raw): array
+    {
+        $defaults = self::defaultTicketScheduleFlyer();
+        $rawArray = is_array($raw) ? $raw : [];
+
+        $contactName = trim((string) ($rawArray['vvip_contact_name'] ?? ''));
+        $note = trim((string) ($rawArray['vvip_note'] ?? ''));
+
+        return [
+            'enabled' => array_key_exists('enabled', $rawArray)
+                ? filter_var($rawArray['enabled'], FILTER_VALIDATE_BOOLEAN)
+                : (bool) $defaults['enabled'],
+            'vvip_whatsapp' => trim((string) ($rawArray['vvip_whatsapp'] ?? '')),
+            'vvip_contact_name' => $contactName !== '' ? $contactName : $defaults['vvip_contact_name'],
+            'vvip_note' => $note !== '' ? $note : $defaults['vvip_note'],
+        ];
+    }
+
+    /**
+     * Build the public & portal schedule flyer payload from the active event and CMS config.
+     * Prices are intentionally excluded per committee policy.
+     *
+     * @param  array<string, mixed>|null  $cms
+     * @return array<string, mixed>|null
+     */
+    public function getPublicTicketScheduleFlyer(?Event $event = null, ?array $cms = null): ?array
+    {
+        $resolvedEvent = $event ?? Event::where('is_active', true)->first();
+        if (! $resolvedEvent) {
+            return null;
+        }
+
+        $resolvedCms = $cms ?? $this->getCmsContent($resolvedEvent->id);
+        $flyer = self::normalizeTicketScheduleFlyer($resolvedCms['ticket_schedule_flyer'] ?? []);
+
+        $parentStatus = $resolvedEvent->ticketPurchaseStatusFor(true);
+        $publicStatus = $resolvedEvent->ticketPurchaseStatusFor(false);
+        $hasUpcoming = ($parentStatus['reason'] ?? null) === 'upcoming' || ($publicStatus['reason'] ?? null) === 'upcoming';
+
+        $intlPhone = PhoneNumber::toInternational($flyer['vvip_whatsapp']);
+        $waUrl = null;
+        if ($intlPhone !== '' && strlen($intlPhone) >= 8) {
+            $waMessage = "Halo {$flyer['vvip_contact_name']}, saya ingin menanyakan pemesanan tiket VVIP {$resolvedEvent->name}.";
+            $waUrl = 'https://wa.me/'.$intlPhone.'?text='.rawurlencode($waMessage);
+        }
+
+        $signature = md5((string) json_encode([
+            $resolvedEvent->id,
+            $flyer['enabled'],
+            $parentStatus['starts_at'] ?? null,
+            $parentStatus['ends_at'] ?? null,
+            $publicStatus['starts_at'] ?? null,
+            $publicStatus['ends_at'] ?? null,
+            $waUrl,
+            $flyer['vvip_contact_name'],
+            $flyer['vvip_note'],
+        ]));
+
+        return [
+            'enabled' => (bool) $flyer['enabled'],
+            'has_upcoming' => $hasUpcoming,
+            'signature' => $signature,
+            'event_id' => $resolvedEvent->id,
+            'event_name' => $resolvedEvent->name,
+            'event_date_label' => (string) ($resolvedCms['event_date_label'] ?? ''),
+            'open_gate_label' => (string) ($resolvedCms['open_gate_label'] ?? ''),
+            'venue_name' => (string) ($resolvedEvent->venue_name ?? ''),
+            'vvip_contact_name' => $flyer['vvip_contact_name'],
+            'vvip_whatsapp' => $flyer['vvip_whatsapp'],
+            'vvip_whatsapp_url' => $waUrl,
+            'vvip_note' => $flyer['vvip_note'],
+            'parent_status' => $parentStatus,
+            'public_status' => $publicStatus,
+        ];
     }
 
     public static function defaultPublicVisibility(): array
