@@ -41,6 +41,10 @@ interface Props {
     showRefreshButton?: boolean;
     focusTier?: 'VIP1' | 'VIP2' | 'ALL' | null;
     embeddedFullscreen?: boolean;
+    autoSyncQuantity?: boolean;
+    remainingAddQuota?: number;
+    vip1AvailableQuota?: number;
+    vip2AvailableQuota?: number;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -52,6 +56,10 @@ const props = withDefaults(defineProps<Props>(), {
     showRefreshButton: false,
     focusTier: null,
     embeddedFullscreen: false,
+    autoSyncQuantity: false,
+    remainingAddQuota: 5,
+    vip1AvailableQuota: 999,
+    vip2AvailableQuota: 999,
 });
 
 const emit = defineEmits<{
@@ -168,6 +176,9 @@ function isSeatInteractive(seat: VipSeatNode): boolean {
     if (props.readonly || seat.status !== 'AVAILABLE') {
         return false;
     }
+    if (props.autoSyncQuantity) {
+        return seat.tier_code === 'VIP1' || seat.tier_code === 'VIP2';
+    }
     if (seat.tier_code === 'VIP1') {
         return props.vip1TargetCount > 0;
     }
@@ -185,6 +196,7 @@ function toggleSeat(seat: VipSeatNode) {
     const code = seat.seat_code;
     const isVip1 = seat.tier_code === 'VIP1';
     const tierLimit = isVip1 ? props.vip1TargetCount : props.vip2TargetCount;
+    const tierAvail = isVip1 ? props.vip1AvailableQuota : props.vip2AvailableQuota;
     const currentAll = [...props.selectedSeatCodes];
 
     if (selectedSet.value.has(code)) {
@@ -199,7 +211,28 @@ function toggleSeat(seat: VipSeatNode) {
     const otherTierCodes = currentAll.filter((c) => !c.startsWith(isVip1 ? 'VIP1-' : 'VIP2-'));
 
     let nextForTier: string[];
-    if (tierLimit === 1) {
+    if (props.autoSyncQuantity) {
+        const nextCount = currentForTier.length + 1;
+        if (nextCount <= tierLimit) {
+            nextForTier = [...currentForTier, code];
+        } else if (props.remainingAddQuota > 0 && nextCount <= tierAvail) {
+            nextForTier = [...currentForTier, code];
+        } else if (tierLimit === 1 && currentForTier.length === 1) {
+            showReplaceNotice(`Kursi ${currentForTier[0]} diganti ke ${code}`);
+            nextForTier = [code];
+        } else if (currentForTier.length >= tierLimit && tierLimit > 0) {
+            const replaced = currentForTier[0];
+            showReplaceNotice(`Kuota penuh — ${replaced} diganti ke ${code}`);
+            nextForTier = [...currentForTier.slice(currentForTier.length - tierLimit + 1), code];
+        } else {
+            showReplaceNotice(
+                nextCount > tierAvail
+                    ? `Sisa kuota ${isVip1 ? 'VIP 1' : 'VIP 2'} tinggal ${tierAvail} kursi.`
+                    : 'Maksimal gabungan 5 tiket dalam 1 transaksi.',
+            );
+            return;
+        }
+    } else if (tierLimit === 1) {
         if (currentForTier.length === 1 && currentForTier[0] !== code) {
             showReplaceNotice(`Kursi ${currentForTier[0]} diganti ke ${code}`);
         }
@@ -328,6 +361,9 @@ const rowBadgeStickyClass = computed(() => {
                             >Zona <strong>VIP 1</strong> di Sayap &amp; Baris Belakang VVIP ({{ vip1AvailableCount }} tersedia).</span
                         >
                         <span v-if="vip2TargetCount > 0"> Zona <strong>VIP 2</strong> di Baris Belakang ({{ vip2AvailableCount }} tersedia).</span>
+                    </template>
+                    <template v-else-if="autoSyncQuantity && totalRequired === 0">
+                        Klik langsung kursi tersedia — jumlah tiket otomatis bertambah sesuai kursi pilihan.
                     </template>
                     <template v-else> Preview denah kursi VIP 1 &amp; VIP 2 (VVIP baris terdepan). </template>
                 </p>

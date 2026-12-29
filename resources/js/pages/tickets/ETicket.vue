@@ -452,6 +452,51 @@ watch([vip1Qty, vip2Qty], ([v1, v2]) => {
     }
 });
 
+function handleSeatCodesUpdate(nextCodes: string[]) {
+    if (!eventMeta.value.ticketSalesOpen) {
+        selectedSeatCodes.value = [];
+        return;
+    }
+
+    const prevV1 = selectedSeatCodes.value.filter((c) => c.startsWith('VIP1-')).length;
+    const prevV2 = selectedSeatCodes.value.filter((c) => c.startsWith('VIP2-')).length;
+    const nextV1Raw = nextCodes.filter((c) => c.startsWith('VIP1-'));
+    const nextV2Raw = nextCodes.filter((c) => c.startsWith('VIP2-'));
+
+    const festivalQty = tierQuantities.value.FESTIVAL || 0;
+    const vip1Avail = publicOrderTiers.value.find((t) => t.code === 'VIP1')?.available ?? 0;
+    const vip2Avail = publicOrderTiers.value.find((t) => t.code === 'VIP2')?.available ?? 0;
+
+    const maxV1 = Math.max(0, Math.min(5 - festivalQty, vip1Avail));
+    const clampedV1 = nextV1Raw.slice(0, maxV1);
+    const curV1Qty = tierQuantities.value.VIP1 || 0;
+    let nextV1Qty = curV1Qty;
+    if (clampedV1.length > curV1Qty) {
+        nextV1Qty = clampedV1.length;
+    } else if (clampedV1.length < prevV1) {
+        nextV1Qty = Math.max(clampedV1.length, curV1Qty - (prevV1 - clampedV1.length));
+    }
+
+    const maxV2 = Math.max(0, Math.min(5 - festivalQty - nextV1Qty, vip2Avail));
+    const clampedV2 = nextV2Raw.slice(0, maxV2);
+    const curV2Qty = tierQuantities.value.VIP2 || 0;
+    let nextV2Qty = curV2Qty;
+    if (clampedV2.length > curV2Qty) {
+        nextV2Qty = clampedV2.length;
+    } else if (clampedV2.length < prevV2) {
+        nextV2Qty = Math.max(clampedV2.length, curV2Qty - (prevV2 - clampedV2.length));
+    }
+
+    tierQuantities.value.VIP1 = nextV1Qty;
+    tierQuantities.value.VIP2 = nextV2Qty;
+    selectedSeatCodes.value = [...clampedV1, ...clampedV2];
+    formError.value = '';
+}
+
+function removeSelectedSeatCode(code: string) {
+    handleSeatCodesUpdate(selectedSeatCodes.value.filter((c) => c !== code));
+}
+
 const selectedLineItems = computed(() =>
     publicOrderTiers.value
         .map((tier) => ({
@@ -1275,6 +1320,9 @@ void handleMobileCheckoutClick;
                                     <template v-if="eventMeta.ticketSalesOpen && needsSeatSelection">
                                         Pilih kursi per sayap (Kiri / Kanan) pada tampilan penuh agar lebih lega.
                                     </template>
+                                    <template v-else-if="eventMeta.ticketSalesOpen">
+                                        Buka denah &amp; klik kursi langsung (jumlah tiket otomatis bertambah).
+                                    </template>
                                     <template v-else> Lihat pratinjau posisi &amp; ketersediaan kursi. </template>
                                 </p>
                             </div>
@@ -1294,7 +1342,7 @@ void handleMobileCheckoutClick;
                                 v-for="code in selectedSeatCodes"
                                 :key="`mob-trigger-chip-${code}`"
                                 type="button"
-                                @click="selectedSeatCodes = selectedSeatCodes.filter((c) => c !== code)"
+                                @click="removeSelectedSeatCode(code)"
                                 class="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white px-2.5 py-1 font-mono text-[11px] font-extrabold text-[#064E3B] ring-1 ring-[#007B69]/30 active:scale-95"
                             >
                                 <span>{{ code }}</span>
@@ -1319,6 +1367,7 @@ void handleMobileCheckoutClick;
                             <span v-else-if="eventMeta.ticketSalesOpen && needsSeatSelection && allRequiredSeatsPicked">
                                 Ubah Nomor Kursi ({{ selectedSeatCodes.length }}/{{ vip1Qty + vip2Qty }}) →
                             </span>
+                            <span v-else-if="eventMeta.ticketSalesOpen">Pilih Kursi di Denah Auditorium →</span>
                             <span v-else>Lihat Denah Kursi Auditorium →</span>
                         </button>
                     </div>
@@ -1884,8 +1933,13 @@ void handleMobileCheckoutClick;
                 :vip1-target-count="eventMeta.ticketSalesOpen ? vip1Qty : 0"
                 :vip2-target-count="eventMeta.ticketSalesOpen ? vip2Qty : 0"
                 :readonly="!eventMeta.ticketSalesOpen"
+                :auto-sync-quantity="eventMeta.ticketSalesOpen"
+                :remaining-add-quota="Math.max(0, 5 - totalTicketQty)"
+                :vip1-available-quota="publicOrderTiers.find((t) => t.code === 'VIP1')?.available ?? 0"
+                :vip2-available-quota="publicOrderTiers.find((t) => t.code === 'VIP2')?.available ?? 0"
                 :focus-tier="selectedTierCode === 'VIP1' || selectedTierCode === 'VIP2' ? selectedTierCode : null"
-                v-model:selected-seat-codes="selectedSeatCodes"
+                :selected-seat-codes="selectedSeatCodes"
+                @update:selected-seat-codes="handleSeatCodesUpdate"
                 show-refresh-button
                 :loading-refresh="refreshingSeats"
                 @refresh="refreshVipSeatMap"
@@ -2415,8 +2469,13 @@ void handleMobileCheckoutClick;
                             :vip1-target-count="eventMeta.ticketSalesOpen ? vip1Qty : 0"
                             :vip2-target-count="eventMeta.ticketSalesOpen ? vip2Qty : 0"
                             :readonly="!eventMeta.ticketSalesOpen"
+                            :auto-sync-quantity="eventMeta.ticketSalesOpen"
+                            :remaining-add-quota="Math.max(0, 5 - totalTicketQty)"
+                            :vip1-available-quota="publicOrderTiers.find((t) => t.code === 'VIP1')?.available ?? 0"
+                            :vip2-available-quota="publicOrderTiers.find((t) => t.code === 'VIP2')?.available ?? 0"
                             :focus-tier="selectedTier.code === 'VIP1' || selectedTier.code === 'VIP2' ? selectedTier.code : null"
-                            v-model:selected-seat-codes="selectedSeatCodes"
+                            :selected-seat-codes="selectedSeatCodes"
+                            @update:selected-seat-codes="handleSeatCodesUpdate"
                             embedded-fullscreen
                             compact
                         />
@@ -2430,7 +2489,7 @@ void handleMobileCheckoutClick;
                                 v-for="code in selectedSeatCodes"
                                 :key="`sheet-chip-${code}`"
                                 type="button"
-                                @click="selectedSeatCodes = selectedSeatCodes.filter((c) => c !== code)"
+                                @click="removeSelectedSeatCode(code)"
                                 class="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#EBF6F3] px-2.5 py-0.5 font-mono text-[11px] font-extrabold text-[#064E3B] ring-1 ring-[#007B69]/25"
                             >
                                 <span>{{ code }}</span>

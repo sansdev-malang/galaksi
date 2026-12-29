@@ -84,6 +84,49 @@ watch([vip1Qty, vip2Qty], ([v1, v2]) => {
     seatError.value = '';
 });
 
+function handleSeatCodesUpdate(nextCodes: string[]) {
+    if (!props.event.ticket_sales_open) {
+        selectedSeatCodes.value = [];
+        return;
+    }
+
+    const vip1Tier = props.tiers.find((item) => item.code === 'VIP1');
+    const vip2Tier = props.tiers.find((item) => item.code === 'VIP2');
+    const festivalQty = props.tiers
+        .filter((item) => item.code !== 'VIP1' && item.code !== 'VIP2')
+        .reduce((acc, item) => acc + Number(quantities[item.id] || 0), 0);
+
+    const prevV1 = selectedSeatCodes.value.filter((c) => c.startsWith('VIP1-')).length;
+    const prevV2 = selectedSeatCodes.value.filter((c) => c.startsWith('VIP2-')).length;
+    const nextV1Raw = nextCodes.filter((c) => c.startsWith('VIP1-'));
+    const nextV2Raw = nextCodes.filter((c) => c.startsWith('VIP2-'));
+
+    const maxV1 = Math.max(0, Math.min(5 - festivalQty, vip1Tier?.available_quota ?? 0));
+    const clampedV1 = nextV1Raw.slice(0, maxV1);
+    const curV1Qty = vip1Tier ? Number(quantities[vip1Tier.id] || 0) : 0;
+    let nextV1Qty = curV1Qty;
+    if (clampedV1.length > curV1Qty) {
+        nextV1Qty = clampedV1.length;
+    } else if (clampedV1.length < prevV1) {
+        nextV1Qty = Math.max(clampedV1.length, curV1Qty - (prevV1 - clampedV1.length));
+    }
+
+    const maxV2 = Math.max(0, Math.min(5 - festivalQty - nextV1Qty, vip2Tier?.available_quota ?? 0));
+    const clampedV2 = nextV2Raw.slice(0, maxV2);
+    const curV2Qty = vip2Tier ? Number(quantities[vip2Tier.id] || 0) : 0;
+    let nextV2Qty = curV2Qty;
+    if (clampedV2.length > curV2Qty) {
+        nextV2Qty = clampedV2.length;
+    } else if (clampedV2.length < prevV2) {
+        nextV2Qty = Math.max(clampedV2.length, curV2Qty - (prevV2 - clampedV2.length));
+    }
+
+    if (vip1Tier) quantities[vip1Tier.id] = nextV1Qty;
+    if (vip2Tier) quantities[vip2Tier.id] = nextV2Qty;
+    selectedSeatCodes.value = [...clampedV1, ...clampedV2];
+    seatError.value = '';
+}
+
 async function refreshVipSeatMap() {
     refreshingSeats.value = true;
     try {
@@ -353,13 +396,18 @@ function tierZoneText(tier: PublicTier): string {
                     </div>
 
                     <AuditoriumSeatPicker
-                        v-if="!event.ticket_sales_open || vip1Qty + vip2Qty > 0"
+                        v-if="!event.ticket_sales_open || vip1Qty + vip2Qty > 0 || tiers.some((t) => t.code === 'VIP1' || t.code === 'VIP2')"
                         class="mt-6"
                         :seat-map="liveVipSeatMap"
                         :vip1-target-count="event.ticket_sales_open ? vip1Qty : 0"
                         :vip2-target-count="event.ticket_sales_open ? vip2Qty : 0"
                         :readonly="!event.ticket_sales_open"
-                        v-model:selected-seat-codes="selectedSeatCodes"
+                        :auto-sync-quantity="event.ticket_sales_open"
+                        :remaining-add-quota="Math.max(0, 5 - totalQty)"
+                        :vip1-available-quota="tiers.find((t) => t.code === 'VIP1')?.available_quota ?? 0"
+                        :vip2-available-quota="tiers.find((t) => t.code === 'VIP2')?.available_quota ?? 0"
+                        :selected-seat-codes="selectedSeatCodes"
+                        @update:selected-seat-codes="handleSeatCodesUpdate"
                         show-refresh-button
                         :loading-refresh="refreshingSeats"
                         @refresh="refreshVipSeatMap"
