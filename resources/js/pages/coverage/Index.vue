@@ -32,15 +32,19 @@ interface Props {
         liputan_eyebrow?: string;
         liputan_headline?: string;
         liputan_subheadline?: string;
+        livestream_enabled?: boolean;
         livestream_title?: string;
         livestream_status?: string;
         livestream_url?: string;
         livestream_is_live?: boolean;
-        social_links?: Array<{ platform: string; label: string; url: string }>;
+        social_links_enabled?: boolean;
+        social_links?: Array<{ platform: string; label: string; url: string; is_active?: boolean }>;
     };
 }
 
 const props = defineProps<Props>();
+
+const showLivestreamCard = computed(() => props.cms?.livestream_enabled !== false);
 
 const livestream = computed(() => ({
     title: props.cms?.livestream_title || 'Siaran Langsung Panggung Utama GALAKSI 2027',
@@ -50,17 +54,22 @@ const livestream = computed(() => ({
     youtubeId: extractYoutubeId(props.cms?.livestream_url || null),
 }));
 
-const socialLinks = computed(() =>
-    props.cms?.social_links && props.cms.social_links.length > 0
-        ? props.cms.social_links
-        : [
-              { platform: 'Instagram', label: '@sekolahalamanaksaleh', url: 'https://www.instagram.com/sekolahalamanaksaleh/' },
-              { platform: 'YouTube', label: 'SAANS Official TV', url: 'https://www.youtube.com/@sekolahalamanaksaleh' },
-              { platform: 'TikTok', label: '@saans.malang', url: 'https://www.tiktok.com/@saans.malang' },
-              { platform: 'Website Sekolah', label: 'saans.sch.id', url: 'https://saans.sch.id' },
-              { platform: 'Website GALAKSI', label: 'galaksi.saans.sch.id', url: 'https://galaksi.saans.sch.id' },
-          ],
-);
+const socialLinks = computed(() => {
+    if (props.cms?.social_links_enabled === false) {
+        return [];
+    }
+    const list =
+        props.cms?.social_links && props.cms.social_links.length > 0
+            ? props.cms.social_links
+            : [
+                  { platform: 'Instagram', label: '@sekolahalamanaksaleh', url: 'https://www.instagram.com/sekolahalamanaksaleh/', is_active: true },
+                  { platform: 'YouTube', label: 'SAANS Official TV', url: 'https://www.youtube.com/@sekolahalamanaksaleh', is_active: true },
+                  { platform: 'TikTok', label: '@saans.malang', url: 'https://www.tiktok.com/@saans.malang', is_active: true },
+                  { platform: 'Website Sekolah', label: 'saans.sch.id', url: 'https://saans.sch.id', is_active: true },
+                  { platform: 'Website GALAKSI', label: 'galaksi.saans.sch.id', url: 'https://galaksi.saans.sch.id', is_active: true },
+              ];
+    return list.filter((soc) => soc.is_active !== false);
+});
 
 const showInlineStream = ref(false);
 
@@ -176,9 +185,9 @@ function typeLabel(type: CoverageItem['media_type']): string {
 <template>
     <Head :title="`Liputan & Dokumentasi ${event?.name || 'GALAKSI 2027'} - SAANS`" />
 
-    <main class="relative z-10 mx-auto w-full max-w-xl space-y-4 px-4 pb-24 pt-4 lg:max-w-[1520px] lg:space-y-0 lg:px-14 lg:pb-16 lg:pt-8">
+    <main class="relative z-10 mx-auto w-full max-w-xl px-4 pb-24 pt-4 lg:max-w-[1520px] lg:px-14 lg:pb-16 lg:pt-8">
         <!-- Mobile Compact Filter Tabs (< 1024px) -->
-        <div class="no-scrollbar flex flex-nowrap items-center gap-1 rounded-2xl bg-slate-200/70 p-1 lg:hidden">
+        <div class="no-scrollbar flex flex-nowrap items-center gap-1 rounded-2xl bg-[#FAF6EC] p-1 ring-1 ring-[#F47B25]/15 lg:hidden">
             <button
                 v-for="tab in [
                     { key: 'all', label: 'Semua' },
@@ -191,7 +200,7 @@ function typeLabel(type: CoverageItem['media_type']): string {
                 @click="activeType = tab.key"
                 :class="[
                     'flex h-9 flex-1 cursor-pointer items-center justify-center rounded-xl px-2 text-xs font-extrabold transition active:scale-95',
-                    activeType === tab.key ? 'shadow-2xs bg-white text-[#007B69]' : 'text-slate-600',
+                    activeType === tab.key ? 'bg-[#F47B25] text-white shadow-sm' : 'text-[#5F6B7A] hover:text-[#1E242B]',
                 ]"
             >
                 {{ tab.label }}
@@ -216,7 +225,7 @@ function typeLabel(type: CoverageItem['media_type']): string {
             </div>
 
             <!-- Type Tabs -->
-            <div class="flex flex-wrap items-center gap-1.5 rounded-2xl bg-[#F3F5F4] p-1">
+            <div class="flex shrink-0 flex-wrap items-center gap-1 rounded-2xl bg-[#FAF6EC] p-1 ring-1 ring-[#F47B25]/15">
                 <button
                     v-for="tab in [
                         { key: 'all', label: 'Semua' },
@@ -228,8 +237,8 @@ function typeLabel(type: CoverageItem['media_type']): string {
                     type="button"
                     @click="activeType = tab.key"
                     :class="[
-                        'shrink-0 cursor-pointer rounded-xl px-3.5 py-2 text-xs font-bold transition active:scale-95',
-                        activeType === tab.key ? 'shadow-xs bg-white text-[#005E50]' : 'text-[#4D5E5A] hover:text-[#14201E]',
+                        'shrink-0 cursor-pointer rounded-xl px-4 py-2 text-xs font-extrabold transition active:scale-95',
+                        activeType === tab.key ? 'bg-[#F47B25] text-white shadow-sm' : 'text-[#5F6B7A] hover:text-[#1E242B]',
                     ]"
                 >
                     {{ tab.label }}
@@ -238,9 +247,18 @@ function typeLabel(type: CoverageItem['media_type']): string {
         </div>
 
         <!-- Live Streaming & Akun Sosial Media Resmi -->
-        <section class="grid grid-cols-1 items-center gap-4 lg:mt-7 lg:grid-cols-12 lg:gap-10">
+        <section
+            v-if="showLivestreamCard || socialLinks.length > 0"
+            class="mt-4 grid grid-cols-1 items-center gap-4 lg:mt-7 lg:grid-cols-12 lg:gap-10"
+        >
             <!-- Live Streaming Broadcast Stage Card -->
-            <div class="group relative overflow-hidden rounded-3xl bg-[#042B22] text-white shadow-[0_20px_50px_rgba(4,40,32,0.16)] lg:col-span-7">
+            <div
+                v-if="showLivestreamCard"
+                :class="[
+                    'group relative overflow-hidden rounded-3xl bg-[#042B22] text-white shadow-[0_20px_50px_rgba(4,40,32,0.16)]',
+                    socialLinks.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12',
+                ]"
+            >
                 <template v-if="showInlineStream && livestream.youtubeId">
                     <div class="relative aspect-video w-full bg-black">
                         <iframe
@@ -331,7 +349,7 @@ function typeLabel(type: CoverageItem['media_type']): string {
             </div>
 
             <!-- Official Social Media Channels (Seamless Hairline List with Real Brand Logos) -->
-            <div class="lg:col-span-5">
+            <div v-if="socialLinks.length > 0" :class="showLivestreamCard ? 'lg:col-span-5' : 'lg:col-span-12'">
                 <div class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">Kanal Informasi Resmi</div>
                 <h2 class="mt-1 text-base font-extrabold text-[#14201E] sm:text-lg">Akun Sosial Media SAANS &amp; GALAKSI</h2>
                 <p class="mt-1 text-xs text-[#60706D]">Ikuti update siaran langsung, foto panggung, dan rilis resmi panitia.</p>
@@ -348,7 +366,7 @@ function typeLabel(type: CoverageItem['media_type']): string {
                         <div class="flex min-w-0 items-center gap-3">
                             <SocialBrandIcon :platform="soc.platform" :label="soc.label" :url="soc.url" size-class="h-6 w-6 shrink-0" />
                             <div class="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                                <span class="text-xs font-extrabold text-[#14201E] transition group-hover:text-[#007B69]">
+                                <span class="text-xs font-extrabold text-[#14201E] transition group-hover:text-[#D96B27]">
                                     {{ soc.platform }}
                                 </span>
                                 <span class="truncate text-xs font-medium text-[#60706D]">
@@ -356,22 +374,24 @@ function typeLabel(type: CoverageItem['media_type']): string {
                                 </span>
                             </div>
                         </div>
-                        <ExternalLink class="h-3.5 w-3.5 shrink-0 text-[#9AA6A3] transition group-hover:translate-x-0.5 group-hover:text-[#007B69]" />
+                        <ExternalLink class="h-3.5 w-3.5 shrink-0 text-[#9AA6A3] transition group-hover:translate-x-0.5 group-hover:text-[#D96B27]" />
                     </a>
                 </div>
             </div>
         </section>
 
-        <!-- Category Sub-Filter (only if > 1 categories) -->
-        <div v-if="categories.length > 2" class="no-scrollbar mt-5 flex gap-2 overflow-x-auto pb-1">
+        <!-- Category Sub-Filter (matches Bazar & e-Ticket pill system) -->
+        <div v-if="categories.length > 2" class="no-scrollbar mt-4 flex items-center gap-2 overflow-x-auto pb-2 lg:mt-6">
             <button
                 v-for="cat in categories"
                 :key="cat"
                 type="button"
                 @click="activeCategory = cat"
                 :class="[
-                    'shrink-0 cursor-pointer rounded-full px-4 py-1.5 text-xs font-bold transition',
-                    activeCategory === cat ? 'shadow-xs bg-[#007B69] text-white' : 'bg-[#F3F5F4] text-[#3F514E] hover:bg-[#E7ECEA]',
+                    'inline-flex h-9 shrink-0 cursor-pointer items-center rounded-full px-4 text-[12.5px] font-semibold transition active:scale-95',
+                    activeCategory === cat
+                        ? 'bg-[#1E242B] text-white shadow-[0_4px_12px_rgba(30,36,43,0.16)]'
+                        : 'bg-white text-[#5F6B7A] ring-1 ring-black/[0.06] hover:bg-[#FFF7EF] hover:text-[#D96B27]',
                 ]"
             >
                 {{ cat }}
@@ -379,7 +399,7 @@ function typeLabel(type: CoverageItem['media_type']): string {
         </div>
 
         <!-- Empty State -->
-        <div v-if="filteredItems.length === 0" class="py-20 text-center">
+        <div v-if="filteredItems.length === 0" class="mt-4 py-20 text-center lg:mt-6">
             <Camera class="mx-auto h-10 w-10 text-[#9AA6A3]" />
             <div class="mt-3 text-sm font-extrabold text-[#14201E]">Belum ada liputan pada kategori ini</div>
             <p class="mt-1 text-xs text-[#6E7C79]">Pilih filter Semua atau tunggu publikasi terbaru dari tim dokumentasi GALAKSI.</p>
@@ -387,7 +407,7 @@ function typeLabel(type: CoverageItem['media_type']): string {
 
         <template v-else>
             <!-- Featured Spotlight -->
-            <section v-if="featuredItem" class="mt-8 grid grid-cols-1 items-center gap-7 lg:grid-cols-12 lg:gap-10">
+            <section v-if="featuredItem" class="mt-4 grid grid-cols-1 items-center gap-7 lg:mt-6 lg:grid-cols-12 lg:gap-10">
                 <div class="lg:col-span-7">
                     <!-- If Video Featured: Inline Player -->
                     <div
@@ -433,7 +453,7 @@ function typeLabel(type: CoverageItem['media_type']): string {
                             v-if="featuredItem.media_type === 'video'"
                             class="absolute inset-0 flex items-center justify-center bg-black/25 transition group-hover:bg-black/35"
                         >
-                            <span class="flex h-14 w-14 items-center justify-center rounded-full bg-white/95 text-[#005E50] shadow-lg">
+                            <span class="flex h-14 w-14 items-center justify-center rounded-full bg-white/95 text-[#D96B27] shadow-lg">
                                 <Play class="ml-0.5 h-6 w-6 fill-current" />
                             </span>
                         </div>
@@ -457,7 +477,7 @@ function typeLabel(type: CoverageItem['media_type']): string {
                     <button
                         type="button"
                         @click="openModal(featuredItem)"
-                        class="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#EBF6F3] px-5 py-2.5 text-xs font-extrabold text-[#005E50] transition hover:bg-[#007B69] hover:text-white"
+                        class="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#FFF7EF] px-5 py-2.5 text-xs font-extrabold text-[#D96B27] ring-1 ring-[#F47B25]/20 transition hover:bg-[#F47B25] hover:text-white"
                     >
                         <span>Lihat Detail {{ typeLabel(featuredItem.media_type) }}</span>
                         <ChevronRight class="h-3.5 w-3.5" />
@@ -469,7 +489,7 @@ function typeLabel(type: CoverageItem['media_type']): string {
             <section v-if="visualItems.length > 0" class="mt-12 border-t border-[#F0EFEA] pt-9">
                 <div class="mb-6 flex items-baseline justify-between gap-4">
                     <div>
-                        <span class="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#007B69]">Dokumentasi Visual</span>
+                        <span class="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#D96B27]">Dokumentasi Visual</span>
                         <h2 class="mt-0.5 text-lg font-extrabold text-[#14201E] sm:text-xl">Galeri Foto &amp; Video Acara</h2>
                     </div>
                     <span class="text-xs font-semibold text-[#6E7C79]">{{ visualItems.length }} item</span>
@@ -497,7 +517,7 @@ function typeLabel(type: CoverageItem['media_type']): string {
                                 v-if="item.media_type === 'video'"
                                 class="absolute inset-0 flex items-center justify-center bg-black/25 transition group-hover:bg-black/35"
                             >
-                                <span class="flex h-12 w-12 items-center justify-center rounded-full bg-white/95 text-[#005E50] shadow-md">
+                                <span class="flex h-12 w-12 items-center justify-center rounded-full bg-white/95 text-[#D96B27] shadow-md">
                                     <Play class="ml-0.5 h-5 w-5 fill-current" />
                                 </span>
                             </div>
@@ -505,11 +525,11 @@ function typeLabel(type: CoverageItem['media_type']): string {
 
                         <div class="mt-3 flex items-center gap-2 text-[11px] font-bold text-[#7D8A87]">
                             <Film v-if="item.media_type === 'video'" class="h-3.5 w-3.5 text-[#C84B31]" />
-                            <Camera v-else class="h-3.5 w-3.5 text-[#007B69]" />
+                            <Camera v-else class="h-3.5 w-3.5 text-[#D96B27]" />
                             <span>{{ item.category || typeLabel(item.media_type) }}</span>
                             <span v-if="item.published_label">· {{ item.published_label }}</span>
                         </div>
-                        <h3 class="mt-1 text-sm font-extrabold text-[#14201E] transition group-hover:text-[#007B69] sm:text-[15px]">
+                        <h3 class="mt-1 text-sm font-extrabold text-[#14201E] transition group-hover:text-[#D96B27] sm:text-[15px]">
                             {{ item.title }}
                         </h3>
                         <p v-if="item.summary" class="mt-1 line-clamp-2 text-xs leading-relaxed text-[#5C6B68]">
@@ -550,7 +570,7 @@ function typeLabel(type: CoverageItem['media_type']): string {
                                     <span>{{ art.category || 'Liputan Acara' }}</span>
                                     <span v-if="art.published_label" class="text-[#7D8A87]">· {{ art.published_label }}</span>
                                 </div>
-                                <h3 class="mt-1 text-sm font-extrabold text-[#14201E] transition group-hover:text-[#007B69] sm:text-base">
+                                <h3 class="mt-1 text-sm font-extrabold text-[#14201E] transition group-hover:text-[#D96B27] sm:text-base">
                                     {{ art.title }}
                                 </h3>
                                 <p v-if="art.summary" class="mt-1 line-clamp-2 text-xs leading-relaxed text-[#5C6B68]">
@@ -559,7 +579,7 @@ function typeLabel(type: CoverageItem['media_type']): string {
                             </div>
                         </div>
 
-                        <span class="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-[#007B69]">
+                        <span class="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-[#D96B27]">
                             <span>Baca</span>
                             <ChevronRight class="h-4 w-4 transition group-hover:translate-x-0.5" />
                         </span>
@@ -624,7 +644,7 @@ function typeLabel(type: CoverageItem['media_type']): string {
                         type="button"
                         @click="prevModal"
                         aria-label="Sebelumnya"
-                        class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#F3F5F4] text-[#14201E] transition hover:bg-[#007B69] hover:text-white"
+                        class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#FAF6EC] text-[#1E242B] transition hover:bg-[#F47B25] hover:text-white"
                     >
                         <ChevronLeft class="h-4 w-4" />
                     </button>
@@ -635,7 +655,7 @@ function typeLabel(type: CoverageItem['media_type']): string {
                         type="button"
                         @click="nextModal"
                         aria-label="Berikutnya"
-                        class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#F3F5F4] text-[#14201E] transition hover:bg-[#007B69] hover:text-white"
+                        class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#FAF6EC] text-[#1E242B] transition hover:bg-[#F47B25] hover:text-white"
                     >
                         <ChevronRight class="h-4 w-4" />
                     </button>

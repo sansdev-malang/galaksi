@@ -279,6 +279,51 @@ class GalaksiAdminCmsAndEnvTest extends TestCase
         $this->assertSame('Aftermovie GALAKSI Diperbarui', $coverage->fresh()->title);
 
         $this->actingAs($admin)
+            ->post('/admin/cms', [
+                'livestream_enabled' => false,
+                'social_links_enabled' => true,
+                'social_links' => [
+                    [
+                        'platform' => 'Instagram',
+                        'label' => '@sekolahalamanaksaleh',
+                        'url' => 'https://www.instagram.com/sekolahalamanaksaleh/',
+                        'is_active' => true,
+                    ],
+                    [
+                        'platform' => 'TikTok',
+                        'label' => '@saans.malang',
+                        'url' => 'https://www.tiktok.com/@saans.malang',
+                        'is_active' => false,
+                    ],
+                ],
+            ])
+            ->assertRedirect();
+
+        $this->get('/liputan')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('cms.livestream_enabled', false)
+                ->where('cms.social_links_enabled', true)
+                ->where('cms.social_links.0.is_active', true)
+                ->where('cms.social_links.1.is_active', false)
+                ->has('publicShell.social_links', 1)
+                ->where('publicShell.social_links.0.platform', 'Instagram')
+            );
+
+        $this->actingAs($admin)
+            ->post('/admin/cms', [
+                'social_links_enabled' => false,
+            ])
+            ->assertRedirect();
+
+        $this->get('/liputan')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('cms.social_links_enabled', false)
+                ->has('publicShell.social_links', 0)
+            );
+
+        $this->actingAs($admin)
             ->post("/admin/coverages/{$coverage->id}/delete")
             ->assertRedirect();
 

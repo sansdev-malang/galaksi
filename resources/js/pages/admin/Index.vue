@@ -515,11 +515,13 @@ interface Props {
         liputan_eyebrow: string;
         liputan_headline: string;
         liputan_subheadline: string;
+        livestream_enabled?: boolean;
         livestream_title: string;
         livestream_status: string;
         livestream_url: string;
         livestream_is_live: boolean;
-        social_links: Array<{ platform: string; label: string; url: string }>;
+        social_links_enabled?: boolean;
+        social_links: Array<{ platform: string; label: string; url: string; is_active?: boolean }>;
         sponsor_hero_eyebrow: string;
         sponsor_hero_title: string;
         sponsor_hero_desc: string;
@@ -1824,11 +1826,13 @@ const cmsForm = useForm({
     liputan_eyebrow: props.cms.liputan_eyebrow,
     liputan_headline: props.cms.liputan_headline,
     liputan_subheadline: props.cms.liputan_subheadline,
+    livestream_enabled: props.cms.livestream_enabled !== false,
     livestream_title: props.cms.livestream_title,
     livestream_status: props.cms.livestream_status,
     livestream_url: props.cms.livestream_url,
     livestream_is_live: Boolean(props.cms.livestream_is_live),
-    social_links: (props.cms.social_links || []).map((s) => ({ ...s })),
+    social_links_enabled: props.cms.social_links_enabled !== false,
+    social_links: (props.cms.social_links || []).map((s) => ({ ...s, is_active: s.is_active !== false })),
     sponsor_hero_eyebrow: props.cms.sponsor_hero_eyebrow,
     sponsor_hero_title: props.cms.sponsor_hero_title,
     sponsor_hero_desc: props.cms.sponsor_hero_desc,
@@ -1848,7 +1852,7 @@ function removeBazarZone(idx: number) {
     cmsForm.bazar_zones.splice(idx, 1);
 }
 function addSocialLink() {
-    cmsForm.social_links.push({ platform: 'Instagram', label: '@akunbaru', url: 'https://instagram.com/' });
+    cmsForm.social_links.push({ platform: 'Instagram', label: '@akunbaru', url: 'https://instagram.com/', is_active: true });
 }
 function removeSocialLink(idx: number) {
     cmsForm.social_links.splice(idx, 1);
@@ -7371,13 +7375,29 @@ const { roleTheme } = useRoleTheme();
                     </div>
 
                     <!-- Live Streaming Info -->
-                    <div class="space-y-3 rounded-xl border p-4">
+                    <div
+                        :class="[
+                            'space-y-3 rounded-xl border p-4 transition',
+                            cmsForm.livestream_enabled ? '' : 'border-dashed bg-muted/20 opacity-75',
+                        ]"
+                    >
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <span class="text-xs font-black">Informasi Link Live Streaming</span>
-                            <label class="flex cursor-pointer items-center gap-2 text-xs font-bold text-rose-600">
-                                <input v-model="cmsForm.livestream_is_live" type="checkbox" class="rounded" />
-                                <span>Tandai Sedang LIVE Sekarang</span>
-                            </label>
+                            <div class="flex flex-wrap items-center gap-3">
+                                <label
+                                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border bg-background px-2.5 py-1 text-[11px] font-bold"
+                                >
+                                    <input v-model="cmsForm.livestream_enabled" type="checkbox" class="rounded accent-emerald-600" />
+                                    <span>{{ cmsForm.livestream_enabled ? 'Tampil di Publik' : 'Disembunyikan' }}</span>
+                                </label>
+                                <label
+                                    v-if="cmsForm.livestream_enabled"
+                                    class="flex cursor-pointer items-center gap-2 text-xs font-bold text-rose-600"
+                                >
+                                    <input v-model="cmsForm.livestream_is_live" type="checkbox" class="rounded accent-rose-600" />
+                                    <span>Tandai Sedang LIVE Sekarang</span>
+                                </label>
+                            </div>
                         </div>
                         <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
                             <div>
@@ -7411,18 +7431,35 @@ const { roleTheme } = useRoleTheme();
                     </div>
 
                     <!-- Akun Sosial Media -->
-                    <div class="space-y-3 rounded-xl border p-4">
-                        <div class="flex items-center justify-between">
+                    <div
+                        :class="[
+                            'space-y-3 rounded-xl border p-4 transition',
+                            cmsForm.social_links_enabled ? '' : 'border-dashed bg-muted/20 opacity-75',
+                        ]"
+                    >
+                        <div class="flex flex-wrap items-center justify-between gap-2">
                             <span class="text-xs font-black">Akun-Akun Sosial Media Resmi</span>
-                            <button
-                                type="button"
-                                @click="addSocialLink"
-                                class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary"
-                            >
-                                <Plus class="h-3 w-3" /> Tambah Sosmed
-                            </button>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <label
+                                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border bg-background px-2.5 py-1 text-[11px] font-bold"
+                                >
+                                    <input v-model="cmsForm.social_links_enabled" type="checkbox" class="rounded accent-emerald-600" />
+                                    <span>{{ cmsForm.social_links_enabled ? 'Tampil di Publik' : 'Disembunyikan' }}</span>
+                                </label>
+                                <button
+                                    type="button"
+                                    @click="addSocialLink"
+                                    class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary"
+                                >
+                                    <Plus class="h-3 w-3" /> Tambah Sosmed
+                                </button>
+                            </div>
                         </div>
-                        <div v-for="(soc, idx) in cmsForm.social_links" :key="idx" class="grid grid-cols-1 items-center gap-2 md:grid-cols-12">
+                        <div
+                            v-for="(soc, idx) in cmsForm.social_links"
+                            :key="idx"
+                            :class="['grid grid-cols-1 items-center gap-2 md:grid-cols-12', soc.is_active === false ? 'opacity-55' : '']"
+                        >
                             <input
                                 v-model="soc.platform"
                                 type="text"
@@ -7433,7 +7470,7 @@ const { roleTheme } = useRoleTheme();
                                 v-model="soc.label"
                                 type="text"
                                 placeholder="@username / Nama Kanal"
-                                class="rounded-lg border bg-background px-2.5 py-1.5 text-xs md:col-span-4"
+                                class="rounded-lg border bg-background px-2.5 py-1.5 text-xs md:col-span-3"
                             />
                             <input
                                 v-model="soc.url"
@@ -7441,13 +7478,21 @@ const { roleTheme } = useRoleTheme();
                                 placeholder="https://..."
                                 class="rounded-lg border bg-background px-2.5 py-1.5 text-xs md:col-span-4"
                             />
-                            <button
-                                type="button"
-                                @click="removeSocialLink(idx)"
-                                class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-rose-500 hover:bg-rose-500/10 md:col-span-1"
-                            >
-                                <Trash2 class="h-3.5 w-3.5" />
-                            </button>
+                            <div class="flex items-center justify-end gap-1.5 md:col-span-2">
+                                <label
+                                    class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold"
+                                >
+                                    <input v-model="soc.is_active" type="checkbox" class="rounded accent-emerald-600" />
+                                    <span>{{ soc.is_active !== false ? 'Tampil' : 'Sembunyi' }}</span>
+                                </label>
+                                <button
+                                    type="button"
+                                    @click="removeSocialLink(idx)"
+                                    class="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-rose-500 hover:bg-rose-500/10"
+                                >
+                                    <Trash2 class="h-3.5 w-3.5" />
+                                </button>
+                            </div>
                         </div>
                     </div>
 

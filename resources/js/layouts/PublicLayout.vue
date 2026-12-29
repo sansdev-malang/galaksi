@@ -18,7 +18,6 @@ import {
     ChevronRight,
     ClipboardList,
     Download,
-    ExternalLink,
     Home,
     LoaderCircle,
     LogIn,
@@ -487,7 +486,8 @@ const eventMeta = computed(() => {
         event?: { name?: string; tagline?: string; venue_name?: string; venue_address?: string };
         cms?: {
             organizer_name?: string;
-            social_links?: Array<{ platform: string; label: string; url: string }>;
+            social_links_enabled?: boolean;
+            social_links?: Array<{ platform: string; label: string; url: string; is_active?: boolean }>;
         };
         publicShell?: {
             event_name?: string;
@@ -507,13 +507,16 @@ const eventMeta = computed(() => {
     const venueAddress = props.event?.venue_address || props.publicShell?.venue_address || '';
     const mapsQuery = encodeURIComponent(venueAddress ? `${venueName}, ${venueAddress}` : venueName);
 
+    const cmsSocialLinksEnabled = props.cms?.social_links_enabled !== false;
+    const rawSocialLinks = props.cms?.social_links ? (cmsSocialLinksEnabled ? props.cms.social_links : []) : props.publicShell?.social_links || [];
+
     return {
         name: props.event?.name || props.publicShell?.event_name || 'GALAKSI 2027',
         tagline: props.event?.tagline || props.publicShell?.tagline || 'Gelaran Aktualisasi Talenta, Seni dan Prestasi',
         venueName,
         venueMapsUrl: `https://www.google.com/maps/search/?api=1&query=${mapsQuery}`,
         organizerName: props.cms?.organizer_name || props.publicShell?.organizer_name || 'Sekolah Alam Anak Saleh',
-        socialLinks: props.cms?.social_links || props.publicShell?.social_links || [],
+        socialLinks: rawSocialLinks.filter((soc) => soc.is_active !== false),
     };
 });
 
@@ -1480,7 +1483,9 @@ function goMobileBack() {
 
                     <!-- Account Status / Quick Auth Card -->
                     <div v-if="authSession.loggedIn" class="mt-4 space-y-3">
-                        <div class="flex items-center gap-3.5 rounded-2xl border border-[#EEDFB4]/80 bg-gradient-to-br from-[#FFFDF7] to-[#FBF0CE]/55 p-4">
+                        <div
+                            class="flex items-center gap-3.5 rounded-2xl border border-[#EEDFB4]/80 bg-gradient-to-br from-[#FFFDF7] to-[#FBF0CE]/55 p-4"
+                        >
                             <div class="h-12 w-12 shrink-0 overflow-hidden rounded-full bg-white shadow-sm ring-2 ring-white">
                                 <img
                                     src="/images/avatar-login.png"
@@ -1502,7 +1507,9 @@ function goMobileBack() {
                             </div>
                         </div>
 
-                        <div class="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_12px_rgba(15,23,42,0.03)]">
+                        <div
+                            class="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_12px_rgba(15,23,42,0.03)]"
+                        >
                             <Link
                                 :href="authSession.profileHref"
                                 @click="showMobileSheet = false"

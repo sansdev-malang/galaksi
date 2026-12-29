@@ -115,7 +115,9 @@ class HandleInertiaRequests extends Middleware
                         'venue_name' => $event['venue_name'] ?? 'Graha Cakrawala, Universitas Negeri Malang',
                         'venue_address' => $event['venue_address'] ?? 'Jl. Ambarawa, Sumbersari, Kec. Lowokwaru, Kota Malang',
                         'organizer_name' => $cms['organizer_name'] ?? 'Sekolah Alam Anak Saleh',
-                        'social_links' => $cms['social_links'] ?? [],
+                        'social_links' => ($cms['social_links_enabled'] ?? true)
+                            ? collect($cms['social_links'] ?? [])->filter(fn ($s) => ($s['is_active'] ?? true) !== false)->values()->all()
+                            : [],
                         'visibility' => $cms['public_visibility'] ?? SiteSettingService::defaultPublicVisibility(),
                         'mask_ticket_prices' => $siteSettings->isTicketPricesMasked($cms['public_visibility'] ?? null),
                         'notification_sounds' => $cms['notification_sounds'] ?? SiteSettingService::defaultNotificationSounds(),

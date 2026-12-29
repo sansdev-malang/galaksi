@@ -239,35 +239,42 @@ class SiteSettingService
             'liputan_eyebrow' => 'Dokumentasi & Publikasi',
             'liputan_headline' => 'Liputan Momen & Karya GALAKSI',
             'liputan_subheadline' => 'Kumpulan foto, video highlight, siaran langsung, serta akun media sosial resmi Gelaran Aktualisasi Talenta, Seni dan Prestasi Sekolah Alam Anak Saleh.',
+            'livestream_enabled' => true,
             'livestream_title' => 'Siaran Langsung Panggung Utama GALAKSI 2027',
             'livestream_status' => 'Sabtu, 16 Januari 2027 · Mulai 07.30 WIB di Graha Cakrawala UM',
             'livestream_url' => 'https://www.youtube.com/@sekolahalamanaksaleh',
             'livestream_is_live' => false,
+            'social_links_enabled' => true,
             'social_links' => [
                 [
                     'platform' => 'Instagram',
                     'label' => '@sekolahalamanaksaleh',
                     'url' => 'https://www.instagram.com/sekolahalamanaksaleh/',
+                    'is_active' => true,
                 ],
                 [
                     'platform' => 'YouTube',
                     'label' => 'SAANS Official TV',
                     'url' => 'https://www.youtube.com/@sekolahalamanaksaleh',
+                    'is_active' => true,
                 ],
                 [
                     'platform' => 'TikTok',
                     'label' => '@saans.malang',
                     'url' => 'https://www.tiktok.com/@saans.malang',
+                    'is_active' => true,
                 ],
                 [
                     'platform' => 'Website Sekolah',
                     'label' => 'saans.sch.id',
                     'url' => 'https://saans.sch.id',
+                    'is_active' => true,
                 ],
                 [
                     'platform' => 'Website GALAKSI',
                     'label' => 'galaksi.saans.sch.id',
                     'url' => 'https://galaksi.saans.sch.id',
+                    'is_active' => true,
                 ],
             ],
             'sponsor_hero_eyebrow' => 'Kemitraan & Kolaborasi',
@@ -467,6 +474,7 @@ class SiteSettingService
         $defaults['notification_sounds'] = self::normalizeNotificationSounds($defaults['notification_sounds'] ?? []);
         $defaults['rundown_items'] = self::normalizeActiveItems($defaults['rundown_items'] ?? []);
         $defaults['venue_guides'] = self::normalizeActiveItems($defaults['venue_guides'] ?? []);
+        $defaults['social_links'] = self::normalizeActiveItems($defaults['social_links'] ?? []);
 
         try {
             if ($resolvedEventId) {

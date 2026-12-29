@@ -2135,14 +2135,17 @@ class AdminController extends Controller
             'liputan_eyebrow' => 'nullable|string|max:100',
             'liputan_headline' => 'nullable|string|max:180',
             'liputan_subheadline' => 'nullable|string|max:400',
+            'livestream_enabled' => 'nullable|boolean',
             'livestream_title' => 'nullable|string|max:180',
             'livestream_status' => 'nullable|string|max:180',
             'livestream_url' => 'nullable|string|max:500',
             'livestream_is_live' => 'nullable|boolean',
+            'social_links_enabled' => 'nullable|boolean',
             'social_links' => 'nullable|array|max:10',
             'social_links.*.platform' => 'required|string|max:40',
             'social_links.*.label' => 'required|string|max:100',
             'social_links.*.url' => 'required|string|max:500',
+            'social_links.*.is_active' => 'nullable|boolean',
             'sponsor_hero_eyebrow' => 'nullable|string|max:100',
             'sponsor_hero_title' => 'nullable|string|max:180',
             'sponsor_hero_desc' => 'nullable|string|max:500',
@@ -2161,6 +2164,9 @@ class AdminController extends Controller
         }
         if (isset($validated['venue_guides'])) {
             $validated['venue_guides'] = SiteSettingService::normalizeActiveItems($validated['venue_guides']);
+        }
+        if (isset($validated['social_links'])) {
+            $validated['social_links'] = SiteSettingService::normalizeActiveItems($validated['social_links']);
         }
 
         $siteSettings->saveCmsContent($validated);
