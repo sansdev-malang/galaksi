@@ -77,10 +77,24 @@ class GalaksiMultiEditionAndUnifiedAuthTest extends TestCase
             'min_price' => $vvip2029->min_price,
             'quota' => 120,
             'default_hub_id' => $vvip2029->default_hub_id,
+            'ticket_type_label' => 'Paket 2 Kursi VIP Khusus',
+            'zone_label' => 'Zona Tengah Depan 2029',
+            'benefits' => ['Akses VVIP 2029', 'Snack & Coffee Break'],
             'allow_checkin_upgrade' => $vvip2029->allow_checkin_upgrade,
             'is_public_purchasable' => $vvip2029->is_public_purchasable,
             'is_active' => $vvip2029->is_active,
         ])->assertRedirect();
+
+        $vvip2029->refresh();
+        $this->assertSame('Paket 2 Kursi VIP Khusus', $vvip2029->ticket_type_label);
+        $this->assertSame('Zona Tengah Depan 2029', $vvip2029->zone_label);
+        $this->assertSame(['Akses VVIP 2029', 'Snack & Coffee Break'], $vvip2029->benefits);
+
+        $this->get('/e-ticket')->assertInertia(fn (Assert $page) => $page
+            ->where('tiers.3.ticket_type_label', 'Paket 2 Kursi VIP Khusus')
+            ->where('tiers.3.zone_label', 'Zona Tengah Depan 2029')
+            ->where('tiers.3.benefits', ['Akses VVIP 2029', 'Snack & Coffee Break'])
+        );
 
         $this->assertSame(120, VvipSeat::where('event_id', $event2029->id)->where('status', 'AVAILABLE')->count());
         $this->assertGreaterThan(
@@ -114,6 +128,36 @@ class GalaksiMultiEditionAndUnifiedAuthTest extends TestCase
         $this->actingAs($admin)->post("/admin/editions/{$event2027->id}/activate")->assertRedirect();
         $this->assertTrue($event2027->fresh()->is_active);
         $this->assertSame('SAANS Edisi 2027', app(SiteSettingService::class)->getCmsContent()['organizer_name']);
+
+        // Editing an edition updates year, label, name, venue, and schedule
+        $this->actingAs($admin)->post("/admin/editions/{$event2029->id}/update", [
+            'edition_year' => 2030,
+            'edition_label' => 'Edisi 2030',
+            'name' => 'GALAKSI 2030 REVISED',
+            'tagline' => 'Harmoni Talenta',
+            'venue_name' => 'Dome UMM',
+            'start_at' => '2030-02-10T08:00',
+            'end_at' => '2030-02-10T16:30',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $event2029->refresh();
+        $this->assertSame(2030, $event2029->edition_year);
+        $this->assertSame('Edisi 2030', $event2029->edition_label);
+        $this->assertSame('GALAKSI 2030 REVISED', $event2029->name);
+        $this->assertSame('Dome UMM', $event2029->venue_name);
+
+        // Active edition cannot be deleted
+        $this->actingAs($admin)->post("/admin/editions/{$event2027->id}/delete")
+            ->assertRedirect()
+            ->assertSessionHasErrors('edition');
+        $this->assertNotNull(Event::find($event2027->id));
+
+        // Archived edition can be deleted cleanly (along with its families/tiers/seats/cms)
+        $this->actingAs($admin)->post("/admin/editions/{$event2029->id}/delete")
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+        $this->assertNull(Event::find($event2029->id));
+        $this->assertSame(0, Family::where('event_id', $event2029->id)->count());
     }
 
     public function test_unified_registration_shows_parent_prompt_and_allows_mom_and_dad_shared_kk_quota(): void

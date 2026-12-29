@@ -6,10 +6,13 @@ use App\Enums\FoodOrderStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
+use App\Models\BazarVoucher;
 use App\Models\Coverage;
 use App\Models\Event;
 use App\Models\Family;
 use App\Models\FoodOrder;
+use App\Models\FoodOrderItem;
+use App\Models\FoodOrderLog;
 use App\Models\FoodPaymentBatch;
 use App\Models\Hub;
 use App\Models\MenuItem;
@@ -20,6 +23,7 @@ use App\Models\Sponsor;
 use App\Models\SponsorInquiry;
 use App\Models\Tenant;
 use App\Models\Ticket;
+use App\Models\TicketCheckinLog;
 use App\Models\TicketOrder;
 use App\Models\TicketTier;
 use App\Models\TicketUpgrade;
@@ -231,6 +235,9 @@ class AdminController extends Controller
                     'checked_in_count' => $checkedIn,
                     'default_hub_id' => $t->default_hub_id,
                     'wristband_color' => $t->wristband_color,
+                    'ticket_type_label' => $t->ticket_type_label,
+                    'zone_label' => $t->zone_label,
+                    'benefits' => $t->benefits ?? [],
                     'allow_checkin_upgrade' => $t->allow_checkin_upgrade,
                     'is_active' => $t->is_active,
                 ];
@@ -1004,8 +1011,12 @@ class AdminController extends Controller
                     'name' => $e->name,
                     'edition_year' => $e->edition_year ?? 2027,
                     'edition_label' => $e->edition_label ?? ('Edisi '.($e->edition_year ?? 2027)),
+                    'tagline' => $e->tagline,
                     'venue_name' => $e->venue_name,
+                    'venue_address' => $e->venue_address,
                     'start_at_label' => $e->start_at?->timezone('Asia/Jakarta')->format('d M Y'),
+                    'start_at_input' => $e->start_at?->timezone('Asia/Jakarta')->format('Y-m-d\TH:i'),
+                    'end_at_input' => $e->end_at?->timezone('Asia/Jakarta')->format('Y-m-d\TH:i'),
                     'is_active' => (bool) $e->is_active,
                     'families_count' => Family::where('event_id', $e->id)->count(),
                     'tickets_count' => Ticket::where('event_id', $e->id)->where('status', '!=', TicketStatus::CANCELLED->value)->count(),
@@ -1234,6 +1245,8 @@ class AdminController extends Controller
                         'reserved_count' => 0,
                         'default_hub_id' => $oldTier->default_hub_id ? ($hubMap[$oldTier->default_hub_id] ?? $defaultHubId) : $defaultHubId,
                         'wristband_color' => $oldTier->wristband_color,
+                        'ticket_type_label' => $oldTier->ticket_type_label,
+                        'zone_label' => $oldTier->zone_label,
                         'benefits' => $oldTier->benefits,
                         'allow_checkin_upgrade' => $oldTier->allow_checkin_upgrade,
                         'is_active' => $oldTier->is_active,
@@ -1302,6 +1315,150 @@ class AdminController extends Controller
         return back()->with('success', "Edisi aktif beralih ke {$event->name} ({$event->edition_label}). Data edisi lain tetap tersimpan rapi.");
     }
 
+    public function updateEdition(Request $request, Event $event): RedirectResponse
+    {
+        $validated = $request->validate([
+            'edition_year' => 'required|integer|min:2024|max:2099',
+            'edition_label' => 'nullable|string|max:60',
+            'name' => 'required|string|max:150',
+            'tagline' => 'nullable|string|max:255',
+            'venue_name' => 'nullable|string|max:255',
+            'venue_address' => 'nullable|string|max:255',
+            'start_at' => 'nullable|date',
+            'end_at' => 'nullable|date',
+        ]);
+
+        $parseWib = static function (?string $raw): ?Carbon {
+            $value = trim((string) ($raw ?? ''));
+            if ($value === '') {
+                return null;
+            }
+            $hasTz = (bool) preg_match('/(Z|[+-]\d{2}:?\d{2})$/', $value);
+
+            return ($hasTz ? Carbon::parse($value) : Carbon::parse($value, 'Asia/Jakarta'))->utc();
+        };
+
+        $startAt = array_key_exists('start_at', $validated)
+            ? $parseWib($validated['start_at'])
+            : $event->start_at;
+        $endAt = array_key_exists('end_at', $validated)
+            ? $parseWib($validated['end_at'])
+            : $event->end_at;
+
+        if ($startAt && $endAt && $endAt->lt($startAt)) {
+            throw ValidationException::withMessages([
+                'end_at' => 'Waktu selesai acara harus lebih akhir dari waktu mulai.',
+            ]);
+        }
+
+        $year = (int) $validated['edition_year'];
+        $event->update([
+            'edition_year' => $year,
+            'edition_label' => trim((string) ($validated['edition_label'] ?? '')) ?: "Edisi {$year}",
+            'name' => trim($validated['name']),
+            'tagline' => array_key_exists('tagline', $validated)
+                ? (trim((string) ($validated['tagline'] ?? '')) ?: null)
+                : $event->tagline,
+            'venue_name' => trim((string) ($validated['venue_name'] ?? '')) ?: null,
+            'venue_address' => trim((string) ($validated['venue_address'] ?? '')) ?: null,
+            'start_at' => $startAt,
+            'end_at' => $endAt,
+        ]);
+
+        SiteSettingService::forgetAllCaches();
+
+        return back()->with('success', "Data edisi {$event->name} ({$event->edition_label}) berhasil diperbarui.");
+    }
+
+    public function destroyEdition(Request $request, Event $event): RedirectResponse
+    {
+        if ($event->is_active) {
+            return back()->withErrors([
+                'edition' => 'Edisi yang sedang aktif tidak dapat dihapus. Aktifkan edisi lain terlebih dahulu.',
+            ]);
+        }
+
+        if (Event::count() <= 1) {
+            return back()->withErrors([
+                'edition' => 'Minimal harus ada 1 edisi acara tersimpan di sistem.',
+            ]);
+        }
+
+        $hasCoreArchiveData = Family::where('event_id', $event->id)->exists()
+            || Ticket::where('event_id', $event->id)->exists()
+            || FoodOrder::where('event_id', $event->id)->exists();
+
+        abort_unless(
+            $request->user()?->hasRole(UserRole::SUPER_ADMIN) || ! $hasCoreArchiveData,
+            403,
+            'Hanya Super Admin yang dapat menghapus edisi yang sudah memiliki data KK, tiket, atau transaksi bazar.',
+        );
+
+        $deletedLabel = "{$event->name} ({$event->edition_label})";
+
+        DB::transaction(function () use ($event) {
+            VipSeat::where('event_id', $event->id)->delete();
+            VvipSeat::where('event_id', $event->id)->delete();
+
+            $batchIds = FoodPaymentBatch::where('event_id', $event->id)->pluck('id');
+            $foodOrderIds = FoodOrder::where('event_id', $event->id)->pluck('id');
+            if ($batchIds->isNotEmpty()) {
+                Payment::where('payable_type', FoodPaymentBatch::class)->whereIn('payable_id', $batchIds)->delete();
+            }
+            if ($foodOrderIds->isNotEmpty()) {
+                FoodOrderLog::whereIn('food_order_id', $foodOrderIds)->delete();
+                FoodOrderItem::whereIn('food_order_id', $foodOrderIds)->delete();
+            }
+            FoodOrder::where('event_id', $event->id)->delete();
+            FoodPaymentBatch::where('event_id', $event->id)->update(['voucher_id' => null]);
+            BazarVoucher::where('event_id', $event->id)->delete();
+            FoodPaymentBatch::where('event_id', $event->id)->delete();
+
+            $ticketIds = Ticket::where('event_id', $event->id)->pluck('id');
+            $ticketOrderIds = TicketOrder::where('event_id', $event->id)->pluck('id');
+            $upgradeIds = $ticketIds->isEmpty() ? collect() : TicketUpgrade::whereIn('ticket_id', $ticketIds)->pluck('id');
+            if ($upgradeIds->isNotEmpty()) {
+                Payment::where('payable_type', TicketUpgrade::class)->whereIn('payable_id', $upgradeIds)->delete();
+            }
+            if ($ticketOrderIds->isNotEmpty()) {
+                Payment::where('payable_type', TicketOrder::class)->whereIn('payable_id', $ticketOrderIds)->delete();
+            }
+            if ($ticketIds->isNotEmpty()) {
+                TicketCheckinLog::whereIn('ticket_id', $ticketIds)->delete();
+                TicketUpgrade::whereIn('ticket_id', $ticketIds)->delete();
+            }
+            Ticket::where('event_id', $event->id)->delete();
+            TicketOrder::where('event_id', $event->id)->delete();
+            TicketUpgradeRule::where('event_id', $event->id)->delete();
+            TicketTier::where('event_id', $event->id)->delete();
+
+            $tenantIds = Tenant::where('event_id', $event->id)->pluck('id');
+            if ($tenantIds->isNotEmpty()) {
+                MenuItem::whereIn('tenant_id', $tenantIds)->delete();
+            }
+            Runner::where('event_id', $event->id)->delete();
+            Tenant::where('event_id', $event->id)->delete();
+            Hub::where('event_id', $event->id)->delete();
+
+            $familyIds = Family::where('event_id', $event->id)->pluck('id');
+            if ($familyIds->isNotEmpty()) {
+                DB::table('family_user')->whereIn('family_id', $familyIds)->delete();
+            }
+            Family::where('event_id', $event->id)->delete();
+
+            SponsorInquiry::where('event_id', $event->id)->delete();
+            Sponsor::where('event_id', $event->id)->delete();
+            Coverage::where('event_id', $event->id)->delete();
+            DB::table('site_settings')->where('event_id', $event->id)->delete();
+
+            $event->delete();
+        });
+
+        SiteSettingService::forgetAllCaches();
+
+        return back()->with('success', "Edisi {$deletedLabel} berhasil dihapus permanen.");
+    }
+
     public function updateTier(Request $request, TicketTier $tier): RedirectResponse
     {
         $validated = $request->validate([
@@ -1312,10 +1469,28 @@ class AdminController extends Controller
             'min_price' => 'required|integer|min:0',
             'quota' => 'required|integer|min:0',
             'default_hub_id' => 'nullable|integer|exists:hubs,id',
+            'ticket_type_label' => 'nullable|string|max:80',
+            'zone_label' => 'nullable|string|max:150',
+            'benefits' => 'nullable|array|max:12',
+            'benefits.*' => 'nullable|string|max:180',
             'allow_checkin_upgrade' => 'boolean',
             'is_public_purchasable' => 'boolean',
             'is_active' => 'boolean',
         ]);
+
+        if (array_key_exists('ticket_type_label', $validated)) {
+            $validated['ticket_type_label'] = trim((string) ($validated['ticket_type_label'] ?? '')) ?: null;
+        }
+        if (array_key_exists('zone_label', $validated)) {
+            $validated['zone_label'] = trim((string) ($validated['zone_label'] ?? '')) ?: null;
+        }
+        if (array_key_exists('benefits', $validated)) {
+            $validated['benefits'] = collect($validated['benefits'] ?? [])
+                ->map(fn ($item) => trim((string) $item))
+                ->filter()
+                ->values()
+                ->all();
+        }
 
         $occupiedQuota = (int) $tier->sold_count + (int) $tier->reserved_count;
         if ($tier->code === 'VVIP' && (int) $validated['quota'] < $occupiedQuota) {

@@ -188,7 +188,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/online-users/feed', [AdminController::class, 'onlineUsersFeed'])->name('online-users.feed');
             Route::post('/event', [AdminController::class, 'updateEvent'])->name('event.update');
             Route::post('/editions', [AdminController::class, 'storeEdition'])->name('editions.store');
+            Route::post('/editions/{event}/update', [AdminController::class, 'updateEdition'])->name('editions.update');
             Route::post('/editions/{event}/activate', [AdminController::class, 'activateEdition'])->name('editions.activate');
+            Route::post('/editions/{event}/delete', [AdminController::class, 'destroyEdition'])->name('editions.destroy');
             Route::post('/tiers/{tier}', [AdminController::class, 'updateTier'])->name('tiers.update');
             Route::post('/ticket-orders/manual', [AdminController::class, 'storeManualTicketOrder'])->name('ticket-orders.manual.store');
             Route::post('/ticket-orders/{ticketOrder}/update', [AdminController::class, 'updateTicketOrder'])->name('ticket-orders.update');

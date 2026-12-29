@@ -52,6 +52,8 @@ interface DbTier {
     quota: number;
     available_quota: number;
     wristband_color: string | null;
+    ticket_type_label?: string | null;
+    zone_label?: string | null;
     benefits: string[];
 }
 
@@ -138,6 +140,7 @@ interface StaticTier {
     code: 'FESTIVAL' | 'VIP2' | 'VIP1' | 'VVIP';
     name: string;
     subtitle: string;
+    ticketTypeLabel: string;
     zoneLabel: string;
     price: number;
     parentPrice?: number;
@@ -184,6 +187,7 @@ const fallbackTiers: StaticTier[] = [
         code: 'FESTIVAL',
         name: 'Festival',
         subtitle: 'Tiket Festival terbuka untuk Umum. Wali Murid SAANS sudah otomatis mendapat 2 tiket gratis.',
+        ticketTypeLabel: 'Per Kursi',
         zoneLabel: 'Zona Utama Festival',
         price: 50000,
         parentPrice: 0,
@@ -198,6 +202,7 @@ const fallbackTiers: StaticTier[] = [
         code: 'VIP2',
         name: 'VIP 2 (Biru Safir)',
         subtitle: 'Barisan Belakang VVIP & VIP 1 dengan sudut pandang luas ke seluruh panggung utama.',
+        ticketTypeLabel: 'Per Kursi',
         zoneLabel: 'Baris Belakang Zona VIP',
         price: 100000,
         parentPrice: 75000,
@@ -212,6 +217,7 @@ const fallbackTiers: StaticTier[] = [
         code: 'VIP1',
         name: 'VIP 1 (Merah Marun)',
         subtitle: 'Barisan Depan VIP menghadap langsung ke pusat pertunjukan.',
+        ticketTypeLabel: 'Per Kursi',
         zoneLabel: 'Barisan Depan Sayap & Tengah',
         price: 125000,
         parentPrice: 100000,
@@ -226,6 +232,7 @@ const fallbackTiers: StaticTier[] = [
         code: 'VVIP',
         name: 'VVIP',
         subtitle: 'Kursi pilihan khusus Wali Murid SAANS langsung di zona terdepan panggung.',
+        ticketTypeLabel: 'Paket 2 Kursi',
         zoneLabel: 'Zona Tengah Depan Panggung (Khusus Wali Murid)',
         price: 1000000,
         minPrice: 1000000,
@@ -247,6 +254,8 @@ const purchasableTiers = computed<StaticTier[]>(() => {
             id: db.id,
             name: db.name,
             subtitle: props.cms?.tier_notes?.[fb.code] || fb.subtitle,
+            ticketTypeLabel: db.ticket_type_label?.trim() || fb.ticketTypeLabel,
+            zoneLabel: db.zone_label?.trim() || fb.zoneLabel,
             price: db.public_price > 0 ? db.public_price : fb.price,
             parentPrice: db.kk_upgrade_price >= 0 ? db.kk_upgrade_price : fb.parentPrice,
             minPrice: db.min_price > 0 ? db.min_price : fb.minPrice,
@@ -1339,7 +1348,7 @@ void handleMobileCheckoutClick;
                                 <Ticket :class="['h-[19px] w-[19px] shrink-0', tierAccent(selectedTier.wristbandColor).iconText]" />
                                 <span class="text-[#5C6570]">Jenis Tiket</span>
                                 <span class="text-[#B8BFC7]">•</span>
-                                <strong class="font-bold text-[#1E242B]">{{ selectedTier.code === 'VVIP' ? 'Paket 2 Kursi' : 'Per Kursi' }}</strong>
+                                <strong class="font-bold text-[#1E242B]">{{ selectedTier.ticketTypeLabel }}</strong>
                             </div>
                             <div class="flex items-center gap-3.5 py-3.5 text-[14px]">
                                 <Sparkles :class="['h-[19px] w-[19px] shrink-0', tierAccent(selectedTier.wristbandColor).iconText]" />
@@ -1366,7 +1375,7 @@ void handleMobileCheckoutClick;
                                 class="flex items-center gap-3.5 py-3.5 text-[14px]"
                             >
                                 <CheckCircle2 :class="['h-[19px] w-[19px] shrink-0', tierAccent(selectedTier.wristbandColor).iconText]" />
-                                <span class="font-medium text-[#2A323D]">{{ b }}</span>
+                                <span class="font-medium text-[#2A323D]">{{ maskTicketBenefit(b) }}</span>
                             </div>
                         </div>
                     </section>
@@ -1459,11 +1468,9 @@ void handleMobileCheckoutClick;
                                     </div>
                                     <div class="text-[10.5px] text-[#7D8A87]">
                                         {{
-                                            tier.code === 'VVIP'
-                                                ? 'paket 2 kursi'
-                                                : tier.code === 'FESTIVAL'
-                                                  ? 'Umum · 2 Gratis Wali Murid'
-                                                  : 'per kursi'
+                                            tier.code === 'FESTIVAL'
+                                                ? `${tier.ticketTypeLabel} · 2 Gratis Wali Murid`
+                                                : tier.ticketTypeLabel.toLowerCase()
                                         }}
                                     </div>
                                 </div>

@@ -129,6 +129,10 @@ interface Props {
         available_quota: number;
         checked_in_count: number;
         default_hub_id: number | null;
+        wristband_color: string | null;
+        ticket_type_label: string | null;
+        zone_label: string | null;
+        benefits: string[];
         allow_checkin_upgrade: boolean;
         is_active: boolean;
     }>;
@@ -158,8 +162,12 @@ interface Props {
         name: string;
         edition_year: number;
         edition_label: string;
+        tagline: string | null;
         venue_name: string | null;
+        venue_address: string | null;
         start_at_label: string | null;
+        start_at_input: string | null;
+        end_at_input: string | null;
         is_active: boolean;
         families_count: number;
         tickets_count: number;
@@ -1399,11 +1407,40 @@ function saveEvent() {
 }
 
 // Editable copies of tiers & upgrade rules
-const tierEdits = reactive(props.tiers.map((t) => ({ ...t })));
+function mapEditableTier(t: Props['tiers'][number]) {
+    return {
+        ...t,
+        ticket_type_label: t.ticket_type_label || (t.code === 'VVIP' ? 'Paket 2 Kursi' : 'Per Kursi'),
+        zone_label: t.zone_label || '',
+        benefits: Array.isArray(t.benefits) && t.benefits.length > 0 ? [...t.benefits] : [''],
+    };
+}
+
+const tierEdits = reactive(props.tiers.map(mapEditableTier));
 const ruleEdits = reactive(props.upgradeRules.map((r) => ({ ...r })));
 
+watch(
+    () => props.tiers,
+    (nextTiers) => {
+        tierEdits.splice(0, tierEdits.length, ...nextTiers.map(mapEditableTier));
+    },
+    { deep: true },
+);
+
+function addTierBenefit(t: (typeof tierEdits)[number]) {
+    if (t.benefits.length >= 12) return;
+    t.benefits.push('');
+}
+
+function removeTierBenefit(t: (typeof tierEdits)[number], index: number) {
+    t.benefits.splice(index, 1);
+}
+
 function saveTier(t: (typeof tierEdits)[number]) {
-    postRowSave(`tier-${t.id}`, `/admin/tiers/${t.id}`, t);
+    postRowSave(`tier-${t.id}`, `/admin/tiers/${t.id}`, {
+        ...t,
+        benefits: t.benefits.map((b) => b.trim()).filter(Boolean),
+    });
 }
 
 function saveRule(r: (typeof ruleEdits)[number]) {
@@ -2937,7 +2974,54 @@ function createEdition() {
         preserveScroll: true,
     });
 }
-function activateEdition(ed: NonNullable<Props['editions']>[number]) {
+type EditionItem = NonNullable<Props['editions']>[number];
+const editingEdition = ref<EditionItem | null>(null);
+const editEditionForm = useForm({
+    edition_year: 2027,
+    edition_label: '',
+    name: '',
+    tagline: '',
+    venue_name: '',
+    venue_address: '',
+    start_at: '',
+    end_at: '',
+});
+function openEditEditionModal(ed: EditionItem) {
+    editEditionForm.clearErrors();
+    editEditionForm.edition_year = ed.edition_year;
+    editEditionForm.edition_label = ed.edition_label || `Edisi ${ed.edition_year}`;
+    editEditionForm.name = ed.name || '';
+    editEditionForm.tagline = ed.tagline || '';
+    editEditionForm.venue_name = ed.venue_name || '';
+    editEditionForm.venue_address = ed.venue_address || '';
+    editEditionForm.start_at = ed.start_at_input || '';
+    editEditionForm.end_at = ed.end_at_input || '';
+    editingEdition.value = ed;
+}
+function saveEditedEdition() {
+    if (!editingEdition.value) return;
+    editEditionForm.post(`/admin/editions/${editingEdition.value.id}/update`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            editingEdition.value = null;
+        },
+    });
+}
+function deleteEdition(ed: EditionItem) {
+    if (ed.is_active) {
+        window.alert('Edisi yang sedang aktif tidak dapat dihapus. Aktifkan edisi lain terlebih dahulu.');
+        return;
+    }
+    const hasData = ed.families_count > 0 || ed.tickets_count > 0 || ed.food_orders_count > 0;
+    const warning = hasData
+        ? `\n\nPERHATIAN — Edisi ini memiliki arsip data:\n• Data KK: ${ed.families_count}\n• Tiket: ${ed.tickets_count}\n• Pesanan Bazar: ${ed.food_orders_count}\nSemua data di edisi ini akan ikut terhapus permanen.`
+        : '\n\nSemua template tier, kursi, tenant, & pengaturan CMS di edisi ini akan dihapus permanen.';
+    if (!window.confirm(`Hapus edisi "${ed.name}" (${ed.edition_label}) secara permanen?${warning}`)) {
+        return;
+    }
+    router.post(`/admin/editions/${ed.id}/delete`, {}, { preserveScroll: true });
+}
+function activateEdition(ed: EditionItem) {
     if (
         !window.confirm(
             `Aktifkan edisi "${ed.name}" (${ed.edition_label}) sebagai edisi utama saat ini?\n\nData siswa, tiket, bazar, & pengaturan tahun lain tetap tersimpan rapi di arsip.`,
@@ -4343,91 +4427,156 @@ const { roleTheme } = useRoleTheme();
                     <TicketPriceMaskToggleCard :active-payment-mode="activePaymentMode" compact />
 
                     <div class="space-y-3">
-                        <div v-for="t in tierEdits" :key="t.id" class="grid grid-cols-2 items-end gap-3 rounded-xl border p-3.5 md:grid-cols-8">
-                            <div class="col-span-2 md:col-span-1">
-                                <div class="text-[10px] font-bold uppercase text-muted-foreground">Tier {{ t.code }}</div>
-                                <input
-                                    v-model="t.name"
-                                    type="text"
-                                    class="mt-1 w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold"
-                                />
-                            </div>
-                            <template v-if="t.pricing_type === 'fixed'">
-                                <div>
-                                    <label class="text-[10px] font-bold text-muted-foreground">Harga Dasar</label>
+                        <div v-for="t in tierEdits" :key="t.id" class="space-y-3 rounded-xl border p-3.5">
+                            <div class="grid grid-cols-2 items-end gap-3 md:grid-cols-8">
+                                <div class="col-span-2 md:col-span-1">
+                                    <div class="text-[10px] font-bold uppercase text-muted-foreground">Tier {{ t.code }}</div>
                                     <input
-                                        v-model.number="t.price"
+                                        v-model="t.name"
+                                        type="text"
+                                        class="mt-1 w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold"
+                                    />
+                                </div>
+                                <template v-if="t.pricing_type === 'fixed'">
+                                    <div>
+                                        <label class="text-[10px] font-bold text-muted-foreground">Harga Dasar</label>
+                                        <input
+                                            v-model.number="t.price"
+                                            type="number"
+                                            class="mt-1 w-full rounded-lg border bg-background px-2 py-1.5 text-xs font-bold"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label class="text-[10px] font-bold text-amber-600 dark:text-amber-300">Harga Upgrade KK</label>
+                                        <input
+                                            v-model.number="t.kk_upgrade_price"
+                                            type="number"
+                                            class="mt-1 w-full rounded-lg border bg-background px-2 py-1.5 text-xs font-bold"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label class="text-[10px] font-bold text-cyan-600 dark:text-cyan-300">Harga Umum</label>
+                                        <input
+                                            v-model.number="t.public_price"
+                                            type="number"
+                                            class="mt-1 w-full rounded-lg border bg-background px-2 py-1.5 text-xs font-bold"
+                                        />
+                                    </div>
+                                </template>
+                                <div v-else class="col-span-2 md:col-span-3">
+                                    <label class="text-[10px] font-bold text-amber-500">Nominal Min. VVIP (2 Kursi Seat Map)</label>
+                                    <input
+                                        v-model.number="t.min_price"
                                         type="number"
-                                        class="mt-1 w-full rounded-lg border bg-background px-2 py-1.5 text-xs font-bold"
+                                        class="mt-1 w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold"
                                     />
                                 </div>
                                 <div>
-                                    <label class="text-[10px] font-bold text-amber-600 dark:text-amber-300">Harga Upgrade KK</label>
+                                    <label class="text-[10px] font-bold text-muted-foreground">Kuota (Terisi: {{ t.sold_count }})</label>
                                     <input
-                                        v-model.number="t.kk_upgrade_price"
+                                        v-model.number="t.quota"
                                         type="number"
-                                        class="mt-1 w-full rounded-lg border bg-background px-2 py-1.5 text-xs font-bold"
+                                        class="mt-1 w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold"
                                     />
                                 </div>
                                 <div>
-                                    <label class="text-[10px] font-bold text-cyan-600 dark:text-cyan-300">Harga Umum</label>
-                                    <input
-                                        v-model.number="t.public_price"
-                                        type="number"
-                                        class="mt-1 w-full rounded-lg border bg-background px-2 py-1.5 text-xs font-bold"
+                                    <label class="mb-1 block text-[10px] font-bold text-muted-foreground">Hub Rekomendasi</label>
+                                    <FloatingSelect
+                                        v-model="t.default_hub_id"
+                                        compact
+                                        theme="admin"
+                                        placeholder="Pilih Hub"
+                                        :options="hubs.map((h) => ({ value: h.id, label: h.name }))"
                                     />
                                 </div>
-                            </template>
-                            <div v-else class="col-span-2 md:col-span-3">
-                                <label class="text-[10px] font-bold text-amber-500">Nominal Min. VVIP (2 Kursi Seat Map)</label>
-                                <input
-                                    v-model.number="t.min_price"
-                                    type="number"
-                                    class="mt-1 w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold"
-                                />
-                            </div>
-                            <div>
-                                <label class="text-[10px] font-bold text-muted-foreground">Kuota (Terisi: {{ t.sold_count }})</label>
-                                <input
-                                    v-model.number="t.quota"
-                                    type="number"
-                                    class="mt-1 w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-bold"
-                                />
-                            </div>
-                            <div>
-                                <label class="mb-1 block text-[10px] font-bold text-muted-foreground">Hub Rekomendasi</label>
-                                <FloatingSelect
-                                    v-model="t.default_hub_id"
-                                    compact
-                                    theme="admin"
-                                    placeholder="Pilih Hub"
-                                    :options="hubs.map((h) => ({ value: h.id, label: h.name }))"
-                                />
-                            </div>
-                            <div class="col-span-2 flex flex-wrap gap-3 text-[11px] font-semibold md:col-span-1 md:flex-col md:gap-1 md:text-[10px]">
-                                <label class="flex items-center gap-1.5"
-                                    ><input v-model="t.is_public_purchasable" type="checkbox" /> Dijual ke Umum</label
+                                <div
+                                    class="col-span-2 flex flex-wrap gap-3 text-[11px] font-semibold md:col-span-1 md:flex-col md:gap-1 md:text-[10px]"
                                 >
-                                <label class="flex items-center gap-1.5"
-                                    ><input v-model="t.allow_checkin_upgrade" type="checkbox" /> Upgrade pasca check-in</label
+                                    <label class="flex items-center gap-1.5"
+                                        ><input v-model="t.is_public_purchasable" type="checkbox" /> Dijual ke Umum</label
+                                    >
+                                    <label class="flex items-center gap-1.5"
+                                        ><input v-model="t.allow_checkin_upgrade" type="checkbox" /> Upgrade pasca check-in</label
+                                    >
+                                    <label class="flex items-center gap-1.5"><input v-model="t.is_active" type="checkbox" /> Aktif</label>
+                                </div>
+                                <button
+                                    type="button"
+                                    @click="saveTier(t)"
+                                    :disabled="savingKey === `tier-${t.id}`"
+                                    :class="[
+                                        'col-span-2 inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-black transition-all duration-150 active:scale-95 disabled:opacity-60 md:col-span-1 md:py-2',
+                                        savedKey === `tier-${t.id}` ? 'bg-emerald-600 text-white' : 'bg-primary text-primary-foreground',
+                                    ]"
                                 >
-                                <label class="flex items-center gap-1.5"><input v-model="t.is_active" type="checkbox" /> Aktif</label>
+                                    <Loader2 v-if="savingKey === `tier-${t.id}`" class="h-3.5 w-3.5 animate-spin" />
+                                    <Check v-else-if="savedKey === `tier-${t.id}`" class="h-3.5 w-3.5" />
+                                    <span>{{
+                                        savingKey === `tier-${t.id}` ? 'Menyimpan...' : savedKey === `tier-${t.id}` ? 'Tersimpan' : 'Simpan'
+                                    }}</span>
+                                </button>
                             </div>
-                            <button
-                                type="button"
-                                @click="saveTier(t)"
-                                :disabled="savingKey === `tier-${t.id}`"
-                                :class="[
-                                    'col-span-2 inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-black transition-all duration-150 active:scale-95 disabled:opacity-60 md:col-span-1 md:py-2',
-                                    savedKey === `tier-${t.id}` ? 'bg-emerald-600 text-white' : 'bg-primary text-primary-foreground',
-                                ]"
-                            >
-                                <Loader2 v-if="savingKey === `tier-${t.id}`" class="h-3.5 w-3.5 animate-spin" />
-                                <Check v-else-if="savedKey === `tier-${t.id}`" class="h-3.5 w-3.5" />
-                                <span>{{
-                                    savingKey === `tier-${t.id}` ? 'Menyimpan...' : savedKey === `tier-${t.id}` ? 'Tersimpan' : 'Simpan'
-                                }}</span>
-                            </button>
+
+                            <!-- Ketentuan & Fasilitas (Jenis Tiket, Zona, dan Poin Benefits) -->
+                            <div class="grid grid-cols-1 gap-3 border-t border-dashed pt-3 md:grid-cols-12">
+                                <div class="md:col-span-3">
+                                    <label class="text-[10px] font-bold text-muted-foreground">Jenis Tiket</label>
+                                    <input
+                                        v-model="t.ticket_type_label"
+                                        type="text"
+                                        placeholder="Per Kursi / Paket 2 Kursi"
+                                        class="mt-1 w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-semibold"
+                                    />
+                                </div>
+                                <div class="md:col-span-4">
+                                    <label class="text-[10px] font-bold text-muted-foreground">Zona Kursi / Area</label>
+                                    <input
+                                        v-model="t.zone_label"
+                                        type="text"
+                                        placeholder="Mis. Zona Utama Festival"
+                                        class="mt-1 w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-semibold"
+                                    />
+                                </div>
+                                <div class="md:col-span-5">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <label class="text-[10px] font-bold text-muted-foreground">
+                                            Poin Ketentuan &amp; Fasilitas ({{ t.benefits.length }})
+                                        </label>
+                                        <button
+                                            type="button"
+                                            @click="addTierBenefit(t)"
+                                            :disabled="t.benefits.length >= 12"
+                                            class="inline-flex cursor-pointer items-center gap-1 rounded-md border bg-background px-2 py-0.5 text-[10px] font-bold hover:bg-muted disabled:opacity-45"
+                                        >
+                                            <Plus class="h-3 w-3" /> Tambah Poin
+                                        </button>
+                                    </div>
+                                    <div class="mt-1 space-y-1.5">
+                                        <div v-for="(_b, bIdx) in t.benefits" :key="`tier-${t.id}-b-${bIdx}`" class="flex items-center gap-1.5">
+                                            <input
+                                                v-model="t.benefits[bIdx]"
+                                                type="text"
+                                                placeholder="Tulis fasilitas / ketentuan tiket..."
+                                                class="w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs"
+                                            />
+                                            <button
+                                                type="button"
+                                                @click="removeTierBenefit(t, bIdx)"
+                                                title="Hapus poin"
+                                                class="shrink-0 cursor-pointer rounded-lg border border-rose-500/30 bg-rose-500/10 p-1.5 text-rose-600 hover:bg-rose-500/20 dark:text-rose-300"
+                                            >
+                                                <Trash2 class="h-3 w-3" />
+                                            </button>
+                                        </div>
+                                        <div
+                                            v-if="t.benefits.length === 0"
+                                            class="rounded-lg border border-dashed px-2.5 py-1.5 text-[11px] text-muted-foreground"
+                                        >
+                                            Belum ada poin tambahan. Klik "+ Tambah Poin" jika ingin menambah.
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -8547,14 +8696,37 @@ const { roleTheme } = useRoleTheme();
                                     <div class="text-muted-foreground">Mitra</div>
                                 </div>
                             </div>
-                            <button
-                                v-if="!ed.is_active"
-                                type="button"
-                                @click="activateEdition(ed)"
-                                class="w-full cursor-pointer rounded-xl bg-primary px-3 py-2 text-xs font-extrabold text-primary-foreground"
-                            >
-                                Aktifkan Edisi Ini
-                            </button>
+                            <div class="flex flex-wrap items-center gap-2 pt-1">
+                                <button
+                                    v-if="!ed.is_active"
+                                    type="button"
+                                    @click="activateEdition(ed)"
+                                    class="min-w-[120px] flex-1 cursor-pointer rounded-xl bg-primary px-3 py-2 text-xs font-extrabold text-primary-foreground"
+                                >
+                                    Aktifkan Edisi Ini
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="openEditEditionModal(ed)"
+                                    class="inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl border bg-background px-3 py-2 text-xs font-bold hover:bg-muted"
+                                >
+                                    <Pencil class="h-3.5 w-3.5" /> Edit
+                                </button>
+                                <button
+                                    type="button"
+                                    :disabled="ed.is_active"
+                                    :title="ed.is_active ? 'Edisi aktif tidak bisa dihapus' : 'Hapus edisi ini'"
+                                    @click="deleteEdition(ed)"
+                                    :class="[
+                                        'inline-flex items-center justify-center gap-1 rounded-xl border px-3 py-2 text-xs font-bold',
+                                        ed.is_active
+                                            ? 'cursor-not-allowed border-muted bg-muted/40 text-muted-foreground opacity-45'
+                                            : 'cursor-pointer border-rose-500/35 bg-rose-500/10 text-rose-700 hover:bg-rose-500/20 dark:text-rose-300',
+                                    ]"
+                                >
+                                    <Trash2 class="h-3.5 w-3.5" /> Hapus
+                                </button>
+                            </div>
                         </div>
                     </div>
 
@@ -8594,16 +8766,44 @@ const { roleTheme } = useRoleTheme();
                                             Arsip
                                         </span>
                                     </td>
-                                    <td class="py-2.5 text-right">
-                                        <button
-                                            v-if="!ed.is_active"
-                                            type="button"
-                                            @click="activateEdition(ed)"
-                                            class="cursor-pointer rounded-lg border bg-primary px-3 py-1 text-[11px] font-extrabold text-primary-foreground hover:bg-primary/90"
-                                        >
-                                            Aktifkan Edisi Ini
-                                        </button>
-                                        <span v-else class="text-[11px] font-semibold text-emerald-600">Sedang Berjalan</span>
+                                    <td class="py-2.5 pl-2 pr-3 text-right">
+                                        <div class="inline-flex items-center justify-end gap-1.5">
+                                            <button
+                                                v-if="!ed.is_active"
+                                                type="button"
+                                                @click="activateEdition(ed)"
+                                                class="cursor-pointer rounded-lg border bg-primary px-2.5 py-1 text-[11px] font-extrabold text-primary-foreground hover:bg-primary/90"
+                                            >
+                                                Aktifkan
+                                            </button>
+                                            <span
+                                                v-else
+                                                class="rounded-lg bg-emerald-500/10 px-2 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300"
+                                            >
+                                                Berjalan
+                                            </span>
+                                            <button
+                                                type="button"
+                                                @click="openEditEditionModal(ed)"
+                                                class="inline-flex cursor-pointer items-center gap-1 rounded-lg border bg-background px-2.5 py-1 text-[11px] font-bold hover:bg-muted"
+                                            >
+                                                <Pencil class="h-3 w-3" /> Edit
+                                            </button>
+                                            <button
+                                                type="button"
+                                                :disabled="ed.is_active"
+                                                :title="ed.is_active ? 'Edisi aktif tidak bisa dihapus' : 'Hapus edisi ini'"
+                                                @click="deleteEdition(ed)"
+                                                :class="[
+                                                    'inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold',
+                                                    ed.is_active
+                                                        ? 'cursor-not-allowed border-muted bg-muted/40 text-muted-foreground opacity-45'
+                                                        : 'cursor-pointer border-rose-500/35 bg-rose-500/10 text-rose-700 hover:bg-rose-500/20 dark:text-rose-300',
+                                                ]"
+                                            >
+                                                <Trash2 class="h-3 w-3" /> Hapus
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             </tbody>
@@ -12171,6 +12371,114 @@ const { roleTheme } = useRoleTheme();
                         <Save v-else class="h-3.5 w-3.5" />
                         <span>{{ ticketEditForm.processing ? 'Menyimpan...' : 'Simpan Perubahan e-Ticket' }}</span>
                     </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Modal Edit Edisi & Periode Acara -->
+        <div
+            v-if="editingEdition"
+            class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
+            @click.self="editingEdition = null"
+        >
+            <div
+                class="galaksi-sheet-enter w-full max-w-lg rounded-t-3xl border bg-card p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-xl sm:rounded-2xl sm:pb-5"
+            >
+                <div class="flex items-center justify-between border-b pb-3">
+                    <div>
+                        <div class="font-mono text-[10px] font-bold uppercase text-primary">{{ editingEdition.code }}</div>
+                        <h3 class="text-sm font-black">Edit Edisi &amp; Periode Acara</h3>
+                    </div>
+                    <button type="button" @click="editingEdition = null" class="cursor-pointer rounded-full p-1 hover:bg-muted">
+                        <X class="h-4 w-4" />
+                    </button>
+                </div>
+
+                <form @submit.prevent="saveEditedEdition" class="mt-4 space-y-3 text-xs">
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Tahun Acara</label>
+                            <input
+                                v-model.number="editEditionForm.edition_year"
+                                type="number"
+                                min="2024"
+                                max="2099"
+                                required
+                                class="w-full rounded-xl border bg-background px-3 py-2 font-mono text-xs font-bold"
+                            />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Label Edisi</label>
+                            <input
+                                v-model="editEditionForm.edition_label"
+                                type="text"
+                                placeholder="Edisi 2029"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="mb-1 block text-xs font-bold">Nama Resmi Acara</label>
+                        <input
+                            v-model="editEditionForm.name"
+                            type="text"
+                            required
+                            class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-bold"
+                        />
+                    </div>
+
+                    <div>
+                        <label class="mb-1 block text-xs font-bold">Tagline Acara (Opsional)</label>
+                        <input v-model="editEditionForm.tagline" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                    </div>
+
+                    <div>
+                        <label class="mb-1 block text-xs font-bold">Lokasi Venue</label>
+                        <input v-model="editEditionForm.venue_name" type="text" class="w-full rounded-xl border bg-background px-3 py-2 text-xs" />
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Mulai Acara</label>
+                            <input
+                                v-model="editEditionForm.start_at"
+                                type="datetime-local"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-bold">Selesai Acara</label>
+                            <input
+                                v-model="editEditionForm.end_at"
+                                type="datetime-local"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs"
+                            />
+                        </div>
+                    </div>
+
+                    <div v-if="Object.keys(editEditionForm.errors).length > 0" class="space-y-0.5 text-xs font-bold text-rose-600">
+                        <div v-for="(err, k) in editEditionForm.errors" :key="k">{{ err }}</div>
+                    </div>
+
+                    <div class="flex items-center justify-end gap-2 pt-1">
+                        <button
+                            type="button"
+                            @click="editingEdition = null"
+                            class="cursor-pointer rounded-xl border bg-background px-4 py-2 text-xs font-bold hover:bg-muted"
+                        >
+                            Batal
+                        </button>
+                        <button
+                            type="submit"
+                            :disabled="editEditionForm.processing"
+                            class="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-black text-primary-foreground transition active:scale-95 disabled:opacity-60"
+                        >
+                            <Loader2 v-if="editEditionForm.processing" class="h-3.5 w-3.5 animate-spin" />
+                            <Save v-else class="h-3.5 w-3.5" />
+                            <span>{{ editEditionForm.processing ? 'Menyimpan...' : 'Simpan Perubahan' }}</span>
+                        </button>
+                    </div>
                 </form>
             </div>
         </div>

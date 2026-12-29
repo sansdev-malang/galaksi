@@ -20,6 +20,8 @@ interface PublicTier {
     price: number;
     available_quota: number;
     wristband_color: string | null;
+    ticket_type_label?: string | null;
+    zone_label?: string | null;
     benefits: string[];
 }
 
@@ -195,10 +197,11 @@ function tierDotColor(color: string | null): string {
     }
 }
 
-function tierZoneText(code: string): string {
-    if (code === 'FESTIVAL') return 'Zona Festival · Terbuka untuk umum (Wali Murid otomatis 2 tiket gratis)';
-    if (code === 'VIP1') return 'Barisan Depan VIP · Posisi terdekat menuju panggung utama';
-    if (code === 'VIP2') return 'Zona Baris Belakang VIP · Sudut pandang luas ke seluruh panggung';
+function tierZoneText(tier: PublicTier): string {
+    if (tier.zone_label && tier.zone_label.trim()) return tier.zone_label.trim();
+    if (tier.code === 'FESTIVAL') return 'Zona Festival · Terbuka untuk umum (Wali Murid otomatis 2 tiket gratis)';
+    if (tier.code === 'VIP1') return 'Barisan Depan VIP · Posisi terdekat menuju panggung utama';
+    if (tier.code === 'VIP2') return 'Zona Baris Belakang VIP · Sudut pandang luas ke seluruh panggung';
     return 'Kursi Pilihan VVIP';
 }
 </script>
@@ -273,7 +276,7 @@ function tierZoneText(code: string): string {
                                     <span class="text-[11px] font-semibold text-[#7D8A87]"> · Sisa {{ t.available_quota }} kursi </span>
                                 </div>
                                 <p class="mt-1 text-xs leading-relaxed text-[#546460]">
-                                    {{ tierZoneText(t.code) }} · {{ wristbandLabel(t.wristband_color) }}
+                                    {{ tierZoneText(t) }} · {{ wristbandLabel(t.wristband_color) }}
                                 </p>
                                 <div
                                     v-if="t.benefits && t.benefits.length > 0"

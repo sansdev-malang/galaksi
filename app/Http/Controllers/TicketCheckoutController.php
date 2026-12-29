@@ -58,6 +58,8 @@ class TicketCheckoutController extends Controller
                     'quota' => $t->quota,
                     'available_quota' => $t->availableQuota(),
                     'wristband_color' => $t->wristband_color,
+                    'ticket_type_label' => $t->ticket_type_label,
+                    'zone_label' => $t->zone_label,
                     'benefits' => $t->benefits ?? [],
                 ])
             : collect();
@@ -250,6 +252,8 @@ class TicketCheckoutController extends Controller
                 'price' => (int) ($t->public_price > 0 ? $t->public_price : $t->price),
                 'available_quota' => $t->availableQuota(),
                 'wristband_color' => $t->wristband_color,
+                'ticket_type_label' => $t->ticket_type_label,
+                'zone_label' => $t->zone_label,
                 'benefits' => $t->benefits ?? [],
             ]);
 
