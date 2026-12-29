@@ -1165,38 +1165,12 @@ void handleMobileCheckoutClick;
                         </p>
                     </section>
 
-                    <!-- Soft Tier-Tinted Card (only shown when VVIP OR purchase schedule is open) -->
+                    <!-- Soft Tier-Tinted Card: Quantity Stepper (shown for non-VVIP when sales schedule is open) -->
                     <section
-                        v-if="selectedTier.code === 'VVIP' || eventMeta.ticketSalesOpen"
+                        v-if="selectedTier.code !== 'VVIP' && eventMeta.ticketSalesOpen"
                         :class="['mt-5 rounded-[20px] px-3.5 py-3.5 transition-colors', tierAccent(selectedTier.wristbandColor).softSurface]"
                     >
-                        <div v-if="selectedTier.code === 'VVIP'" class="flex items-center justify-between gap-2.5">
-                            <div class="flex min-w-0 items-center gap-3">
-                                <span
-                                    :class="[
-                                        'flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white shadow-sm',
-                                        tierAccent(selectedTier.wristbandColor).iconText,
-                                    ]"
-                                >
-                                    <Crown class="h-5 w-5" />
-                                </span>
-                                <div class="min-w-0">
-                                    <div class="text-[14px] font-bold text-[#1E242B]">Khusus Wali Murid</div>
-                                    <div class="mt-0.5 whitespace-nowrap text-[11.5px] text-[#6E7782]">Paket 2 kursi &amp; Voucher Bazar Rp25rb</div>
-                                </div>
-                            </div>
-                            <Link
-                                :href="vvipHref"
-                                :class="[
-                                    'shrink-0 rounded-full px-4 py-2 text-[12.5px] font-bold transition active:scale-95',
-                                    tierAccent(selectedTier.wristbandColor).solidBg,
-                                ]"
-                            >
-                                {{ isParentAuth ? 'Pilih Kursi' : 'Pesan Kursi' }}
-                            </Link>
-                        </div>
-
-                        <div v-else class="flex items-center justify-between gap-2">
+                        <div class="flex items-center justify-between gap-2">
                             <div class="flex min-w-0 items-center gap-2.5">
                                 <span
                                     :class="[
@@ -1291,13 +1265,18 @@ void handleMobileCheckoutClick;
                         ]"
                     >
                         <div class="flex items-start justify-between gap-2">
-                            <div>
+                            <div class="min-w-0 flex-1">
                                 <h3 class="text-[13px] font-extrabold text-[#1E242B]">Kursi Auditorium</h3>
-                                <p class="mt-0.5 text-[11.5px] leading-snug text-[#5C6570]">
+                                <p
+                                    :class="[
+                                        'mt-0.5 text-[11.5px] leading-snug text-[#5C6570]',
+                                        eventMeta.ticketSalesOpen && needsSeatSelection ? '' : 'truncate whitespace-nowrap',
+                                    ]"
+                                >
                                     <template v-if="eventMeta.ticketSalesOpen && needsSeatSelection">
                                         Pilih kursi per sayap (Kiri / Kanan) pada tampilan penuh agar lebih lega.
                                     </template>
-                                    <template v-else> Lihat pratinjau posisi &amp; ketersediaan kursi auditorium. </template>
+                                    <template v-else> Lihat pratinjau posisi &amp; ketersediaan kursi. </template>
                                 </p>
                             </div>
                             <span
@@ -1308,9 +1287,6 @@ void handleMobileCheckoutClick;
                                 ]"
                             >
                                 {{ selectedSeatCodes.length }}/{{ vip1Qty + vip2Qty }}
-                            </span>
-                            <span v-else class="shrink-0 rounded-full bg-slate-200/70 px-2.5 py-0.5 text-[10.5px] font-bold text-slate-700">
-                                Pratinjau
                             </span>
                         </div>
 
