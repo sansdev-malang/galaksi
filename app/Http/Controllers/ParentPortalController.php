@@ -26,10 +26,15 @@ use Inertia\Response;
 
 class ParentPortalController extends Controller
 {
-    public function showLogin(Request $request): RedirectResponse
+    public function showLogin(Request $request, ParentTicketingService $parentService): RedirectResponse
     {
-        if ($this->currentFamily($request)) {
-            return redirect()->route('parent.dashboard');
+        if ($family = $this->currentFamily($request)) {
+            $buyer = $request->user()
+                ? $parentService->resolveBuyerForUser($request->user())
+                : $parentService->ensureFamilyBuyer($family);
+            session(['buyer_portal_id' => $buyer->id]);
+
+            return redirect()->route('buyer.portal', $buyer->portal_token);
         }
 
         return $this->redirectUnlinkedParent($request);
@@ -51,13 +56,14 @@ class ParentPortalController extends Controller
             return back()->withErrors(['kk_number' => 'Nomor KK atau Kode Akses KK tidak ditemukan / tidak cocok.']);
         }
 
-        $parentService->ensureFamilyBuyer($family);
+        $buyer = $parentService->ensureFamilyBuyer($family);
         session([
             'parent_family_id' => $family->id,
             'parent_login_direct' => true,
+            'buyer_portal_id' => $buyer->id,
         ]);
 
-        return redirect()->route('parent.dashboard');
+        return redirect()->route('buyer.portal', $buyer->portal_token);
     }
 
     public function logout(Request $request): RedirectResponse
@@ -69,130 +75,19 @@ class ParentPortalController extends Controller
         return redirect()->route('home');
     }
 
-    public function dashboard(Request $request, ParentTicketingService $parentService, TicketUpgradeService $upgradeService): Response|RedirectResponse
+    public function dashboard(Request $request, ParentTicketingService $parentService): RedirectResponse
     {
         $family = $this->currentFamily($request);
         if (! $family) {
             return $this->redirectUnlinkedParent($request);
         }
 
-        $parentService->releaseExpiredVvipHolds($family->event_id);
-        app(TicketPurchaseService::class)->releaseExpiredTicketHolds($family->event_id);
-        $family->refresh();
-
         $buyer = $request->user()
             ? $parentService->resolveBuyerForUser($request->user())
             : $parentService->ensureFamilyBuyer($family);
-        $tiers = TicketTier::where('event_id', $family->event_id)->get()->keyBy('code');
+        session(['buyer_portal_id' => $buyer->id]);
 
-        $slotOptions = collect(['FESTIVAL', 'VIP2', 'VIP1'])->map(function (string $code) use ($tiers) {
-            /** @var TicketTier|null $t */
-            $t = $tiers->get($code);
-
-            return $t ? [
-                'code' => $t->code,
-                'name' => $t->name,
-                'upgrade_price' => $code === 'FESTIVAL' ? 0 : (int) $t->kk_upgrade_price,
-                'available_quota' => $t->availableQuota(),
-            ] : null;
-        })->filter()->values();
-
-        $vvipTier = $tiers->get('VVIP');
-        $vvipAvailableSeats = VvipSeat::where('event_id', $family->event_id)->where('status', 'AVAILABLE')->count();
-
-        $tickets = Ticket::where('family_id', $family->id)
-            ->orWhere('buyer_id', $buyer->id)
-            ->with(['order:id,paid_at,created_at', 'currentTier', 'initialTier:id,name', 'bazarVoucher:id,ticket_id,code,amount,status,used_at', 'upgrades' => fn ($q) => $q->with(['fromTier:id,name', 'toTier:id,name', 'payment'])->latest()])
-            ->latest()
-            ->get()
-            ->map(function (Ticket $ticket) use ($upgradeService) {
-                $pendingUpgrade = $ticket->upgrades->firstWhere('status', 'pending_payment');
-
-                return [
-                    'id' => $ticket->id,
-                    'ticket_code' => $ticket->ticket_code,
-                    'qr_token' => $ticket->qr_token,
-                    'holder_name' => $ticket->holder_name,
-                    'seat_code' => $ticket->seat_code,
-                    'channel' => $ticket->channel,
-                    'status' => $ticket->status->value,
-                    'checked_in_at' => $ticket->checked_in_at?->format('d M Y, H:i'),
-                    'purchased_at' => ($ticket->order?->paid_at ?? $ticket->created_at)?->timezone('Asia/Jakarta')->format('d M Y, H:i').' WIB',
-                    'total_paid_amount' => $ticket->total_paid_amount,
-                    'bazar_voucher' => $ticket->bazarVoucher ? [
-                        'id' => $ticket->bazarVoucher->id,
-                        'code' => $ticket->bazarVoucher->code,
-                        'amount' => $ticket->bazarVoucher->amount,
-                        'status' => $ticket->bazarVoucher->status,
-                        'used_at' => $ticket->bazarVoucher->used_at?->format('d M Y, H:i'),
-                    ] : null,
-                    'current_tier' => [
-                        'id' => $ticket->currentTier->id,
-                        'code' => $ticket->currentTier->code,
-                        'name' => $ticket->currentTier->name,
-                        'level' => $ticket->currentTier->level,
-                        'wristband_color' => $ticket->currentTier->wristband_color,
-                        'wristband_label' => $ticket->currentTier->wristband_label,
-                        'open_gate_label' => $ticket->currentTier->open_gate_label,
-                    ],
-                    'upgrade_targets' => $upgradeService->availableTargets($ticket, false),
-                    'pending_upgrade_payment_code' => $pendingUpgrade?->payment?->payment_code,
-                    'paid_upgrades' => $ticket->upgrades
-                        ->where('status', 'paid')
-                        ->values()
-                        ->map(fn (TicketUpgrade $u) => [
-                            'id' => $u->id,
-                            'from_tier' => $u->fromTier?->name,
-                            'to_tier' => $u->toTier?->name,
-                            'fulfilled_at' => $u->fulfilled_at?->format('d M Y, H:i'),
-                        ]),
-                ];
-            });
-
-        $pendingClaimOrder = TicketOrder::where('family_id', $family->id)
-            ->where('status', 'pending_payment')
-            ->with('payment')
-            ->latest()
-            ->first();
-
-        $bazarVouchers = BazarVoucher::where('buyer_id', $buyer->id)
-            ->with('ticket:id,ticket_code,seat_code')
-            ->latest()
-            ->get()
-            ->map(fn (BazarVoucher $v) => [
-                'id' => $v->id,
-                'code' => $v->code,
-                'amount' => $v->amount,
-                'status' => $v->status,
-                'ticket_code' => $v->ticket?->ticket_code,
-                'seat_code' => $v->ticket?->seat_code,
-                'used_at' => $v->used_at?->format('d M Y, H:i'),
-            ]);
-
-        return Inertia::render('parent/Dashboard', [
-            'family' => [
-                'id' => $family->id,
-                'kk_number' => $family->kk_number,
-                'access_code' => $family->access_code,
-                'parent_name' => $family->parent_name,
-                'children' => $family->children ?? [],
-                'max_free_tickets' => $family->max_free_tickets,
-                'claimed_count' => $family->claimed_count,
-                'remaining_quota' => $family->remainingQuota(),
-                'portal_token' => $buyer->portal_token,
-            ],
-            'slotOptions' => $slotOptions,
-            'vvipSummary' => [
-                'min_price' => $vvipTier?->min_price ?? 1000000,
-                'available_seats' => $vvipAvailableSeats,
-            ],
-            'pendingOrderPaymentCode' => $pendingClaimOrder?->payment?->payment_code,
-            'tickets' => $tickets,
-            'bazarVouchers' => $bazarVouchers,
-            'vipSeatMap' => VipSeat::mapPayloadForEvent($family->event_id),
-            'ticketPurchaseStatus' => $family->event?->ticketPurchaseStatusFor(true),
-            'feeSettings' => $family->event?->feeSettingsSummary() ?? ['qris_fee_percent' => 0.7, 'fb_runner_fee' => 2000],
-        ]);
+        return redirect()->route('buyer.portal', $buyer->portal_token);
     }
 
     public function redeemFestival(Request $request, ParentTicketingService $parentService): RedirectResponse
@@ -222,7 +117,11 @@ class ParentPortalController extends Controller
         );
 
         if ($result['free']) {
-            return redirect()->route('parent.dashboard')->with('success', 'Tiket KK gratis Anda berhasil diterbitkan! QR Code siap digunakan.');
+            $buyer = $actingBuyer ?? $parentService->ensureFamilyBuyer($family);
+            session(['buyer_portal_id' => $buyer->id]);
+
+            return redirect()->route('buyer.portal', $buyer->portal_token)
+                ->with('success', 'Tiket KK gratis Anda berhasil diterbitkan! QR Code siap digunakan.');
         }
 
         return redirect()->route('payments.show', $result['payment']->payment_code);

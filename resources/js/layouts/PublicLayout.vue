@@ -80,7 +80,8 @@ function persistSeenNotifIds(ids: string[]) {
     }
 }
 
-const unreadNotifCount = computed(() => notifFeed.value.filter((item) => !seenNotifIds.value.includes(item.id)).length);
+const unreadNotifFeed = computed(() => notifFeed.value.filter((item) => !seenNotifIds.value.includes(item.id)));
+const unreadNotifCount = computed(() => unreadNotifFeed.value.length);
 
 function markAllNotificationsRead() {
     if (notifFeed.value.length === 0) return;
@@ -93,9 +94,33 @@ function openNotificationTarget(item: NotificationFeedItem) {
         persistSeenNotifIds([...seenNotifIds.value, item.id]);
     }
     showNotifPanel.value = false;
-    if (item.url) {
-        router.visit(item.url);
+    if (!item.url) return;
+
+    if (typeof window !== 'undefined') {
+        try {
+            const target = new URL(item.url, window.location.origin);
+            const currentPath = normalizePath(window.location.pathname);
+            const targetPathName = normalizePath(target.pathname);
+
+            if (target.origin === window.location.origin && targetPathName === currentPath && target.hash) {
+                window.history.replaceState(window.history.state, '', `${target.pathname}${target.search}${target.hash}`);
+                window.dispatchEvent(new CustomEvent('galaksi:focus-section', { detail: { hash: target.hash } }));
+                window.setTimeout(() => {
+                    document.getElementById(target.hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 80);
+                return;
+            }
+
+            if (target.origin === window.location.origin) {
+                router.visit(`${target.pathname}${target.search}${target.hash}`);
+                return;
+            }
+        } catch {
+            // Fall back to direct Inertia visit below
+        }
     }
+
+    router.visit(item.url);
 }
 
 async function fetchNotificationFeed(silent = false) {
@@ -413,7 +438,7 @@ const authSession = computed(() => {
             isStaff: false,
             name: staffUser.name || buyer?.name || 'Pengunjung',
             roleLabel: parentFamily ? `Wali Murid · KK ${parentFamily.kk_number}` : 'Pengunjung & Akun Umum',
-            portalHref: buyer?.portal_token ? `/my/${buyer.portal_token}` : parentFamily ? '/parent/dashboard' : '/dashboard',
+            portalHref: buyer?.portal_token ? `/my/${buyer.portal_token}` : parentFamily ? '/parent/vvip' : '/dashboard',
             profileHref: '/profil',
             logoutUrl: '/logout',
         };
@@ -426,7 +451,7 @@ const authSession = computed(() => {
             isStaff: false,
             name: parentFamily.parent_name,
             roleLabel: `Wali Murid · KK ${parentFamily.kk_number}`,
-            portalHref: '/parent/dashboard',
+            portalHref: buyer?.portal_token ? `/my/${buyer.portal_token}` : '/parent/vvip',
             profileHref: '/profil',
             logoutUrl: '/parent/logout',
         };
@@ -507,8 +532,8 @@ const eventMeta = computed(() => {
     const venueAddress = props.event?.venue_address || props.publicShell?.venue_address || '';
     const mapsQuery = encodeURIComponent(venueAddress ? `${venueName}, ${venueAddress}` : venueName);
 
-    const cmsSocialLinksEnabled = props.cms?.social_links_enabled !== false;
-    const rawSocialLinks = props.cms?.social_links ? (cmsSocialLinksEnabled ? props.cms.social_links : []) : props.publicShell?.social_links || [];
+    const rawSocialLinks =
+        props.cms?.social_links && props.cms.social_links.length > 0 ? props.cms.social_links : props.publicShell?.social_links || [];
 
     return {
         name: props.event?.name || props.publicShell?.event_name || 'GALAKSI 2027',
@@ -585,17 +610,6 @@ const navItems = computed(() => {
     ].filter((item) => item.visible);
 });
 
-const secondaryPublicLinks = computed(() => {
-    const pages = publicVisibility.value.pages;
-    return [
-        { label: 'Beranda Publik', href: '/', visible: true },
-        { label: 'Info Acara', href: '/informasi', visible: pages.informasi },
-        { label: 'Info Booth & Tenant', href: '/info-booth', visible: pages.info_booth },
-        { label: 'Sponsor & Mitra', href: '/sponsor', visible: pages.sponsor },
-        { label: 'Liputan & Live', href: '/liputan', visible: pages.liputan },
-    ].filter((item) => item.visible);
-});
-
 const bottomNavGridClass = computed(() => {
     const pages = publicVisibility.value.pages;
     const count = 2 + (pages.eticket ? 1 : 0) + (pages.bazar ? 1 : 0);
@@ -613,15 +627,11 @@ const bottomNavGridClass = computed(() => {
 function isNavActive(href: string): boolean {
     if (href === homeHref.value && authSession.value.loggedIn) {
         const portalPath = normalizePath(homeHref.value);
-        if (portalPath === '/parent/dashboard') {
-            return activePath.value === '/parent/dashboard';
-        }
         return activePath.value === portalPath || activePath.value.startsWith('/my/');
     }
     if (href === '/') return activePath.value === '/';
     if (href === '/e-ticket') return activePath.value === '/e-ticket' || activePath.value === '/tickets/public';
-    if (href === '/parent/vvip') return activePath.value === '/parent/vvip' || activePath.value === '/parent/dashboard';
-    if (href === '/parent/dashboard') return activePath.value === '/parent/dashboard' || activePath.value === '/parent/vvip';
+    if (href === '/parent/vvip') return activePath.value === '/parent/vvip';
     if (href === '/informasi') return activePath.value === '/informasi' || activePath.value.startsWith('/informasi/');
     if (href === '/info-booth') return activePath.value === '/info-booth' || activePath.value === '/daftar-tenant';
     return activePath.value === href;
@@ -708,9 +718,9 @@ const mobileHeaderMeta = computed<{ showBack: boolean; title: string; subtitle: 
     if (p === '/parent/vvip') {
         return {
             showBack: true,
-            backHref: '/parent/dashboard',
+            backHref: homeHref.value,
             title: 'Denah Kursi VVIP',
-            subtitle: 'Pilih 2 Kursi Baris Depan',
+            subtitle: 'Paket 2 Kursi Baris Depan',
         };
     }
     if (p === '/profil') {
@@ -1083,10 +1093,10 @@ function goMobileBack() {
                                         v-if="unreadNotifCount > 0"
                                         type="button"
                                         @click="markAllNotificationsRead"
-                                        class="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-[10.5px] font-bold text-[#D96B27] hover:bg-[#FFF7EF]"
+                                        class="inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-bold text-[#D96B27] hover:bg-[#FFF7EF]"
                                     >
                                         <CheckCheck class="h-3 w-3" />
-                                        <span>Tandai dibaca</span>
+                                        <span>Baca semua</span>
                                     </button>
                                 </div>
                             </div>
@@ -1096,23 +1106,26 @@ function goMobileBack() {
                                     <LoaderCircle class="h-4 w-4 animate-spin text-[#F47B25]" />
                                     <span>Memuat notifikasi...</span>
                                 </div>
-                                <div v-else-if="notifFeed.length === 0" class="px-5 py-9 text-center">
+                                <div v-else-if="unreadNotifFeed.length === 0" class="px-5 py-9 text-center">
                                     <Bell class="mx-auto h-7 w-7 text-slate-300" />
-                                    <div class="mt-2 text-xs font-bold text-[#1E242B]">Belum ada notifikasi</div>
+                                    <div class="mt-2 text-xs font-bold text-[#1E242B]">
+                                        {{ notifFeed.length > 0 ? 'Semua notifikasi sudah dibaca' : 'Belum ada notifikasi' }}
+                                    </div>
                                     <p class="mt-1 text-[11px] leading-relaxed text-[#5F6B7A]">
-                                        Pembaruan e-Ticket, upgrade kursi, dan status pesanan Bazar akan muncul di sini.
+                                        {{
+                                            notifFeed.length > 0
+                                                ? 'Notifikasi baru terkait e-Ticket, upgrade kursi, atau Bazar akan muncul di sini.'
+                                                : 'Pembaruan e-Ticket, upgrade kursi, dan status pesanan Bazar akan muncul di sini.'
+                                        }}
                                     </p>
                                 </div>
                                 <button
                                     v-else
-                                    v-for="item in notifFeed"
+                                    v-for="item in unreadNotifFeed"
                                     :key="item.id"
                                     type="button"
                                     @click="openNotificationTarget(item)"
-                                    :class="[
-                                        'flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition hover:bg-[#FFFDF9]',
-                                        !seenNotifIds.includes(item.id) ? 'bg-[#FFF7EF]/60' : 'bg-white',
-                                    ]"
+                                    class="flex w-full cursor-pointer items-start gap-3 bg-[#FFF7EF]/60 px-4 py-3 text-left transition hover:bg-[#FFF7EF]"
                                 >
                                     <span
                                         :class="[
@@ -1434,18 +1447,8 @@ function goMobileBack() {
             ]"
         >
             <div class="mx-auto flex w-full max-w-[1520px] flex-col items-center justify-between gap-4 sm:flex-row">
-                <img src="/images/logo-saans-hijau.png" alt="SAANS — Sekolah Alam Anak Saleh" class="h-8 object-contain sm:h-9" />
-                <div v-if="authSession.loggedIn" class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] font-semibold">
-                    <Link
-                        v-for="sec in secondaryPublicLinks"
-                        :key="`footer-${sec.href}`"
-                        :href="sec.href"
-                        class="text-[#6E7C79] transition hover:text-[#D96B27]"
-                    >
-                        {{ sec.label }}
-                    </Link>
-                </div>
-                <div v-else-if="eventMeta.socialLinks.length > 0" class="flex flex-wrap items-center justify-center gap-3 text-[11px] font-semibold">
+                <img src="/images/logo-saans-hijau.png" alt="SAANS — Sekolah Alam Anak Saleh" class="h-8 shrink-0 object-contain sm:h-9" />
+                <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px] font-semibold">
                     <a
                         v-for="soc in eventMeta.socialLinks"
                         :key="soc.platform"
@@ -1459,7 +1462,7 @@ function goMobileBack() {
                         <span>{{ soc.label }}</span>
                     </a>
                 </div>
-                <span class="text-[11px]">{{ eventMeta.name }} · {{ eventMeta.tagline }}</span>
+                <span class="shrink-0 text-[11px]">{{ eventMeta.name }} · {{ eventMeta.tagline }}</span>
             </div>
         </footer>
 
@@ -1668,7 +1671,7 @@ function goMobileBack() {
                                 class="inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold text-[#D96B27] active:bg-[#FFF7EF]"
                             >
                                 <CheckCheck class="h-3.5 w-3.5" />
-                                <span>Dibaca</span>
+                                <span>Baca semua</span>
                             </button>
                             <button
                                 type="button"
@@ -1686,23 +1689,26 @@ function goMobileBack() {
                             <LoaderCircle class="h-4 w-4 animate-spin text-[#F47B25]" />
                             <span>Memuat notifikasi...</span>
                         </div>
-                        <div v-else-if="notifFeed.length === 0" class="px-6 py-12 text-center">
+                        <div v-else-if="unreadNotifFeed.length === 0" class="px-6 py-12 text-center">
                             <Bell class="mx-auto h-8 w-8 text-slate-300" />
-                            <div class="mt-2.5 text-sm font-bold text-[#1E242B]">Belum ada notifikasi</div>
+                            <div class="mt-2.5 text-sm font-bold text-[#1E242B]">
+                                {{ notifFeed.length > 0 ? 'Semua notifikasi sudah dibaca' : 'Belum ada notifikasi' }}
+                            </div>
                             <p class="mt-1 text-xs leading-relaxed text-[#5F6B7A]">
-                                Pembaruan e-Ticket, upgrade kursi, dan status pesanan Bazar akan muncul di sini.
+                                {{
+                                    notifFeed.length > 0
+                                        ? 'Notifikasi baru terkait e-Ticket, upgrade kursi, atau Bazar akan muncul di sini.'
+                                        : 'Pembaruan e-Ticket, upgrade kursi, dan status pesanan Bazar akan muncul di sini.'
+                                }}
                             </p>
                         </div>
                         <button
                             v-else
-                            v-for="item in notifFeed"
+                            v-for="item in unreadNotifFeed"
                             :key="`mob-${item.id}`"
                             type="button"
                             @click="openNotificationTarget(item)"
-                            :class="[
-                                'flex w-full cursor-pointer items-start gap-3 px-5 py-3.5 text-left transition active:bg-[#FFFDF9]',
-                                !seenNotifIds.includes(item.id) ? 'bg-[#FFF7EF]/65' : 'bg-white',
-                            ]"
+                            class="flex w-full cursor-pointer items-start gap-3 bg-[#FFF7EF]/65 px-5 py-3.5 text-left transition active:bg-[#FFF7EF]"
                         >
                             <span
                                 :class="[

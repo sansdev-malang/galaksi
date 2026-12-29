@@ -27,6 +27,7 @@ use App\Support\PhoneNumber;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -448,7 +449,7 @@ class TicketCheckoutController extends Controller
                 ->implode(', ');
             $seatList = $payable->tickets->pluck('seat_code')->filter()->implode(', ');
             $summaryTitle = $payable->channel === 'kk_vvip'
-                ? 'War Ticket Kursi VVIP'
+                ? 'Paket Tiket Kursi VVIP'
                 : ($payable->channel === 'kk_claim'
                     ? 'Klaim & Upgrade Tiket KK'
                     : ($tierNames !== '' ? "Pembelian Tiket {$tierNames}" : 'Pembelian Tiket'));
@@ -492,9 +493,7 @@ class TicketCheckoutController extends Controller
             ]);
         }
 
-        $portalUrl = $backToParent
-            ? route('parent.dashboard')
-            : ($portalToken ? route('buyer.portal', $portalToken) : route('home'));
+        $portalUrl = $portalToken ? route('buyer.portal', $portalToken) : route('home');
 
         $vaChannelCode = WinpayVaChannels::extractChannelFromMethod($payment->method);
         $vaChannelMeta = WinpayVaChannels::find($vaChannelCode);
@@ -530,6 +529,24 @@ class TicketCheckoutController extends Controller
         ]);
     }
 
+    public function downloadQrImage(Request $request, string $paymentCode, WinpayDriver $winpay): HttpResponse
+    {
+        $payment = Payment::where('payment_code', $paymentCode)->firstOrFail();
+        $this->assertCanAccessPayment($request, $payment);
+
+        $image = $winpay->fetchQrImageBinary($payment->payment_url);
+        abort_if($image === null, 404, 'Gambar QRIS WINPAY tidak tersedia untuk diunduh.');
+
+        $safeCode = preg_replace('/[^A-Za-z0-9\-_]/', '', $payment->payment_code) ?: 'payment';
+        $disposition = $request->boolean('download') ? 'attachment' : 'inline';
+
+        return response($image['body'], 200, [
+            'Content-Type' => $image['mime'],
+            'Content-Disposition' => "{$disposition}; filename=\"qris-{$safeCode}.{$image['ext']}\"",
+            'Cache-Control' => 'private, max-age=300',
+        ]);
+    }
+
     public function simulatePaid(Request $request, string $paymentCode, PaymentFulfillmentService $fulfillment): RedirectResponse
     {
         $payment = Payment::where('payment_code', $paymentCode)->with('payable')->firstOrFail();
@@ -542,10 +559,6 @@ class TicketCheckoutController extends Controller
 
         $paidPayment = $fulfillment->markPaid($payment, ['simulated_at' => now()->toIso8601String()]);
         $payable = $paidPayment->payable;
-
-        if ($payable instanceof TicketOrder && $payable->family_id && session('parent_family_id') === $payable->family_id) {
-            return redirect()->route('parent.dashboard')->with('success', 'Pembayaran berhasil! Tiket & QR Gelang Anda sudah aktif.');
-        }
 
         $token = match (true) {
             $payable instanceof TicketOrder => $payable->buyer?->portal_token,
@@ -620,7 +633,7 @@ class TicketCheckoutController extends Controller
         $payable = $payment->payable;
         $retryUrl = match (true) {
             $payable instanceof TicketOrder && $payable->channel === 'kk_vvip' => route('parent.vvip'),
-            $payable instanceof TicketOrder && $payable->channel === 'kk_claim' => route('parent.dashboard'),
+            $payable instanceof TicketOrder && $payable->channel === 'kk_claim' && $payable->buyer?->portal_token => route('buyer.portal', $payable->buyer->portal_token),
             $payable instanceof TicketOrder => route('tickets.center'),
             $payable instanceof TicketUpgrade && $payable->ticket?->buyer?->portal_token => route('buyer.portal', $payable->ticket->buyer->portal_token),
             $payable instanceof FoodPaymentBatch => route('bazar.index'),
@@ -646,7 +659,6 @@ class TicketCheckoutController extends Controller
                         $fulfillment->markPaid($payment, $status['raw_payload'] ?? []);
 
                         $paidUrl = match (true) {
-                            $payable instanceof TicketOrder && $payable->family_id && session('parent_family_id') === $payable->family_id => route('parent.dashboard'),
                             $payable instanceof TicketOrder && $payable->buyer?->portal_token => route('buyer.portal', $payable->buyer->portal_token),
                             $payable instanceof TicketUpgrade && $payable->ticket?->buyer?->portal_token => route('buyer.portal', $payable->ticket->buyer->portal_token),
                             $payable instanceof FoodPaymentBatch && $payable->buyer?->portal_token => route('buyer.portal', ['token' => $payable->buyer->portal_token, 'tab' => 'orders']),

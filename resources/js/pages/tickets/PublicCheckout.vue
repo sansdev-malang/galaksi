@@ -180,7 +180,8 @@ const page = usePage<{
 }>();
 const isVisitorLoggedIn = computed(() => Boolean(page.props.auth?.user || page.props.auth?.parentFamily || page.props.auth?.buyer));
 const waliMuridHref = computed(() => {
-    if (page.props.auth?.parentFamily) return '/parent/dashboard';
+    const token = (page.props.auth?.buyer as { portal_token?: string } | null | undefined)?.portal_token;
+    if (token) return `/my/${token}`;
     return '/masuk';
 });
 

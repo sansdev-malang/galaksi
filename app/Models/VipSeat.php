@@ -277,6 +277,12 @@ class VipSeat extends Model
         $vvipQuota = VvipSeat::totalSeatsCount($eventId);
         $vvipLayout = VvipSeat::buildInvertedTriangleLayout($vvipQuota > 0 ? $vvipQuota : VvipSeat::DEFAULT_TOTAL_SEATS);
 
+        $vvipSeats = VvipSeat::where('event_id', $eventId)
+            ->orderBy('row_label')
+            ->orderBy('seat_number')
+            ->get(['id', 'row_label', 'side', 'seat_number', 'seat_code', 'status']);
+        $vvipByRow = $vvipSeats->groupBy('row_label');
+
         $vipSeats = self::where('event_id', $eventId)
             ->orderBy('row_label')
             ->orderBy('seat_number')
@@ -286,6 +292,7 @@ class VipSeat extends Model
         $vip2ByRow = $vipSeats->where('tier_code', 'VIP2')->groupBy('row_label');
 
         $allFrontRowLabels = collect(array_keys($vvipLayout))
+            ->merge($vvipByRow->keys())
             ->merge($vip1ByRow->keys())
             ->unique()
             ->sort()
@@ -295,10 +302,25 @@ class VipSeat extends Model
         foreach ($allFrontRowLabels as $rowLabel) {
             $vvipCounts = $vvipLayout[$rowLabel] ?? ['LEFT' => 0, 'RIGHT' => 0];
             $rowCollection = $vip1ByRow->get($rowLabel, collect());
+            $vvipRowCollection = $vvipByRow->get($rowLabel, collect());
             $vip1Rows[] = [
                 'rowLabel' => (string) $rowLabel,
                 'vvipLeft' => (int) ($vvipCounts['LEFT'] ?? 0),
                 'vvipRight' => (int) ($vvipCounts['RIGHT'] ?? 0),
+                'vvipLeftSeats' => $vvipRowCollection->where('side', 'LEFT')->sortBy('seat_number')->values()->map(fn (VvipSeat $s) => [
+                    'id' => $s->id,
+                    'seat_code' => $s->seat_code,
+                    'seat_number' => $s->seat_number,
+                    'status' => $s->status,
+                    'tier_code' => 'VVIP',
+                ])->all(),
+                'vvipRightSeats' => $vvipRowCollection->where('side', 'RIGHT')->sortBy('seat_number')->values()->map(fn (VvipSeat $s) => [
+                    'id' => $s->id,
+                    'seat_code' => $s->seat_code,
+                    'seat_number' => $s->seat_number,
+                    'status' => $s->status,
+                    'tier_code' => 'VVIP',
+                ])->all(),
                 'leftSeats' => $rowCollection->where('side', 'LEFT')->sortBy('seat_number')->values()->map(fn (self $s) => [
                     'id' => $s->id,
                     'seat_code' => $s->seat_code,

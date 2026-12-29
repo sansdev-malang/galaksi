@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { renderQrPngDataUrl, triggerDataUrlDownload } from '@/lib/qrDownload';
 import { Download, Maximize2, X } from 'lucide-vue-next';
-import QRCode from 'qrcode';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 interface Props {
@@ -11,6 +11,7 @@ interface Props {
     fitCover?: boolean;
     downloadFileName?: string;
     downloadLabel?: string;
+    showDownloadButton?: boolean;
     zoomEyebrow?: string;
     zoomTitle?: string;
     zoomHint?: string;
@@ -23,6 +24,7 @@ const props = withDefaults(defineProps<Props>(), {
     fitCover: false,
     downloadFileName: '',
     downloadLabel: '',
+    showDownloadButton: true,
     zoomEyebrow: 'Mode Scan Gate',
     zoomTitle: '',
     zoomHint: 'Naikkan kecerahan layar HP Anda agar pemindaian di gerbang masuk berjalan cepat.',
@@ -31,97 +33,16 @@ const props = withDefaults(defineProps<Props>(), {
 const dataUrl = ref<string>('');
 const showZoomModal = ref(false);
 
-function drawRoundedRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.lineTo(x + w - r, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-    ctx.lineTo(x + w, y + h - r);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    ctx.lineTo(x + r, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-    ctx.lineTo(x, y + r);
-    ctx.quadraticCurveTo(x, y, x + r, y);
-    ctx.closePath();
-}
-
-function loadImage(src: string): Promise<HTMLImageElement> {
-    return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.onload = () => resolve(img);
-        img.onerror = (err) => reject(err);
-        img.src = src;
-    });
-}
-
 async function renderQr() {
     if (!props.value) return;
 
     try {
-        const qrPx = 520;
-        const pad = props.fitCover ? 10 : 40;
-        const footerH = props.downloadLabel ? 54 : 0;
-        const canvasW = qrPx + pad * 2;
-        const canvasH = qrPx + pad * 2 + footerH;
-
-        const qrCanvas = document.createElement('canvas');
-        await QRCode.toCanvas(qrCanvas, props.value, {
-            width: qrPx,
-            margin: props.fitCover ? 1 : 3,
-            errorCorrectionLevel: props.withLogo ? 'H' : 'M',
-            color: {
-                dark: '#0A241E',
-                light: '#FFFFFF',
-            },
+        dataUrl.value = await renderQrPngDataUrl({
+            value: props.value,
+            withLogo: props.withLogo,
+            fitCover: props.fitCover,
+            downloadLabel: props.downloadLabel,
         });
-
-        const exportCanvas = document.createElement('canvas');
-        exportCanvas.width = canvasW;
-        exportCanvas.height = canvasH;
-        const ctx = exportCanvas.getContext('2d');
-        if (!ctx) {
-            dataUrl.value = qrCanvas.toDataURL('image/png');
-            return;
-        }
-
-        // Solid white background preserves QR quiet zone across all viewers
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(0, 0, canvasW, canvasH);
-        ctx.drawImage(qrCanvas, pad, pad, qrPx, qrPx);
-
-        if (props.withLogo) {
-            try {
-                const logoImg = await loadImage('/images/logo-galaksi.webp');
-                const badgeSize = Math.round(qrPx * 0.215);
-                const badgeX = (canvasW - badgeSize) / 2;
-                const badgeY = pad + (qrPx - badgeSize) / 2;
-                const logoPad = 12;
-
-                ctx.save();
-                drawRoundedRectPath(ctx, badgeX, badgeY, badgeSize, badgeSize, 20);
-                ctx.fillStyle = '#FFFFFF';
-                ctx.fill();
-                ctx.lineWidth = 3;
-                ctx.strokeStyle = '#E7E2D4';
-                ctx.stroke();
-                ctx.restore();
-
-                ctx.drawImage(logoImg, badgeX + logoPad, badgeY + logoPad, badgeSize - logoPad * 2, badgeSize - logoPad * 2);
-            } catch {
-                // Keep plain high-contrast QR if logo asset fails to load
-            }
-        }
-
-        if (props.downloadLabel) {
-            ctx.fillStyle = '#14201E';
-            ctx.font = 'bold 26px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(props.downloadLabel, canvasW / 2, pad + qrPx + 24);
-        }
-
-        dataUrl.value = exportCanvas.toDataURL('image/png');
     } catch {
         dataUrl.value = '';
     }
@@ -129,12 +50,7 @@ async function renderQr() {
 
 function downloadQr() {
     if (!dataUrl.value) return;
-    const link = document.createElement('a');
-    link.href = dataUrl.value;
-    link.download = props.downloadFileName || 'qr-galaksi-2027.png';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    triggerDataUrlDownload(dataUrl.value, props.downloadFileName || 'qr-galaksi-2027.png');
 }
 
 function openZoom() {
@@ -156,6 +72,10 @@ onBeforeUnmount(() => {
     window.removeEventListener('keydown', handleKeydown);
 });
 watch(() => [props.value, props.withLogo, props.downloadLabel, props.fitCover], renderQr);
+
+defineExpose({
+    downloadQr,
+});
 </script>
 
 <template>
@@ -192,7 +112,7 @@ watch(() => [props.value, props.withLogo, props.downloadLabel, props.fitCover], 
         </div>
 
         <button
-            v-if="downloadFileName && dataUrl"
+            v-if="showDownloadButton && downloadFileName && dataUrl"
             type="button"
             @click="downloadQr"
             class="shadow-2xs inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[11px] font-extrabold text-[var(--galaksi-soft-text)] ring-1 ring-[#D7E2DE] transition hover:bg-[var(--galaksi-accent)] hover:text-white hover:ring-[var(--galaksi-accent)]"

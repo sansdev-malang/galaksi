@@ -18,6 +18,7 @@ import {
     ChevronLeft,
     Clock,
     Crown,
+    Download,
     KeyRound,
     LoaderCircle,
     Lock,
@@ -305,73 +306,15 @@ const isParentAuth = computed(() => Boolean(props.isParentLoggedIn || page.props
 const parentRemainingQuota = computed(() => Math.max(0, Number(page.props.auth?.parentFamily?.remaining_quota ?? 0)));
 const isGeneralBuyerSession = computed(() => isVisitorLoggedIn.value && !isParentAuth.value);
 const waliMuridHref = computed(() => {
-    if (isParentAuth.value) return '/parent/dashboard';
     const token = page.props.auth?.buyer?.portal_token;
+    if (isParentAuth.value && token) return `/my/${token}`;
     if (page.props.auth?.user && token) return `/my/${token}?link_family=1`;
+    if (isParentAuth.value) return '/parent/vvip';
     return '/masuk';
 });
 const vvipHref = computed(() => (isParentAuth.value ? '/parent/vvip' : waliMuridHref.value));
 const visibleTiers = computed(() => (isGeneralBuyerSession.value ? purchasableTiers.value.filter((t) => t.code !== 'VVIP') : purchasableTiers.value));
 const selectedTier = computed(() => visibleTiers.value.find((t) => t.code === selectedTierCode.value) ?? visibleTiers.value[0]);
-
-const vvipPreviewLayout = computed(() => {
-    const vvipTier = visibleTiers.value.find((t) => t.code === 'VVIP');
-    const total = Math.max(8, Number(vvipTier?.total || 200));
-    const perSide = Math.max(4, Math.floor(total / 2));
-    const pairsTotal = Math.floor(perSide / 2);
-    const minPairs = pairsTotal >= 4 ? 2 : 1;
-    const rowsCount = Math.max(2, Math.min(12, Math.round(Math.sqrt(pairsTotal * 2)), Math.floor(pairsTotal / minPairs)));
-    const pairCounts = Array.from({ length: rowsCount }, () => minPairs);
-    const remPairs = pairsTotal - rowsCount * minPairs;
-    if (remPairs > 0 && rowsCount > 1) {
-        const weights = Array.from({ length: rowsCount }, (_, i) => rowsCount - 1 - i);
-        const weightSum = weights.reduce((a, b) => a + b, 0);
-        const extras = weights.map((w) => Math.floor((w * remPairs) / weightSum));
-        const leftover = remPairs - extras.reduce((a, b) => a + b, 0);
-        const order = weights
-            .map((w, idx) => ({ idx, frac: (w * remPairs) / weightSum - extras[idx] }))
-            .sort((a, b) => b.frac - a.frac || a.idx - b.idx);
-        for (let k = 0; k < leftover; k++) {
-            extras[order[k].idx]++;
-        }
-        for (let i = 0; i < rowsCount; i++) {
-            pairCounts[i] += extras[i];
-        }
-        pairCounts.sort((a, b) => b - a);
-    }
-    const sideCounts = pairCounts.map((p) => p * 2);
-    const maxSeats = Math.max(1, sideCounts[0] * 2);
-    const allRows = sideCounts.map((count, idx) => {
-        const vvipSeats = count * 2;
-        const vvipRatio = Math.max(22, Math.round((vvipSeats / maxSeats) * 84));
-        const wingRatio = Math.max(8, Math.floor((100 - vvipRatio) / 2));
-        return {
-            row: String.fromCharCode(65 + idx),
-            vvipCount: vvipSeats,
-            wingWidthPct: `${wingRatio}%`,
-            vvipWidthPct: `${vvipRatio}%`,
-        };
-    });
-    const sampleIndices =
-        allRows.length <= 5
-            ? allRows.map((_, i) => i)
-            : Array.from(
-                  new Set([
-                      0,
-                      Math.floor(allRows.length * 0.25),
-                      Math.floor(allRows.length * 0.5),
-                      Math.floor(allRows.length * 0.75),
-                      allRows.length - 1,
-                  ]),
-              );
-
-    return {
-        total,
-        firstRow: allRows[0]?.row ?? 'A',
-        lastRow: allRows[allRows.length - 1]?.row ?? 'A',
-        rows: sampleIndices.map((idx) => allRows[idx]),
-    };
-});
 
 const buyerName = ref(page.props.auth?.buyer?.name || page.props.auth?.parentFamily?.parent_name || page.props.auth?.user?.name || '');
 const buyerPhone = ref(page.props.auth?.buyer?.phone || page.props.auth?.user?.phone || '');
@@ -517,8 +460,8 @@ const draftAllRequiredSeatsPicked = computed(
     () => draftVip1SelectedCodes.value.length === draftVip1Qty.value && draftVip2SelectedCodes.value.length === draftVip2Qty.value,
 );
 const draftTotalTicketQty = computed(() => (tierQuantities.value.FESTIVAL || 0) + draftVip1Qty.value + draftVip2Qty.value);
-const sheetFocusTier = computed<'VIP1' | 'VIP2' | null>(() =>
-    selectedTier.value.code === 'VIP1' || selectedTier.value.code === 'VIP2' ? selectedTier.value.code : null,
+const sheetFocusTier = computed<'VVIP' | 'VIP1' | 'VIP2' | null>(() =>
+    selectedTier.value.code === 'VVIP' || selectedTier.value.code === 'VIP1' || selectedTier.value.code === 'VIP2' ? selectedTier.value.code : null,
 );
 const draftDisplaySeatCodes = computed(() => {
     if (sheetFocusTier.value === 'VIP1') return draftVip1SelectedCodes.value;
@@ -975,6 +918,7 @@ function tierAccent(color: string | null | undefined) {
 const showMobileCheckoutSheet = ref(false);
 const showMobileSeatSheet = ref(false);
 const showMobileTicketSheet = ref(props.initialTab === 'my');
+const mobileTicketQrRef = ref<{ downloadQr: () => void } | null>(null);
 const descExpanded = ref(false);
 
 watch(selectedTierCode, () => {
@@ -1028,31 +972,13 @@ function tierCategoryPill(tier: StaticTier): string {
 }
 
 const backFallbackHref = computed(() => {
-    if (isParentAuth.value) return '/parent/dashboard';
     const token = page.props.auth?.buyer?.portal_token;
     if (token) return `/my/${token}`;
-    if (props.portalUrl) return props.portalUrl;
+    if (props.portalUrl && !props.portalUrl.startsWith('/parent/dashboard')) return props.portalUrl;
     return '/';
 });
 
 function goBackFromTicket() {
-    if (typeof window !== 'undefined' && window.history.length > 1) {
-        try {
-            const refUrl = document.referrer ? new URL(document.referrer) : null;
-            if (refUrl && refUrl.origin === window.location.origin && refUrl.pathname !== window.location.pathname) {
-                const beforeHref = window.location.href;
-                window.history.back();
-                window.setTimeout(() => {
-                    if (window.location.href === beforeHref) {
-                        router.visit(backFallbackHref.value);
-                    }
-                }, 180);
-                return;
-            }
-        } catch {
-            // Invalid referrer URL: fall through to explicit route visit
-        }
-    }
     router.visit(backFallbackHref.value);
 }
 
@@ -1372,15 +1298,22 @@ void handleMobileCheckoutClick;
 
                     <!-- Mobile Seat Selection Card (Opens Fullscreen Sheet) -->
                     <div
-                        v-if="(eventMeta.ticketSalesOpen && needsSeatSelection) || selectedTier.code === 'VIP1' || selectedTier.code === 'VIP2'"
+                        v-if="
+                            (eventMeta.ticketSalesOpen && needsSeatSelection) ||
+                            selectedTier.code === 'VVIP' ||
+                            selectedTier.code === 'VIP1' ||
+                            selectedTier.code === 'VIP2'
+                        "
                         id="mobile-vip-seat-picker"
                         :class="[
                             'mt-5 rounded-2xl border p-4 transition-colors',
-                            eventMeta.ticketSalesOpen && needsSeatSelection && !allRequiredSeatsPicked
-                                ? 'border-amber-300 bg-amber-50/55'
-                                : eventMeta.ticketSalesOpen && needsSeatSelection && allRequiredSeatsPicked
-                                  ? 'border-[#007B69]/35 bg-[#EBF6F3]/60'
-                                  : 'border-slate-200 bg-[#F8FAF9]',
+                            selectedTier.code === 'VVIP'
+                                ? 'border-[#D4A024]/40 bg-[#FDF9EE]/70'
+                                : eventMeta.ticketSalesOpen && needsSeatSelection && !allRequiredSeatsPicked
+                                  ? 'border-amber-300 bg-amber-50/55'
+                                  : eventMeta.ticketSalesOpen && needsSeatSelection && allRequiredSeatsPicked
+                                    ? 'border-[#007B69]/35 bg-[#EBF6F3]/60'
+                                    : 'border-slate-200 bg-[#F8FAF9]',
                         ]"
                     >
                         <div class="flex items-start justify-between gap-2">
@@ -1389,10 +1322,15 @@ void handleMobileCheckoutClick;
                                 <p
                                     :class="[
                                         'mt-0.5 text-[11.5px] leading-snug text-[#5C6570]',
-                                        eventMeta.ticketSalesOpen && needsSeatSelection ? '' : 'truncate whitespace-nowrap',
+                                        (eventMeta.ticketSalesOpen && needsSeatSelection) || selectedTier.code === 'VVIP'
+                                            ? ''
+                                            : 'truncate whitespace-nowrap',
                                     ]"
                                 >
-                                    <template v-if="eventMeta.ticketSalesOpen && needsSeatSelection">
+                                    <template v-if="selectedTier.code === 'VVIP'">
+                                        Lihat denah kursi VVIP baris depan (penentuan 2 kursi diatur panitia).
+                                    </template>
+                                    <template v-else-if="eventMeta.ticketSalesOpen && needsSeatSelection">
                                         Pilih kursi per sayap (Kiri / Kanan) pada tampilan penuh agar lebih lega.
                                     </template>
                                     <template v-else-if="eventMeta.ticketSalesOpen">
@@ -1402,7 +1340,7 @@ void handleMobileCheckoutClick;
                                 </p>
                             </div>
                             <span
-                                v-if="eventMeta.ticketSalesOpen && needsSeatSelection"
+                                v-if="selectedTier.code !== 'VVIP' && eventMeta.ticketSalesOpen && needsSeatSelection"
                                 :class="[
                                     'shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold tabular-nums',
                                     allRequiredSeatsPicked ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800',
@@ -1412,7 +1350,10 @@ void handleMobileCheckoutClick;
                             </span>
                         </div>
 
-                        <div v-if="eventMeta.ticketSalesOpen && selectedSeatCodes.length > 0" class="mt-2.5 flex flex-wrap gap-1.5">
+                        <div
+                            v-if="selectedTier.code !== 'VVIP' && eventMeta.ticketSalesOpen && selectedSeatCodes.length > 0"
+                            class="mt-2.5 flex flex-wrap gap-1.5"
+                        >
                             <button
                                 v-for="code in selectedSeatCodes"
                                 :key="`mob-trigger-chip-${code}`"
@@ -1430,13 +1371,16 @@ void handleMobileCheckoutClick;
                             @click="openMobileSeatSheet"
                             :class="[
                                 'mt-3 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl text-[13px] font-extrabold transition active:scale-[0.99]',
-                                eventMeta.ticketSalesOpen && needsSeatSelection && !allRequiredSeatsPicked
-                                    ? 'bg-[#007B69] text-white shadow-sm hover:bg-[#006153]'
-                                    : 'border border-[#007B69]/30 bg-white text-[#005E50] hover:bg-[#EBF6F3]',
+                                selectedTier.code === 'VVIP'
+                                    ? 'border border-[#D4A024]/45 bg-white text-[#9A6E14] hover:bg-[#FDF9EE]'
+                                    : eventMeta.ticketSalesOpen && needsSeatSelection && !allRequiredSeatsPicked
+                                      ? 'bg-[#007B69] text-white shadow-sm hover:bg-[#006153]'
+                                      : 'border border-[#007B69]/30 bg-white text-[#005E50] hover:bg-[#EBF6F3]',
                             ]"
                         >
                             <Armchair class="h-4 w-4" />
-                            <span v-if="eventMeta.ticketSalesOpen && needsSeatSelection && !allRequiredSeatsPicked">
+                            <span v-if="selectedTier.code === 'VVIP'">Lihat Denah Kursi VVIP →</span>
+                            <span v-else-if="eventMeta.ticketSalesOpen && needsSeatSelection && !allRequiredSeatsPicked">
                                 Pilih Kursi di Denah Auditorium →
                             </span>
                             <span v-else-if="eventMeta.ticketSalesOpen && needsSeatSelection && allRequiredSeatsPicked">
@@ -1702,10 +1646,10 @@ void handleMobileCheckoutClick;
                                 <KeyRound class="h-4 w-4" />
                                 <span>{{
                                     isParentAuth
-                                        ? 'Pilih 2 Kursi VVIP Sekarang →'
+                                        ? 'Pesan Paket 2 Kursi VVIP →'
                                         : isVisitorLoggedIn
                                           ? 'Tautkan Data Wali Murid untuk VVIP →'
-                                          : 'Masuk untuk Pesan Kursi VVIP →'
+                                          : 'Masuk untuk Pesan Paket VVIP →'
                                 }}</span>
                             </Link>
                         </div>
@@ -1900,7 +1844,7 @@ void handleMobileCheckoutClick;
                                     Ada <strong>{{ parentRemainingQuota }} tiket Festival gratis</strong>
                                 </span>
                                 <Link
-                                    href="/parent/dashboard"
+                                    :href="waliMuridHref"
                                     class="shrink-0 rounded-full bg-[#064E3B] px-2.5 py-1 text-[10px] font-bold text-[#F2C24E]"
                                 >
                                     Klaim →
@@ -2003,97 +1947,27 @@ void handleMobileCheckoutClick;
 
             <!-- Full-Width Interactive / Read-only Auditorium Seat Picker (No horizontal clipping!) -->
             <AuditoriumSeatPicker
-                v-if="(eventMeta.ticketSalesOpen && needsSeatSelection) || selectedTierCode === 'VIP1' || selectedTierCode === 'VIP2'"
+                v-if="
+                    (eventMeta.ticketSalesOpen && needsSeatSelection) ||
+                    selectedTierCode === 'VVIP' ||
+                    selectedTierCode === 'VIP1' ||
+                    selectedTierCode === 'VIP2'
+                "
                 :seat-map="liveVipSeatMap"
                 :vip1-target-count="eventMeta.ticketSalesOpen ? vip1Qty : 0"
                 :vip2-target-count="eventMeta.ticketSalesOpen ? vip2Qty : 0"
-                :readonly="!eventMeta.ticketSalesOpen"
-                :auto-sync-quantity="eventMeta.ticketSalesOpen"
+                :readonly="!eventMeta.ticketSalesOpen || selectedTierCode === 'VVIP'"
+                :auto-sync-quantity="eventMeta.ticketSalesOpen && selectedTierCode !== 'VVIP'"
                 :remaining-add-quota="Math.max(0, 5 - totalTicketQty)"
                 :vip1-available-quota="publicOrderTiers.find((t) => t.code === 'VIP1')?.available ?? 0"
                 :vip2-available-quota="publicOrderTiers.find((t) => t.code === 'VIP2')?.available ?? 0"
-                :focus-tier="selectedTierCode === 'VIP1' || selectedTierCode === 'VIP2' ? selectedTierCode : null"
+                :focus-tier="selectedTierCode === 'VVIP' || selectedTierCode === 'VIP1' || selectedTierCode === 'VIP2' ? selectedTierCode : null"
                 :selected-seat-codes="selectedSeatCodes"
                 @update:selected-seat-codes="handleSeatCodesUpdate"
                 show-refresh-button
                 :loading-refresh="refreshingSeats"
                 @refresh="refreshVipSeatMap"
             />
-
-            <!-- Full-Width Preview Denah Segitiga Terbalik VVIP -->
-            <div v-if="selectedTierCode === 'VVIP'" class="rounded-3xl bg-[#FAFBF9] p-5 ring-1 ring-black/[0.04] sm:p-6">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h2 class="text-xs font-extrabold uppercase tracking-[0.15em] text-[#006858]">
-                            Denah Auditorium VVIP Segitiga Terbalik ({{ vvipPreviewLayout.total }} Kursi)
-                        </h2>
-                        <p class="mt-0.5 text-xs text-[#60706D]">
-                            Terdepan paling lebar (Baris {{ vvipPreviewLayout.firstRow }}: {{ vvipPreviewLayout.rows[0]?.vvipCount ?? 0 }} kursi)
-                            mengerucut hingga Baris {{ vvipPreviewLayout.lastRow }} ({{
-                                vvipPreviewLayout.rows[vvipPreviewLayout.rows.length - 1]?.vvipCount ?? 0
-                            }}
-                            kursi), diapit Sayap VIP 1 &amp; Zona VIP 2 di belakang.
-                        </p>
-                    </div>
-                    <Link href="/parent/vvip" class="text-[11px] font-bold text-[#007B69] hover:underline"> Lihat Denah Lengkap → </Link>
-                </div>
-
-                <div class="mt-5 space-y-2.5">
-                    <div
-                        class="shadow-xs mx-auto max-w-2xl rounded-b-2xl bg-gradient-to-b from-[#064E3B] to-[#007B69] py-2 text-center text-[11px] font-extrabold uppercase tracking-[0.28em] text-[#F2C24E]"
-                    >
-                        Panggung Utama GALAKSI 2027
-                    </div>
-
-                    <div class="mx-auto max-w-2xl space-y-1.5 pt-2">
-                        <div
-                            v-for="(previewRow, pIdx) in vvipPreviewLayout.rows"
-                            :key="previewRow.row"
-                            class="flex items-center gap-1.5 text-[10px] font-extrabold"
-                        >
-                            <div
-                                :style="{ width: previewRow.wingWidthPct }"
-                                class="flex h-7 items-center justify-center overflow-hidden rounded-l-lg border border-rose-200 bg-rose-50/90 text-rose-800"
-                            >
-                                <span v-if="pIdx === Math.max(0, vvipPreviewLayout.rows.length - 2)">VIP 1</span>
-                            </div>
-                            <div
-                                :style="{ width: previewRow.vvipWidthPct }"
-                                class="flex h-7 items-center justify-center gap-1.5 rounded-lg border border-[#D4A024]/50 bg-[#FDF9EE] text-[#9A6E14]"
-                            >
-                                <span>Baris {{ previewRow.row }}</span>
-                                <span class="rounded bg-white/80 px-1.5 py-0.5 text-[9px] text-[#064E3B] ring-1 ring-[#064E3B]/10">
-                                    {{ previewRow.vvipCount }} kursi
-                                </span>
-                            </div>
-                            <div
-                                :style="{ width: previewRow.wingWidthPct }"
-                                class="flex h-7 items-center justify-center overflow-hidden rounded-r-lg border border-rose-200 bg-rose-50/90 text-rose-800"
-                            >
-                                <span v-if="pIdx === Math.max(0, vvipPreviewLayout.rows.length - 2)">VIP 1</span>
-                            </div>
-                        </div>
-
-                        <!-- Zona VIP 2 Belakang VVIP -->
-                        <div class="rounded-xl border border-sky-200 bg-sky-50/90 py-2.5 text-center text-[11px] font-extrabold text-sky-900">
-                            ZONA VIP 2 · Baris Belakang Zona VVIP &amp; Sayap VIP 1
-                        </div>
-                    </div>
-
-                    <div class="mt-3 flex flex-wrap items-center justify-center gap-4 text-[11px] font-semibold text-[#60706D]">
-                        <span class="inline-flex items-center gap-1.5"
-                            ><span class="h-3 w-3 rounded border border-[#D4A024] bg-[#FDF9EE]" /> VVIP ({{ vvipPreviewLayout.total }} Kursi · Baris
-                            {{ vvipPreviewLayout.firstRow }}–{{ vvipPreviewLayout.lastRow }})</span
-                        >
-                        <span class="inline-flex items-center gap-1.5"
-                            ><span class="h-3 w-3 rounded border border-rose-300 bg-rose-50" /> Sayap Kiri/Kanan (VIP 1)</span
-                        >
-                        <span class="inline-flex items-center gap-1.5"
-                            ><span class="h-3 w-3 rounded border border-sky-300 bg-sky-50" /> Belakang VVIP (VIP 2)</span
-                        >
-                    </div>
-                </div>
-            </div>
         </div>
 
         <!-- TAB 2: E-TICKET SAYA (QR DIGITAL PASS — Desktop View) -->
@@ -2299,7 +2173,7 @@ void handleMobileCheckoutClick;
                 ]"
             >
                 <template v-if="selectedTier.code === 'VVIP'">
-                    {{ isParentAuth ? 'Pilih Kursi VVIP' : 'Masuk Wali Murid' }}
+                    {{ isParentAuth ? 'Pesan Paket VVIP' : 'Masuk Wali Murid' }}
                 </template>
                 <template v-else-if="needsSeatSelection && !allRequiredSeatsPicked">
                     Pilih Kursi Dulu ({{ selectedSeatCodes.length }}/{{ vip1Qty + vip2Qty }})
@@ -2501,16 +2375,21 @@ void handleMobileCheckoutClick;
                         <div class="min-w-0">
                             <h3 class="truncate text-sm font-extrabold text-[#14201E]">
                                 {{
-                                    !eventMeta.ticketSalesOpen
-                                        ? 'Denah Kursi Auditorium'
-                                        : sheetFocusTier === 'VIP1'
-                                          ? 'Pilih Kursi VIP 1'
-                                          : sheetFocusTier === 'VIP2'
-                                            ? 'Pilih Kursi VIP 2'
-                                            : 'Pilih Kursi Auditorium'
+                                    sheetFocusTier === 'VVIP'
+                                        ? 'Denah Kursi VVIP Auditorium'
+                                        : !eventMeta.ticketSalesOpen
+                                          ? 'Denah Kursi Auditorium'
+                                          : sheetFocusTier === 'VIP1'
+                                            ? 'Pilih Kursi VIP 1'
+                                            : sheetFocusTier === 'VIP2'
+                                              ? 'Pilih Kursi VIP 2'
+                                              : 'Pilih Kursi Auditorium'
                                 }}
                             </h3>
-                            <div v-if="eventMeta.ticketSalesOpen && draftNeedsSeatSelection" class="mt-0.5 flex flex-wrap items-center gap-1.5">
+                            <div
+                                v-if="eventMeta.ticketSalesOpen && draftNeedsSeatSelection && sheetFocusTier !== 'VVIP'"
+                                class="mt-0.5 flex flex-wrap items-center gap-1.5"
+                            >
                                 <span
                                     v-if="draftVip1Qty > 0 && (!sheetFocusTier || sheetFocusTier === 'VIP1')"
                                     :class="[
@@ -2534,6 +2413,9 @@ void handleMobileCheckoutClick;
                                     VIP 2: {{ draftVip2SelectedCodes.length }}/{{ draftVip2Qty }}
                                 </span>
                             </div>
+                            <p v-else-if="sheetFocusTier === 'VVIP'" class="text-[11px] text-[#60706D]">
+                                Zona VVIP aktif (hanya baca) — 2 kursi baris depan dipilih otomatis oleh panitia
+                            </p>
                             <p v-else-if="eventMeta.ticketSalesOpen" class="text-[11px] text-[#60706D]">
                                 Klik langsung kursi {{ sheetFocusTier === 'VIP1' ? 'VIP 1' : sheetFocusTier === 'VIP2' ? 'VIP 2' : 'VIP' }} lalu tekan
                                 Simpan Kursi
@@ -2559,8 +2441,8 @@ void handleMobileCheckoutClick;
                             :seat-map="liveVipSeatMap"
                             :vip1-target-count="eventMeta.ticketSalesOpen ? draftVip1Qty : 0"
                             :vip2-target-count="eventMeta.ticketSalesOpen ? draftVip2Qty : 0"
-                            :readonly="!eventMeta.ticketSalesOpen"
-                            :auto-sync-quantity="eventMeta.ticketSalesOpen"
+                            :readonly="!eventMeta.ticketSalesOpen || sheetFocusTier === 'VVIP'"
+                            :auto-sync-quantity="eventMeta.ticketSalesOpen && sheetFocusTier !== 'VVIP'"
                             :remaining-add-quota="Math.max(0, 5 - draftTotalTicketQty)"
                             :vip1-available-quota="publicOrderTiers.find((t) => t.code === 'VIP1')?.available ?? 0"
                             :vip2-available-quota="publicOrderTiers.find((t) => t.code === 'VIP2')?.available ?? 0"
@@ -2574,7 +2456,10 @@ void handleMobileCheckoutClick;
 
                     <!-- Sticky Modal Footer -->
                     <div class="shrink-0 border-t border-[#EEF1EF] bg-white px-4 pb-[max(0.9rem,env(safe-area-inset-bottom))] pt-3">
-                        <div v-if="eventMeta.ticketSalesOpen && draftDisplaySeatCodes.length > 0" class="mb-2.5 flex flex-wrap items-center gap-1.5">
+                        <div
+                            v-if="eventMeta.ticketSalesOpen && sheetFocusTier !== 'VVIP' && draftDisplaySeatCodes.length > 0"
+                            class="mb-2.5 flex flex-wrap items-center gap-1.5"
+                        >
                             <span class="text-[11px] font-bold text-[#60706D]">Dipilih:</span>
                             <button
                                 v-for="code in draftDisplaySeatCodes"
@@ -2589,7 +2474,7 @@ void handleMobileCheckoutClick;
                         </div>
 
                         <button
-                            v-if="eventMeta.ticketSalesOpen"
+                            v-if="eventMeta.ticketSalesOpen && sheetFocusTier !== 'VVIP'"
                             type="button"
                             :disabled="!draftNeedsSeatSelection || !draftAllRequiredSeatsPicked"
                             @click="commitMobileSeatSheet"
@@ -3054,11 +2939,15 @@ void handleMobileCheckoutClick;
                     <template v-if="currentTicket">
                         <div class="rounded-3xl border border-slate-200/80 bg-[#F8FAFC] p-3.5 shadow-[0_6px_22px_rgba(15,23,42,0.06)]">
                             <QrCodeCanvas
+                                ref="mobileTicketQrRef"
                                 :value="currentTicket.qrToken || currentTicket.code"
                                 :size="172"
                                 :with-logo="true"
                                 :zoomable="true"
                                 :zoom-title="currentTicket.code"
+                                :download-file-name="`e-ticket-${currentTicket.code}.png`"
+                                :download-label="`${currentTicket.code} · ${currentTicket.tierName}`"
+                                :show-download-button="false"
                             />
                         </div>
 
@@ -3095,13 +2984,15 @@ void handleMobileCheckoutClick;
 
                 <!-- Stacked Pill Action Buttons -->
                 <div class="mt-6 space-y-3">
-                    <Link
-                        v-if="currentTicket && portalUrl"
-                        :href="portalUrl"
-                        class="flex h-12 w-full items-center justify-center rounded-full bg-[#F47B25] px-6 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(244,123,37,0.26)] transition hover:bg-[#E06A18] active:scale-[0.985]"
+                    <button
+                        v-if="currentTicket"
+                        type="button"
+                        @click="mobileTicketQrRef?.downloadQr()"
+                        class="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#F47B25] px-6 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(244,123,37,0.26)] transition hover:bg-[#E06A18] active:scale-[0.985]"
                     >
-                        Buka Portal e-Ticket
-                    </Link>
+                        <Download class="h-4 w-4" />
+                        <span>Unduh e-Ticket</span>
+                    </button>
                     <Link
                         v-else-if="!currentTicket && isVisitorLoggedIn && activeCartCount > 0 && portalUrl"
                         :href="portalUrl"

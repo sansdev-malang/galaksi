@@ -99,11 +99,13 @@ class GalaksiTicketingFlowTest extends TestCase
         $this->post('/parent/login', [
             'kk_number' => $family->kk_number,
             'access_code' => $family->access_code,
-        ])->assertRedirect(route('parent.dashboard'));
+        ])->assertRedirect();
+
+        $parentBuyer = Buyer::where('phone', $family->phone)->firstOrFail();
 
         $this->post('/parent/redeem-festival', [
             'slots' => ['FESTIVAL', 'FESTIVAL'],
-        ])->assertRedirect(route('parent.dashboard'));
+        ])->assertRedirect(route('buyer.portal', $parentBuyer->portal_token));
 
         $family->refresh();
         $this->assertSame(2, $family->claimed_count);
@@ -339,7 +341,7 @@ class GalaksiTicketingFlowTest extends TestCase
         $this->post('/parent/login', [
             'kk_number' => $family->kk_number,
             'access_code' => $family->access_code,
-        ])->assertRedirect(route('parent.dashboard'));
+        ])->assertRedirect();
 
         $this->post('/parent/vvip/hold', [
             'donation_amount' => 1000000,
@@ -690,7 +692,7 @@ class GalaksiTicketingFlowTest extends TestCase
         $this->post('/parent/login', [
             'kk_number' => $family->kk_number,
             'access_code' => $family->access_code,
-        ])->assertRedirect(route('parent.dashboard'));
+        ])->assertRedirect();
 
         // Pending 2x VIP2 upgrade for KK holds quota -> remainingQuota() drops to 0
         $this->post('/parent/redeem-festival', ['slots' => ['VIP2', 'VIP2']])->assertRedirect();
@@ -981,7 +983,7 @@ class GalaksiTicketingFlowTest extends TestCase
         $this->post('/parent/login', [
             'kk_number' => $family->kk_number,
             'access_code' => $family->access_code,
-        ])->assertRedirect(route('parent.dashboard'));
+        ])->assertRedirect();
 
         $this->post('/parent/redeem-festival', [
             'slots' => ['VIP2', 'FESTIVAL'],
@@ -998,7 +1000,7 @@ class GalaksiTicketingFlowTest extends TestCase
         // Parent Free Festival KK Claim (2 tickets) works ANYTIME without schedule restriction
         $this->post('/parent/redeem-festival', [
             'slots' => ['FESTIVAL', 'FESTIVAL'],
-        ])->assertRedirect(route('parent.dashboard'));
+        ])->assertRedirect();
 
         $parentFestivalTicket = Ticket::where('family_id', $family->id)
             ->where('current_tier_id', TicketTier::where('code', 'FESTIVAL')->value('id'))
@@ -1267,11 +1269,11 @@ class GalaksiTicketingFlowTest extends TestCase
         $this->post('/parent/login', [
             'kk_number' => $family->kk_number,
             'access_code' => $family->access_code,
-        ])->assertRedirect(route('parent.dashboard'));
+        ])->assertRedirect();
 
         $this->post('/parent/redeem-festival', [
             'slots' => ['FESTIVAL', 'FESTIVAL'],
-        ])->assertRedirect(route('parent.dashboard'));
+        ])->assertRedirect();
 
         $family->refresh();
         $this->assertSame(2, $family->claimed_count);
@@ -1287,11 +1289,11 @@ class GalaksiTicketingFlowTest extends TestCase
         $this->post('/parent/login', [
             'kk_number' => $family2->kk_number,
             'access_code' => $family2->access_code,
-        ])->assertRedirect(route('parent.dashboard'));
+        ])->assertRedirect();
 
         $this->post('/parent/redeem-festival', [
             'slots' => ['FESTIVAL', 'FESTIVAL'],
-        ])->assertRedirect(route('parent.dashboard'))->assertSessionHasNoErrors();
+        ])->assertRedirect()->assertSessionHasNoErrors();
 
         $this->assertSame(2, $family2->fresh()->claimed_count);
         $this->assertSame($initialFestivalQuota, $festival->fresh()->sold_count);

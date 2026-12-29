@@ -576,7 +576,7 @@ class AdminController extends Controller
                         'id' => 'ord-'.$o->id.'-'.$tierId,
                         'ref_number' => $o->order_number,
                         'type' => match ($o->channel) {
-                            'kk_vvip' => 'War Kursi VVIP',
+                            'kk_vvip' => 'Paket Kursi VVIP',
                             'kk_claim' => 'Klaim & Upgrade KK',
                             'manual' => 'Input Manual Admin',
                             default => 'Pembelian Tiket',
@@ -2972,6 +2972,21 @@ class AdminController extends Controller
         }
 
         return back()->with('success', "Status {$paymentTest->test_code} masih menunggu pembayaran.");
+    }
+
+    public function downloadPaymentTestQrImage(Request $request, PaymentTest $paymentTest, WinpayDriver $winpay): HttpResponse
+    {
+        $image = $winpay->fetchQrImageBinary($paymentTest->payment_url);
+        abort_if($image === null, 404, 'Gambar QRIS uji bayar WINPAY tidak tersedia untuk diunduh.');
+
+        $safeCode = preg_replace('/[^A-Za-z0-9\-_]/', '', $paymentTest->test_code) ?: 'test';
+        $disposition = $request->boolean('download') ? 'attachment' : 'inline';
+
+        return response($image['body'], 200, [
+            'Content-Type' => $image['mime'],
+            'Content-Disposition' => "{$disposition}; filename=\"qris-uji-{$safeCode}.{$image['ext']}\"",
+            'Cache-Control' => 'private, max-age=300',
+        ]);
     }
 
     public function cancelPaymentTest(PaymentTest $paymentTest): RedirectResponse

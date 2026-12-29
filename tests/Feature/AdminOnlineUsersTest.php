@@ -61,9 +61,9 @@ class AdminOnlineUsersTest extends TestCase
         auth()->logout();
         $this->flushSession();
 
-        // 2. Direct parent session opens /parent/dashboard
+        // 2. Direct parent session opens /parent/vvip
         $this->withSession(['parent_family_id' => $family->id])
-            ->get('/parent/dashboard')
+            ->get('/parent/vvip')
             ->assertOk();
 
         $this->flushSession();

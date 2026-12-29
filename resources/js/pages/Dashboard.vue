@@ -202,7 +202,7 @@ function tierOccupancyPercent(t: TierSummary): number {
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="w-full space-y-4 p-3.5 sm:space-y-5 sm:p-6">
             <!-- Mobile Android Executive Header (< md) -->
-            <div :class="['rounded-3xl bg-gradient-to-br p-4 text-white shadow-md md:hidden', roleTheme.heroGradient]">
+            <div :class="['rounded-3xl bg-gradient-to-br p-4 shadow-md md:hidden', roleTheme.heroGradient, roleTheme.heroTextClass]">
                 <div class="flex items-start justify-between gap-2.5">
                     <div class="min-w-0">
                         <span

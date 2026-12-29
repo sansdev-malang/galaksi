@@ -47,6 +47,7 @@ Route::middleware('visitor.auth')->group(function () {
             ->name('tickets.checkout');
     });
     Route::get('/payments/{paymentCode}', [TicketCheckoutController::class, 'showPayment'])->name('payments.show');
+    Route::get('/payments/{paymentCode}/qr-image', [TicketCheckoutController::class, 'downloadQrImage'])->name('payments.qr-image');
     Route::post('/payments/{paymentCode}/check-status', [TicketCheckoutController::class, 'checkPaymentStatus'])
         ->middleware('throttle:checkout')
         ->name('payments.check-status');
@@ -245,6 +246,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 Route::post('/reset-simulation-transactions', [AdminController::class, 'resetSimulationTransactions'])->name('reset-transactions');
             });
             Route::post('/payment-tests', [AdminController::class, 'storePaymentTest'])->name('payment-tests.store');
+            Route::get('/payment-tests/{paymentTest}/qr-image', [AdminController::class, 'downloadPaymentTestQrImage'])->name('payment-tests.qr-image');
             Route::post('/payment-tests/{paymentTest}/check-status', [AdminController::class, 'checkPaymentTestStatus'])->name('payment-tests.check-status');
             Route::post('/payment-tests/{paymentTest}/cancel', [AdminController::class, 'cancelPaymentTest'])->name('payment-tests.cancel');
             Route::post('/payment-tests/{paymentTest}/simulate-paid', [AdminController::class, 'simulatePaymentTestPaid'])->name('payment-tests.simulate-paid');

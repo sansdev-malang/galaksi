@@ -696,9 +696,9 @@ class BuyerPortalController extends Controller
             return redirect()->route('login.roles');
         }
 
-        $portalHref = $linkedFamily
-            ? route('parent.dashboard')
-            : ($buyer ? route('buyer.portal', $buyer->portal_token) : route('home'));
+        $portalHref = $buyer
+            ? route('buyer.portal', $buyer->portal_token)
+            : ($linkedFamily ? route('parent.vvip') : route('home'));
 
         return Inertia::render('buyer/Profile', [
             'profile' => [

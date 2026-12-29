@@ -227,16 +227,18 @@ class WinpayDriver implements PaymentGatewayInterface
         $contractId = $data['additionalInfo']['contractId'] ?? ($data['referenceNo'] ?? $payment->payment_code);
         $rawQrContent = $data['qrContent']
             ?? $data['additionalInfo']['qrContent']
+            ?? $data['additionalInfo']['qrString']
             ?? $data['qrString']
             ?? $data['qrCode']
-            ?? null;
+            ?? (is_array($data['qrData'] ?? null) ? ($data['qrData']['qrContent'] ?? $data['qrData']['qrString'] ?? null) : null);
         $qrContent = is_string($rawQrContent) && trim($rawQrContent) !== ''
             ? trim($rawQrContent)
             : null;
         $rawQrUrl = $data['qrUrl']
             ?? $data['qrImage']
-            ?? $data['qrData']
+            ?? (is_string($data['qrData'] ?? null) ? $data['qrData'] : null)
             ?? $data['additionalInfo']['qrUrl']
+            ?? $data['additionalInfo']['qrImage']
             ?? null;
         $qrUrl = is_string($rawQrUrl) && trim($rawQrUrl) !== ''
             ? trim($rawQrUrl)
@@ -906,5 +908,80 @@ class WinpayDriver implements PaymentGatewayInterface
         $safePrefix = preg_replace('/[^A-Za-z0-9\-_]/', '', $prefix) ?: 'GLK';
 
         return substr($safePrefix.'-'.date('His').random_int(10, 99), 0, 36);
+    }
+
+    /**
+     * Fetch a WINPAY-hosted QR image safely for same-origin display or PNG download.
+     * Restricts hostnames to *.winpay.id over HTTPS to prevent SSRF.
+     *
+     * @return array{body: string, mime: string, ext: string}|null
+     */
+    public function fetchQrImageBinary(?string $url): ?array
+    {
+        $trimmed = trim((string) $url);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        if (preg_match('/^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+\/=\s]+)$/i', $trimmed, $m)) {
+            $decoded = base64_decode(preg_replace('/\s+/', '', $m[2]) ?? '', true);
+            if ($decoded === false || $decoded === '') {
+                return null;
+            }
+            $mime = strtolower($m[1]) === 'image/jpg' ? 'image/jpeg' : strtolower($m[1]);
+            $ext = match ($mime) {
+                'image/jpeg' => 'jpg',
+                'image/webp' => 'webp',
+                default => 'png',
+            };
+
+            return ['body' => $decoded, 'mime' => $mime, 'ext' => $ext];
+        }
+
+        $parsed = parse_url($trimmed);
+        $scheme = strtolower((string) ($parsed['scheme'] ?? ''));
+        $host = strtolower((string) ($parsed['host'] ?? ''));
+
+        if ($scheme !== 'https' || $host === '' || ($host !== 'winpay.id' && ! str_ends_with($host, '.winpay.id'))) {
+            return null;
+        }
+
+        try {
+            $response = Http::withHeaders([
+                'Accept' => 'image/png,image/jpeg,image/webp,image/*,*/*;q=0.8',
+            ])->timeout(15)->get($trimmed);
+        } catch (\Throwable) {
+            return null;
+        }
+
+        if (! $response->successful()) {
+            return null;
+        }
+
+        $contentType = strtolower(trim(explode(';', (string) $response->header('Content-Type'))[0]));
+        $body = $response->body();
+        if ($body === '') {
+            return null;
+        }
+
+        if (! str_starts_with($contentType, 'image/') || $contentType === 'image/svg+xml') {
+            $finfoMime = strtolower((string) ((new \finfo(FILEINFO_MIME_TYPE))->buffer($body) ?: ''));
+            if (! str_starts_with($finfoMime, 'image/') || $finfoMime === 'image/svg+xml') {
+                return null;
+            }
+            $contentType = $finfoMime;
+        }
+
+        $ext = match ($contentType) {
+            'image/jpeg', 'image/jpg' => 'jpg',
+            'image/webp' => 'webp',
+            default => 'png',
+        };
+
+        return [
+            'body' => $body,
+            'mime' => $contentType === 'image/jpg' ? 'image/jpeg' : $contentType,
+            'ext' => $ext,
+        ];
     }
 }

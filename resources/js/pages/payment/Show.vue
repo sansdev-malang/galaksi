@@ -5,7 +5,7 @@ import { useTicketPriceDisplay } from '@/composables/useTicketPriceDisplay';
 import { formatRupiah } from '@/lib/galaksiFormat';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { useConnectionStatus, useEchoPublic } from '@laravel/echo-vue';
-import { AlertCircle, ArrowLeft, Building2, Check, CheckCircle2, Clock, Copy, QrCode, XCircle, Zap } from 'lucide-vue-next';
+import { AlertCircle, ArrowLeft, Building2, Check, CheckCircle2, Clock, Copy, Download, QrCode, XCircle, Zap } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 const { roleTheme } = useRoleTheme();
@@ -54,6 +54,16 @@ const copiedCode = ref(false);
 const copiedVa = ref(false);
 const copiedAmount = ref(false);
 const qrImageFailed = ref(false);
+const qrImageTriedProxy = ref(false);
+const qrImageSrc = computed(() => (qrImageTriedProxy.value ? `/payments/${props.payment.payment_code}/qr-image` : props.payment.payment_url || ''));
+
+function handleQrImageError() {
+    if (!qrImageTriedProxy.value && props.payment.payment_url) {
+        qrImageTriedProxy.value = true;
+        return;
+    }
+    qrImageFailed.value = true;
+}
 const nowTick = ref(Date.now());
 const wsStatus = useConnectionStatus();
 let tickTimer: number | null = null;
@@ -217,7 +227,7 @@ function cancelPendingPayment() {
             <!-- Invoice & QRIS Pass Card -->
             <div class="overflow-hidden rounded-3xl bg-white shadow-[0_24px_64px_rgba(16,42,35,0.10)] ring-1 ring-black/[0.06]">
                 <!-- Role-Themed Header -->
-                <div :class="['bg-gradient-to-r px-5 py-4 text-white sm:px-6 sm:py-5', roleTheme.heroGradient]">
+                <div :class="['bg-gradient-to-r px-5 py-4 sm:px-6 sm:py-5', roleTheme.heroGradient, roleTheme.heroTextClass]">
                     <div class="flex items-center justify-between gap-2">
                         <span :class="['truncate text-[10px] font-extrabold uppercase tracking-[0.18em]', roleTheme.heroAccentTextClass]">
                             {{ payment.is_va ? `${payment.va_channel_name || 'Virtual Account'} · WINPAY` : 'Pembayaran QRIS WINPAY' }}
@@ -226,7 +236,7 @@ function cancelPendingPayment() {
                             :class="[
                                 'shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide',
                                 payment.status === 'paid'
-                                    ? 'bg-white text-[#006858]'
+                                    ? 'bg-white text-[#006858] ring-1 ring-[#006858]/15'
                                     : isCancelled || isExpired
                                       ? 'bg-rose-500 text-white'
                                       : 'bg-[#F2C24E] text-[#14201E]',
@@ -235,7 +245,7 @@ function cancelPendingPayment() {
                             {{ payment.status === 'paid' ? 'Lunas' : isCancelled ? 'Dibatalkan' : isExpired ? 'Kedaluwarsa' : 'Menunggu' }}
                         </span>
                     </div>
-                    <h1 class="mt-1.5 truncate text-base font-extrabold leading-tight tracking-tight text-white sm:text-xl">
+                    <h1 :class="['mt-1.5 truncate text-base font-extrabold leading-tight tracking-tight sm:text-xl', roleTheme.heroTextClass]">
                         {{ summary.title }}
                     </h1>
                 </div>
@@ -331,20 +341,28 @@ function cancelPendingPayment() {
                                 <div class="mt-3.5">
                                     <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#60706D]">Nomor Virtual Account</div>
                                     <div
-                                        class="mt-1 flex items-center justify-between gap-2 rounded-xl bg-white px-3.5 py-2.5 ring-1 ring-black/[0.06]"
+                                        class="mt-1 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 ring-1 ring-black/[0.06] sm:px-3.5"
                                     >
-                                        <span class="truncate font-mono text-lg font-black tabular-nums tracking-wider text-[#005E50] sm:text-xl">
+                                        <span
+                                            class="min-w-0 flex-1 select-all break-all font-mono text-[15px] font-black tabular-nums tracking-[0.03em] text-[#005E50] sm:text-xl sm:tracking-wider"
+                                        >
                                             {{ payment.va_number || '-' }}
                                         </span>
                                         <button
                                             v-if="payment.va_number"
                                             type="button"
                                             @click="copyVaNumber"
-                                            class="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-[#EBF6F3] px-2.5 py-1.5 text-[11px] font-extrabold text-[#006858] transition hover:bg-[#007B69] hover:text-white"
+                                            :aria-label="copiedVa ? 'Nomor VA tersalin' : 'Salin Nomor Virtual Account'"
+                                            :title="copiedVa ? 'Tersalin' : 'Salin Nomor VA'"
+                                            :class="[
+                                                'inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg transition active:scale-95',
+                                                copiedVa
+                                                    ? 'bg-[#007B69] text-white'
+                                                    : 'bg-[#EBF6F3] text-[#006858] hover:bg-[#007B69] hover:text-white',
+                                            ]"
                                         >
-                                            <Check v-if="copiedVa" class="h-3.5 w-3.5" />
-                                            <Copy v-else class="h-3.5 w-3.5" />
-                                            <span>{{ copiedVa ? 'Tersalin' : 'Salin VA' }}</span>
+                                            <Check v-if="copiedVa" class="h-4 w-4" />
+                                            <Copy v-else class="h-4 w-4" />
                                         </button>
                                     </div>
                                 </div>
@@ -393,16 +411,25 @@ function cancelPendingPayment() {
                                 :zoom-title="summary.title"
                                 zoom-hint="Pindai QRIS atau unduh gambar ini untuk membayar lewat fitur Upload QR di aplikasi mobile banking atau e-Wallet Anda."
                             />
-                            <div
-                                v-else-if="payment.payment_url && !qrImageFailed"
-                                class="inline-flex items-center justify-center rounded-2xl bg-white p-3 shadow-[0_8px_24px_rgba(16,42,35,0.08)] ring-1 ring-[#E6EAE7]"
-                            >
-                                <img
-                                    :src="payment.payment_url"
-                                    alt="QRIS WINPAY"
-                                    @error="qrImageFailed = true"
-                                    class="h-52 w-52 rounded-lg object-contain"
-                                />
+                            <div v-else-if="payment.payment_url && !qrImageFailed" class="flex flex-col items-center gap-2">
+                                <div
+                                    class="inline-flex items-center justify-center rounded-2xl bg-white p-3 shadow-[0_8px_24px_rgba(16,42,35,0.08)] ring-1 ring-[#E6EAE7]"
+                                >
+                                    <img
+                                        :src="qrImageSrc"
+                                        alt="QRIS WINPAY"
+                                        @error="handleQrImageError"
+                                        class="h-52 w-52 rounded-lg object-contain"
+                                    />
+                                </div>
+                                <a
+                                    :href="`/payments/${payment.payment_code}/qr-image?download=1`"
+                                    :download="`qris-${payment.payment_code}.png`"
+                                    class="shadow-2xs inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[11px] font-extrabold text-[var(--galaksi-soft-text)] ring-1 ring-[#D7E2DE] transition hover:bg-[var(--galaksi-accent)] hover:text-white hover:ring-[var(--galaksi-accent)]"
+                                >
+                                    <Download class="h-3.5 w-3.5" />
+                                    <span>Unduh QR</span>
+                                </a>
                             </div>
                             <div
                                 v-else-if="payment.payment_url"

@@ -172,12 +172,13 @@ class AuthenticationTest extends TestCase
         // /buyer/login demo list excludes Family (Wali Murid) phones
         $family = Family::where('kk_number', '3573011205120001')->firstOrFail();
         Auth::guard('web')->logout();
-        $this->post('/parent/login', [
+        $parentLoginRes = $this->post('/parent/login', [
             'kk_number' => $family->kk_number,
             'access_code' => $family->access_code,
-        ])->assertRedirect(route('parent.dashboard'));
-
+        ]);
         $parentBuyer = Buyer::where('phone', $family->phone)->firstOrFail();
+        $parentLoginRes->assertRedirect(route('buyer.portal', $parentBuyer->portal_token));
+
         $this->get("/my/{$parentBuyer->portal_token}")
             ->assertOk()
             ->assertInertia(fn ($page) => $page

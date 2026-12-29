@@ -386,7 +386,7 @@ class BazarController extends Controller
         $bazarEligibility = $checkoutService->resolveOrderEligibility($event, $user, $activeBuyer, $family);
         $portalHref = $activeBuyer
             ? route('buyer.portal', $activeBuyer->portal_token)
-            : ($family ? route('parent.dashboard') : route('tickets.center'));
+            : route('tickets.center');
 
         return Inertia::render('bazar/Index', array_merge($this->loadCatalogProps($event), [
             'cms' => $siteSettings->getCmsContent(),

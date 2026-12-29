@@ -93,9 +93,17 @@ class NotificationFeedController extends Controller
 
         abort_if(! $user && $buyerIds->isEmpty() && $familyIds->isEmpty(), 401);
 
-        $defaultPortalUrl = $primaryBuyer?->portal_token
+        $buyerPortalUrl = $primaryBuyer?->portal_token
             ? route('buyer.portal', $primaryBuyer->portal_token, false)
-            : ($primaryFamily ? '/parent/dashboard' : ($user && ! $user->isBuyer() ? '/dashboard' : '/'));
+            : null;
+        $parentPortalUrl = $primaryFamily ? '/parent/dashboard' : null;
+        $defaultPortalUrl = $buyerPortalUrl
+            ?? ($primaryFamily ? '/parent/vvip' : ($user && ! $user->isBuyer() ? '/dashboard' : '/'));
+        $defaultTicketUrl = $buyerPortalUrl
+            ?? ($user && ! $user->isBuyer() ? '/dashboard' : '/e-ticket?tab=tickets');
+        $defaultBazarUrl = $buyerPortalUrl
+            ? "{$buyerPortalUrl}#pesanan-bazar-section"
+            : '/bazar';
 
         $logs = NotificationLog::query()
             ->where(function ($q) use ($user, $buyerIds, $familyIds) {
@@ -153,7 +161,16 @@ class NotificationFeedController extends Controller
                 $body = $this->cleanWhatsappBody((string) ($payload['message'] ?? ''));
             }
 
-            $url = trim((string) ($payload['url'] ?? '')) ?: $this->fallbackUrlForEvent((string) $log->event_key, $defaultPortalUrl);
+            $rawUrl = trim((string) ($payload['url'] ?? ''));
+            $url = $this->resolveNotificationUrl(
+                $rawUrl,
+                (string) $log->event_key,
+                $parentPortalUrl,
+                $buyerPortalUrl,
+                $defaultTicketUrl,
+                $defaultBazarUrl,
+                $defaultPortalUrl,
+            );
 
             $items->push([
                 'id' => 'log-'.$log->id,
@@ -203,7 +220,7 @@ class NotificationFeedController extends Controller
                         ? "Klaim e-Ticket {$ticketOrder->order_number} Aktif"
                         : "e-Ticket {$ticketOrder->order_number} Aktif",
                     'body' => "{$ticketOrder->tickets_count} e-Ticket siap digunakan untuk check-in di Graha Cakrawala.",
-                    'url' => $defaultPortalUrl,
+                    'url' => $defaultTicketUrl,
                     'category' => 'ticket',
                     'time_label' => $ts->timezone('Asia/Jakarta')->format('d M, H:i').' WIB',
                     'timestamp' => $ts->getTimestamp(),
@@ -237,9 +254,7 @@ class NotificationFeedController extends Controller
                         'id' => 'food-'.$foodOrder->id.'-'.$foodOrder->status->value,
                         'title' => "Bazar {$foodOrder->order_number}: {$statusLabel}",
                         'body' => "{$boothLabel}".($foodOrder->hub?->name ? " → {$foodOrder->hub->name}" : '').$pinHint,
-                        'url' => $primaryBuyer?->portal_token
-                            ? route('buyer.portal', $primaryBuyer->portal_token, false).'#pesanan-bazar-section'
-                            : $defaultPortalUrl,
+                        'url' => $defaultBazarUrl,
                         'category' => 'bazar',
                         'time_label' => $ts->timezone('Asia/Jakarta')->format('d M, H:i').' WIB',
                         'timestamp' => $ts->getTimestamp(),
@@ -280,13 +295,40 @@ class NotificationFeedController extends Controller
         };
     }
 
-    private function fallbackUrlForEvent(string $eventKey, string $defaultPortalUrl): string
-    {
-        return match ($eventKey) {
-            'food_order.waiting_tenant' => '/tenant',
-            'food_order.ready_for_pickup', 'food_order.assigned_booth_ready' => '/runner',
-            default => $defaultPortalUrl,
-        };
+    private function resolveNotificationUrl(
+        string $rawUrl,
+        string $eventKey,
+        ?string $parentPortalUrl,
+        ?string $buyerPortalUrl,
+        string $defaultTicketUrl,
+        string $defaultBazarUrl,
+        string $defaultPortalUrl,
+    ): string {
+        if ($rawUrl === '') {
+            return match ($eventKey) {
+                'food_order.waiting_tenant' => '/tenant',
+                'food_order.ready_for_pickup', 'food_order.assigned_booth_ready' => '/runner',
+                'food_order.arrived_at_hub', 'food_order.rejected' => $defaultBazarUrl,
+                'ticket_order.paid', 'ticket_order.manual_issued', 'ticket.upgraded' => $defaultTicketUrl,
+                default => $defaultPortalUrl,
+            };
+        }
+
+        $parsed = parse_url($rawUrl);
+        $path = is_array($parsed) && isset($parsed['path']) ? $parsed['path'] : $rawUrl;
+        $query = is_array($parsed) && ! empty($parsed['query']) ? "?{$parsed['query']}" : '';
+        $fragment = is_array($parsed) && ! empty($parsed['fragment']) ? "#{$parsed['fragment']}" : '';
+        $relative = $path.$query.$fragment;
+
+        if ($parentPortalUrl !== null && ! $buyerPortalUrl && str_starts_with($eventKey, 'ticket') && str_starts_with($path, '/my/')) {
+            return $defaultTicketUrl;
+        }
+
+        if (in_array($eventKey, ['food_order.arrived_at_hub', 'food_order.rejected'], true) && str_starts_with($path, '/my/') && $fragment === '') {
+            return $buyerPortalUrl ? $defaultBazarUrl : $relative;
+        }
+
+        return $relative !== '' ? $relative : $defaultPortalUrl;
     }
 
     private function categoryForEvent(string $eventKey): string
@@ -306,7 +348,8 @@ class NotificationFeedController extends Controller
         $withoutUrls = preg_replace('/https?:\/\/\S+/i', '', $raw) ?? $raw;
         $withoutBold = str_replace('*', '', $withoutUrls);
         $singleLine = trim((string) (preg_replace('/\s+/u', ' ', $withoutBold) ?? $withoutBold));
+        $cleaned = trim((string) (preg_replace('/(?:\s+(?:di|ke|melalui))?\s*:?\s*$/iu', '', $singleLine) ?? $singleLine));
 
-        return mb_strimwidth($singleLine, 0, 140, '…');
+        return mb_strimwidth($cleaned, 0, 140, '…');
     }
 }

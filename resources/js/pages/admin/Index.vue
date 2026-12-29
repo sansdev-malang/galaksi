@@ -2740,12 +2740,21 @@ const activePaymentTest = computed(() => {
 });
 const paymentTestBusyId = ref<number | null>(null);
 const paymentTestQrImgFailed = ref(false);
+const paymentTestQrImgTriedProxy = ref(false);
 watch(
     () => activePaymentTest.value?.id,
     () => {
         paymentTestQrImgFailed.value = false;
+        paymentTestQrImgTriedProxy.value = false;
     },
 );
+function handlePaymentTestQrImgError() {
+    if (!paymentTestQrImgTriedProxy.value && activePaymentTest.value?.payment_url) {
+        paymentTestQrImgTriedProxy.value = true;
+        return;
+    }
+    paymentTestQrImgFailed.value = true;
+}
 const paymentTestError = computed(() => {
     const errs = paymentTestForm.errors as Record<string, string | undefined>;
     return errs.payment_test || errs.amount || '';
@@ -7593,10 +7602,15 @@ const { roleTheme } = useRoleTheme();
                             <span class="text-xs font-black">Informasi Link Live Streaming</span>
                             <div class="flex flex-wrap items-center gap-3">
                                 <label
-                                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border bg-background px-2.5 py-1 text-[11px] font-bold"
+                                    :class="[
+                                        'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition',
+                                        cmsForm.livestream_enabled
+                                            ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                                            : 'border-slate-200 bg-background text-muted-foreground',
+                                    ]"
                                 >
                                     <input v-model="cmsForm.livestream_enabled" type="checkbox" class="rounded accent-emerald-600" />
-                                    <span>{{ cmsForm.livestream_enabled ? 'Tampil di Publik' : 'Disembunyikan' }}</span>
+                                    <span>Tampil di /liputan</span>
                                 </label>
                                 <label
                                     v-if="cmsForm.livestream_enabled"
@@ -7646,13 +7660,24 @@ const { roleTheme } = useRoleTheme();
                         ]"
                     >
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="text-xs font-black">Akun-Akun Sosial Media Resmi</span>
+                            <div>
+                                <span class="text-xs font-black">Akun-Akun Sosial Media Resmi</span>
+                                <p class="text-[10.5px] text-muted-foreground">
+                                    Akun berstatus <strong>Tampil</strong> selalu muncul di footer; centang <em>Tampil di /liputan</em> untuk
+                                    menampilkan di halaman Liputan.
+                                </p>
+                            </div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <label
-                                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border bg-background px-2.5 py-1 text-[11px] font-bold"
+                                    :class="[
+                                        'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition',
+                                        cmsForm.social_links_enabled
+                                            ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                                            : 'border-slate-200 bg-background text-muted-foreground',
+                                    ]"
                                 >
                                     <input v-model="cmsForm.social_links_enabled" type="checkbox" class="rounded accent-emerald-600" />
-                                    <span>{{ cmsForm.social_links_enabled ? 'Tampil di Publik' : 'Disembunyikan' }}</span>
+                                    <span>Tampil di /liputan</span>
                                 </label>
                                 <button
                                     type="button"
@@ -8399,12 +8424,24 @@ const { roleTheme } = useRoleTheme();
                                 <div v-else-if="activePaymentTest.payment_url && !paymentTestQrImgFailed" class="flex flex-col items-center gap-2">
                                     <div class="shadow-xs rounded-2xl border bg-white p-3">
                                         <img
-                                            :src="activePaymentTest.payment_url"
+                                            :src="
+                                                paymentTestQrImgTriedProxy
+                                                    ? `/admin/payment-tests/${activePaymentTest.id}/qr-image`
+                                                    : activePaymentTest.payment_url
+                                            "
                                             :alt="`QRIS ${activePaymentTest.test_code}`"
-                                            @error="paymentTestQrImgFailed = true"
+                                            @error="handlePaymentTestQrImgError"
                                             class="h-48 w-48 rounded-lg object-contain"
                                         />
                                     </div>
+                                    <a
+                                        :href="`/admin/payment-tests/${activePaymentTest.id}/qr-image?download=1`"
+                                        :download="`qris-uji-${activePaymentTest.test_code}.png`"
+                                        class="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border bg-background px-3.5 py-1.5 text-[11px] font-extrabold text-primary transition hover:bg-primary hover:text-primary-foreground"
+                                    >
+                                        <Download class="h-3.5 w-3.5" />
+                                        <span>Unduh QR</span>
+                                    </a>
                                     <span class="text-[11px] font-semibold text-muted-foreground"
                                         >Scan QRIS di atas dengan aplikasi e-Wallet / M-Banking</span
                                     >

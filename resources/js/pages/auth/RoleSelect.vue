@@ -102,7 +102,7 @@ const activePortal = computed(() => {
     }
     if (u) return { name: u.name, href: '/dashboard' };
     const pf = page.props.auth?.parentFamily;
-    if (pf) return { name: pf.parent_name, href: '/parent/dashboard' };
+    if (pf) return { name: pf.parent_name, href: b?.portal_token ? `/my/${b.portal_token}` : '/parent/vvip' };
     if (b) return { name: b.name, href: `/my/${b.portal_token}` };
     return null;
 });
@@ -428,7 +428,14 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                         aria-hidden="true"
                     >
                         <component v-if="activeLoginRole" :is="activeLoginRole.icon" class="h-5 w-5 stroke-[2.1]" />
-                        <img v-else src="/images/avatar-login.png" alt="Avatar" width="40" height="40" class="h-full w-full object-cover object-center" />
+                        <img
+                            v-else
+                            src="/images/avatar-login.png"
+                            alt="Avatar"
+                            width="40"
+                            height="40"
+                            class="h-full w-full object-cover object-center"
+                        />
                     </div>
                 </div>
 
@@ -442,7 +449,14 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                         aria-hidden="true"
                     >
                         <component v-if="activeLoginRole" :is="activeLoginRole.icon" class="h-7 w-7 stroke-[2.1]" />
-                        <img v-else src="/images/avatar-login.png" alt="Avatar" width="64" height="64" class="h-full w-full object-cover object-center" />
+                        <img
+                            v-else
+                            src="/images/avatar-login.png"
+                            alt="Avatar"
+                            width="64"
+                            height="64"
+                            class="h-full w-full object-cover object-center"
+                        />
                     </div>
                     <h2
                         :class="[

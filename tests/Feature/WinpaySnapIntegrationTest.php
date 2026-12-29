@@ -718,4 +718,57 @@ PEM;
             app()->detectEnvironment(fn () => $originalEnv);
         }
     }
+
+    public function test_winpay_qr_url_image_can_be_downloaded_via_same_origin_proxy_and_blocks_non_winpay_hosts(): void
+    {
+        $admin = User::where('role', UserRole::SUPER_ADMIN->value)->firstOrFail();
+
+        $this->actingAs($admin)
+            ->post('/admin/env-settings', [
+                'payment_driver' => 'winpay',
+                'winpay_env' => 'production',
+                'winpay_base_url' => 'https://snap.winpay.id',
+                'winpay_partner_id' => 'partner-prod-001',
+                'winpay_channel_id' => 'WEB',
+                'winpay_private_key' => self::TEST_PRIVATE_KEY,
+                'winpay_public_key' => self::TEST_PUBLIC_KEY,
+            ])
+            ->assertRedirect();
+
+        $fakePng = "\x89PNG\r\n\x1a\nfake-png-bytes";
+
+        Http::fake([
+            'https://snap.winpay.id/v1.0/qr/qr-mpm-generate' => Http::response([
+                'responseCode' => '2004700',
+                'responseMessage' => 'Success',
+                'qrContent' => null,
+                'qrUrl' => 'https://payment.winpay.id/scqr/get_image_qr?payid=prod999',
+                'additionalInfo' => ['contractId' => 'qr-prod-999'],
+            ], 200),
+            'https://payment.winpay.id/scqr/get_image_qr*' => Http::response($fakePng, 200, [
+                'Content-Type' => 'image/png',
+            ]),
+        ]);
+
+        $vip2 = TicketTier::where('code', 'VIP2')->firstOrFail();
+        $this->post('/tickets/public/checkout', [
+            'quantities' => [$vip2->id => 1],
+            'name' => 'Pembeli Prod',
+            'phone' => '081233339999',
+        ])->assertRedirect();
+
+        $payment = Payment::latest('id')->firstOrFail();
+        $this->assertNull($payment->qr_string);
+        $this->assertSame('https://payment.winpay.id/scqr/get_image_qr?payid=prod999', $payment->payment_url);
+
+        $res = $this->get("/payments/{$payment->payment_code}/qr-image?download=1");
+        $res->assertOk();
+        $res->assertHeader('Content-Type', 'image/png');
+        $this->assertStringContainsString("attachment; filename=\"qris-{$payment->payment_code}.png\"", (string) $res->headers->get('Content-Disposition'));
+        $this->assertSame($fakePng, $res->getContent());
+
+        // Non-winpay hosts must be rejected to prevent SSRF
+        $payment->update(['payment_url' => 'https://evil.example.test/qr.png']);
+        $this->get("/payments/{$payment->payment_code}/qr-image?download=1")->assertNotFound();
+    }
 }

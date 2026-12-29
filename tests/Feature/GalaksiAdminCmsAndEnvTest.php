@@ -320,7 +320,8 @@ class GalaksiAdminCmsAndEnvTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->where('cms.social_links_enabled', false)
-                ->has('publicShell.social_links', 0)
+                ->has('publicShell.social_links', 1)
+                ->where('publicShell.social_links.0.platform', 'Instagram')
             );
 
         $this->actingAs($admin)

@@ -9,6 +9,7 @@ export interface RoleThemeConfig {
     shortTag: string;
     accentStripeGradient: string;
     heroGradient: string;
+    heroTextClass: string;
     heroShadowClass: string;
     heroBadgeClass: string;
     heroSubtextClass: string;
@@ -43,6 +44,7 @@ export const ROLE_THEMES: Record<RoleThemeKey, RoleThemeConfig> = {
         shortTag: 'SUPER ADMIN',
         accentStripeGradient: 'from-indigo-600 via-violet-500 to-amber-400',
         heroGradient: 'from-[#1E1B4B] via-[#312E81] to-[#4338CA]',
+        heroTextClass: 'text-white',
         heroShadowClass: 'shadow-indigo-900/25',
         heroBadgeClass: 'bg-white/15 text-amber-300 ring-1 ring-amber-300/30',
         heroSubtextClass: 'text-indigo-100/85',
@@ -75,6 +77,7 @@ export const ROLE_THEMES: Record<RoleThemeKey, RoleThemeConfig> = {
         shortTag: 'ADMIN PANITIA',
         accentStripeGradient: 'from-[#064E3B] via-[#007B69] to-[#F2C24E]',
         heroGradient: 'from-[#064E3B] via-[#045E48] to-[#007B69]',
+        heroTextClass: 'text-white',
         heroShadowClass: 'shadow-[#007B69]/20',
         heroBadgeClass: 'bg-white/15 text-[#F2C24E]',
         heroSubtextClass: 'text-emerald-100/85',
@@ -107,6 +110,7 @@ export const ROLE_THEMES: Record<RoleThemeKey, RoleThemeConfig> = {
         shortTag: 'GATE & CHECK-IN',
         accentStripeGradient: 'from-sky-700 via-sky-500 to-cyan-400',
         heroGradient: 'from-[#0C4A6E] via-[#0369A1] to-[#0284C7]',
+        heroTextClass: 'text-white',
         heroShadowClass: 'shadow-sky-700/25',
         heroBadgeClass: 'bg-white/15 text-sky-100 ring-1 ring-white/25',
         heroSubtextClass: 'text-sky-100/85',
@@ -139,6 +143,7 @@ export const ROLE_THEMES: Record<RoleThemeKey, RoleThemeConfig> = {
         shortTag: 'HUB BAZAR',
         accentStripeGradient: 'from-violet-700 via-purple-600 to-fuchsia-400',
         heroGradient: 'from-[#4C1D95] via-[#6D28D9] to-[#7C3AED]',
+        heroTextClass: 'text-white',
         heroShadowClass: 'shadow-violet-700/25',
         heroBadgeClass: 'bg-white/15 text-violet-100 ring-1 ring-white/25',
         heroSubtextClass: 'text-violet-100/85',
@@ -171,6 +176,7 @@ export const ROLE_THEMES: Record<RoleThemeKey, RoleThemeConfig> = {
         shortTag: 'KASIR TENANT',
         accentStripeGradient: 'from-rose-700 via-rose-500 to-amber-400',
         heroGradient: 'from-[#881337] via-[#BE123C] to-[#E11D48]',
+        heroTextClass: 'text-white',
         heroShadowClass: 'shadow-rose-700/25',
         heroBadgeClass: 'bg-white/15 text-amber-200 ring-1 ring-white/25',
         heroSubtextClass: 'text-rose-100/85',
@@ -203,6 +209,7 @@ export const ROLE_THEMES: Record<RoleThemeKey, RoleThemeConfig> = {
         shortTag: 'RUNNER KURIR',
         accentStripeGradient: 'from-orange-700 via-orange-500 to-amber-400',
         heroGradient: 'from-[#9A3412] via-[#C2410C] to-[#EA580C]',
+        heroTextClass: 'text-white',
         heroShadowClass: 'shadow-orange-700/25',
         heroBadgeClass: 'bg-white/15 text-amber-200 ring-1 ring-white/25',
         heroSubtextClass: 'text-orange-100/85',
@@ -235,6 +242,7 @@ export const ROLE_THEMES: Record<RoleThemeKey, RoleThemeConfig> = {
         shortTag: 'WALI MURID',
         accentStripeGradient: 'from-[#FBF0CE] via-[#F47B25] to-[#D96B27]',
         heroGradient: 'from-[#FFF6DC] via-[#FBF0CE] to-[#F7E3AC]',
+        heroTextClass: 'text-[#1E242B]',
         heroShadowClass: 'shadow-[#D96B27]/10',
         heroBadgeClass: 'bg-white/95 text-[#9A4E16] ring-1 ring-[#F47B25]/20',
         heroSubtextClass: 'text-[#5A5344]',
@@ -267,6 +275,7 @@ export const ROLE_THEMES: Record<RoleThemeKey, RoleThemeConfig> = {
         shortTag: 'PENGUNJUNG',
         accentStripeGradient: 'from-[#FBF0CE] via-[#F47B25] to-[#D96B27]',
         heroGradient: 'from-[#FFF6DC] via-[#FBF0CE] to-[#F7E3AC]',
+        heroTextClass: 'text-[#1E242B]',
         heroShadowClass: 'shadow-[#D96B27]/10',
         heroBadgeClass: 'bg-white/95 text-[#9A4E16] ring-1 ring-[#F47B25]/20',
         heroSubtextClass: 'text-[#5A5344]',
@@ -299,6 +308,7 @@ export const ROLE_THEMES: Record<RoleThemeKey, RoleThemeConfig> = {
         shortTag: 'Panel SAANS',
         accentStripeGradient: 'from-[#FBF0CE] via-[#F47B25] to-[#D96B27]',
         heroGradient: 'from-[#FFF6DC] via-[#FBF0CE] to-[#F7E3AC]',
+        heroTextClass: 'text-[#1E242B]',
         heroShadowClass: 'shadow-[#D96B27]/10',
         heroBadgeClass: 'bg-white/95 text-[#9A4E16] ring-1 ring-[#F47B25]/20',
         heroSubtextClass: 'text-[#5A5344]',
