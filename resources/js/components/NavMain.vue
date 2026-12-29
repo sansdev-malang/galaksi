@@ -29,17 +29,41 @@ const props = withDefaults(
 const page = usePage<SharedData>();
 const { setOpenMobile } = useSidebar();
 
+function parseUrlParts(raw: string): { path: string; params: URLSearchParams } {
+    const [pathPart, queryPart = ''] = raw.split('?');
+    return {
+        path: pathPart.replace(/\/+$/, '') || '/',
+        params: new URLSearchParams(queryPart),
+    };
+}
+
 function isItemActive(item: NavItem): boolean {
     if (typeof item.isActive === 'boolean') return item.isActive;
     const href = item.href || '';
     const current = page.url || '';
-    if (href === '/admin') {
-        return current === '/admin' || current === '/admin?tab=overview';
+
+    const targetParts = parseUrlParts(href);
+    const currentParts = parseUrlParts(current);
+
+    if (targetParts.path === '/admin' && Array.from(targetParts.params.keys()).length === 0) {
+        if (currentParts.path !== '/admin') return false;
+        const tab = currentParts.params.get('tab');
+        return tab === null || tab === '' || tab === 'overview';
     }
-    if (href === '/admin/online-users') {
-        return current.startsWith('/admin/online-users');
+    if (targetParts.path === '/admin/online-users') {
+        return currentParts.path.startsWith('/admin/online-users');
     }
-    return current === href;
+    if (targetParts.path !== currentParts.path) {
+        return false;
+    }
+
+    for (const [key, val] of targetParts.params.entries()) {
+        if (currentParts.params.get(key) !== val) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 function hasActiveChild(item: NavItem): boolean {

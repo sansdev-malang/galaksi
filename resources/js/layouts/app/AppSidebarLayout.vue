@@ -137,6 +137,7 @@ const adminMenuGroups = computed(() => [
             { title: 'Dashboard', desc: 'KPI & Status', href: '/dashboard', icon: Home, match: 'dashboard' },
             { title: 'Live Order', desc: 'Monitor F&B', href: '/admin', icon: LayoutDashboard, match: 'overview' },
             { title: 'User Online', desc: 'Aktivitas Real-Time', href: '/admin/online-users', icon: Radio, match: 'online-users' },
+            { title: 'Keuangan', desc: 'Bazar & Ticketing', href: '/admin?tab=finance', icon: Coins, match: 'finance' },
             { title: 'Gate Check-in', desc: 'Scan QR Tiket', href: '/gate', icon: ScanLine, match: 'gate' },
             { title: 'Hub Bazar', desc: 'Pickup Runner', href: '/hub', icon: MapPin, match: 'hub' },
         ],
@@ -154,7 +155,6 @@ const adminMenuGroups = computed(() => [
         items: [
             { title: 'Tenant & Menu', desc: 'Bazar & Booth', href: '/admin?tab=bazar', icon: Store, match: 'bazar' },
             { title: 'Hub & Runner', desc: 'Komisi & Kurir', href: '/admin?tab=logistics', icon: Bike, match: 'logistics' },
-            { title: 'Keuangan F&B', desc: 'Settlement', href: '/admin?tab=finance', icon: Coins, match: 'finance' },
             { title: 'Sponsor & Mitra', desc: 'Logo & Inquiry', href: '/admin?tab=sponsors', icon: Award, match: 'sponsors' },
             { title: 'Menu & Visibilitas', desc: 'Tampil/Sembunyi', href: '/admin?tab=visibility', icon: Eye, match: 'visibility' },
             { title: 'Beranda & Rundown', desc: 'Konten Acara', href: '/admin?tab=landing', icon: Sparkles, match: 'landing' },

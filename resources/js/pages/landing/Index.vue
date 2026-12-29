@@ -416,7 +416,7 @@ const quickCircleItems = computed(() => {
     if (visibility.value.pages.info_booth) {
         items.push({ key: 'booth', label: 'Booth', href: '/info-booth', image: '/images/4.png' });
     } else if (visibility.value.pages.liputan) {
-        items.push({ key: 'liputan', label: 'Liputan', href: '/liputan' });
+        items.push({ key: 'liputan', label: 'Liputan', href: '/liputan', image: '/images/5.png' });
     }
     return items.slice(0, 4);
 });
@@ -517,9 +517,9 @@ const partnerSponsors = computed<SponsorItem[]>(() =>
     <!-- ========================================================== -->
     <main class="relative z-10 mx-auto min-h-screen w-full max-w-xl bg-[#F8F9FB] pb-28 lg:hidden">
         <!-- Full-Bleed Graha Cakrawala Hero -->
-        <section class="relative w-full overflow-hidden bg-[#FBF0CE]">
+        <section class="relative w-full overflow-hidden bg-gradient-to-b from-[#FBF0CE] via-[#FDF2D2] to-[#FFF2D4]">
             <!-- Greeting centered in the sunlit sky -->
-            <div class="relative z-10 px-5 pb-2 pt-[max(2rem,calc(env(safe-area-inset-top)+1.15rem))] text-center">
+            <div class="relative z-10 px-5 pb-3 pt-[max(2rem,calc(env(safe-area-inset-top)+1.15rem))] text-center">
                 <img
                     src="/images/logo-galaksi.webp"
                     alt="Logo GALAKSI"
@@ -541,9 +541,9 @@ const partnerSponsors = computed<SponsorItem[]>(() =>
                 </p>
             </div>
 
-            <!-- Graha Cakrawala Illustration (seamlessly feathered into top sky) -->
+            <!-- Graha Cakrawala Illustration (seamlessly blended into sky) -->
             <div class="relative w-full">
-                <div class="pointer-events-none absolute inset-x-0 top-0 z-10 h-10 bg-gradient-to-b from-[#FBF0CE] via-[#FFF2D4]/70 to-transparent" />
+                <div class="pointer-events-none absolute inset-x-0 top-0 z-10 h-6 bg-gradient-to-b from-[#FFF2D4] to-transparent" />
                 <img
                     src="/images/hero-graha-cakrawala.png"
                     alt="Ilustrasi Graha Cakrawala Universitas Negeri Malang"
@@ -778,7 +778,7 @@ const partnerSponsors = computed<SponsorItem[]>(() =>
     <!-- ========================================================== -->
     <main class="relative z-10 hidden w-full bg-[#F8F9FB] lg:block">
         <!-- Hero Banner -->
-        <section class="relative w-full overflow-hidden bg-[#FBF0CE]">
+        <section class="relative w-full overflow-hidden bg-gradient-to-b from-[#FBF0CE] via-[#FDF2D2] to-[#FFF2D4]">
             <div class="mx-auto max-w-[1160px] px-10 pt-8 text-center">
                 <img
                     src="/images/logo-galaksi.webp"
@@ -798,11 +798,9 @@ const partnerSponsors = computed<SponsorItem[]>(() =>
                 </p>
 
                 <div class="relative mx-auto mt-4 max-w-[820px]">
-                    <div
-                        class="pointer-events-none absolute inset-x-0 top-0 z-10 h-12 bg-gradient-to-b from-[#FBF0CE] via-[#FFF2D4]/70 to-transparent"
-                    />
-                    <div class="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-[#FBF0CE] to-transparent" />
-                    <div class="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-[#FBF0CE] to-transparent" />
+                    <div class="pointer-events-none absolute inset-x-0 top-0 z-10 h-8 bg-gradient-to-b from-[#FDF4D6] to-transparent" />
+                    <div class="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-[#FFF2D4] to-transparent" />
+                    <div class="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-[#FFF2D4] to-transparent" />
                     <img
                         src="/images/hero-graha-cakrawala.png"
                         alt="Ilustrasi Graha Cakrawala Universitas Negeri Malang"

@@ -45,6 +45,7 @@ const overviewItems: NavItem[] = [
     { title: 'Dashboard', href: '/dashboard', icon: Home },
     { title: 'Monitor Live Order', href: '/admin', icon: LayoutDashboard },
     { title: 'User Online', href: '/admin/online-users', icon: Radio },
+    { title: 'Keuangan', href: '/admin?tab=finance', icon: Coins },
 ];
 
 const managementDropdownItems = computed<NavItem[]>(() => [
@@ -56,7 +57,6 @@ const managementDropdownItems = computed<NavItem[]>(() => [
             { title: 'Transaksi & Kursi', href: '/admin?tab=ticket-sales', icon: ReceiptText },
             { title: 'Kelas & Harga Tiket', href: '/admin?tab=eticket', icon: Ticket },
             { title: 'Wali Murid', href: '/admin?tab=families', icon: Users },
-            { title: 'Keuangan Ticketing', href: '/admin?tab=finance&sub=tickets', icon: Coins },
             { title: 'Scan Gate & Check-in', href: '/gate', icon: ScanLine },
         ],
     },
@@ -68,7 +68,6 @@ const managementDropdownItems = computed<NavItem[]>(() => [
             { title: 'Tenant, Menu & Booth', href: '/admin?tab=bazar', icon: Store },
             { title: 'Hub Bazar Utama', href: '/hub', icon: MapPin },
             { title: 'Hub, Runner & Komisi', href: '/admin?tab=logistics', icon: Bike },
-            { title: 'Keuangan Bazar', href: '/admin?tab=finance&sub=bazar', icon: Coins },
         ],
     },
     {
