@@ -998,142 +998,148 @@ function submitHold() {
                     </p>
 
                     <div class="overflow-x-auto pb-1.5">
-                        <div class="min-w-[820px] space-y-1">
-                            <div
-                                v-for="item in frontAuditoriumRows"
-                                :key="`MOB-TRI-${item.rowLabel}`"
-                                class="flex items-stretch justify-center gap-1"
-                            >
-                                <!-- Left Half: VIP 1 + VVIP -->
-                                <div class="flex flex-1 items-stretch justify-end gap-1">
-                                    <div
-                                        v-if="item.vip1Left.length > 0"
-                                        :class="[
-                                            'flex items-center justify-end gap-[2px] rounded-l bg-[#FDF4F4] px-1 py-0.5',
-                                            item.vvipLeft.length === 0 ? 'flex-1' : 'shrink-0',
-                                        ]"
-                                    >
-                                        <span
-                                            v-for="v1Seat in item.vip1Left"
-                                            :key="`m1l-${v1Seat.code}`"
-                                            @click="handlePreviewSeatTap(v1Seat.code)"
-                                            :class="[
-                                                'flex h-5 w-[17px] items-center justify-center rounded-[3px] border border-t-2 text-[8.5px] font-extrabold tabular-nums',
-                                                vip1SeatButtonClass(v1Seat.occupied),
-                                            ]"
-                                        >
-                                            {{ v1Seat.num }}
-                                        </span>
-                                    </div>
-
-                                    <div
-                                        v-if="item.vvipLeft.length > 0"
-                                        :class="[
-                                            'flex items-center justify-end gap-[2px] bg-[#F3FAF8] px-1 py-0.5',
-                                            item.vip1Left.length === 0 ? 'flex-1' : 'shrink-0',
-                                        ]"
-                                    >
-                                        <span
-                                            v-for="seat in item.vvipLeft"
-                                            :key="`ml-${seat.id}`"
-                                            @click="handlePreviewSeatTap(seat.seat_code)"
-                                            :class="[
-                                                'flex h-5 w-[17px] items-center justify-center rounded-[3px] border border-t-2 text-[8.5px] font-extrabold tabular-nums',
-                                                seatButtonClass(seat),
-                                            ]"
-                                        >
-                                            {{ seat.seat_number }}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <!-- Center Row Badge -->
-                                <div
-                                    class="flex w-6 shrink-0 items-center justify-center rounded bg-[#FAF3DF] text-[9.5px] font-black text-[#9A6E14] ring-1 ring-[#EAD8A6]"
-                                >
-                                    {{ item.rowLabel }}
-                                </div>
-
-                                <!-- Right Half: VVIP + VIP 1 -->
-                                <div class="flex flex-1 items-stretch justify-start gap-1">
-                                    <div
-                                        v-if="item.vvipRight.length > 0"
-                                        :class="[
-                                            'flex items-center justify-start gap-[2px] bg-[#F3FAF8] px-1 py-0.5',
-                                            item.vip1Right.length === 0 ? 'flex-1' : 'shrink-0',
-                                        ]"
-                                    >
-                                        <span
-                                            v-for="seat in item.vvipRight"
-                                            :key="`mr-${seat.id}`"
-                                            @click="handlePreviewSeatTap(seat.seat_code)"
-                                            :class="[
-                                                'flex h-5 w-[17px] items-center justify-center rounded-[3px] border border-t-2 text-[8.5px] font-extrabold tabular-nums',
-                                                seatButtonClass(seat),
-                                            ]"
-                                        >
-                                            {{ seat.seat_number }}
-                                        </span>
-                                    </div>
-
-                                    <div
-                                        v-if="item.vip1Right.length > 0"
-                                        :class="[
-                                            'flex items-center justify-start gap-[2px] rounded-r bg-[#FDF4F4] px-1 py-0.5',
-                                            item.vvipRight.length === 0 ? 'flex-1' : 'shrink-0',
-                                        ]"
-                                    >
-                                        <span
-                                            v-for="v1Seat in item.vip1Right"
-                                            :key="`m1r-${v1Seat.code}`"
-                                            @click="handlePreviewSeatTap(v1Seat.code)"
-                                            :class="[
-                                                'flex h-5 w-[17px] items-center justify-center rounded-[3px] border border-t-2 text-[8.5px] font-extrabold tabular-nums',
-                                                vip1SeatButtonClass(v1Seat.occupied),
-                                            ]"
-                                        >
-                                            {{ v1Seat.num }}
-                                        </span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Mobile VIP 2 Rear Seats -->
-                        <div v-if="vip2RearRows.length > 0" class="mt-2.5 min-w-[820px] rounded-xl border border-[#155E95]/25 bg-[#F2F8FD] p-2.5">
-                            <div class="mb-1.5 text-center text-[10px] font-extrabold text-[#155E95]">
-                                ZONA VIP 2 ({{ vip2ZoneStats.quota }} Kursi · Baris {{ vip2FirstRowLabel }}–{{ vip2LastRowLabel }})
-                            </div>
+                        <div class="mx-auto w-max min-w-full px-0.5">
                             <div class="space-y-1">
-                                <div v-for="v2Row in vip2RearRows" :key="`MOB-V2-${v2Row.rowLabel}`" class="flex items-center justify-center gap-1">
-                                    <div class="flex flex-1 items-center justify-end gap-[2px]">
-                                        <span
-                                            v-for="v2Seat in v2Row.leftSeats"
-                                            :key="`m2l-${v2Seat.code}`"
-                                            @click="handlePreviewSeatTap(v2Seat.code)"
+                                <div
+                                    v-for="item in frontAuditoriumRows"
+                                    :key="`MOB-TRI-${item.rowLabel}`"
+                                    class="flex items-stretch justify-center gap-1"
+                                >
+                                    <!-- Left Half: VIP 1 + VVIP -->
+                                    <div class="flex flex-1 items-stretch justify-end gap-1">
+                                        <div
+                                            v-if="item.vip1Left.length > 0"
                                             :class="[
-                                                'flex h-5 w-[17px] items-center justify-center rounded-[3px] border border-t-2 text-[8.5px] font-extrabold tabular-nums',
-                                                vip2SeatButtonClass(v2Seat.occupied),
+                                                'flex items-center justify-end gap-[2px] rounded-l bg-[#FDF4F4] px-1 py-0.5',
+                                                item.vvipLeft.length === 0 ? 'flex-1' : 'shrink-0',
                                             ]"
                                         >
-                                            {{ v2Seat.num }}
-                                        </span>
-                                    </div>
-                                    <div class="flex w-6 shrink-0 items-center justify-center text-[9.5px] font-black text-[#155E95]">
-                                        {{ v2Row.rowLabel }}
-                                    </div>
-                                    <div class="flex flex-1 items-center justify-start gap-[2px]">
-                                        <span
-                                            v-for="v2Seat in v2Row.rightSeats"
-                                            :key="`m2r-${v2Seat.code}`"
-                                            @click="handlePreviewSeatTap(v2Seat.code)"
+                                            <span
+                                                v-for="v1Seat in item.vip1Left"
+                                                :key="`m1l-${v1Seat.code}`"
+                                                @click="handlePreviewSeatTap(v1Seat.code)"
+                                                :class="[
+                                                    'flex h-5 w-[17px] items-center justify-center rounded-[3px] border border-t-2 text-[8.5px] font-extrabold tabular-nums',
+                                                    vip1SeatButtonClass(v1Seat.occupied),
+                                                ]"
+                                            >
+                                                {{ v1Seat.num }}
+                                            </span>
+                                        </div>
+
+                                        <div
+                                            v-if="item.vvipLeft.length > 0"
                                             :class="[
-                                                'flex h-5 w-[17px] items-center justify-center rounded-[3px] border border-t-2 text-[8.5px] font-extrabold tabular-nums',
-                                                vip2SeatButtonClass(v2Seat.occupied),
+                                                'flex items-center justify-end gap-[2px] bg-[#F3FAF8] px-1 py-0.5',
+                                                item.vip1Left.length === 0 ? 'flex-1' : 'shrink-0',
                                             ]"
                                         >
-                                            {{ v2Seat.num }}
-                                        </span>
+                                            <span
+                                                v-for="seat in item.vvipLeft"
+                                                :key="`ml-${seat.id}`"
+                                                @click="handlePreviewSeatTap(seat.seat_code)"
+                                                :class="[
+                                                    'flex h-5 w-[17px] items-center justify-center rounded-[3px] border border-t-2 text-[8.5px] font-extrabold tabular-nums',
+                                                    seatButtonClass(seat),
+                                                ]"
+                                            >
+                                                {{ seat.seat_number }}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Center Row Badge -->
+                                    <div
+                                        class="flex w-6 shrink-0 items-center justify-center rounded bg-[#FAF3DF] text-[9.5px] font-black text-[#9A6E14] ring-1 ring-[#EAD8A6]"
+                                    >
+                                        {{ item.rowLabel }}
+                                    </div>
+
+                                    <!-- Right Half: VVIP + VIP 1 -->
+                                    <div class="flex flex-1 items-stretch justify-start gap-1">
+                                        <div
+                                            v-if="item.vvipRight.length > 0"
+                                            :class="[
+                                                'flex items-center justify-start gap-[2px] bg-[#F3FAF8] px-1 py-0.5',
+                                                item.vip1Right.length === 0 ? 'flex-1' : 'shrink-0',
+                                            ]"
+                                        >
+                                            <span
+                                                v-for="seat in item.vvipRight"
+                                                :key="`mr-${seat.id}`"
+                                                @click="handlePreviewSeatTap(seat.seat_code)"
+                                                :class="[
+                                                    'flex h-5 w-[17px] items-center justify-center rounded-[3px] border border-t-2 text-[8.5px] font-extrabold tabular-nums',
+                                                    seatButtonClass(seat),
+                                                ]"
+                                            >
+                                                {{ seat.seat_number }}
+                                            </span>
+                                        </div>
+
+                                        <div
+                                            v-if="item.vip1Right.length > 0"
+                                            :class="[
+                                                'flex items-center justify-start gap-[2px] rounded-r bg-[#FDF4F4] px-1 py-0.5',
+                                                item.vvipRight.length === 0 ? 'flex-1' : 'shrink-0',
+                                            ]"
+                                        >
+                                            <span
+                                                v-for="v1Seat in item.vip1Right"
+                                                :key="`m1r-${v1Seat.code}`"
+                                                @click="handlePreviewSeatTap(v1Seat.code)"
+                                                :class="[
+                                                    'flex h-5 w-[17px] items-center justify-center rounded-[3px] border border-t-2 text-[8.5px] font-extrabold tabular-nums',
+                                                    vip1SeatButtonClass(v1Seat.occupied),
+                                                ]"
+                                            >
+                                                {{ v1Seat.num }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Mobile VIP 2 Rear Seats -->
+                            <div v-if="vip2RearRows.length > 0" class="mt-2.5 w-full rounded-xl border border-[#155E95]/25 bg-[#F2F8FD] p-2.5">
+                                <div class="mb-1.5 text-center text-[10px] font-extrabold text-[#155E95]">
+                                    ZONA VIP 2 ({{ vip2ZoneStats.quota }} Kursi · Baris {{ vip2FirstRowLabel }}–{{ vip2LastRowLabel }})
+                                </div>
+                                <div class="space-y-1">
+                                    <div
+                                        v-for="v2Row in vip2RearRows"
+                                        :key="`MOB-V2-${v2Row.rowLabel}`"
+                                        class="flex items-center justify-center gap-1"
+                                    >
+                                        <div class="flex flex-1 items-center justify-end gap-[2px]">
+                                            <span
+                                                v-for="v2Seat in v2Row.leftSeats"
+                                                :key="`m2l-${v2Seat.code}`"
+                                                @click="handlePreviewSeatTap(v2Seat.code)"
+                                                :class="[
+                                                    'flex h-5 w-[17px] items-center justify-center rounded-[3px] border border-t-2 text-[8.5px] font-extrabold tabular-nums',
+                                                    vip2SeatButtonClass(v2Seat.occupied),
+                                                ]"
+                                            >
+                                                {{ v2Seat.num }}
+                                            </span>
+                                        </div>
+                                        <div class="flex w-6 shrink-0 items-center justify-center text-[9.5px] font-black text-[#155E95]">
+                                            {{ v2Row.rowLabel }}
+                                        </div>
+                                        <div class="flex flex-1 items-center justify-start gap-[2px]">
+                                            <span
+                                                v-for="v2Seat in v2Row.rightSeats"
+                                                :key="`m2r-${v2Seat.code}`"
+                                                @click="handlePreviewSeatTap(v2Seat.code)"
+                                                :class="[
+                                                    'flex h-5 w-[17px] items-center justify-center rounded-[3px] border border-t-2 text-[8.5px] font-extrabold tabular-nums',
+                                                    vip2SeatButtonClass(v2Seat.occupied),
+                                                ]"
+                                            >
+                                                {{ v2Seat.num }}
+                                            </span>
+                                        </div>
                                     </div>
                                 </div>
                             </div>

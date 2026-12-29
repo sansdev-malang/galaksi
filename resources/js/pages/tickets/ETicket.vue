@@ -27,7 +27,6 @@ import {
     Phone,
     Plus,
     QrCode,
-    RefreshCw,
     Search,
     Send,
     ShoppingBag,
@@ -2400,12 +2399,11 @@ void handleMobileCheckoutClick;
                         <div class="flex shrink-0 items-center gap-1.5">
                             <button
                                 type="button"
-                                @click="refreshVipSeatMap"
-                                :disabled="refreshingSeats"
-                                aria-label="Segarkan kursi"
-                                class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#DCE3E0] bg-[#FAFBF9] text-[#2E3C39] active:scale-90 disabled:opacity-50"
+                                @click="showMobileSeatSheet = false"
+                                aria-label="Tutup denah kursi"
+                                class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#DCE3E0] bg-[#FAFBF9] text-[#2E3C39] transition hover:bg-slate-100 active:scale-90"
                             >
-                                <RefreshCw :class="['h-4 w-4', refreshingSeats ? 'animate-spin' : '']" />
+                                <X class="h-4 w-4" />
                             </button>
                         </div>
                     </div>

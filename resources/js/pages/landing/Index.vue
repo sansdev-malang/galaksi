@@ -560,13 +560,13 @@ const partnerSponsors = computed<SponsorItem[]>(() =>
                     aria-hidden="true"
                     class="pointer-events-none relative z-20 -mt-10 block h-10 w-full"
                 >
-                    <path d="M0 30C88 2 302 2 390 30V36H0Z" fill="#FFFFFF" />
+                    <path d="M0 30C88 2 302 2 390 30V38H0Z" fill="#FFFFFF" />
                 </svg>
             </div>
         </section>
 
         <!-- Upper Soft-White Zone: 4 Circular Scenic Icons -->
-        <section class="bg-gradient-to-b from-white via-[#F9FBFE] to-[#F8F9FB] px-5 pb-6 pt-3">
+        <section class="relative z-30 -mt-0.5 bg-gradient-to-b from-white via-[#F9FBFE] to-[#F8F9FB] px-5 pb-6 pt-3.5">
             <div v-if="quickCircleItems.length > 0" class="mx-auto grid max-w-[380px] grid-cols-4 items-start justify-items-center gap-2">
                 <Link
                     v-for="item in quickCircleItems"
@@ -815,12 +815,12 @@ const partnerSponsors = computed<SponsorItem[]>(() =>
 
             <!-- Concave arch transitioning smoothly into white icon row -->
             <svg viewBox="0 0 1440 56" preserveAspectRatio="none" aria-hidden="true" class="relative z-20 -mt-14 block h-14 w-full">
-                <path d="M0 44C380 4 1060 4 1440 44V56H0Z" fill="#FFFFFF" />
+                <path d="M0 44C380 4 1060 4 1440 44V58H0Z" fill="#FFFFFF" />
             </svg>
         </section>
 
         <!-- 4 Scenic Circular Quick Actions -->
-        <section class="bg-gradient-to-b from-white to-[#F8F9FB] pb-10 pt-4">
+        <section class="relative z-30 -mt-0.5 bg-gradient-to-b from-white to-[#F8F9FB] pb-10 pt-[18px]">
             <div v-if="quickCircleItems.length > 0" class="mx-auto flex max-w-[560px] items-start justify-center gap-12">
                 <Link
                     v-for="item in quickCircleItems"
