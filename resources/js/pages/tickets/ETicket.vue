@@ -2172,25 +2172,37 @@ void handleMobileCheckoutClick;
         </div>
     </main>
 
-    <!-- Mobile Sticky Bottom Primary CTA Dock (< 1024px, hidden when paid sales not open for paid tiers) -->
+    <!-- Mobile Sticky Bottom Primary CTA Dock (< 1024px) -->
     <div
-        v-if="selectedTier.code === 'VVIP' || eventMeta.ticketSalesOpen || !isVisitorLoggedIn"
         class="fixed inset-x-0 bottom-0 z-30 border-t border-black/[0.04] bg-white/95 px-5 pb-[max(0.9rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md lg:hidden"
     >
         <div class="mx-auto flex w-full max-w-xl items-center gap-3">
             <button
-                v-if="selectedTier.code === 'VVIP' || eventMeta.ticketSalesOpen"
                 type="button"
                 @click="handlePrimaryMobileCta"
-                :disabled="selectedTier.code !== 'VVIP' && eventMeta.ticketSalesOpen && needsSeatSelection && !allRequiredSeatsPicked"
+                :disabled="selectedTier.code !== 'VVIP' && (!eventMeta.ticketSalesOpen || (needsSeatSelection && !allRequiredSeatsPicked))"
                 :class="[
-                    'flex h-[52px] flex-1 cursor-pointer items-center justify-center rounded-full px-6 text-[15.5px] font-bold transition active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50',
-                    tierAccent(selectedTier.wristbandColor).solidBg,
-                    tierAccent(selectedTier.wristbandColor).solidShadow,
+                    'flex h-[52px] flex-1 items-center justify-center rounded-full px-6 text-[15px] font-bold transition sm:text-[15.5px]',
+                    selectedTier.code !== 'VVIP' && !eventMeta.ticketSalesOpen
+                        ? 'cursor-not-allowed bg-slate-200 text-slate-500'
+                        : [
+                              'cursor-pointer active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50',
+                              tierAccent(selectedTier.wristbandColor).solidBg,
+                              tierAccent(selectedTier.wristbandColor).solidShadow,
+                          ],
                 ]"
             >
                 <template v-if="selectedTier.code === 'VVIP'">
                     {{ isParentAuth ? 'Pesan Paket VVIP' : 'Masuk Wali Murid' }}
+                </template>
+                <template v-else-if="!eventMeta.ticketSalesOpen">
+                    {{
+                        ticketPurchaseStatus.reason === 'upcoming'
+                            ? 'Pembelian Belum Dibuka'
+                            : ticketPurchaseStatus.reason === 'ended'
+                              ? 'Periode Pembelian Berakhir'
+                              : 'Pembelian Tiket Ditutup'
+                    }}
                 </template>
                 <template v-else-if="needsSeatSelection && !allRequiredSeatsPicked">
                     Pilih Kursi Dulu ({{ selectedSeatCodes.length }}/{{ vip1Qty + vip2Qty }})
