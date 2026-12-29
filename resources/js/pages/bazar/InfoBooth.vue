@@ -197,7 +197,7 @@ const tenantHighlights = [
             <div class="h-[calc(70px+env(safe-area-inset-top))]" aria-hidden="true" />
         </div>
 
-        <div class="space-y-4 px-4 pt-3 lg:space-y-0 lg:px-0 lg:pt-0">
+        <div class="px-4 pt-3 lg:px-0 lg:pt-0">
             <!-- Mobile Quick Action CTA (< 1024px) -->
             <div class="lg:hidden">
                 <a
@@ -243,7 +243,7 @@ const tenantHighlights = [
             </div>
 
             <!-- 1. Ketersediaan Booth Summary Cards (Horizontal Strip on Mobile, 4-col on Desktop) -->
-            <section class="no-scrollbar flex gap-2.5 overflow-x-auto pb-0.5 lg:mt-7 lg:grid lg:grid-cols-4 lg:gap-6 lg:overflow-visible">
+            <section class="no-scrollbar mt-4 flex gap-2.5 overflow-x-auto pb-0.5 lg:mt-7 lg:grid lg:grid-cols-4 lg:gap-6 lg:overflow-visible">
                 <div
                     class="min-w-[138px] shrink-0 rounded-[20px] border border-slate-200/75 bg-white p-3.5 shadow-[0_4px_18px_rgba(15,23,42,0.04)] lg:min-w-0 lg:p-5"
                 >
