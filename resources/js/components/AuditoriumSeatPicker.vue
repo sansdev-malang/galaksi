@@ -142,6 +142,9 @@ const activeMobileZone = computed<'ALL' | 'VIP1' | 'VIP2'>(() => {
     if (!isMobileViewport.value) {
         return 'ALL';
     }
+    if (props.focusTier === 'VIP1' || props.focusTier === 'VIP2') {
+        return props.focusTier;
+    }
     if (mobileZoneOverride.value) {
         return mobileZoneOverride.value;
     }
@@ -172,8 +175,14 @@ const vip2AvailableCount = computed(() =>
     ),
 );
 
+function isSeatAllowedByFocus(seat: VipSeatNode): boolean {
+    if (props.focusTier === 'VIP1') return seat.tier_code === 'VIP1';
+    if (props.focusTier === 'VIP2') return seat.tier_code === 'VIP2';
+    return true;
+}
+
 function isSeatInteractive(seat: VipSeatNode): boolean {
-    if (props.readonly || seat.status !== 'AVAILABLE') {
+    if (props.readonly || seat.status !== 'AVAILABLE' || !isSeatAllowedByFocus(seat)) {
         return false;
     }
     if (props.autoSyncQuantity) {
@@ -276,8 +285,8 @@ function seatButtonClass(seat: VipSeatNode): string {
 
     if (!interactive) {
         return seat.tier_code === 'VIP1'
-            ? 'border-[#B91C1C]/20 bg-[#FDF4F4]/60 text-[#991B1B]/50 opacity-60 cursor-default'
-            : 'border-[#155E95]/20 bg-[#F2F8FD]/60 text-[#155E95]/50 opacity-60 cursor-default';
+            ? 'border-[#B91C1C]/15 bg-[#FDF4F4]/45 text-[#991B1B]/35 opacity-45 cursor-not-allowed'
+            : 'border-[#155E95]/15 bg-[#F2F8FD]/45 text-[#155E95]/35 opacity-45 cursor-not-allowed';
     }
 
     if (seat.tier_code === 'VIP1') {
@@ -327,7 +336,7 @@ const rowBadgeStickyClass = computed(() => {
                         {{ readonly ? 'Denah Kursi Auditorium (Pratinjau)' : 'Pilih Nomor Kursi Auditorium' }}
                     </h3>
                     <span
-                        v-if="!readonly && vip1TargetCount > 0"
+                        v-if="!readonly && vip1TargetCount > 0 && (!focusTier || focusTier === 'VIP1' || focusTier === 'ALL')"
                         :class="[
                             'rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold tabular-nums',
                             vip1Selected.length === vip1TargetCount
@@ -338,7 +347,7 @@ const rowBadgeStickyClass = computed(() => {
                         VIP 1: {{ vip1Selected.length }} / {{ vip1TargetCount }}
                     </span>
                     <span
-                        v-if="!readonly && vip2TargetCount > 0"
+                        v-if="!readonly && vip2TargetCount > 0 && (!focusTier || focusTier === 'VIP2' || focusTier === 'ALL')"
                         :class="[
                             'rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold tabular-nums',
                             vip2Selected.length === vip2TargetCount
@@ -352,8 +361,20 @@ const rowBadgeStickyClass = computed(() => {
                 <p class="mt-0.5 text-[11px] text-[#60706D]">
                     <template v-if="readonly">
                         Pratinjau posisi kursi (hanya baca).
-                        <span>Zona <strong>VIP 1</strong> ({{ vip1AvailableCount }} tersedia) ·</span>
-                        <span> Zona <strong>VIP 2</strong> ({{ vip2AvailableCount }} tersedia).</span>
+                        <span v-if="!focusTier || focusTier === 'VIP1' || focusTier === 'ALL'"
+                            >Zona <strong>VIP 1</strong> ({{ vip1AvailableCount }} tersedia){{
+                                !focusTier || focusTier === 'ALL' ? ' · ' : '.'
+                            }}</span
+                        >
+                        <span v-if="!focusTier || focusTier === 'VIP2' || focusTier === 'ALL'">
+                            Zona <strong>VIP 2</strong> ({{ vip2AvailableCount }} tersedia).</span
+                        >
+                    </template>
+                    <template v-else-if="focusTier === 'VIP1'">
+                        Klik kursi tersedia pada zona <strong>VIP 1</strong> (Sayap &amp; Baris G–J · {{ vip1AvailableCount }} tersedia).
+                    </template>
+                    <template v-else-if="focusTier === 'VIP2'">
+                        Klik kursi tersedia pada zona <strong>VIP 2</strong> (Baris Belakang K–O · {{ vip2AvailableCount }} tersedia).
                     </template>
                     <template v-else-if="totalRequired > 0">
                         Klik kursi tersedia untuk memilih.
@@ -370,9 +391,9 @@ const rowBadgeStickyClass = computed(() => {
             </div>
 
             <div class="flex w-full flex-wrap items-center justify-between gap-1.5 sm:w-auto sm:justify-end">
-                <!-- Mobile Zone Filter Pills (< 640px) -->
+                <!-- Mobile Zone Filter Pills (< 640px, shown only when not locked to a single tier tab) -->
                 <div
-                    v-if="isMobileViewport && seatMap.vip2Rows.length > 0"
+                    v-if="isMobileViewport && seatMap.vip2Rows.length > 0 && (!focusTier || focusTier === 'ALL')"
                     class="inline-flex rounded-full bg-[#F2F5F4] p-0.5 text-[10.5px] font-bold"
                 >
                     <button
@@ -536,7 +557,10 @@ const rowBadgeStickyClass = computed(() => {
                     </div>
 
                     <!-- Rows A..J: Front VVIP Full/Inverted-Triangle Rows + VIP 1 Wings & Rear Rows -->
-                    <div v-if="showVip1Zone" class="space-y-1.5 sm:space-y-1">
+                    <div
+                        v-if="showVip1Zone"
+                        :class="['space-y-1.5 transition-opacity sm:space-y-1', !readonly && focusTier === 'VIP2' ? 'opacity-50' : '']"
+                    >
                         <div v-for="row in seatMap.vip1Rows" :key="`VIP1-ROW-${row.rowLabel}`" class="flex items-center justify-center gap-1">
                             <!-- Left Wing: VIP 1 + VVIP placeholder -->
                             <div v-if="viewSide === 'ALL' || viewSide === 'LEFT'" class="flex flex-1 items-center justify-end gap-1">
@@ -628,13 +652,15 @@ const rowBadgeStickyClass = computed(() => {
                     <div
                         v-if="showVip2Zone"
                         :class="[
-                            'rounded-2xl border border-[#155E95]/25 bg-gradient-to-b from-[#F2F8FD] to-[#E0F2FE]/65 p-2.5',
+                            'rounded-2xl border border-[#155E95]/25 bg-gradient-to-b from-[#F2F8FD] to-[#E0F2FE]/65 p-2.5 transition-opacity',
                             showVip1Zone ? 'mt-3' : '',
+                            !readonly && focusTier === 'VIP1' ? 'opacity-50' : '',
                         ]"
                     >
                         <div class="mb-2 flex items-center justify-between gap-4 px-1 text-[10.5px] font-extrabold text-[#155E95]">
                             <span class="sticky left-2.5 inline-block sm:static">
                                 ZONA VIP 2 — BARIS BELAKANG ({{ vip2AvailableCount }} kursi tersedia)
+                                <template v-if="!readonly && focusTier === 'VIP1'"> · Nonaktif saat tab VIP 1</template>
                             </span>
                             <span class="shrink-0"
                                 >Baris {{ seatMap.vip2Rows[0]?.rowLabel }}–{{ seatMap.vip2Rows[seatMap.vip2Rows.length - 1]?.rowLabel }}</span

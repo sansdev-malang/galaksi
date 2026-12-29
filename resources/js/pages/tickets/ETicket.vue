@@ -387,6 +387,11 @@ watch(
 );
 const refreshingSeats = ref(false);
 const selectedSeatCodes = ref<string[]>([]);
+const draftSeatCodes = ref<string[]>([]);
+const draftVip1Qty = ref(0);
+const draftVip2Qty = ref(0);
+const draftVip1MinFloor = ref(0);
+const draftVip2MinFloor = ref(0);
 
 async function refreshVipSeatMap() {
     refreshingSeats.value = true;
@@ -407,6 +412,7 @@ async function refreshVipSeatMap() {
                 }
             }
             selectedSeatCodes.value = selectedSeatCodes.value.filter((code) => availableCodes.has(code));
+            draftSeatCodes.value = draftSeatCodes.value.filter((code) => availableCodes.has(code));
         }
     } finally {
         refreshingSeats.value = false;
@@ -452,14 +458,9 @@ watch([vip1Qty, vip2Qty], ([v1, v2]) => {
     }
 });
 
-function handleSeatCodesUpdate(nextCodes: string[]) {
-    if (!eventMeta.value.ticketSalesOpen) {
-        selectedSeatCodes.value = [];
-        return;
-    }
-
-    const prevV1 = selectedSeatCodes.value.filter((c) => c.startsWith('VIP1-')).length;
-    const prevV2 = selectedSeatCodes.value.filter((c) => c.startsWith('VIP2-')).length;
+function computeSyncedVipSelection(nextCodes: string[], prevCodes: string[], curV1Qty: number, curV2Qty: number, minV1Floor = 0, minV2Floor = 0) {
+    const prevV1 = prevCodes.filter((c) => c.startsWith('VIP1-')).length;
+    const prevV2 = prevCodes.filter((c) => c.startsWith('VIP2-')).length;
     const nextV1Raw = nextCodes.filter((c) => c.startsWith('VIP1-'));
     const nextV2Raw = nextCodes.filter((c) => c.startsWith('VIP2-'));
 
@@ -469,32 +470,106 @@ function handleSeatCodesUpdate(nextCodes: string[]) {
 
     const maxV1 = Math.max(0, Math.min(5 - festivalQty, vip1Avail));
     const clampedV1 = nextV1Raw.slice(0, maxV1);
-    const curV1Qty = tierQuantities.value.VIP1 || 0;
     let nextV1Qty = curV1Qty;
     if (clampedV1.length > curV1Qty) {
         nextV1Qty = clampedV1.length;
     } else if (clampedV1.length < prevV1) {
-        nextV1Qty = Math.max(clampedV1.length, curV1Qty - (prevV1 - clampedV1.length));
+        nextV1Qty = Math.max(minV1Floor, clampedV1.length, curV1Qty - (prevV1 - clampedV1.length));
     }
 
     const maxV2 = Math.max(0, Math.min(5 - festivalQty - nextV1Qty, vip2Avail));
     const clampedV2 = nextV2Raw.slice(0, maxV2);
-    const curV2Qty = tierQuantities.value.VIP2 || 0;
     let nextV2Qty = curV2Qty;
     if (clampedV2.length > curV2Qty) {
         nextV2Qty = clampedV2.length;
     } else if (clampedV2.length < prevV2) {
-        nextV2Qty = Math.max(clampedV2.length, curV2Qty - (prevV2 - clampedV2.length));
+        nextV2Qty = Math.max(minV2Floor, clampedV2.length, curV2Qty - (prevV2 - clampedV2.length));
     }
 
-    tierQuantities.value.VIP1 = nextV1Qty;
-    tierQuantities.value.VIP2 = nextV2Qty;
-    selectedSeatCodes.value = [...clampedV1, ...clampedV2];
+    return {
+        vip1Qty: nextV1Qty,
+        vip2Qty: nextV2Qty,
+        seatCodes: [...clampedV1, ...clampedV2],
+    };
+}
+
+function handleSeatCodesUpdate(nextCodes: string[]) {
+    if (!eventMeta.value.ticketSalesOpen) {
+        selectedSeatCodes.value = [];
+        return;
+    }
+
+    const synced = computeSyncedVipSelection(nextCodes, selectedSeatCodes.value, tierQuantities.value.VIP1 || 0, tierQuantities.value.VIP2 || 0);
+    tierQuantities.value.VIP1 = synced.vip1Qty;
+    tierQuantities.value.VIP2 = synced.vip2Qty;
+    selectedSeatCodes.value = synced.seatCodes;
     formError.value = '';
 }
 
 function removeSelectedSeatCode(code: string) {
     handleSeatCodesUpdate(selectedSeatCodes.value.filter((c) => c !== code));
+}
+
+const draftVip1SelectedCodes = computed(() => draftSeatCodes.value.filter((c) => c.startsWith('VIP1-')));
+const draftVip2SelectedCodes = computed(() => draftSeatCodes.value.filter((c) => c.startsWith('VIP2-')));
+const draftNeedsSeatSelection = computed(() => draftVip1Qty.value + draftVip2Qty.value > 0);
+const draftAllRequiredSeatsPicked = computed(
+    () => draftVip1SelectedCodes.value.length === draftVip1Qty.value && draftVip2SelectedCodes.value.length === draftVip2Qty.value,
+);
+const draftTotalTicketQty = computed(() => (tierQuantities.value.FESTIVAL || 0) + draftVip1Qty.value + draftVip2Qty.value);
+const sheetFocusTier = computed<'VIP1' | 'VIP2' | null>(() =>
+    selectedTier.value.code === 'VIP1' || selectedTier.value.code === 'VIP2' ? selectedTier.value.code : null,
+);
+const draftDisplaySeatCodes = computed(() => {
+    if (sheetFocusTier.value === 'VIP1') return draftVip1SelectedCodes.value;
+    if (sheetFocusTier.value === 'VIP2') return draftVip2SelectedCodes.value;
+    return draftSeatCodes.value;
+});
+
+function openMobileSeatSheet() {
+    draftSeatCodes.value = [...selectedSeatCodes.value];
+    draftVip1Qty.value = vip1Qty.value;
+    draftVip2Qty.value = vip2Qty.value;
+    draftVip1MinFloor.value = vip1Qty.value;
+    draftVip2MinFloor.value = vip2Qty.value;
+    showMobileSeatSheet.value = true;
+}
+
+function handleDraftSeatCodesUpdate(nextCodes: string[]) {
+    if (!eventMeta.value.ticketSalesOpen) {
+        draftSeatCodes.value = [];
+        return;
+    }
+
+    const synced = computeSyncedVipSelection(
+        nextCodes,
+        draftSeatCodes.value,
+        draftVip1Qty.value,
+        draftVip2Qty.value,
+        draftVip1MinFloor.value,
+        draftVip2MinFloor.value,
+    );
+    draftVip1Qty.value = synced.vip1Qty;
+    draftVip2Qty.value = synced.vip2Qty;
+    draftSeatCodes.value = synced.seatCodes;
+}
+
+function removeDraftSeatCode(code: string) {
+    handleDraftSeatCodesUpdate(draftSeatCodes.value.filter((c) => c !== code));
+}
+
+function closeMobileSeatSheetWithoutSaving() {
+    showMobileSeatSheet.value = false;
+}
+
+function commitMobileSeatSheet() {
+    if (eventMeta.value.ticketSalesOpen) {
+        tierQuantities.value.VIP1 = draftVip1Qty.value;
+        tierQuantities.value.VIP2 = draftVip2Qty.value;
+        selectedSeatCodes.value = [...draftSeatCodes.value];
+        formError.value = '';
+    }
+    showMobileSeatSheet.value = false;
 }
 
 const selectedLineItems = computed(() =>
@@ -1352,7 +1427,7 @@ void handleMobileCheckoutClick;
 
                         <button
                             type="button"
-                            @click="showMobileSeatSheet = true"
+                            @click="openMobileSeatSheet"
                             :class="[
                                 'mt-3 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl text-[13px] font-extrabold transition active:scale-[0.99]',
                                 eventMeta.ticketSalesOpen && needsSeatSelection && !allRequiredSeatsPicked
@@ -2415,7 +2490,7 @@ void handleMobileCheckoutClick;
             <div
                 v-if="showMobileSeatSheet"
                 class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 lg:hidden"
-                @click.self="showMobileSeatSheet = false"
+                @click.self="closeMobileSeatSheetWithoutSaving"
             >
                 <div
                     class="galaksi-bottom-sheet-panel flex h-[92dvh] max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border-t border-slate-200 bg-white text-[#14201E] shadow-2xl"
@@ -2425,35 +2500,51 @@ void handleMobileCheckoutClick;
                     <div class="flex shrink-0 items-center justify-between gap-2 border-b border-[#EEF1EF] bg-white px-4 py-3">
                         <div class="min-w-0">
                             <h3 class="truncate text-sm font-extrabold text-[#14201E]">
-                                {{ eventMeta.ticketSalesOpen && needsSeatSelection ? 'Pilih Kursi Auditorium' : 'Denah Kursi Auditorium' }}
+                                {{
+                                    !eventMeta.ticketSalesOpen
+                                        ? 'Denah Kursi Auditorium'
+                                        : sheetFocusTier === 'VIP1'
+                                          ? 'Pilih Kursi VIP 1'
+                                          : sheetFocusTier === 'VIP2'
+                                            ? 'Pilih Kursi VIP 2'
+                                            : 'Pilih Kursi Auditorium'
+                                }}
                             </h3>
-                            <div v-if="eventMeta.ticketSalesOpen && needsSeatSelection" class="mt-0.5 flex flex-wrap items-center gap-1.5">
+                            <div v-if="eventMeta.ticketSalesOpen && draftNeedsSeatSelection" class="mt-0.5 flex flex-wrap items-center gap-1.5">
                                 <span
-                                    v-if="vip1Qty > 0"
+                                    v-if="draftVip1Qty > 0 && (!sheetFocusTier || sheetFocusTier === 'VIP1')"
                                     :class="[
                                         'rounded-full px-2 py-0.5 text-[10px] font-extrabold tabular-nums',
-                                        vip1SelectedCodes.length === vip1Qty ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800',
+                                        draftVip1SelectedCodes.length === draftVip1Qty
+                                            ? 'bg-emerald-100 text-emerald-800'
+                                            : 'bg-rose-100 text-rose-800',
                                     ]"
                                 >
-                                    VIP 1: {{ vip1SelectedCodes.length }}/{{ vip1Qty }}
+                                    VIP 1: {{ draftVip1SelectedCodes.length }}/{{ draftVip1Qty }}
                                 </span>
                                 <span
-                                    v-if="vip2Qty > 0"
+                                    v-if="draftVip2Qty > 0 && (!sheetFocusTier || sheetFocusTier === 'VIP2')"
                                     :class="[
                                         'rounded-full px-2 py-0.5 text-[10px] font-extrabold tabular-nums',
-                                        vip2SelectedCodes.length === vip2Qty ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-100 text-sky-800',
+                                        draftVip2SelectedCodes.length === draftVip2Qty
+                                            ? 'bg-emerald-100 text-emerald-800'
+                                            : 'bg-sky-100 text-sky-800',
                                     ]"
                                 >
-                                    VIP 2: {{ vip2SelectedCodes.length }}/{{ vip2Qty }}
+                                    VIP 2: {{ draftVip2SelectedCodes.length }}/{{ draftVip2Qty }}
                                 </span>
                             </div>
+                            <p v-else-if="eventMeta.ticketSalesOpen" class="text-[11px] text-[#60706D]">
+                                Klik langsung kursi {{ sheetFocusTier === 'VIP1' ? 'VIP 1' : sheetFocusTier === 'VIP2' ? 'VIP 2' : 'VIP' }} lalu tekan
+                                Simpan Kursi
+                            </p>
                             <p v-else class="text-[11px] text-[#60706D]">Pratinjau posisi kursi (hanya baca)</p>
                         </div>
 
                         <div class="flex shrink-0 items-center gap-1.5">
                             <button
                                 type="button"
-                                @click="showMobileSeatSheet = false"
+                                @click="closeMobileSeatSheetWithoutSaving"
                                 aria-label="Tutup denah kursi"
                                 class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#DCE3E0] bg-[#FAFBF9] text-[#2E3C39] transition hover:bg-slate-100 active:scale-90"
                             >
@@ -2466,16 +2557,16 @@ void handleMobileCheckoutClick;
                     <div class="flex-1 overflow-y-auto px-3 py-3">
                         <AuditoriumSeatPicker
                             :seat-map="liveVipSeatMap"
-                            :vip1-target-count="eventMeta.ticketSalesOpen ? vip1Qty : 0"
-                            :vip2-target-count="eventMeta.ticketSalesOpen ? vip2Qty : 0"
+                            :vip1-target-count="eventMeta.ticketSalesOpen ? draftVip1Qty : 0"
+                            :vip2-target-count="eventMeta.ticketSalesOpen ? draftVip2Qty : 0"
                             :readonly="!eventMeta.ticketSalesOpen"
                             :auto-sync-quantity="eventMeta.ticketSalesOpen"
-                            :remaining-add-quota="Math.max(0, 5 - totalTicketQty)"
+                            :remaining-add-quota="Math.max(0, 5 - draftTotalTicketQty)"
                             :vip1-available-quota="publicOrderTiers.find((t) => t.code === 'VIP1')?.available ?? 0"
                             :vip2-available-quota="publicOrderTiers.find((t) => t.code === 'VIP2')?.available ?? 0"
-                            :focus-tier="selectedTier.code === 'VIP1' || selectedTier.code === 'VIP2' ? selectedTier.code : null"
-                            :selected-seat-codes="selectedSeatCodes"
-                            @update:selected-seat-codes="handleSeatCodesUpdate"
+                            :focus-tier="sheetFocusTier"
+                            :selected-seat-codes="draftSeatCodes"
+                            @update:selected-seat-codes="handleDraftSeatCodesUpdate"
                             embedded-fullscreen
                             compact
                         />
@@ -2483,13 +2574,13 @@ void handleMobileCheckoutClick;
 
                     <!-- Sticky Modal Footer -->
                     <div class="shrink-0 border-t border-[#EEF1EF] bg-white px-4 pb-[max(0.9rem,env(safe-area-inset-bottom))] pt-3">
-                        <div v-if="eventMeta.ticketSalesOpen && selectedSeatCodes.length > 0" class="mb-2.5 flex flex-wrap items-center gap-1.5">
+                        <div v-if="eventMeta.ticketSalesOpen && draftDisplaySeatCodes.length > 0" class="mb-2.5 flex flex-wrap items-center gap-1.5">
                             <span class="text-[11px] font-bold text-[#60706D]">Dipilih:</span>
                             <button
-                                v-for="code in selectedSeatCodes"
+                                v-for="code in draftDisplaySeatCodes"
                                 :key="`sheet-chip-${code}`"
                                 type="button"
-                                @click="removeSelectedSeatCode(code)"
+                                @click="removeDraftSeatCode(code)"
                                 class="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#EBF6F3] px-2.5 py-0.5 font-mono text-[11px] font-extrabold text-[#064E3B] ring-1 ring-[#007B69]/25"
                             >
                                 <span>{{ code }}</span>
@@ -2498,22 +2589,24 @@ void handleMobileCheckoutClick;
                         </div>
 
                         <button
-                            v-if="eventMeta.ticketSalesOpen && needsSeatSelection"
+                            v-if="eventMeta.ticketSalesOpen"
                             type="button"
-                            :disabled="!allRequiredSeatsPicked"
-                            @click="
-                                formError = '';
-                                showMobileSeatSheet = false;
-                            "
+                            :disabled="!draftNeedsSeatSelection || !draftAllRequiredSeatsPicked"
+                            @click="commitMobileSeatSheet"
                             class="flex h-12 w-full cursor-pointer items-center justify-center rounded-full bg-[#007B69] text-sm font-extrabold text-white shadow-sm transition active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
                         >
-                            <template v-if="allRequiredSeatsPicked"> Simpan Kursi ({{ selectedSeatCodes.length }}/{{ vip1Qty + vip2Qty }}) </template>
-                            <template v-else> Pilih {{ vip1Qty + vip2Qty - selectedSeatCodes.length }} Kursi Lagi di Denah </template>
+                            <template v-if="!draftNeedsSeatSelection">
+                                Pilih Kursi {{ sheetFocusTier === 'VIP1' ? 'VIP 1' : sheetFocusTier === 'VIP2' ? 'VIP 2' : '' }} di Denah
+                            </template>
+                            <template v-else-if="draftAllRequiredSeatsPicked">
+                                Simpan Kursi ({{ draftSeatCodes.length }}/{{ draftVip1Qty + draftVip2Qty }})
+                            </template>
+                            <template v-else> Pilih {{ draftVip1Qty + draftVip2Qty - draftSeatCodes.length }} Kursi Lagi di Denah </template>
                         </button>
                         <button
                             v-else
                             type="button"
-                            @click="showMobileSeatSheet = false"
+                            @click="closeMobileSeatSheetWithoutSaving"
                             class="flex h-11 w-full cursor-pointer items-center justify-center rounded-full bg-slate-100 text-sm font-extrabold text-slate-700 active:scale-[0.99]"
                         >
                             Tutup Pratinjau
