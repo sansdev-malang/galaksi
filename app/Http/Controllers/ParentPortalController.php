@@ -15,6 +15,7 @@ use App\Models\TicketUpgrade;
 use App\Models\VipSeat;
 use App\Models\VvipSeat;
 use App\Services\Ticketing\ParentTicketingService;
+use App\Services\Presence\OnlinePresenceService;
 use App\Services\Ticketing\TicketPurchaseService;
 use App\Services\Ticketing\TicketUpgradeService;
 use Illuminate\Http\RedirectResponse;
@@ -61,6 +62,8 @@ class ParentPortalController extends Controller
 
     public function logout(Request $request): RedirectResponse
     {
+        app(OnlinePresenceService::class)->markLogout($request);
+
         $request->session()->forget(['parent_family_id', 'parent_login_direct', 'buyer_portal_id']);
 
         return redirect()->route('home');

@@ -10,6 +10,7 @@ import PaymentMethodSelector from '@/components/PaymentMethodSelector.vue';
 import PwaInstallCard from '@/components/PwaInstallCard.vue';
 import { usePaymentMethodOptions } from '@/composables/usePaymentMethodOptions';
 import { useRoleTheme } from '@/composables/useRoleTheme';
+import { useTicketPriceDisplay } from '@/composables/useTicketPriceDisplay';
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { playAlertChime, showBrowserNotification } from '@/lib/galaksiAudio';
 import { formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
@@ -144,6 +145,7 @@ interface CartOrderSummary {
 interface PaymentSummary {
     id: number;
     payment_code: string;
+    is_ticket?: boolean;
     type_label: string;
     amount: number;
     status: string;
@@ -610,7 +612,7 @@ function openCheckinModal(ticketId: number | null = null, withGuide = false) {
     showCheckinModal.value = true;
 }
 
-function stepReached(status: string, stepIndex: number): boolean {
+function orderStepRank(status: string): number {
     const rank: Record<string, number> = {
         pending_payment: 0,
         waiting_tenant: 1,
@@ -621,10 +623,21 @@ function stepReached(status: string, stepIndex: number): boolean {
         arrived_at_hub: 4,
         completed: 5,
     };
-    return (rank[status] ?? 0) >= stepIndex;
+    return rank[status] ?? 0;
+}
+
+function stepReached(status: string, stepIndex: number): boolean {
+    return orderStepRank(status) >= stepIndex;
+}
+
+function orderProgressWidth(status: string): string {
+    const step = orderStepRank(status);
+    if (step <= 1) return '0%';
+    return `${Math.min(100, (step - 1) * 25)}%`;
 }
 
 const { roleTheme } = useRoleTheme();
+const { isTicketPriceMasked, formatTicketPrice } = useTicketPriceDisplay();
 </script>
 
 <template>
@@ -798,7 +811,7 @@ const { roleTheme } = useRoleTheme();
             <!-- Pending Payment Alert Banner -->
             <div
                 v-if="pendingPayments.length > 0"
-                class="shadow-2xs lg:shadow-xs mt-3.5 flex flex-col justify-between gap-3.5 rounded-3xl border border-[#EAD8A6] bg-[#FFFBF0] p-4 sm:flex-row sm:items-center sm:p-5 lg:mt-5 lg:border-0 lg:ring-1 lg:ring-[#EAD8A6]"
+                class="mt-3.5 flex flex-col justify-between gap-3.5 rounded-3xl border border-[#EAD8A6] bg-[#FFFBF0] p-4 shadow-sm sm:flex-row sm:items-center sm:p-5 lg:mt-5 lg:border-0 lg:ring-1 lg:ring-[#EAD8A6]"
             >
                 <div class="flex items-start gap-3">
                     <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#FBF0D1] text-[#9A6E14]">
@@ -809,7 +822,10 @@ const { roleTheme } = useRoleTheme();
                             {{ pendingPayments.length }} Pembayaran Menunggu Penyelesaian
                         </div>
                         <div class="mt-0.5 text-sm font-extrabold text-[#14201E]">
-                            {{ pendingPayments[0].type_label }} · {{ formatRupiah(pendingPayments[0].amount) }}
+                            {{ pendingPayments[0].type_label }} ·
+                            {{
+                                pendingPayments[0].is_ticket ? formatTicketPrice(pendingPayments[0].amount) : formatRupiah(pendingPayments[0].amount)
+                            }}
                         </div>
                         <div class="mt-0.5 text-[11px] text-[#546460]">
                             Kode: <span class="font-mono font-bold">{{ pendingPayments[0].payment_code }}</span>
@@ -819,7 +835,7 @@ const { roleTheme } = useRoleTheme();
                 </div>
                 <Link
                     :href="`/payments/${pendingPayments[0].payment_code}`"
-                    class="shadow-xs inline-flex h-10 w-full shrink-0 items-center justify-center rounded-full bg-[#F47B25] px-5 text-xs font-extrabold text-white transition hover:bg-[#E06A18] active:scale-[0.98] sm:h-auto sm:w-auto sm:py-2.5"
+                    class="inline-flex h-10 w-full shrink-0 items-center justify-center rounded-full bg-[#F47B25] px-5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#E06A18] active:scale-[0.98] sm:h-auto sm:w-auto sm:py-2.5"
                 >
                     Lanjut Bayar →
                 </Link>
@@ -830,7 +846,7 @@ const { roleTheme } = useRoleTheme();
                 <div
                     v-for="cart in cartOrders"
                     :key="cart.id"
-                    class="shadow-2xs rounded-3xl border border-[var(--galaksi-soft-border)] bg-white p-4 sm:p-6 lg:border-0 lg:shadow-[0_16px_44px_rgba(15,23,42,0.08)] lg:ring-2 lg:ring-[var(--galaksi-soft-border)]"
+                    class="rounded-3xl border border-[var(--galaksi-soft-border)] bg-white p-4 shadow-sm sm:p-6 lg:border-0 lg:shadow-[0_16px_44px_rgba(15,23,42,0.08)] lg:ring-2 lg:ring-[var(--galaksi-soft-border)]"
                 >
                     <div class="flex flex-col justify-between gap-4 border-b border-[#F0EFEA] pb-4 sm:flex-row sm:items-center">
                         <div class="flex items-start gap-3">
@@ -873,13 +889,13 @@ const { roleTheme } = useRoleTheme();
                             >
                                 <span class="font-bold text-[#14201E]">
                                     {{ item.qty }}× {{ item.tier_name }}
-                                    <span class="font-normal text-[#60706D]">({{ formatRupiah(item.unit_price) }}/tiket)</span>
+                                    <span class="font-normal text-[#60706D]">({{ formatTicketPrice(item.unit_price) }}/tiket)</span>
                                 </span>
-                                <span class="font-extrabold tabular-nums text-[#14201E]">{{ formatRupiah(item.subtotal) }}</span>
+                                <span class="font-extrabold tabular-nums text-[#14201E]">{{ formatTicketPrice(item.subtotal) }}</span>
                             </div>
                             <div v-if="cart.qris_fee_amount > 0" class="flex items-center justify-between px-1 text-[11px] text-[#60706D]">
                                 <span>Biaya Transaksi</span>
-                                <span class="font-bold tabular-nums text-[#14201E]">{{ formatRupiah(cart.qris_fee_amount) }}</span>
+                                <span class="font-bold tabular-nums text-[#14201E]">{{ formatTicketPrice(cart.qris_fee_amount) }}</span>
                             </div>
                             <PaymentMethodSelector
                                 :mode="ticketingPaymentMode"
@@ -899,7 +915,7 @@ const { roleTheme } = useRoleTheme();
                             <div>
                                 <div class="text-[10px] font-bold uppercase tracking-wider text-[#60706D]">Total Bayar</div>
                                 <div class="text-lg font-extrabold tabular-nums text-[var(--galaksi-soft-text)]">
-                                    {{ formatRupiah(cart.payable_amount) }}
+                                    {{ formatTicketPrice(cart.payable_amount) }}
                                 </div>
                             </div>
                             <div class="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
@@ -917,7 +933,7 @@ const { roleTheme } = useRoleTheme();
                                     :disabled="cartBusyId === cart.id"
                                     @click="checkoutCartOrder(cart.id)"
                                     :class="[
-                                        'shadow-xs inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-5 text-xs font-extrabold transition active:scale-95 disabled:opacity-50 lg:h-auto lg:rounded-full lg:py-2',
+                                        'inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-5 text-xs font-extrabold shadow-sm transition active:scale-95 disabled:opacity-50 lg:h-auto lg:rounded-full lg:py-2',
                                         roleTheme.publicHeaderBtnClass,
                                     ]"
                                 >
@@ -1238,124 +1254,194 @@ const { roleTheme } = useRoleTheme();
                         </div>
 
                         <template v-else>
-                            <div class="flex items-center justify-between gap-2">
-                                <h2 class="text-sm font-extrabold text-[#1E242B] sm:text-base">Pesanan Bazar F&amp;B ({{ foodOrders.length }})</h2>
-                                <Link href="/bazar" class="text-xs font-extrabold text-[#D96B27] transition hover:underline"> Pesan Lagi → </Link>
+                            <div class="flex items-center justify-between gap-2.5">
+                                <h2 class="text-sm font-extrabold text-[#14201E] sm:text-base">Pesanan Bazar F&amp;B ({{ foodOrders.length }})</h2>
+                                <Link
+                                    href="/bazar"
+                                    class="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#FFF7EF] px-3 py-1 text-[11px] font-extrabold text-[#D96B27] ring-1 ring-[#F47B25]/20 transition hover:bg-[#FFEFE4]"
+                                >
+                                    <span>Pesan Lagi</span>
+                                    <span>→</span>
+                                </Link>
                             </div>
 
                             <div :class="['grid gap-4', foodOrders.length > 1 && !hasSidebar ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1']">
                                 <div
                                     v-for="o in foodOrders"
                                     :key="o.id"
-                                    class="p-4.5 shadow-2xs rounded-3xl border border-slate-200/80 bg-white sm:p-5 lg:border-0 lg:shadow-[0_14px_40px_rgba(16,42,35,0.06)] lg:ring-1 lg:ring-black/[0.06]"
+                                    class="rounded-3xl border border-black/[0.06] bg-white p-4 shadow-[0_8px_24px_rgba(16,42,35,0.04)] sm:p-5 lg:shadow-[0_14px_40px_rgba(16,42,35,0.06)]"
                                 >
-                                    <div class="flex items-start justify-between gap-2 border-b border-[#F0EFEA] pb-3.5">
-                                        <div>
-                                            <div class="flex items-center gap-2">
-                                                <span :class="['font-mono text-xs font-extrabold', roleTheme.publicSoftTextClass]">{{
+                                    <div class="flex items-start justify-between gap-3 border-b border-[#F0EFEA] pb-3.5">
+                                        <div class="min-w-0 flex-1">
+                                            <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                                                <span :class="['font-mono text-[11px] font-extrabold', roleTheme.publicSoftTextClass]">{{
                                                     o.order_number
                                                 }}</span>
-                                                <span class="text-[11px] text-[#7D8A87]">· {{ o.created_at }}</span>
+                                                <span class="text-[11px] text-[#B4BEBB]">·</span>
+                                                <span class="text-[11px] font-medium text-[#7D8A87]">{{ o.created_at }}</span>
                                             </div>
-                                            <div class="mt-0.5 text-sm font-extrabold text-[#14201E]">{{ o.tenant_name }} ({{ o.booth_number }})</div>
-                                            <div class="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-[#546460]">
-                                                <MapPin :class="['h-3 w-3', roleTheme.publicSoftTextClass]" />
-                                                <span>{{ o.hub_name }}</span>
+                                            <div class="mt-1 text-[14.5px] font-extrabold leading-snug text-[#14201E]">
+                                                {{ o.tenant_name }}
+                                            </div>
+                                            <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-[#546460]">
+                                                <span
+                                                    v-if="o.booth_number"
+                                                    class="inline-flex items-center rounded-md bg-[#FAF6EC] px-1.5 py-0.5 text-[10px] font-bold text-[#9A4E16] ring-1 ring-[#F47B25]/15"
+                                                >
+                                                    {{ o.booth_number }}
+                                                </span>
+                                                <span v-if="o.hub_name" class="inline-flex min-w-0 items-center gap-1">
+                                                    <MapPin :class="['h-3 w-3 shrink-0', roleTheme.publicSoftTextClass]" />
+                                                    <span class="truncate">{{ o.hub_name }}</span>
+                                                </span>
                                             </div>
                                         </div>
-                                        <div :class="['rounded-2xl px-3.5 py-1.5 text-center ring-1 ring-black/[0.06]', roleTheme.badgeClass]">
-                                            <div class="text-[9px] font-extrabold uppercase opacity-80">PIN Ambil</div>
-                                            <div class="font-mono text-base font-extrabold">{{ o.pickup_pin }}</div>
+                                        <div :class="['shrink-0 rounded-2xl px-3 py-1.5 text-center ring-1 ring-black/[0.06]', roleTheme.badgeClass]">
+                                            <div class="text-[9px] font-extrabold uppercase tracking-wider opacity-80">PIN Ambil</div>
+                                            <div class="font-mono text-base font-extrabold leading-tight tracking-wide">{{ o.pickup_pin }}</div>
                                         </div>
                                     </div>
 
                                     <!-- Rejection Alert -->
                                     <div
                                         v-if="o.status === 'rejected_by_tenant'"
-                                        class="mt-3 rounded-2xl bg-rose-50 p-3 text-xs text-rose-700 ring-1 ring-rose-200"
+                                        class="mt-3.5 rounded-2xl bg-rose-50 p-3 text-xs text-rose-700 ring-1 ring-rose-200"
                                     >
                                         <strong>Pesanan Ditolak Tenant:</strong> {{ o.rejection_reason || 'Stok habis' }}
                                     </div>
 
                                     <!-- 5-Step Progress Bar -->
-                                    <div v-else class="mt-4 grid grid-cols-5 gap-1 text-center text-[9px] sm:text-[10px]">
-                                        <div :class="stepReached(o.status, 1) ? 'font-bold text-[#D96B27]' : 'text-[#8E9A97]'">
+                                    <div v-else class="relative mt-4">
+                                        <!-- Connecting Track -->
+                                        <div class="pointer-events-none absolute left-[10%] right-[10%] top-[13px] h-[2px] rounded-full bg-[#ECEEEB]">
                                             <div
-                                                :class="[
-                                                    'mx-auto mb-1 flex h-7 w-7 items-center justify-center rounded-full border',
-                                                    stepReached(o.status, 1) ? 'border-[#F47B25] bg-[#FFF7EF]' : 'border-[#E2E7E5]',
-                                                ]"
-                                            >
-                                                <CheckCircle2 class="h-3.5 w-3.5" />
-                                            </div>
-                                            Dibayar
+                                                class="h-full rounded-full bg-[#F47B25] transition-all duration-300"
+                                                :style="{ width: orderProgressWidth(o.status) }"
+                                            />
                                         </div>
-                                        <div :class="stepReached(o.status, 2) ? 'font-bold text-[#D96B27]' : 'text-[#8E9A97]'">
-                                            <div
-                                                :class="[
-                                                    'mx-auto mb-1 flex h-7 w-7 items-center justify-center rounded-full border',
-                                                    stepReached(o.status, 2) ? 'border-[#F47B25] bg-[#FFF7EF]' : 'border-[#E2E7E5]',
-                                                ]"
-                                            >
-                                                <UtensilsCrossed class="h-3.5 w-3.5" />
+
+                                        <div class="relative z-10 grid grid-cols-5 gap-1 text-center text-[10px] leading-tight">
+                                            <div :class="stepReached(o.status, 1) ? 'font-bold text-[#D96B27]' : 'font-medium text-[#8E9A97]'">
+                                                <div
+                                                    :class="[
+                                                        'mx-auto mb-1.5 flex h-7 w-7 items-center justify-center rounded-full border transition-colors',
+                                                        stepReached(o.status, 1)
+                                                            ? 'border-[#F47B25] bg-[#FFF7EF] text-[#D96B27]'
+                                                            : 'border-[#E2E7E5] bg-white text-[#9AA6A3]',
+                                                    ]"
+                                                >
+                                                    <CheckCircle2 class="h-3.5 w-3.5" />
+                                                </div>
+                                                Dibayar
                                             </div>
-                                            Dibuat
-                                        </div>
-                                        <div :class="stepReached(o.status, 3) ? 'font-bold text-[#D96B27]' : 'text-[#8E9A97]'">
-                                            <div
-                                                :class="[
-                                                    'mx-auto mb-1 flex h-7 w-7 items-center justify-center rounded-full border',
-                                                    stepReached(o.status, 3) ? 'border-[#F47B25] bg-[#FFF7EF]' : 'border-[#E2E7E5]',
-                                                ]"
-                                            >
-                                                <Truck class="h-3.5 w-3.5" />
+                                            <div :class="stepReached(o.status, 2) ? 'font-bold text-[#D96B27]' : 'font-medium text-[#8E9A97]'">
+                                                <div
+                                                    :class="[
+                                                        'mx-auto mb-1.5 flex h-7 w-7 items-center justify-center rounded-full border transition-colors',
+                                                        stepReached(o.status, 2)
+                                                            ? 'border-[#F47B25] bg-[#FFF7EF] text-[#D96B27]'
+                                                            : 'border-[#E2E7E5] bg-white text-[#9AA6A3]',
+                                                    ]"
+                                                >
+                                                    <UtensilsCrossed class="h-3.5 w-3.5" />
+                                                </div>
+                                                Dibuat
                                             </div>
-                                            Diantar
-                                        </div>
-                                        <div :class="stepReached(o.status, 4) ? 'font-bold text-[#9A6E14]' : 'text-[#8E9A97]'">
-                                            <div
-                                                :class="[
-                                                    'mx-auto mb-1 flex h-7 w-7 items-center justify-center rounded-full border',
-                                                    stepReached(o.status, 4) ? 'border-[#D4A024] bg-[#FCF2DC]' : 'border-[#E2E7E5]',
-                                                ]"
-                                            >
-                                                <PackageCheck class="h-3.5 w-3.5" />
+                                            <div :class="stepReached(o.status, 3) ? 'font-bold text-[#D96B27]' : 'font-medium text-[#8E9A97]'">
+                                                <div
+                                                    :class="[
+                                                        'mx-auto mb-1.5 flex h-7 w-7 items-center justify-center rounded-full border transition-colors',
+                                                        stepReached(o.status, 3)
+                                                            ? 'border-[#F47B25] bg-[#FFF7EF] text-[#D96B27]'
+                                                            : 'border-[#E2E7E5] bg-white text-[#9AA6A3]',
+                                                    ]"
+                                                >
+                                                    <Truck class="h-3.5 w-3.5" />
+                                                </div>
+                                                Diantar
                                             </div>
-                                            Di Hub
-                                        </div>
-                                        <div :class="stepReached(o.status, 5) ? 'font-bold text-[#D96B27]' : 'text-[#8E9A97]'">
-                                            <div
-                                                :class="[
-                                                    'mx-auto mb-1 flex h-7 w-7 items-center justify-center rounded-full border',
-                                                    stepReached(o.status, 5) ? 'border-[#F47B25] bg-[#FFF7EF]' : 'border-[#E2E7E5]',
-                                                ]"
-                                            >
-                                                <CheckCircle2 class="h-3.5 w-3.5" />
+                                            <div :class="stepReached(o.status, 4) ? 'font-bold text-[#9A6E14]' : 'font-medium text-[#8E9A97]'">
+                                                <div
+                                                    :class="[
+                                                        'mx-auto mb-1.5 flex h-7 w-7 items-center justify-center rounded-full border transition-colors',
+                                                        stepReached(o.status, 4)
+                                                            ? 'border-[#D4A024] bg-[#FCF2DC] text-[#9A6E14]'
+                                                            : 'border-[#E2E7E5] bg-white text-[#9AA6A3]',
+                                                    ]"
+                                                >
+                                                    <PackageCheck class="h-3.5 w-3.5" />
+                                                </div>
+                                                Di Hub
                                             </div>
-                                            Selesai
+                                            <div :class="stepReached(o.status, 5) ? 'font-bold text-[#059669]' : 'font-medium text-[#8E9A97]'">
+                                                <div
+                                                    :class="[
+                                                        'mx-auto mb-1.5 flex h-7 w-7 items-center justify-center rounded-full border transition-colors',
+                                                        stepReached(o.status, 5)
+                                                            ? 'border-emerald-500 bg-emerald-50 text-emerald-600'
+                                                            : 'border-[#E2E7E5] bg-white text-[#9AA6A3]',
+                                                    ]"
+                                                >
+                                                    <CheckCircle2 class="h-3.5 w-3.5" />
+                                                </div>
+                                                Selesai
+                                            </div>
                                         </div>
                                     </div>
 
                                     <div
-                                        class="mt-4 flex items-center justify-between rounded-xl bg-[#FAFBF9] px-3.5 py-2 text-xs ring-1 ring-black/[0.04]"
+                                        :class="[
+                                            'mt-3.5 flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-xs ring-1',
+                                            o.status === 'arrived_at_hub'
+                                                ? 'bg-[#FCF6E6] text-[#9A6E14] ring-[#EAD8A6]'
+                                                : o.status === 'completed'
+                                                  ? 'bg-emerald-50/80 text-emerald-800 ring-emerald-200/70'
+                                                  : o.status === 'rejected_by_tenant'
+                                                    ? 'bg-rose-50/70 text-rose-800 ring-rose-200/70'
+                                                    : 'bg-[#FAFBF9] text-[#2E3C39] ring-black/[0.05]',
+                                        ]"
                                     >
-                                        <span class="font-bold text-[#2E3C39]">{{ o.status_label }}</span>
-                                        <span v-if="o.runner_name" class="text-[11px] font-bold text-[#D96B27]">Runner: {{ o.runner_name }}</span>
+                                        <span class="flex min-w-0 items-center gap-2 font-bold">
+                                            <span
+                                                :class="[
+                                                    'h-2 w-2 shrink-0 rounded-full',
+                                                    o.status === 'arrived_at_hub'
+                                                        ? 'animate-pulse bg-[#D4A024]'
+                                                        : o.status === 'completed'
+                                                          ? 'bg-emerald-500'
+                                                          : o.status === 'rejected_by_tenant'
+                                                            ? 'bg-rose-500'
+                                                            : o.status === 'pending_payment'
+                                                              ? 'bg-slate-400'
+                                                              : 'animate-pulse bg-[#F47B25]',
+                                                ]"
+                                            />
+                                            <span class="truncate">{{ o.status_label }}</span>
+                                        </span>
+                                        <span v-if="o.runner_name" class="shrink-0 text-[11px] font-bold text-[#D96B27]">
+                                            Runner: {{ o.runner_name }}
+                                        </span>
                                     </div>
 
-                                    <div class="mt-3 space-y-1.5 text-xs text-[#546460]">
-                                        <div v-for="item in o.items" :key="item.id" class="flex justify-between">
-                                            <span>{{ item.qty }}× {{ item.name }}</span>
-                                            <span class="font-semibold tabular-nums text-[#14201E]">{{ formatRupiah(item.line_total) }}</span>
+                                    <div class="mt-3.5 space-y-2 text-xs text-[#546460]">
+                                        <div v-for="item in o.items" :key="item.id" class="flex items-start justify-between gap-3">
+                                            <span class="min-w-0 flex-1 leading-snug">
+                                                <span class="font-bold text-[#1E242B]">{{ item.qty }}×</span> {{ item.name }}
+                                            </span>
+                                            <span class="shrink-0 font-semibold tabular-nums text-[#14201E]">{{
+                                                formatRupiah(item.line_total)
+                                            }}</span>
                                         </div>
-                                        <div class="flex justify-between border-t border-[#F0EFEA] pt-2 font-extrabold text-[#14201E]">
+                                        <div
+                                            class="flex items-center justify-between border-t border-dashed border-[#E8E6DF] pt-2.5 text-[13px] font-extrabold text-[#14201E]"
+                                        >
                                             <span>Subtotal</span>
                                             <span class="tabular-nums text-[var(--galaksi-soft-text)]">{{ formatRupiah(o.subtotal_amount) }}</span>
                                         </div>
                                     </div>
 
                                     <!-- Pay pending or Confirm Arrived CTA -->
-                                    <div class="mt-4">
+                                    <div v-if="o.pending_payment_code || o.status === 'arrived_at_hub' || o.status === 'completed'" class="mt-3.5">
                                         <Link
                                             v-if="o.pending_payment_code"
                                             :href="`/payments/${o.pending_payment_code}`"
@@ -1399,7 +1485,7 @@ const { roleTheme } = useRoleTheme();
                     <!-- 1. Dompet Voucher Bazar (Ditampilkan hanya jika ada voucher) -->
                     <div
                         v-if="(vouchers || []).length > 0"
-                        class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 lg:border-0 lg:shadow-[0_12px_32px_rgba(16,42,35,0.04)] lg:ring-1 lg:ring-black/[0.06]"
+                        class="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5 lg:border-0 lg:shadow-[0_12px_32px_rgba(16,42,35,0.04)] lg:ring-1 lg:ring-black/[0.06]"
                     >
                         <div class="flex items-center justify-between gap-2 border-b border-[#F0EFEA] pb-3">
                             <div class="flex min-w-0 items-center gap-2.5">
@@ -1448,7 +1534,7 @@ const { roleTheme } = useRoleTheme();
                     <!-- 2. Riwayat Transaksi Terakhir -->
                     <div
                         v-if="visibleRecentPayments.length > 0"
-                        class="shadow-2xs rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 lg:border-0 lg:shadow-[0_12px_32px_rgba(16,42,35,0.04)] lg:ring-1 lg:ring-black/[0.06]"
+                        class="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5 lg:border-0 lg:shadow-[0_12px_32px_rgba(16,42,35,0.04)] lg:ring-1 lg:ring-black/[0.06]"
                     >
                         <div class="flex items-center gap-2.5 border-b border-[#F0EFEA] pb-3">
                             <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#F3F5F4] text-[#2E3C39]">
@@ -1471,7 +1557,9 @@ const { roleTheme } = useRoleTheme();
                                     <div class="truncate font-mono text-[10px] text-[#60706D]">{{ p.payment_code }} · {{ p.created_at }}</div>
                                 </div>
                                 <div class="shrink-0 text-right">
-                                    <div class="font-extrabold tabular-nums text-[#14201E]">{{ formatRupiah(p.amount) }}</div>
+                                    <div class="font-extrabold tabular-nums text-[#14201E]">
+                                        {{ p.is_ticket ? formatTicketPrice(p.amount) : formatRupiah(p.amount) }}
+                                    </div>
                                     <Link
                                         v-if="p.status === 'pending'"
                                         :href="`/payments/${p.payment_code}`"
@@ -1500,7 +1588,7 @@ const { roleTheme } = useRoleTheme();
         <Teleport to="body">
             <div
                 v-if="upgradingTicket"
-                class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4"
+                class="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 backdrop-blur-sm sm:items-center sm:p-4"
                 @click.self="upgradingTicket = null"
             >
                 <div
@@ -1561,10 +1649,10 @@ const { roleTheme } = useRoleTheme();
                             </div>
                             <div class="text-right">
                                 <div class="text-sm font-extrabold tabular-nums text-[var(--galaksi-soft-text)]">
-                                    {{ target.is_donation ? 'Min. ' : '' }}{{ formatRupiah(target.min_total) }}
+                                    {{ target.is_donation ? 'Min. ' : '' }}{{ formatTicketPrice(target.min_total) }}
                                 </div>
                                 <div v-if="target.upgrade_fee > 0" class="text-[10px] text-[#7D8A87]">
-                                    termasuk biaya {{ formatRupiah(target.upgrade_fee) }}
+                                    termasuk biaya {{ formatTicketPrice(target.upgrade_fee) }}
                                 </div>
                             </div>
                         </button>
@@ -1573,9 +1661,17 @@ const { roleTheme } = useRoleTheme();
                     <form v-if="selectedTarget" @submit.prevent="submitUpgrade" class="mt-4 space-y-3">
                         <div v-if="selectedTarget.is_donation" class="rounded-2xl bg-[#FAF8F1] p-3.5 ring-1 ring-[#EAE3CE]">
                             <label class="mb-1 block text-xs font-bold text-[#9A6E14]">
-                                Nominal Pilihan VVIP (Min. {{ formatRupiah(selectedTarget.min_total) }})
+                                Nominal Pilihan VVIP (Min. {{ formatTicketPrice(selectedTarget.min_total) }})
                             </label>
+                            <div
+                                v-if="isTicketPriceMasked"
+                                class="flex items-center justify-between rounded-xl border border-[#DCE3E0] bg-white px-3 py-2 text-sm font-extrabold tabular-nums text-[#14201E]"
+                            >
+                                <span>Paket Standar VVIP (Min. Rp ?K)</span>
+                                <span class="font-mono text-xs text-[#9A6E14]">Rp ?K</span>
+                            </div>
                             <input
+                                v-else
                                 v-model.number="upgradeForm.custom_amount"
                                 type="number"
                                 :min="selectedTarget.min_total"
@@ -1619,7 +1715,7 @@ const { roleTheme } = useRoleTheme();
                             class="flex items-center justify-between rounded-xl bg-[#FAFBF9] px-3 py-2 text-xs text-[#60706D]"
                         >
                             <span>Biaya Transaksi</span>
-                            <span class="font-bold tabular-nums text-[#14201E]">{{ formatRupiah(upgradeQrisFee) }}</span>
+                            <span class="font-bold tabular-nums text-[#14201E]">{{ formatTicketPrice(upgradeQrisFee) }}</span>
                         </div>
 
                         <button
@@ -1642,7 +1738,7 @@ const { roleTheme } = useRoleTheme();
                                       ? 'Menyiapkan Pembayaran...'
                                       : upgradeTargetNeedsSeat && !upgradeForm.seat_code
                                         ? `Pilih 1 Kursi ${selectedTarget.to_tier_name} Terlebih Dahulu`
-                                        : `Lanjut Bayar ${formatRupiah(upgradeGrandTotal)}`
+                                        : `Lanjut Bayar ${formatTicketPrice(upgradeGrandTotal)}`
                             }}
                         </button>
                     </form>

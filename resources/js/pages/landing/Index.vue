@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import PwaInstallCard from '@/components/PwaInstallCard.vue';
+import { useTicketPriceDisplay } from '@/composables/useTicketPriceDisplay';
 import PublicLayout from '@/layouts/PublicLayout.vue';
-import { formatRupiah } from '@/lib/galaksiFormat';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { Camera, ChevronRight, Clock, Crown, MapPin, QrCode, Ticket } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
@@ -249,10 +249,10 @@ const daysUntilEvent = computed(() => {
     return Math.ceil(diff / 86400000);
 });
 
+const { formatTicketPrice } = useTicketPriceDisplay();
+
 function formatCompactPrice(amount: number): string {
-    if (amount >= 1000000) return `Rp${(amount / 1000000).toFixed(amount % 1000000 === 0 ? 0 : 1)}jt`;
-    if (amount >= 1000) return `Rp${Math.round(amount / 1000)}rb`;
-    return formatRupiah(amount);
+    return formatTicketPrice(amount, { compact: true });
 }
 
 function tierHref(code: string): string {

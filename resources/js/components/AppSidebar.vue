@@ -19,6 +19,7 @@ import {
     LayoutDashboard,
     MapPin,
     QrCode,
+    Radio,
     ReceiptText,
     RotateCcw,
     ScanLine,
@@ -43,6 +44,7 @@ const { roleTheme } = useRoleTheme();
 const overviewItems: NavItem[] = [
     { title: 'Dashboard', href: '/dashboard', icon: Home },
     { title: 'Monitor Live Order', href: '/admin', icon: LayoutDashboard },
+    { title: 'User Online', href: '/admin/online-users', icon: Radio },
 ];
 
 const managementDropdownItems = computed<NavItem[]>(() => [

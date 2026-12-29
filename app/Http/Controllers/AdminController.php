@@ -34,6 +34,7 @@ use App\Services\Notification\FonnteWhatsappService;
 use App\Services\Payment\PaymentFulfillmentService;
 use App\Services\Payment\WinpayDriver;
 use App\Services\Payment\WinpayVaChannels;
+use App\Services\Presence\OnlinePresenceService;
 use App\Services\Settings\SiteSettingService;
 use App\Services\Ticketing\AdminManualTicketingService;
 use App\Services\Ticketing\TicketPurchaseService;
@@ -64,11 +65,12 @@ class AdminController extends Controller
         $event = Event::where('is_active', true)->first();
         $user = $request->user();
         $isSuperAdmin = (bool) $user?->hasRole(UserRole::SUPER_ADMIN);
-        $paymentStatus = $isSuperAdmin ? $siteSettings->getPaymentModeStatus() : null;
+        $paymentStatus = $siteSettings->getPaymentModeStatus();
 
         if (! $event) {
             return Inertia::render('Dashboard', [
                 'role' => $user?->role?->value ?? 'admin',
+                'activePaymentMode' => $paymentStatus['active_mode'],
                 'event' => null,
                 'summary' => [
                     'tickets_sold' => 0,
@@ -153,6 +155,7 @@ class AdminController extends Controller
 
         return Inertia::render('Dashboard', [
             'role' => $user?->role?->value ?? 'admin',
+            'activePaymentMode' => $paymentStatus['active_mode'],
             'event' => [
                 'id' => $event->id,
                 'name' => $event->name,
@@ -2196,6 +2199,7 @@ class AdminController extends Controller
     {
         $validated = $request->validate([
             'disabled_behavior' => 'required|string|in:redirect_home,coming_soon',
+            'ticket_price_mask' => 'nullable|string|in:auto,always,off',
             'pages' => 'required|array',
             'pages.eticket' => 'required|boolean',
             'pages.bazar' => 'required|boolean',
@@ -2220,6 +2224,25 @@ class AdminController extends Controller
         $siteSettings->saveCmsContent(['public_visibility' => $normalized]);
 
         return back()->with('success', 'Pengaturan visibilitas menu & halaman publik berhasil disimpan.');
+    }
+
+    public function updateTicketPriceMask(Request $request, SiteSettingService $siteSettings): RedirectResponse
+    {
+        $validated = $request->validate([
+            'mode' => 'required|string|in:auto,always,off',
+        ]);
+
+        $current = $siteSettings->getCmsContent()['public_visibility'] ?? SiteSettingService::defaultPublicVisibility();
+        $current['ticket_price_mask'] = $validated['mode'];
+        $normalized = SiteSettingService::normalizePublicVisibility($current);
+        $siteSettings->saveCmsContent(['public_visibility' => $normalized]);
+
+        $isMasked = $siteSettings->isTicketPricesMasked($normalized);
+        $message = $isMasked
+            ? 'Nominal harga tiket di halaman publik kini disembunyikan menjadi Rp ?K.'
+            : 'Nominal harga tiket di halaman publik kini ditampilkan sesuai tarif asli.';
+
+        return back()->with('success', $message);
     }
 
     public function updateNotificationSounds(Request $request, SiteSettingService $siteSettings): RedirectResponse
@@ -3059,5 +3082,17 @@ class AdminController extends Controller
         $manualService->deleteTicket($ticket);
 
         return back()->with('success', "e-Ticket {$ticketCode} berhasil dihapus dan kuota/kursi dikembalikan.");
+    }
+
+    public function onlineUsers(OnlinePresenceService $presenceService): Response
+    {
+        return Inertia::render('admin/OnlineUsers', [
+            'snapshot' => $presenceService->snapshot(),
+        ]);
+    }
+
+    public function onlineUsersFeed(OnlinePresenceService $presenceService): JsonResponse
+    {
+        return response()->json($presenceService->snapshot());
     }
 }

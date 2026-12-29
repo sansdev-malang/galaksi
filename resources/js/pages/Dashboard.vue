@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TicketPriceMaskToggleCard from '@/components/TicketPriceMaskToggleCard.vue';
 import { useRoleTheme } from '@/composables/useRoleTheme';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { formatRupiah } from '@/lib/galaksiFormat';
@@ -70,6 +71,7 @@ const props = defineProps<{
         active_users?: number;
     };
     tiers?: TierSummary[];
+    activePaymentMode?: 'manual_sim' | 'winpay_sandbox' | 'winpay_production';
     integrations?: {
         payment_driver: string;
         winpay_env?: 'sandbox' | 'production';
@@ -99,6 +101,7 @@ const paymentModeError = ref('');
 
 const activePaymentMode = computed<'manual_sim' | 'winpay_sandbox' | 'winpay_production'>(() => {
     if (props.integrations?.active_mode) return props.integrations.active_mode;
+    if (props.activePaymentMode) return props.activePaymentMode;
     if (props.integrations?.payment_driver === 'winpay') {
         return props.integrations.winpay_env === 'production' ? 'winpay_production' : 'winpay_sandbox';
     }
@@ -759,6 +762,8 @@ function tierOccupancyPercent(t: TierSummary): number {
                                     <span class="font-extrabold text-primary">{{ summary?.active_users ?? 0 }} User →</span>
                                 </Link>
                             </div>
+
+                            <TicketPriceMaskToggleCard :active-payment-mode="activePaymentMode" compact />
                         </div>
                     </div>
                 </div>

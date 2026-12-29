@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Models\Event;
 use App\Services\Settings\SiteSettingService;
+use App\Services\Presence\OnlinePresenceService;
 use App\Services\Ticketing\TicketPurchaseService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -176,6 +177,8 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
+        app(OnlinePresenceService::class)->markLogout($request);
+
         Auth::guard('web')->logout();
 
         $request->session()->invalidate();

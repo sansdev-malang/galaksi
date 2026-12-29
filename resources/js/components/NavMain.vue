@@ -36,6 +36,9 @@ function isItemActive(item: NavItem): boolean {
     if (href === '/admin') {
         return current === '/admin' || current === '/admin?tab=overview';
     }
+    if (href === '/admin/online-users') {
+        return current.startsWith('/admin/online-users');
+    }
     return current === href;
 }
 

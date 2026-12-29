@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import QrCodeCanvas from '@/components/QrCodeCanvas.vue';
 import { useRoleTheme } from '@/composables/useRoleTheme';
-import { formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
+import { useTicketPriceDisplay } from '@/composables/useTicketPriceDisplay';
+import { wristbandLabel } from '@/lib/galaksiFormat';
 import { Calendar, CheckCircle2, Copy, Crown, Lock, QrCode } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 
 const { roleTheme } = useRoleTheme();
+const { formatTicketPrice } = useTicketPriceDisplay();
 
 interface Props {
     ticketCode: string;
@@ -175,7 +177,7 @@ const showSeatBadge = computed(() => {
                             <span>{{ eventDateLabel }} · {{ compactOpenGate }}</span>
                         </span>
                         <span class="font-extrabold tabular-nums text-[#006858]">
-                            {{ paidAmount === 0 ? 'Gratis' : formatRupiah(paidAmount) }}
+                            {{ paidAmount === 0 ? 'Gratis' : formatTicketPrice(paidAmount) }}
                         </span>
                     </div>
 

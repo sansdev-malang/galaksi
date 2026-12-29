@@ -6,8 +6,9 @@ import InputError from '@/components/InputError.vue';
 import PaymentMethodSelector from '@/components/PaymentMethodSelector.vue';
 import QrCodeCanvas from '@/components/QrCodeCanvas.vue';
 import { usePaymentMethodOptions } from '@/composables/usePaymentMethodOptions';
+import { useTicketPriceDisplay } from '@/composables/useTicketPriceDisplay';
 import PublicLayout from '@/layouts/PublicLayout.vue';
-import { formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
+import { wristbandLabel } from '@/lib/galaksiFormat';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import {
     Armchair,
@@ -283,6 +284,7 @@ const page = usePage<{
 }>();
 
 const isVisitorLoggedIn = computed(() => Boolean(page.props.auth?.user || page.props.auth?.parentFamily || page.props.auth?.buyer));
+const { isTicketPriceMasked, formatTicketPrice, maskTicketBenefit } = useTicketPriceDisplay();
 const isParentAuth = computed(() => Boolean(props.isParentLoggedIn || page.props.auth?.parentFamily));
 const parentRemainingQuota = computed(() => Math.max(0, Number(page.props.auth?.parentFamily?.remaining_quota ?? 0)));
 const isGeneralBuyerSession = computed(() => isVisitorLoggedIn.value && !isParentAuth.value);
@@ -1057,7 +1059,7 @@ void handleMobileCheckoutClick;
                     <span class="h-3.5 w-px bg-white/25" aria-hidden="true" />
                     <span class="tabular-nums">
                         <strong class="font-bold">{{
-                            selectedTier.code === 'VVIP' ? formatRupiah(selectedTier.minPrice ?? 1000000) : formatRupiah(selectedTier.price)
+                            selectedTier.code === 'VVIP' ? formatTicketPrice(selectedTier.minPrice ?? 1000000) : formatTicketPrice(selectedTier.price)
                         }}</strong>
                         <span class="ml-1 text-white/80">{{ selectedTier.code === 'VVIP' ? 'min. 2 kursi' : '/ tiket' }}</span>
                     </span>
@@ -1191,7 +1193,7 @@ void handleMobileCheckoutClick;
                                     <div class="text-[14.5px] font-bold text-[#1E242B]">Jumlah Tiket</div>
                                     <div class="mt-0.5 text-[12.5px] tabular-nums text-[#6E7782]">
                                         <template v-if="totalTicketQty > 0">
-                                            {{ totalTicketQty }} / 5 dipilih • {{ formatRupiah(payableAmount) }}
+                                            {{ totalTicketQty }} / 5 dipilih • {{ formatTicketPrice(payableAmount) }}
                                         </template>
                                         <template v-else>Maks. 5 tiket per transaksi</template>
                                     </div>
@@ -1442,7 +1444,7 @@ void handleMobileCheckoutClick;
                                 >
                                     <span v-for="b in tier.benefits" :key="b" class="inline-flex items-center gap-1">
                                         <CheckCircle2 class="h-3 w-3 shrink-0" />
-                                        {{ b }}
+                                        {{ maskTicketBenefit(b) }}
                                     </span>
                                 </div>
                             </div>
@@ -1450,10 +1452,10 @@ void handleMobileCheckoutClick;
                             <div class="flex shrink-0 items-center justify-between gap-4 border-t border-black/[0.05] pt-2.5 sm:border-t-0 sm:pt-0">
                                 <div class="sm:text-right">
                                     <div v-if="tier.code === 'VVIP'" class="text-sm font-extrabold tabular-nums text-[#9A6E14] sm:text-base">
-                                        Min. {{ formatRupiah(tier.minPrice ?? 1000000) }}
+                                        Min. {{ formatTicketPrice(tier.minPrice ?? 1000000) }}
                                     </div>
                                     <div v-else :class="['text-sm font-extrabold tabular-nums sm:text-base', tierAccent(tier.wristbandColor).text]">
-                                        {{ formatRupiah(tier.price) }}
+                                        {{ formatTicketPrice(tier.price) }}
                                     </div>
                                     <div class="text-[10.5px] text-[#7D8A87]">
                                         {{
@@ -1512,7 +1514,9 @@ void handleMobileCheckoutClick;
                             <KeyRound class="mt-0.5 h-4 w-4 shrink-0 text-[#9A6E14]" />
                             <div class="text-xs leading-relaxed text-[#465552]">
                                 <strong class="text-[#14201E]">Wali Murid SAANS?</strong> Otomatis mendapat 2 tiket Festival gratis, tarif khusus VIP
-                                2 (Rp 75.000) &amp; VIP 1 (Rp 100.000), serta hak pesan Kursi VVIP melalui akun Anda.
+                                2 ({{ isTicketPriceMasked ? 'Rp ?K' : 'Rp 75.000' }}) &amp; VIP 1 ({{
+                                    isTicketPriceMasked ? 'Rp ?K' : 'Rp 100.000'
+                                }}), serta hak pesan Kursi VVIP melalui akun Anda.
                             </div>
                         </div>
                         <Link
@@ -1553,8 +1557,8 @@ void handleMobileCheckoutClick;
                                         <p class="mt-1">
                                             Sekali transaksi langsung mendapat <strong>2 tiket VVIP</strong> (posisi kursi terbaik ditentukan oleh
                                             panitia) dengan nominal total minimal
-                                            <strong>{{ formatRupiah(selectedTier.minPrice ?? 1000000) }}</strong> setelah menautkan data siswa Wali
-                                            Murid. Bonus <strong>2× Voucher Bazar Rp 25.000</strong>.
+                                            <strong>{{ formatTicketPrice(selectedTier.minPrice ?? 1000000) }}</strong> setelah menautkan data siswa
+                                            Wali Murid. Bonus <strong>2× Voucher Bazar Rp 25.000</strong>.
                                         </p>
                                     </div>
                                 </div>
@@ -1698,7 +1702,7 @@ void handleMobileCheckoutClick;
                                         <span class="truncate font-extrabold text-[#14201E]">{{ item.qty }}× {{ item.tier.name }}</span>
                                     </div>
                                     <span :class="['shrink-0 font-extrabold tabular-nums', tierAccent(item.tier.wristbandColor).text]">
-                                        {{ formatRupiah(item.subtotal) }}
+                                        {{ formatTicketPrice(item.subtotal) }}
                                     </span>
                                 </div>
                             </div>
@@ -1806,17 +1810,17 @@ void handleMobileCheckoutClick;
                             <div v-if="qrisFeeAmount > 0" class="mb-1.5 space-y-0.5 text-[11px] text-[#60706D]">
                                 <div class="flex items-center justify-between">
                                     <span>Harga Tiket</span>
-                                    <span class="font-semibold tabular-nums text-[#14201E]">{{ formatRupiah(totalAmount) }}</span>
+                                    <span class="font-semibold tabular-nums text-[#14201E]">{{ formatTicketPrice(totalAmount) }}</span>
                                 </div>
                                 <div class="flex items-center justify-between">
                                     <span>Biaya Transaksi</span>
-                                    <span class="font-semibold tabular-nums text-[#14201E]">{{ formatRupiah(qrisFeeAmount) }}</span>
+                                    <span class="font-semibold tabular-nums text-[#14201E]">{{ formatTicketPrice(qrisFeeAmount) }}</span>
                                 </div>
                             </div>
                             <div class="flex items-baseline justify-between">
                                 <span class="text-xs font-medium text-[#60706D]">Total Bayar</span>
                                 <div class="text-right">
-                                    <span class="text-xl font-extrabold tabular-nums text-[#005E50]">{{ formatRupiah(payableAmount) }}</span>
+                                    <span class="text-xl font-extrabold tabular-nums text-[#005E50]">{{ formatTicketPrice(payableAmount) }}</span>
                                     <span class="ml-1.5 text-[10px] font-bold text-[#7D8A87]">{{ methodBadgeLabel }}</span>
                                 </div>
                             </div>
@@ -2172,7 +2176,7 @@ void handleMobileCheckoutClick;
                 <template v-else-if="needsSeatSelection && !allRequiredSeatsPicked">
                     Pilih Kursi Dulu ({{ selectedSeatCodes.length }}/{{ vip1Qty + vip2Qty }})
                 </template>
-                <template v-else-if="totalTicketQty > 0"> Checkout • {{ formatRupiah(payableAmount) }} </template>
+                <template v-else-if="totalTicketQty > 0"> Checkout • {{ formatTicketPrice(payableAmount) }} </template>
                 <template v-else> Pesan {{ shortTierName(selectedTier) }} </template>
             </button>
 
@@ -2224,7 +2228,7 @@ void handleMobileCheckoutClick;
                 <div class="mt-3 space-y-1.5 rounded-2xl bg-[#F8FAF9] p-3.5 text-xs ring-1 ring-slate-200/70">
                     <div v-for="item in selectedLineItems" :key="`sheet-${item.tier.code}`" class="flex items-center justify-between font-bold">
                         <span>{{ item.qty }}× {{ item.tier.name }}</span>
-                        <span class="tabular-nums">{{ formatRupiah(item.subtotal) }}</span>
+                        <span class="tabular-nums">{{ formatTicketPrice(item.subtotal) }}</span>
                     </div>
                     <div v-if="selectedSeatCodes.length > 0" class="flex flex-wrap items-center gap-1 pt-1 text-[10.5px]">
                         <span class="font-bold text-slate-600">Kursi:</span>
@@ -2238,11 +2242,11 @@ void handleMobileCheckoutClick;
                     </div>
                     <div v-if="qrisFeeAmount > 0" class="flex items-center justify-between text-[11px] text-slate-500">
                         <span>Biaya Transaksi</span>
-                        <span class="tabular-nums">{{ formatRupiah(qrisFeeAmount) }}</span>
+                        <span class="tabular-nums">{{ formatTicketPrice(qrisFeeAmount) }}</span>
                     </div>
                     <div class="flex items-center justify-between border-t border-slate-200 pt-2 text-sm font-extrabold text-[#005E50]">
                         <span>Total Bayar</span>
-                        <span class="tabular-nums">{{ formatRupiah(payableAmount) }}</span>
+                        <span class="tabular-nums">{{ formatTicketPrice(payableAmount) }}</span>
                     </div>
                 </div>
 
@@ -2329,7 +2333,7 @@ void handleMobileCheckoutClick;
                                     ? 'Menyiapkan Pembayaran...'
                                     : eventMeta.ticketSalesOpen && needsSeatSelection && !allRequiredSeatsPicked
                                       ? 'Pilih Kursi Terlebih Dahulu'
-                                      : `${paymentActionLabel} ${formatRupiah(payableAmount)}`
+                                      : `${paymentActionLabel} ${formatTicketPrice(payableAmount)}`
                             }}</span>
                         </button>
                         <button
@@ -2572,7 +2576,7 @@ void handleMobileCheckoutClick;
                             {{ selectedLineItems.map((i) => `${i.qty}× ${i.tier.name}`).join(', ') }}
                             <template v-if="selectedSeatCodes.length > 0"> ({{ selectedSeatCodes.join(', ') }}) </template>
                         </span>
-                        <span class="tabular-nums text-[#D96B27]">{{ formatRupiah(payableAmount) }}</span>
+                        <span class="tabular-nums text-[#D96B27]">{{ formatTicketPrice(payableAmount) }}</span>
                     </div>
                     <p :class="['mt-0.5 text-[11px] text-[#6B7280]', isAuthModalTyping ? 'hidden lg:block' : 'block']">
                         Pilihan tiket &amp; kursi ditahan 5 menit di keranjang setelah Anda masuk.

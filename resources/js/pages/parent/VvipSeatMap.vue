@@ -2,8 +2,8 @@
 import type { VipSeatMapPayload } from '@/components/AuditoriumSeatPicker.vue';
 import PaymentMethodSelector from '@/components/PaymentMethodSelector.vue';
 import { usePaymentMethodOptions } from '@/composables/usePaymentMethodOptions';
+import { useTicketPriceDisplay } from '@/composables/useTicketPriceDisplay';
 import PublicLayout from '@/layouts/PublicLayout.vue';
-import { formatRupiah } from '@/lib/galaksiFormat';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { Armchair, ArrowLeft, Crown, Lock, Sparkles, X } from 'lucide-vue-next';
 import { computed, nextTick, ref } from 'vue';
@@ -325,13 +325,19 @@ const {
     serviceFee: qrisFeeAmount,
     methodBadgeLabel,
 } = usePaymentMethodOptions('vvip_ticketing', () => Number(form.donation_amount || 0), qrisFeePercent);
+const { isTicketPriceMasked, formatTicketPrice } = useTicketPriceDisplay();
 const totalPayable = computed(() => Number(form.donation_amount || 0) + qrisFeeAmount.value);
+const hasCustomNominalEdit = ref(false);
 const formattedDonationAmount = computed(() => {
+    if (isTicketPriceMasked.value && !hasCustomNominalEdit.value) {
+        return '?K';
+    }
     const val = Number(form.donation_amount || 0);
     return val > 0 ? val.toLocaleString('id-ID') : '';
 });
 
 function handleNominalInput(event: Event) {
+    hasCustomNominalEdit.value = true;
     const input = event.target as HTMLInputElement;
     const raw = input.value;
     const cursorPos = input.selectionStart ?? raw.length;
@@ -467,8 +473,8 @@ function submitHold() {
                     >
                     diapit <strong class="text-[#991B1B]">Sayap VIP 1 ({{ vip1ZoneStats.quota }} kursi)</strong> di kiri-kanan &amp;
                     <strong class="text-[#155E95]">VIP 2 ({{ vip2ZoneStats.quota }} kursi)</strong> di belakang. Paket VVIP min.
-                    <strong class="text-[#9A6E14]">{{ formatRupiah(vvipMinPrice) }}</strong> (2 tiket + 2× Voucher Bazar Rp 25rb), kursi ditentukan
-                    panitia.
+                    <strong class="text-[#9A6E14]">{{ formatTicketPrice(vvipMinPrice) }}</strong> (2 tiket + 2× Voucher Bazar Rp 25rb), kursi
+                    ditentukan panitia.
                 </p>
             </div>
 
@@ -1324,7 +1330,7 @@ function submitHold() {
                                 Nominal Paket 2 Tiket
                             </label>
                             <span class="rounded-full bg-[#FDF9EE] px-2.5 py-0.5 text-[11px] font-extrabold text-[#9A6E14] ring-1 ring-[#EFE2BD]">
-                                Min. {{ formatRupiah(vvipMinPrice) }}
+                                Min. {{ formatTicketPrice(vvipMinPrice) }}
                             </span>
                         </div>
 
@@ -1343,7 +1349,7 @@ function submitHold() {
                                 type="text"
                                 inputmode="numeric"
                                 autocomplete="off"
-                                :placeholder="vvipMinPrice.toLocaleString('id-ID')"
+                                :placeholder="isTicketPriceMasked ? '?K' : vvipMinPrice.toLocaleString('id-ID')"
                                 required
                                 class="h-full w-full bg-transparent px-3.5 text-sm font-extrabold tabular-nums text-[#14201E] outline-none"
                             />
@@ -1351,10 +1357,10 @@ function submitHold() {
 
                         <p v-if="form.errors.donation_amount" class="mt-1.5 text-xs font-bold text-rose-600">{{ form.errors.donation_amount }}</p>
                         <p v-else-if="Number(form.donation_amount || 0) < vvipMinPrice" class="mt-1.5 text-[11px] font-bold text-rose-600">
-                            Minimal nominal paket VVIP adalah {{ formatRupiah(vvipMinPrice) }}.
+                            Minimal nominal paket VVIP adalah {{ formatTicketPrice(vvipMinPrice) }}.
                         </p>
                         <p v-else class="mt-1.5 text-[11px] font-medium text-[#60706D]">
-                            Masukkan nominal paket 2 kursi VVIP (minimal {{ formatRupiah(vvipMinPrice) }}).
+                            Masukkan nominal paket 2 kursi VVIP (minimal {{ formatTicketPrice(vvipMinPrice) }}).
                         </p>
                     </div>
 
@@ -1376,15 +1382,17 @@ function submitHold() {
                     <div class="space-y-1.5 text-xs">
                         <div class="flex items-center justify-between text-[#546460]">
                             <span>Nominal Paket (2 Kursi)</span>
-                            <span class="font-bold tabular-nums text-[#14201E]">{{ formatRupiah(Number(form.donation_amount || 0)) }}</span>
+                            <span class="font-bold tabular-nums text-[#14201E]">{{
+                                formatTicketPrice(hasCustomNominalEdit ? Number(form.donation_amount || 0) : vvipMinPrice)
+                            }}</span>
                         </div>
                         <div v-if="qrisFeeAmount > 0" class="flex items-center justify-between text-[#546460]">
                             <span>Biaya Transaksi</span>
-                            <span class="font-semibold tabular-nums text-[#14201E]">{{ formatRupiah(qrisFeeAmount) }}</span>
+                            <span class="font-semibold tabular-nums text-[#14201E]">{{ formatTicketPrice(qrisFeeAmount) }}</span>
                         </div>
                         <div class="flex items-center justify-between border-t border-[#F47B25]/20 pt-2 text-sm font-extrabold text-[#D96B27]">
                             <span>Total Bayar ({{ methodBadgeLabel }})</span>
-                            <span class="tabular-nums">{{ formatRupiah(totalPayable) }}</span>
+                            <span class="tabular-nums">{{ formatTicketPrice(totalPayable) }}</span>
                         </div>
                     </div>
 
@@ -1412,7 +1420,7 @@ function submitHold() {
             <div class="min-w-0 flex-1">
                 <div class="text-[11px] font-bold text-[#9A4E16]">Paket 2 Tiket VVIP · Kursi Diatur Panitia</div>
                 <div class="mt-0.5 text-[11px] font-extrabold tabular-nums text-[#D96B27]">
-                    Total: {{ formatRupiah(totalPayable) }} ({{ methodBadgeLabel }})
+                    Total: {{ formatTicketPrice(totalPayable) }} ({{ methodBadgeLabel }})
                 </div>
             </div>
 
@@ -1466,7 +1474,7 @@ function submitHold() {
                             Nominal Paket 2 Tiket VVIP
                         </label>
                         <span class="rounded-full bg-[#FDF9EE] px-2.5 py-0.5 text-[11px] font-extrabold text-[#9A6E14] ring-1 ring-[#EFE2BD]">
-                            Min. {{ formatRupiah(vvipMinPrice) }}
+                            Min. {{ formatTicketPrice(vvipMinPrice) }}
                         </span>
                     </div>
                     <div
@@ -1484,7 +1492,7 @@ function submitHold() {
                             type="text"
                             inputmode="numeric"
                             autocomplete="off"
-                            :placeholder="vvipMinPrice.toLocaleString('id-ID')"
+                            :placeholder="isTicketPriceMasked ? '?K' : vvipMinPrice.toLocaleString('id-ID')"
                             required
                             class="h-full w-full bg-transparent px-3.5 text-sm font-extrabold tabular-nums text-[#14201E] outline-none"
                         />
@@ -1500,11 +1508,11 @@ function submitHold() {
                     </div>
                     <div v-if="qrisFeeAmount > 0" class="flex justify-between text-[#60706D]">
                         <span>Biaya Transaksi</span>
-                        <span class="tabular-nums">{{ formatRupiah(qrisFeeAmount) }}</span>
+                        <span class="tabular-nums">{{ formatTicketPrice(qrisFeeAmount) }}</span>
                     </div>
                     <div class="flex justify-between border-t border-[#EEF1EF] pt-2 text-sm font-extrabold text-[#D96B27]">
                         <span>Total Bayar ({{ methodBadgeLabel }})</span>
-                        <span class="tabular-nums">{{ formatRupiah(totalPayable) }}</span>
+                        <span class="tabular-nums">{{ formatTicketPrice(totalPayable) }}</span>
                     </div>
                 </div>
 
@@ -1526,7 +1534,7 @@ function submitHold() {
                     class="mt-4 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#F47B25] text-xs font-extrabold text-white shadow-sm transition hover:bg-[#E06A18] active:scale-95 disabled:opacity-50"
                 >
                     <Lock class="h-4 w-4" />
-                    <span>{{ form.processing ? 'Memproses...' : `Pesan Paket VVIP (${formatRupiah(totalPayable)})` }}</span>
+                    <span>{{ form.processing ? 'Memproses...' : `Pesan Paket VVIP (${formatTicketPrice(totalPayable)})` }}</span>
                 </button>
                 <p class="mt-2 text-center text-[10px] font-semibold text-[#60706D]">Kuota ditahan 10 menit selama proses pembayaran</p>
             </form>

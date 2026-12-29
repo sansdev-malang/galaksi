@@ -23,6 +23,7 @@ use App\Models\User;
 use App\Models\VipSeat;
 use App\Services\Fnb\FoodCheckoutService;
 use App\Services\Fnb\FoodOrderWorkflowService;
+use App\Services\Presence\OnlinePresenceService;
 use App\Services\Payment\WinpayVaChannels;
 use App\Services\Settings\SiteSettingService;
 use App\Services\Ticketing\ParentTicketingService;
@@ -51,6 +52,8 @@ class BuyerPortalController extends Controller
 
     public function logout(Request $request): RedirectResponse
     {
+        app(OnlinePresenceService::class)->markLogout($request);
+
         $request->session()->forget('buyer_portal_id');
 
         if ($request->user()?->hasRole(UserRole::BUYER)) {
@@ -352,6 +355,7 @@ class BuyerPortalController extends Controller
                 return [
                     'id' => $p->id,
                     'payment_code' => $p->payment_code,
+                    'is_ticket' => $p->payable_type !== FoodPaymentBatch::class,
                     'type_label' => $typeLabel,
                     'method' => $p->method,
                     'method_label' => WinpayVaChannels::formatMethodLabel($p->method),

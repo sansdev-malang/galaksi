@@ -3,6 +3,7 @@ import AppContent from '@/components/AppContent.vue';
 import AppShell from '@/components/AppShell.vue';
 import AppSidebar from '@/components/AppSidebar.vue';
 import AppSidebarHeader from '@/components/AppSidebarHeader.vue';
+import { usePresenceHeartbeat } from '@/composables/usePresenceHeartbeat';
 import { useRoleTheme } from '@/composables/useRoleTheme';
 import type { BreadcrumbItemType } from '@/types';
 import { Link, usePage } from '@inertiajs/vue3';
@@ -21,6 +22,7 @@ import {
     LogOut,
     MapPin,
     QrCode,
+    Radio,
     ReceiptText,
     RotateCcw,
     ScanLine,
@@ -92,8 +94,11 @@ const isSuperAdmin = computed(() => role.value === 'super_admin');
 const isAdmin = computed(() => role.value === 'super_admin' || role.value === 'admin');
 const { roleTheme } = useRoleTheme();
 
+usePresenceHeartbeat(() => Boolean(staffUser.value));
+
 const currentUrl = computed(() => page.url || '');
 const isDashboardActive = computed(() => currentUrl.value.startsWith('/dashboard'));
+const isOnlineUsersActive = computed(() => currentUrl.value.startsWith('/admin/online-users'));
 const hasDedicatedMobileNav = computed(
     () =>
         currentUrl.value.startsWith('/gate') ||
@@ -102,7 +107,7 @@ const hasDedicatedMobileNav = computed(
         currentUrl.value.startsWith('/hub'),
 );
 const currentAdminTab = computed(() => {
-    if (!currentUrl.value.startsWith('/admin')) return '';
+    if (!currentUrl.value.startsWith('/admin') || isOnlineUsersActive.value) return '';
     const q = currentUrl.value.split('?')[1] || '';
     const params = new URLSearchParams(q);
     return params.get('tab') || 'overview';
@@ -113,6 +118,7 @@ const isBazarBottomActive = computed(() => ['bazar', 'logistics', 'finance', 'sp
 const isMoreBottomActive = computed(
     () =>
         showAdminMobileMenu.value ||
+        isOnlineUsersActive.value ||
         [
             'users',
             'visibility',
@@ -130,6 +136,7 @@ const adminMenuGroups = computed(() => [
         items: [
             { title: 'Dashboard', desc: 'KPI & Status', href: '/dashboard', icon: Home, match: 'dashboard' },
             { title: 'Live Order', desc: 'Monitor F&B', href: '/admin', icon: LayoutDashboard, match: 'overview' },
+            { title: 'User Online', desc: 'Aktivitas Real-Time', href: '/admin/online-users', icon: Radio, match: 'online-users' },
             { title: 'Gate Check-in', desc: 'Scan QR Tiket', href: '/gate', icon: ScanLine, match: 'gate' },
             { title: 'Hub Bazar', desc: 'Pickup Runner', href: '/hub', icon: MapPin, match: 'hub' },
         ],
@@ -199,6 +206,7 @@ const activeMobileMenuGroups = computed(() => {
 
 function isAdminMenuItemActive(match: string): boolean {
     if (match === 'dashboard') return isDashboardActive.value;
+    if (match === 'online-users') return isOnlineUsersActive.value;
     if (match === 'gate') return currentUrl.value.startsWith('/gate');
     if (match === 'hub') return currentUrl.value.startsWith('/hub');
     if (match === 'tenant') return currentUrl.value.startsWith('/tenant');

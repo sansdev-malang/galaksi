@@ -2,6 +2,7 @@
 import AuditoriumSeatPicker, { type VipSeatMapPayload } from '@/components/AuditoriumSeatPicker.vue';
 import FloatingSelect from '@/components/FloatingSelect.vue';
 import QrCodeCanvas from '@/components/QrCodeCanvas.vue';
+import TicketPriceMaskToggleCard from '@/components/TicketPriceMaskToggleCard.vue';
 import { useRoleTheme } from '@/composables/useRoleTheme';
 import AppLayout from '@/layouts/AppLayout.vue';
 import {
@@ -497,6 +498,7 @@ interface Props {
         venue_guides: Array<{ key: string; title: string; desc: string; badgeClass: string; is_active?: boolean }>;
         public_visibility?: {
             disabled_behavior?: 'redirect_home' | 'coming_soon';
+            ticket_price_mask?: 'auto' | 'always' | 'off';
             pages?: Record<string, boolean>;
             home_sections?: Record<string, boolean>;
         };
@@ -1861,6 +1863,7 @@ function saveCms() {
 // Public Menu & Content Visibility Manager
 const visibilityForm = useForm({
     disabled_behavior: (props.cms.public_visibility?.disabled_behavior || 'redirect_home') as 'redirect_home' | 'coming_soon',
+    ticket_price_mask: (props.cms.public_visibility?.ticket_price_mask || 'auto') as 'auto' | 'always' | 'off',
     pages: {
         eticket: props.cms.public_visibility?.pages?.eticket ?? true,
         bazar: props.cms.public_visibility?.pages?.bazar ?? true,
@@ -1942,6 +1945,15 @@ function saveVisibility() {
         onSuccess: () => markSaved('visibility'),
     });
 }
+
+watch(
+    () => props.cms.public_visibility?.ticket_price_mask,
+    (nextMask) => {
+        if (nextMask && visibilityForm.ticket_price_mask !== nextMask) {
+            visibilityForm.ticket_price_mask = nextMask;
+        }
+    },
+);
 
 // Notification Sounds & Custom Audio Manager
 function cloneNotificationSounds(raw?: NotificationSoundsSettings): NotificationSoundsSettings {
@@ -4319,10 +4331,13 @@ const { roleTheme } = useRoleTheme();
                 </form>
 
                 <!-- Ticket Tiers -->
-                <div class="shadow-xs rounded-2xl border bg-card p-5">
-                    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div class="shadow-xs space-y-4 rounded-2xl border bg-card p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
                         <h2 class="text-sm font-black">Pengaturan Kelas Tiket, Harga KK/Publik &amp; Kuota</h2>
                     </div>
+
+                    <TicketPriceMaskToggleCard :active-payment-mode="activePaymentMode" compact />
+
                     <div class="space-y-3">
                         <div v-for="t in tierEdits" :key="t.id" class="grid grid-cols-2 items-end gap-3 rounded-xl border p-3.5 md:grid-cols-8">
                             <div class="col-span-2 md:col-span-1">
@@ -6081,6 +6096,70 @@ const { roleTheme } = useRoleTheme();
                                 <div class="text-xs font-black">Tampilkan Halaman &ldquo;Segera Hadir / Dinonaktifkan&rdquo;</div>
                                 <p class="mt-1 text-[11px] text-muted-foreground">
                                     Menampilkan kartu informasi khusus bahwa halaman tersebut sedang dinonaktifkan sementara oleh panitia.
+                                </p>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 4. Ticket Price Masking (?K) -->
+                <div class="shadow-xs space-y-3 rounded-2xl border bg-card p-5">
+                    <div>
+                        <h3 class="text-sm font-black">4. Penyamaran Nominal Harga Tiket (<code>Rp ?K</code>)</h3>
+                        <p class="mt-0.5 text-[11px] text-muted-foreground">
+                            Menyamarkan seluruh nominal harga tiket (Festival, VIP 2, VIP 1, VVIP, upgrade &amp; tagihan tiket) menjadi
+                            <code>Rp ?K</code> di halaman publik &amp; portal, sambil tetap mempertahankan bonus
+                            <strong>Voucher Bazar Rp 25.000</strong>
+                            dan harga menu Bazar F&amp;B.
+                        </p>
+                    </div>
+                    <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+                        <label
+                            :class="[
+                                'flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition',
+                                visibilityForm.ticket_price_mask === 'auto'
+                                    ? 'border-emerald-500/40 bg-emerald-50/40 dark:bg-emerald-950/15'
+                                    : 'border-border bg-background',
+                            ]"
+                        >
+                            <input v-model="visibilityForm.ticket_price_mask" type="radio" value="auto" class="mt-0.5 accent-emerald-600" />
+                            <div>
+                                <div class="text-xs font-black">Otomatis saat Mode Simulasi</div>
+                                <p class="mt-1 text-[11px] text-muted-foreground">
+                                    Samarkan jadi <code>Rp ?K</code> ketika gateway pembayaran aktif adalah Simulasi Lokal; tampilkan harga asli saat
+                                    WINPAY Sandbox/Production aktif.
+                                </p>
+                            </div>
+                        </label>
+                        <label
+                            :class="[
+                                'flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition',
+                                visibilityForm.ticket_price_mask === 'always'
+                                    ? 'border-amber-500/40 bg-amber-50/40 dark:bg-amber-950/15'
+                                    : 'border-border bg-background',
+                            ]"
+                        >
+                            <input v-model="visibilityForm.ticket_price_mask" type="radio" value="always" class="mt-0.5 accent-amber-600" />
+                            <div>
+                                <div class="text-xs font-black">Selalu Samarkan (<code>Rp ?K</code>)</div>
+                                <p class="mt-1 text-[11px] text-muted-foreground">
+                                    Harga tiket tetap disamarkan di halaman publik walaupun sedang uji WINPAY Sandbox.
+                                </p>
+                            </div>
+                        </label>
+                        <label
+                            :class="[
+                                'flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition',
+                                visibilityForm.ticket_price_mask === 'off'
+                                    ? 'border-sky-500/40 bg-sky-50/40 dark:bg-sky-950/15'
+                                    : 'border-border bg-background',
+                            ]"
+                        >
+                            <input v-model="visibilityForm.ticket_price_mask" type="radio" value="off" class="mt-0.5 accent-sky-600" />
+                            <div>
+                                <div class="text-xs font-black">Nonaktif (Tampilkan Nominal Asli)</div>
+                                <p class="mt-1 text-[11px] text-muted-foreground">
+                                    Harga tiket resmi langsung ditampilkan di seluruh halaman walau masih mode simulasi.
                                 </p>
                             </div>
                         </label>
@@ -9300,36 +9379,15 @@ const { roleTheme } = useRoleTheme();
 
                 <!-- 2. WINPAY SNAP API (Asymmetric RSA-SHA256) -->
                 <form @submit.prevent="saveWinpayEnv" class="shadow-xs space-y-4 rounded-2xl border bg-card p-5">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div>
+                    <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div class="min-w-0 flex-1">
                             <h3 class="text-sm font-black">Payment Gateway QRIS (WINPAY SNAP API)</h3>
-                            <p class="text-[11px] text-muted-foreground">
+                            <p class="mt-0.5 text-[11px] text-muted-foreground">
                                 Sesuai standar <code class="font-mono">docs.winpay.id/category/snap-api</code> — Asymmetric Without Get Token
                                 (RSA-SHA256). Kredensial Sandbox &amp; Production tersimpan terpisah.
                             </p>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span
-                                :class="[
-                                    'rounded-full px-3 py-1 text-[11px] font-bold',
-                                    winpayEnvForm.payment_driver === 'winpay'
-                                        ? 'bg-emerald-500/15 text-emerald-700'
-                                        : 'bg-amber-500/15 text-amber-700',
-                                ]"
-                            >
-                                {{
-                                    winpayEnvForm.payment_driver === 'winpay'
-                                        ? `WINPAY Aktif (${isWinpayProduction ? 'Production' : 'Sandbox'})`
-                                        : 'Mode Simulasi Lokal (manual_sim)'
-                                }}
-                            </span>
-                            <Link
-                                href="/admin?tab=payment-tests"
-                                class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
-                            >
-                                <QrCode class="h-3.5 w-3.5" />
-                                <span>Lab Uji Bayar &amp; Reimburse →</span>
-                            </Link>
+                        <div class="flex shrink-0 flex-wrap items-center gap-2">
                             <button
                                 type="button"
                                 :disabled="testingWinpay"
@@ -9476,6 +9534,8 @@ const { roleTheme } = useRoleTheme();
                             {{ paymentModeSwitchError }}
                         </p>
                     </div>
+
+                    <TicketPriceMaskToggleCard :active-payment-mode="activePaymentMode" compact />
 
                     <!-- Quick Sandbox vs Production Environment Selector -->
                     <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/40 p-3">

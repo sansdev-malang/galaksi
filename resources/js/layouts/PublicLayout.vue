@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import PwaInstallManager from '@/components/PwaInstallManager.vue';
 import SocialBrandIcon from '@/components/SocialBrandIcon.vue';
+import { usePresenceHeartbeat } from '@/composables/usePresenceHeartbeat';
 import { useRoleTheme } from '@/composables/useRoleTheme';
 import { playAlertChime, showBrowserNotification, subscribeToWebPush } from '@/lib/galaksiAudio';
 import { openPwaInstallSheet, usePwaInstallState } from '@/lib/galaksiPwa';
@@ -455,6 +456,13 @@ const authSession = computed(() => {
         profileHref: '/masuk',
         logoutUrl: '/logout',
     };
+});
+
+usePresenceHeartbeat(() => {
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/my/')) {
+        return true;
+    }
+    return authSession.value.loggedIn;
 });
 
 watch(

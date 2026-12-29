@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import { useTicketPriceDisplay } from '@/composables/useTicketPriceDisplay';
 import PublicLayout from '@/layouts/PublicLayout.vue';
-import { formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
+import { wristbandLabel } from '@/lib/galaksiFormat';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, ArrowRight, Calendar, CheckCircle2, ChevronRight, Clock, Crown, MapPin, QrCode, Sparkles, Store, Ticket } from 'lucide-vue-next';
 import { computed } from 'vue';
 
 defineOptions({ layout: PublicLayout });
+
+const { formatTicketPrice } = useTicketPriceDisplay();
 
 interface InfoItem {
     slug: string;
@@ -275,7 +278,7 @@ function tierNote(code: string): string {
                                 }}
                             </div>
                             <div class="text-[10px] text-slate-400">
-                                {{ t.pricing_type === 'donation' ? `Min. ${formatRupiah(t.min_price)}` : formatRupiah(t.public_price) }}
+                                {{ t.pricing_type === 'donation' ? `Min. ${formatTicketPrice(t.min_price)}` : formatTicketPrice(t.public_price) }}
                             </div>
                         </div>
                     </div>
@@ -471,8 +474,8 @@ function tierNote(code: string): string {
                                 <div class="text-xs text-[#5C6B68]">
                                     {{
                                         t.pricing_type === 'donation'
-                                            ? `Min. ${formatRupiah(t.min_price)} (Paket 2 Kursi)`
-                                            : formatRupiah(t.public_price)
+                                            ? `Min. ${formatTicketPrice(t.min_price)} (Paket 2 Kursi)`
+                                            : formatTicketPrice(t.public_price)
                                     }}
                                 </div>
                             </div>

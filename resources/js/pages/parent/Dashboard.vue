@@ -6,6 +6,7 @@ import PaymentMethodSelector from '@/components/PaymentMethodSelector.vue';
 import PwaInstallCard from '@/components/PwaInstallCard.vue';
 import { usePaymentMethodOptions } from '@/composables/usePaymentMethodOptions';
 import { ROLE_THEMES } from '@/composables/useRoleTheme';
+import { useTicketPriceDisplay } from '@/composables/useTicketPriceDisplay';
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { formatRupiah } from '@/lib/galaksiFormat';
 import { Head, Link, useForm } from '@inertiajs/vue3';
@@ -218,6 +219,7 @@ watch(selectedUpgradeSeats, (codes) => {
 
 const upgradeTargetNeedsSeat = computed(() => selectedTarget.value?.to_tier_code === 'VIP1' || selectedTarget.value?.to_tier_code === 'VIP2');
 const upgradeSeatError = computed(() => (upgradeForm.errors as Record<string, string | undefined>).seat_code || '');
+const { isTicketPriceMasked, formatTicketPrice } = useTicketPriceDisplay();
 
 function openUpgradeModal(ticket: TicketCard) {
     upgradingTicket.value = ticket;
@@ -634,7 +636,13 @@ const parentTheme = ROLE_THEMES.parent;
                                             opt.upgrade_price === 0 ? 'text-[#D96B27]' : 'text-[#9A4E16]',
                                         ]"
                                     >
-                                        {{ opt.upgrade_price === 0 ? 'GRATIS (Rp 0)' : formatRupiah(opt.upgrade_price) }}
+                                        {{
+                                            opt.upgrade_price === 0
+                                                ? isTicketPriceMasked
+                                                    ? 'GRATIS'
+                                                    : 'GRATIS (Rp 0)'
+                                                : formatTicketPrice(opt.upgrade_price)
+                                        }}
                                     </div>
                                     <div class="text-[10px] font-medium text-[#7D8A87]">
                                         {{
@@ -680,10 +688,12 @@ const parentTheme = ROLE_THEMES.parent;
                         <div>
                             <div class="text-[11px] font-medium text-[#60706D]">
                                 Total Biaya
-                                <span v-if="slotQrisFee > 0">(termasuk biaya transaksi {{ formatRupiah(slotQrisFee) }})</span>
+                                <span v-if="slotQrisFee > 0">(termasuk biaya transaksi {{ formatTicketPrice(slotQrisFee) }})</span>
                             </div>
                             <div class="text-xl font-extrabold tabular-nums text-[#D96B27]">
-                                {{ slotPayableTotal === 0 ? 'GRATIS (Rp 0)' : formatRupiah(slotPayableTotal) }}
+                                {{
+                                    slotPayableTotal === 0 ? (isTicketPriceMasked ? 'GRATIS' : 'GRATIS (Rp 0)') : formatTicketPrice(slotPayableTotal)
+                                }}
                             </div>
                         </div>
                         <button
@@ -724,7 +734,7 @@ const parentTheme = ROLE_THEMES.parent;
                     <h2 class="mt-3 text-lg font-extrabold text-[#14201E] sm:text-xl">Jalur Suporter VVIP</h2>
                     <p class="mt-1.5 text-xs leading-relaxed text-[#546460]">
                         Sekali transaksi langsung mendapat <strong>2 tiket (2 kursi VVIP)</strong> tepat di baris terdepan panggung lewat Cinema Seat
-                        Map dengan nominal total mulai <strong class="text-[#9A6E14]">{{ formatRupiah(vvipSummary.min_price) }}</strong
+                        Map dengan nominal total mulai <strong class="text-[#9A6E14]">{{ formatTicketPrice(vvipSummary.min_price) }}</strong
                         >.
                     </p>
 
@@ -973,7 +983,7 @@ const parentTheme = ROLE_THEMES.parent;
                                 <div class="text-[11px] text-[#60706D]">Sisa {{ target.available_quota }} kursi</div>
                             </div>
                             <div class="text-sm font-extrabold tabular-nums text-[#D96B27]">
-                                {{ target.is_donation ? 'Min. ' : '' }}{{ formatRupiah(target.min_total) }}
+                                {{ target.is_donation ? 'Min. ' : '' }}{{ formatTicketPrice(target.min_total) }}
                             </div>
                         </button>
                     </div>
@@ -981,9 +991,17 @@ const parentTheme = ROLE_THEMES.parent;
                     <form v-if="selectedTarget" @submit.prevent="submitUpgrade" class="mt-4 space-y-3">
                         <div v-if="selectedTarget.is_donation" class="rounded-2xl bg-[#FAF8F1] p-3.5 ring-1 ring-[#EAE3CE]">
                             <label class="mb-1 block text-xs font-bold text-[#9A6E14]"
-                                >Nominal Pilihan VVIP (Min. {{ formatRupiah(selectedTarget.min_total) }})</label
+                                >Nominal Pilihan VVIP (Min. {{ formatTicketPrice(selectedTarget.min_total) }})</label
                             >
+                            <div
+                                v-if="isTicketPriceMasked"
+                                class="flex items-center justify-between rounded-xl border border-[#DCE3E0] bg-white px-3 py-2 text-sm font-extrabold tabular-nums text-[#14201E]"
+                            >
+                                <span>Paket Standar VVIP (Min. Rp ?K)</span>
+                                <span class="font-mono text-xs text-[#9A6E14]">Rp ?K</span>
+                            </div>
                             <input
+                                v-else
                                 v-model.number="upgradeForm.custom_amount"
                                 type="number"
                                 :min="selectedTarget.min_total"
@@ -1022,7 +1040,7 @@ const parentTheme = ROLE_THEMES.parent;
                             class="flex items-center justify-between rounded-xl bg-[#FAFBF9] px-3 py-2 text-xs text-[#60706D]"
                         >
                             <span>Biaya Transaksi</span>
-                            <span class="font-bold tabular-nums text-[#14201E]">{{ formatRupiah(upgradeQrisFee) }}</span>
+                            <span class="font-bold tabular-nums text-[#14201E]">{{ formatTicketPrice(upgradeQrisFee) }}</span>
                         </div>
                         <button
                             type="submit"
@@ -1041,7 +1059,7 @@ const parentTheme = ROLE_THEMES.parent;
                                       ? 'Menyiapkan Pembayaran...'
                                       : upgradeTargetNeedsSeat && !upgradeForm.seat_code
                                         ? `Pilih 1 Kursi ${selectedTarget.to_tier_name} Terlebih Dahulu`
-                                        : `Lanjut Bayar ${formatRupiah(upgradeGrandTotal)}`
+                                        : `Lanjut Bayar ${formatTicketPrice(upgradeGrandTotal)}`
                             }}
                         </button>
                     </form>

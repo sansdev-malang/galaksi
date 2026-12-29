@@ -414,8 +414,10 @@ class TicketCheckoutController extends Controller
         $backToParent = false;
 
         $payable = $payment->payable;
+        $isTicketPricesMasked = app(SiteSettingService::class)->isTicketPricesMasked();
+        $isTicketPayment = ! ($payable instanceof FoodPaymentBatch);
         $qrisFeeFormatted = $payment->qris_fee_amount > 0
-            ? 'Rp '.number_format((int) $payment->qris_fee_amount, 0, ',', '.')
+            ? ($isTicketPayment && $isTicketPricesMasked ? 'Rp ?K' : 'Rp '.number_format((int) $payment->qris_fee_amount, 0, ',', '.'))
             : null;
 
         if ($payable instanceof TicketOrder) {
@@ -439,7 +441,9 @@ class TicketCheckoutController extends Controller
                 'Pemesan' => $payable->family?->parent_name ?? $payable->buyer?->name,
                 'Jumlah Tiket' => $payable->tickets->count().' tiket',
                 'Kursi Pilihan' => $seatList ?: ($payable->channel === 'kk_vvip' ? 'Ditentukan Panitia' : null),
-                'Harga Tiket' => $qrisFeeFormatted ? 'Rp '.number_format((int) $payable->total_amount, 0, ',', '.') : null,
+                'Harga Tiket' => $qrisFeeFormatted
+                    ? ($isTicketPricesMasked ? 'Rp ?K' : 'Rp '.number_format((int) $payable->total_amount, 0, ',', '.'))
+                    : null,
                 'Biaya Transaksi' => $qrisFeeFormatted,
             ]);
         } elseif ($payable instanceof TicketUpgrade) {
@@ -451,7 +455,9 @@ class TicketCheckoutController extends Controller
                 'Dari Kelas' => $payable->fromTier?->name,
                 'Ke Kelas' => $payable->toTier?->name,
                 'Kursi Tujuan' => $payable->target_seat_code ?: null,
-                'Nominal Upgrade' => $qrisFeeFormatted ? 'Rp '.number_format((int) $payable->total_amount, 0, ',', '.') : null,
+                'Nominal Upgrade' => $qrisFeeFormatted
+                    ? ($isTicketPricesMasked ? 'Rp ?K' : 'Rp '.number_format((int) $payable->total_amount, 0, ',', '.'))
+                    : null,
                 'Biaya Transaksi' => $qrisFeeFormatted,
             ]);
         } elseif ($payable instanceof FoodPaymentBatch) {
@@ -481,6 +487,7 @@ class TicketCheckoutController extends Controller
         return Inertia::render('payment/Show', [
             'payment' => [
                 'payment_code' => $payment->payment_code,
+                'is_ticket_payment' => $isTicketPayment,
                 'gateway' => $payment->gateway,
                 'method' => $payment->method,
                 'method_label' => WinpayVaChannels::formatMethodLabel($payment->method),

@@ -566,6 +566,7 @@ class SiteSettingService
     {
         return [
             'disabled_behavior' => 'redirect_home',
+            'ticket_price_mask' => 'auto',
             'pages' => [
                 'eticket' => true,
                 'bazar' => true,
@@ -599,6 +600,11 @@ class SiteSettingService
             $behavior = $defaults['disabled_behavior'];
         }
 
+        $ticketPriceMask = (string) ($rawArray['ticket_price_mask'] ?? $defaults['ticket_price_mask']);
+        if (! in_array($ticketPriceMask, ['auto', 'always', 'off'], true)) {
+            $ticketPriceMask = $defaults['ticket_price_mask'];
+        }
+
         $pages = [];
         $rawPages = is_array($rawArray['pages'] ?? null) ? $rawArray['pages'] : [];
         foreach ($defaults['pages'] as $key => $defaultVal) {
@@ -617,9 +623,33 @@ class SiteSettingService
 
         return [
             'disabled_behavior' => $behavior,
+            'ticket_price_mask' => $ticketPriceMask,
             'pages' => $pages,
             'home_sections' => $homeSections,
         ];
+    }
+
+    /**
+     * Determine whether ticket prices on public/portal views should be masked as "?K".
+     *
+     * @param  array<string, mixed>|null  $visibility
+     * @param  array<string, mixed>|null  $paymentStatus
+     */
+    public function isTicketPricesMasked(?array $visibility = null, ?array $paymentStatus = null): bool
+    {
+        $resolvedVisibility = $visibility ?? ($this->getCmsContent()['public_visibility'] ?? self::defaultPublicVisibility());
+        $mode = (string) ($resolvedVisibility['ticket_price_mask'] ?? 'auto');
+
+        if ($mode === 'always') {
+            return true;
+        }
+        if ($mode === 'off') {
+            return false;
+        }
+
+        $status = $paymentStatus ?? $this->getPaymentModeStatus();
+
+        return ($status['active_mode'] ?? 'manual_sim') === 'manual_sim';
     }
 
     public static function defaultNotificationSounds(): array

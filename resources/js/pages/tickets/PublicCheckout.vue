@@ -2,13 +2,16 @@
 import AuditoriumSeatPicker, { type VipSeatMapPayload } from '@/components/AuditoriumSeatPicker.vue';
 import PaymentMethodSelector from '@/components/PaymentMethodSelector.vue';
 import { usePaymentMethodOptions } from '@/composables/usePaymentMethodOptions';
+import { useTicketPriceDisplay } from '@/composables/useTicketPriceDisplay';
 import PublicLayout from '@/layouts/PublicLayout.vue';
-import { formatRupiah, wristbandLabel } from '@/lib/galaksiFormat';
+import { wristbandLabel } from '@/lib/galaksiFormat';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Calendar, CheckCircle2, Clock, KeyRound, Minus, Plus, ReceiptText, ShieldCheck, Ticket, TriangleAlert } from 'lucide-vue-next';
 import { computed, reactive, ref, watch } from 'vue';
 
 defineOptions({ layout: PublicLayout });
+
+const { formatTicketPrice, maskTicketBenefit } = useTicketPriceDisplay();
 
 interface PublicTier {
     id: number;
@@ -278,14 +281,14 @@ function tierZoneText(code: string): string {
                                 >
                                     <span v-for="b in t.benefits" :key="b" class="inline-flex items-center gap-1">
                                         <CheckCircle2 class="h-3 w-3 shrink-0" />
-                                        {{ b }}
+                                        {{ maskTicketBenefit(b) }}
                                     </span>
                                 </div>
                             </div>
 
                             <div class="flex shrink-0 items-center justify-between gap-5 sm:flex-col sm:items-end sm:gap-2">
                                 <div class="text-base font-extrabold tabular-nums text-[#14201E]">
-                                    {{ formatRupiah(t.price) }}
+                                    {{ formatTicketPrice(t.price) }}
                                 </div>
 
                                 <div
@@ -434,10 +437,10 @@ function tierZoneText(code: string): string {
                             >
                                 <div>
                                     <div class="font-bold text-[#14201E]">{{ quantities[t.id] }}× {{ t.name }}</div>
-                                    <div class="text-[11px] text-[#7D8A87]">{{ formatRupiah(t.price) }} / kursi</div>
+                                    <div class="text-[11px] text-[#7D8A87]">{{ formatTicketPrice(t.price) }} / kursi</div>
                                 </div>
                                 <span class="font-extrabold tabular-nums text-[#14201E]">
-                                    {{ formatRupiah(t.price * Number(quantities[t.id] || 0)) }}
+                                    {{ formatTicketPrice(t.price * Number(quantities[t.id] || 0)) }}
                                 </span>
                             </div>
                         </template>
@@ -458,17 +461,17 @@ function tierZoneText(code: string): string {
                     <div class="mt-5 space-y-2 border-t border-[#F0EFEA] pt-5">
                         <div v-if="qrisFeeAmount > 0" class="flex items-center justify-between text-xs text-[#60706D]">
                             <span>Subtotal Tiket ({{ totalQty }} tiket)</span>
-                            <span class="font-semibold tabular-nums text-[#14201E]">{{ formatRupiah(totalAmount) }}</span>
+                            <span class="font-semibold tabular-nums text-[#14201E]">{{ formatTicketPrice(totalAmount) }}</span>
                         </div>
                         <div v-if="qrisFeeAmount > 0" class="flex items-center justify-between text-xs text-[#60706D]">
                             <span>Biaya Transaksi</span>
-                            <span class="font-semibold tabular-nums text-[#14201E]">{{ formatRupiah(qrisFeeAmount) }}</span>
+                            <span class="font-semibold tabular-nums text-[#14201E]">{{ formatTicketPrice(qrisFeeAmount) }}</span>
                         </div>
                         <div class="flex items-end justify-between pt-1">
                             <div>
                                 <div class="text-xs font-medium text-[#60706D]">Total Tagihan ({{ totalQty }} tiket)</div>
                                 <div class="mt-0.5 text-2xl font-extrabold tabular-nums text-[#005E50]">
-                                    {{ formatRupiah(payableAmount) }}
+                                    {{ formatTicketPrice(payableAmount) }}
                                 </div>
                             </div>
                             <span class="rounded-full bg-[#EBF6F3] px-3 py-1 text-[11px] font-bold text-[#006858]"> {{ methodBadgeLabel }} </span>

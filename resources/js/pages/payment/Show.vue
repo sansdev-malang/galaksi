@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import QrCodeCanvas from '@/components/QrCodeCanvas.vue';
 import { useRoleTheme } from '@/composables/useRoleTheme';
+import { useTicketPriceDisplay } from '@/composables/useTicketPriceDisplay';
 import { formatRupiah } from '@/lib/galaksiFormat';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { useConnectionStatus, useEchoPublic } from '@laravel/echo-vue';
@@ -8,10 +9,12 @@ import { AlertCircle, ArrowLeft, Building2, Check, CheckCircle2, Clock, Copy, Qr
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 const { roleTheme } = useRoleTheme();
+const { isTicketPriceMasked, formatTicketPrice } = useTicketPriceDisplay();
 
 interface Props {
     payment: {
         payment_code: string;
+        is_ticket_payment?: boolean;
         gateway: string;
         method: string | null;
         method_label?: string;
@@ -40,6 +43,9 @@ interface Props {
 const props = defineProps<Props>();
 
 const page = usePage<{ errors?: Record<string, string> }>();
+const displayAmount = computed(() =>
+    props.payment.is_ticket_payment && isTicketPriceMasked.value ? formatTicketPrice(props.payment.amount) : formatRupiah(props.payment.amount),
+);
 const simulating = ref(false);
 const checkingStatus = ref(false);
 const cancelling = ref(false);
@@ -355,7 +361,7 @@ function cancelPendingPayment() {
                                         @click="copyTotalAmount"
                                         class="inline-flex cursor-pointer items-center gap-1 font-extrabold tabular-nums text-[#005E50] hover:underline"
                                     >
-                                        <span>{{ formatRupiah(payment.amount) }}</span>
+                                        <span>{{ displayAmount }}</span>
                                         <Check v-if="copiedAmount" class="h-3 w-3" />
                                         <Copy v-else class="h-3 w-3 opacity-70" />
                                     </button>
@@ -468,7 +474,7 @@ function cancelPendingPayment() {
 
                     <div class="flex items-center justify-between border-t border-[#F0EFEA] pt-3">
                         <span class="text-xs font-extrabold text-[#14201E]">Total Tagihan</span>
-                        <span class="text-xl font-extrabold tabular-nums text-[#005E50]">{{ formatRupiah(payment.amount) }}</span>
+                        <span class="text-xl font-extrabold tabular-nums text-[#005E50]">{{ displayAmount }}</span>
                     </div>
 
                     <div

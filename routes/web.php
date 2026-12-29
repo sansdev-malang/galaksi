@@ -121,6 +121,7 @@ Route::post('/portal/lookup', [BuyerPortalController::class, 'lookup'])
     ->middleware('throttle:lookup')
     ->name('buyer.lookup');
 Route::get('/my/{token}', [BuyerPortalController::class, 'show'])->name('buyer.portal');
+Route::post('/presence/ping', fn () => response()->noContent())->name('presence.ping');
 
 Route::middleware('auth')->group(function () {
     Route::post('/portal/link-family', [BuyerPortalController::class, 'linkFamily'])
@@ -183,6 +184,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('admin.')
         ->group(function () {
             Route::get('/', [AdminController::class, 'index'])->name('index');
+            Route::get('/online-users', [AdminController::class, 'onlineUsers'])->name('online-users');
+            Route::get('/online-users/feed', [AdminController::class, 'onlineUsersFeed'])->name('online-users.feed');
             Route::post('/event', [AdminController::class, 'updateEvent'])->name('event.update');
             Route::post('/editions', [AdminController::class, 'storeEdition'])->name('editions.store');
             Route::post('/editions/{event}/activate', [AdminController::class, 'activateEdition'])->name('editions.activate');
@@ -220,6 +223,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/cms/upload', [AdminController::class, 'uploadMedia'])->name('cms.upload');
             Route::post('/info-pages', [AdminController::class, 'updateInfoPages'])->name('info-pages.update');
             Route::post('/visibility', [AdminController::class, 'updatePublicVisibility'])->name('visibility.update');
+            Route::post('/ticket-price-mask', [AdminController::class, 'updateTicketPriceMask'])->name('ticket-price-mask.update');
             Route::post('/notification-sounds', [AdminController::class, 'updateNotificationSounds'])->name('notification-sounds.update');
             Route::post('/notification-sounds/upload', [AdminController::class, 'uploadNotificationAudio'])->name('notification-sounds.upload');
             Route::post('/sponsors', [AdminController::class, 'storeSponsor'])->name('sponsors.store');

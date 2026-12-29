@@ -117,6 +117,7 @@ class HandleInertiaRequests extends Middleware
                         'organizer_name' => $cms['organizer_name'] ?? 'Sekolah Alam Anak Saleh',
                         'social_links' => $cms['social_links'] ?? [],
                         'visibility' => $cms['public_visibility'] ?? SiteSettingService::defaultPublicVisibility(),
+                        'mask_ticket_prices' => $siteSettings->isTicketPricesMasked($cms['public_visibility'] ?? null),
                         'notification_sounds' => $cms['notification_sounds'] ?? SiteSettingService::defaultNotificationSounds(),
                         'payment_options' => $siteSettings->getPublicPaymentOptions($activeEvent),
                     ];
