@@ -230,13 +230,15 @@ onBeforeUnmount(() => {
                         <!-- Live Countdown Pembukaan -->
                         <div
                             v-if="countdownParts"
-                            class="shadow-xs relative z-10 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/95 px-3 py-2 ring-1 ring-[#EAD8A6] sm:px-3.5"
+                            class="shadow-xs relative z-10 mt-3 flex flex-col items-center justify-center gap-2 rounded-2xl bg-white/95 px-3 py-2.5 text-center ring-1 ring-[#EAD8A6] sm:flex-row sm:justify-between sm:px-3.5 sm:py-2 sm:text-left"
                         >
-                            <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[#9A4E16] sm:text-xs">
-                                <Clock class="h-3.5 w-3.5 text-[#F47B25]" />
-                                <span>Dibuka dalam</span>
+                            <span
+                                class="inline-flex items-center justify-center gap-1.5 text-[11px] font-extrabold text-[#9A4E16] sm:justify-start sm:text-xs"
+                            >
+                                <Clock class="h-3.5 w-3.5 shrink-0 text-[#F47B25]" />
+                                <span>Pembelian tiket dibuka dalam</span>
                             </span>
-                            <div class="flex items-center gap-1.5 font-mono tabular-nums">
+                            <div class="flex items-center justify-center gap-1.5 font-mono tabular-nums">
                                 <div class="flex items-baseline gap-0.5 rounded-lg bg-[#FFF7EF] px-2 py-1 ring-1 ring-[#F47B25]/20">
                                     <span class="text-xs font-extrabold text-[#1E242B] sm:text-sm">{{ countdownParts.days }}</span>
                                     <span class="font-sans text-[9.5px] font-bold text-[#9A4E16]">h</span>
