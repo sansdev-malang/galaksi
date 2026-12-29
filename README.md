@@ -106,18 +106,6 @@ composer dev
 
 ---
 
-## Data Awal & Keamanan Produksi
-
-> `GalaksiSeeder` ditujukan hanya untuk kebutuhan pengembangan dan pengujian pada lingkungan `local` / `testing`.
->
-> **Penting sebelum go-live produksi:**
->
-> - Jangan menyimpan atau membiarkan akun demo bawaan seeder dengan kata sandi default tetap aktif di server produksi.
-> - Gunakan akun staf resmi panitia dengan kata sandi kuat serta import data keluarga (KK) asli melalui Panel Admin.
-> - Nonaktifkan daftar _Akun Demo Login_ di pengaturan Super Admin sebelum publikasi resmi acara.
-
----
-
 ## Pengujian (Testing)
 
 Jalankan seluruh test suite PHPUnit dan build produksi Vite:
