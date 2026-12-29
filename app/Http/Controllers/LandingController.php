@@ -10,16 +10,16 @@ use App\Models\Tenant;
 use App\Models\TicketTier;
 use App\Models\VvipSeat;
 use App\Services\Settings\SiteSettingService;
-use App\Services\Ticketing\ParentTicketingService;
+use App\Services\Ticketing\TicketPurchaseService;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class LandingController extends Controller
 {
-    public function index(ParentTicketingService $parentService, SiteSettingService $siteSettings): Response
+    public function index(TicketPurchaseService $purchaseService, SiteSettingService $siteSettings): Response
     {
         $event = Event::where('is_active', true)->firstOrFail();
-        $parentService->releaseExpiredVvipHolds($event->id);
+        $purchaseService->releaseExpiredTicketHoldsThrottled($event->id);
 
         $tiers = TicketTier::where('event_id', $event->id)
             ->where('is_active', true)

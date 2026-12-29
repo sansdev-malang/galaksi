@@ -21,6 +21,7 @@ use App\Services\Settings\SiteSettingService;
 use App\Support\PhoneNumber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -75,6 +76,15 @@ class TicketPurchaseService
         }
 
         return null;
+    }
+
+    public function releaseExpiredTicketHoldsThrottled(int $eventId, int $ttlSeconds = 5): int
+    {
+        if (! app()->runningUnitTests() && ! Cache::add("galaksi:release_holds_throttle:{$eventId}", 1, $ttlSeconds)) {
+            return 0;
+        }
+
+        return $this->releaseExpiredTicketHolds($eventId);
     }
 
     public function releaseExpiredTicketHolds(int $eventId): int
@@ -375,6 +385,7 @@ class TicketPurchaseService
                         'held_until' => null,
                         'held_by_order_id' => null,
                     ]);
+                VipSeat::forgetSeatMapCache($lockedOrder->event_id);
                 $lockedOrder->update(['status' => 'expired']);
                 $lockedOrder->tickets()->update(['status' => TicketStatus::CANCELLED]);
 
@@ -450,6 +461,7 @@ class TicketPurchaseService
                     'held_until' => null,
                     'held_by_order_id' => null,
                 ]);
+            VipSeat::forgetSeatMapCache($lockedOrder->event_id);
             $lockedOrder->update(['status' => 'cancelled']);
             $lockedOrder->tickets()->update(['status' => TicketStatus::CANCELLED]);
         });

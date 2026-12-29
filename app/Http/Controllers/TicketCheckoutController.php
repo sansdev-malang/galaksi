@@ -39,7 +39,7 @@ class TicketCheckoutController extends Controller
     {
         $event = Event::where('is_active', true)->first();
         if ($event) {
-            $purchaseService->releaseExpiredTicketHolds($event->id);
+            $purchaseService->releaseExpiredTicketHoldsThrottled($event->id);
         }
 
         $tiers = $event
@@ -164,22 +164,22 @@ class TicketCheckoutController extends Controller
             'scheduleOverview' => $scheduleOverview,
             'tiers' => $tiers,
             'vvipSeatsPreview' => $vvipSeatsPreview,
-            'vipSeatMap' => $event ? VipSeat::mapPayloadForEvent($event->id) : ['vip1Rows' => [], 'vip2Rows' => [], 'vvipTotal' => 200],
+            'vipSeatMap' => $event ? VipSeat::cachedMapPayloadForEvent($event->id) : ['vip1Rows' => [], 'vip2Rows' => [], 'vvipTotal' => 200],
             'cms' => $siteSettings->getCmsContent(),
             'feeSettings' => $event?->feeSettingsSummary() ?? ['qris_fee_percent' => 0.7, 'fb_runner_fee' => 2000],
         ]);
     }
 
-    public function seatsJson(TicketPurchaseService $purchaseService): JsonResponse
+    public function seatsJson(TicketPurchaseService $purchaseService, SiteSettingService $siteSettings): JsonResponse
     {
-        $event = Event::where('is_active', true)->first();
-        if (! $event) {
+        $eventId = $siteSettings->getActiveEventId();
+        if (! $eventId) {
             return response()->json(['vip1Rows' => [], 'vip2Rows' => [], 'vvipTotal' => 200]);
         }
 
-        $purchaseService->releaseExpiredTicketHolds($event->id);
+        $purchaseService->releaseExpiredTicketHoldsThrottled($eventId);
 
-        return response()->json(VipSeat::mapPayloadForEvent($event->id));
+        return response()->json(VipSeat::cachedMapPayloadForEvent($eventId));
     }
 
     public function lookupPublic(Request $request, TicketPurchaseService $purchaseService): RedirectResponse

@@ -309,6 +309,7 @@ class PaymentFulfillmentService
                 'held_by_upgrade_id' => null,
                 'ticket_id' => null,
             ]);
+        VipSeat::forgetSeatMapCache($ticket->event_id);
 
         $assignedSeatCode = $ticket->seat_code;
         if ($toTier && in_array($toTier->code, ['VIP1', 'VIP2'], true)) {

@@ -18,6 +18,12 @@ class VvipSeat extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        static::saved(fn (self $seat) => VipSeat::forgetSeatMapCache($seat->event_id));
+        static::deleted(fn (self $seat) => VipSeat::forgetSeatMapCache($seat->event_id));
+    }
+
     public static function totalSeatsCount(?int $eventId = null): int
     {
         if ($eventId !== null) {

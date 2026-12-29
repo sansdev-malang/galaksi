@@ -306,6 +306,7 @@ class TicketUpgradeService
                 'held_until' => null,
                 'held_by_upgrade_id' => null,
             ]);
+        VipSeat::forgetSeatMapCache($upgrade->ticket?->event_id);
 
         $upgrade->update(['status' => $upgradeStatus]);
         if ($upgrade->payment && $upgrade->payment->status === PaymentStatus::PENDING) {

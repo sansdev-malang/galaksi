@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Cache;
 
 class VipSeat extends Model
 {
@@ -18,6 +19,25 @@ class VipSeat extends Model
         return [
             'held_until' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(fn (self $seat) => self::forgetSeatMapCache($seat->event_id));
+        static::deleted(fn (self $seat) => self::forgetSeatMapCache($seat->event_id));
+    }
+
+    public static function forgetSeatMapCache(?int $eventId = null): void
+    {
+        try {
+            if ($eventId) {
+                Cache::forget("galaksi:seat_map:{$eventId}");
+
+                return;
+            }
+        } catch (\Throwable) {
+            // Non-fatal if cache store is temporarily unavailable.
+        }
     }
 
     /**
@@ -197,6 +217,7 @@ class VipSeat extends Model
                 self::insert($chunk);
             }
         }
+        self::forgetSeatMapCache($eventId);
     }
 
     public static function syncForEventQuota(int $eventId, ?int $vip1Quota = null, ?int $vip2Quota = null): void
@@ -259,6 +280,7 @@ class VipSeat extends Model
                 self::insert($chunk);
             }
         }
+        self::forgetSeatMapCache($eventId);
     }
 
     /**
@@ -268,94 +290,84 @@ class VipSeat extends Model
      */
     public static function mapPayloadForEvent(int $eventId): array
     {
-        $vip1Count = self::where('event_id', $eventId)->where('tier_code', 'VIP1')->count();
-        $vip2Count = self::where('event_id', $eventId)->where('tier_code', 'VIP2')->count();
-        if ($vip1Count === 0 || $vip2Count === 0) {
-            self::syncForEventQuota($eventId);
-        }
-
-        $vvipQuota = VvipSeat::totalSeatsCount($eventId);
-        $vvipLayout = VvipSeat::buildInvertedTriangleLayout($vvipQuota > 0 ? $vvipQuota : VvipSeat::DEFAULT_TOTAL_SEATS);
-
-        $vvipSeats = VvipSeat::where('event_id', $eventId)
-            ->orderBy('row_label')
-            ->orderBy('seat_number')
-            ->get(['id', 'row_label', 'side', 'seat_number', 'seat_code', 'status']);
-        $vvipByRow = $vvipSeats->groupBy('row_label');
-
         $vipSeats = self::where('event_id', $eventId)
             ->orderBy('row_label')
             ->orderBy('seat_number')
             ->get(['id', 'tier_code', 'row_label', 'side', 'seat_number', 'seat_code', 'status']);
 
-        $vip1ByRow = $vipSeats->where('tier_code', 'VIP1')->groupBy('row_label');
-        $vip2ByRow = $vipSeats->where('tier_code', 'VIP2')->groupBy('row_label');
+        if (! $vipSeats->contains('tier_code', 'VIP1') || ! $vipSeats->contains('tier_code', 'VIP2')) {
+            self::syncForEventQuota($eventId);
+            $vipSeats = self::where('event_id', $eventId)
+                ->orderBy('row_label')
+                ->orderBy('seat_number')
+                ->get(['id', 'tier_code', 'row_label', 'side', 'seat_number', 'seat_code', 'status']);
+        }
+
+        $vvipSeats = VvipSeat::where('event_id', $eventId)
+            ->orderBy('row_label')
+            ->orderBy('seat_number')
+            ->get(['id', 'row_label', 'side', 'seat_number', 'seat_code', 'status']);
+
+        $vvipQuota = $vvipSeats->count();
+        $vvipLayout = VvipSeat::buildInvertedTriangleLayout($vvipQuota > 0 ? $vvipQuota : VvipSeat::DEFAULT_TOTAL_SEATS);
+
+        $vvipBuckets = [];
+        foreach ($vvipSeats as $s) {
+            $vvipBuckets[$s->row_label][$s->side][] = [
+                'id' => $s->id,
+                'seat_code' => $s->seat_code,
+                'seat_number' => $s->seat_number,
+                'status' => $s->status,
+                'tier_code' => 'VVIP',
+            ];
+        }
+
+        $vip1Buckets = [];
+        $vip2Buckets = [];
+        foreach ($vipSeats as $s) {
+            $item = [
+                'id' => $s->id,
+                'seat_code' => $s->seat_code,
+                'seat_number' => $s->seat_number,
+                'status' => $s->status,
+                'tier_code' => $s->tier_code,
+            ];
+            if ($s->tier_code === 'VIP1') {
+                $vip1Buckets[$s->row_label][$s->side][] = $item;
+            } elseif ($s->tier_code === 'VIP2') {
+                $vip2Buckets[$s->row_label][$s->side][] = $item;
+            }
+        }
 
         $allFrontRowLabels = collect(array_keys($vvipLayout))
-            ->merge($vvipByRow->keys())
-            ->merge($vip1ByRow->keys())
+            ->merge(array_keys($vvipBuckets))
+            ->merge(array_keys($vip1Buckets))
             ->unique()
             ->sort()
             ->values();
 
         $vip1Rows = [];
         foreach ($allFrontRowLabels as $rowLabel) {
-            $vvipCounts = $vvipLayout[$rowLabel] ?? ['LEFT' => 0, 'RIGHT' => 0];
-            $rowCollection = $vip1ByRow->get($rowLabel, collect());
-            $vvipRowCollection = $vvipByRow->get($rowLabel, collect());
+            $rowKey = (string) $rowLabel;
+            $vvipCounts = $vvipLayout[$rowKey] ?? ['LEFT' => 0, 'RIGHT' => 0];
             $vip1Rows[] = [
-                'rowLabel' => (string) $rowLabel,
+                'rowLabel' => $rowKey,
                 'vvipLeft' => (int) ($vvipCounts['LEFT'] ?? 0),
                 'vvipRight' => (int) ($vvipCounts['RIGHT'] ?? 0),
-                'vvipLeftSeats' => $vvipRowCollection->where('side', 'LEFT')->sortBy('seat_number')->values()->map(fn (VvipSeat $s) => [
-                    'id' => $s->id,
-                    'seat_code' => $s->seat_code,
-                    'seat_number' => $s->seat_number,
-                    'status' => $s->status,
-                    'tier_code' => 'VVIP',
-                ])->all(),
-                'vvipRightSeats' => $vvipRowCollection->where('side', 'RIGHT')->sortBy('seat_number')->values()->map(fn (VvipSeat $s) => [
-                    'id' => $s->id,
-                    'seat_code' => $s->seat_code,
-                    'seat_number' => $s->seat_number,
-                    'status' => $s->status,
-                    'tier_code' => 'VVIP',
-                ])->all(),
-                'leftSeats' => $rowCollection->where('side', 'LEFT')->sortBy('seat_number')->values()->map(fn (self $s) => [
-                    'id' => $s->id,
-                    'seat_code' => $s->seat_code,
-                    'seat_number' => $s->seat_number,
-                    'status' => $s->status,
-                    'tier_code' => 'VIP1',
-                ])->all(),
-                'rightSeats' => $rowCollection->where('side', 'RIGHT')->sortBy('seat_number')->values()->map(fn (self $s) => [
-                    'id' => $s->id,
-                    'seat_code' => $s->seat_code,
-                    'seat_number' => $s->seat_number,
-                    'status' => $s->status,
-                    'tier_code' => 'VIP1',
-                ])->all(),
+                'vvipLeftSeats' => $vvipBuckets[$rowKey]['LEFT'] ?? [],
+                'vvipRightSeats' => $vvipBuckets[$rowKey]['RIGHT'] ?? [],
+                'leftSeats' => $vip1Buckets[$rowKey]['LEFT'] ?? [],
+                'rightSeats' => $vip1Buckets[$rowKey]['RIGHT'] ?? [],
             ];
         }
 
+        ksort($vip2Buckets);
         $vip2Rows = [];
-        foreach ($vip2ByRow->sortKeys() as $rowLabel => $rowCollection) {
+        foreach ($vip2Buckets as $rowLabel => $sides) {
             $vip2Rows[] = [
                 'rowLabel' => (string) $rowLabel,
-                'leftSeats' => $rowCollection->where('side', 'LEFT')->sortBy('seat_number')->values()->map(fn (self $s) => [
-                    'id' => $s->id,
-                    'seat_code' => $s->seat_code,
-                    'seat_number' => $s->seat_number,
-                    'status' => $s->status,
-                    'tier_code' => 'VIP2',
-                ])->all(),
-                'rightSeats' => $rowCollection->where('side', 'RIGHT')->sortBy('seat_number')->values()->map(fn (self $s) => [
-                    'id' => $s->id,
-                    'seat_code' => $s->seat_code,
-                    'seat_number' => $s->seat_number,
-                    'status' => $s->status,
-                    'tier_code' => 'VIP2',
-                ])->all(),
+                'leftSeats' => $sides['LEFT'] ?? [],
+                'rightSeats' => $sides['RIGHT'] ?? [],
             ];
         }
 
@@ -364,6 +376,20 @@ class VipSeat extends Model
             'vip2Rows' => $vip2Rows,
             'vvipTotal' => $vvipQuota,
         ];
+    }
+
+    /**
+     * Serve seat map with a short cache window for high-concurrency public reads.
+     *
+     * @return array<string, mixed>
+     */
+    public static function cachedMapPayloadForEvent(int $eventId, int $ttlSeconds = 3): array
+    {
+        if (app()->runningUnitTests() || $ttlSeconds <= 0) {
+            return self::mapPayloadForEvent($eventId);
+        }
+
+        return Cache::remember("galaksi:seat_map:{$eventId}", $ttlSeconds, fn () => self::mapPayloadForEvent($eventId));
     }
 
     public function event(): BelongsTo
