@@ -272,7 +272,7 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
     >
         <!-- Top Brand Logo Header -->
         <div
-            class="flex flex-col items-center justify-center bg-white px-5 pb-3 pt-[max(1.75rem,calc(env(safe-area-inset-top)+0.75rem))] text-center lg:pt-6"
+            class="flex flex-col items-center justify-center bg-gradient-to-b from-[#FBF0CE] via-[#FFF9E8] to-white px-5 pb-4 pt-[max(1.75rem,calc(env(safe-area-inset-top)+0.75rem))] text-center lg:pt-6"
         >
             <img
                 src="/images/logo-galaksi.webp"

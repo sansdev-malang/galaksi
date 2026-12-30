@@ -375,7 +375,13 @@ function syncThemeColor() {
     if (typeof document === 'undefined' || !document.head) return;
     if (document.getElementById('galaksi-splash')) return;
     const target =
-        isHomePage.value || isBazarPage.value || isInfoPage.value || isInfoBoothPage.value || isSponsorPage.value || isBuyerPortalPage.value
+        isHomePage.value ||
+        isBazarPage.value ||
+        isInfoPage.value ||
+        isInfoBoothPage.value ||
+        isSponsorPage.value ||
+        isBuyerPortalPage.value ||
+        isLoginHeroPage.value
             ? '#FBF0CE'
             : isTicketDetailPage.value
               ? '#F4EFE9'
@@ -387,7 +393,10 @@ function syncThemeColor() {
     document.head.appendChild(meta);
 }
 
-watch([isHomePage, isTicketDetailPage, isBazarPage, isInfoPage, isInfoBoothPage, isSponsorPage, isBuyerPortalPage], syncThemeColor);
+watch(
+    [isHomePage, isTicketDetailPage, isBazarPage, isInfoPage, isInfoBoothPage, isSponsorPage, isBuyerPortalPage, isLoginHeroPage],
+    syncThemeColor,
+);
 onMounted(() => {
     syncThemeColor();
     window.addEventListener('galaksi:splash-dismissed', syncThemeColor);
@@ -1561,7 +1570,17 @@ onBeforeUnmount(() => {
                 </template>
             </main>
 
-            <div v-else :class="['galaksi-app-enter', isAuthFocusedPage ? 'flex flex-1 flex-col justify-center' : '']">
+            <div
+                v-else
+                :class="[
+                    'galaksi-app-enter',
+                    isAuthFocusedPage
+                        ? isLoginHeroPage
+                            ? 'flex flex-1 flex-col justify-start lg:justify-center'
+                            : 'flex flex-1 flex-col justify-center'
+                        : '',
+                ]"
+            >
                 <slot />
             </div>
         </div>
