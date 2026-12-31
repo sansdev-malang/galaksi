@@ -2,6 +2,7 @@
 import PwaInstallManager from '@/components/PwaInstallManager.vue';
 import SocialBrandIcon from '@/components/SocialBrandIcon.vue';
 import TicketScheduleFlyerModal, { type TicketScheduleFlyerPayload } from '@/components/TicketScheduleFlyerModal.vue';
+import { useFlashToast, type FlashPayload } from '@/composables/useFlashToast';
 import { usePresenceHeartbeat } from '@/composables/usePresenceHeartbeat';
 import { useRoleTheme } from '@/composables/useRoleTheme';
 import { playAlertChime, showBrowserNotification, subscribeToWebPush } from '@/lib/galaksiAudio';
@@ -219,7 +220,7 @@ function openNotificationsFromSheet() {
 }
 
 const page = usePage<{
-    flash?: { success?: string | null; error?: string | null };
+    flash?: FlashPayload;
 }>();
 
 const PUBLIC_NAV_PATHS = new Set([
@@ -500,16 +501,9 @@ usePresenceHeartbeat(() => {
     return authSession.value.loggedIn;
 });
 
-watch(
-    () => [page.props.flash?.success, page.props.flash?.error] as const,
-    ([successMsg, errorMsg]) => {
-        if (errorMsg) {
-            pushNotifToast('error', errorMsg);
-        } else if (successMsg) {
-            pushNotifToast('success', successMsg);
-        }
-    },
-    { immediate: true },
+useFlashToast(
+    () => page.props.flash,
+    (tone, message) => pushNotifToast(tone, message),
 );
 
 function handleLogout() {

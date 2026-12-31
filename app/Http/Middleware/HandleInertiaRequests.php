@@ -8,6 +8,7 @@ use App\Models\Family;
 use App\Services\Settings\SiteSettingService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -138,6 +139,9 @@ class HandleInertiaRequests extends Middleware
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
                 'importSummary' => fn () => $request->session()->get('importSummary'),
+                'id' => fn () => ($request->session()->has('success') || $request->session()->has('error'))
+                    ? (string) Str::uuid()
+                    : null,
             ],
             'vapidPublicKey' => fn () => config('services.webpush.public_key'),
         ]);

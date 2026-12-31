@@ -3,6 +3,7 @@ import AppContent from '@/components/AppContent.vue';
 import AppShell from '@/components/AppShell.vue';
 import AppSidebar from '@/components/AppSidebar.vue';
 import AppSidebarHeader from '@/components/AppSidebarHeader.vue';
+import { useFlashToast, type FlashPayload } from '@/composables/useFlashToast';
 import { usePresenceHeartbeat } from '@/composables/usePresenceHeartbeat';
 import { useRoleTheme } from '@/composables/useRoleTheme';
 import type { BreadcrumbItemType } from '@/types';
@@ -48,7 +49,7 @@ withDefaults(defineProps<Props>(), {
 
 const page = usePage<{
     auth?: { user?: { name?: string; email?: string; role?: string } };
-    flash?: { success?: string | null; error?: string | null };
+    flash?: FlashPayload;
 }>();
 const toastItem = ref<{ id: number; tone: 'success' | 'error'; text: string } | null>(null);
 let toastTimer: number | null = null;
@@ -219,16 +220,9 @@ watch(currentUrl, () => {
     showAdminMobileMenu.value = false;
 });
 
-watch(
+useFlashToast(
     () => page.props.flash,
-    (flash) => {
-        if (flash?.error) {
-            showToast('error', flash.error);
-        } else if (flash?.success) {
-            showToast('success', flash.success);
-        }
-    },
-    { immediate: true, deep: true },
+    (tone, message) => showToast(tone, message),
 );
 </script>
 
