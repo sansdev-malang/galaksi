@@ -125,6 +125,7 @@ Route::get('/my/{token}', [BuyerPortalController::class, 'show'])->name('buyer.p
 Route::post('/presence/ping', fn () => response()->noContent())->name('presence.ping');
 
 Route::middleware('auth')->group(function () {
+    Route::get('/verifikasi-wali', [BuyerPortalController::class, 'showVerifyFamily'])->name('buyer.family.verify');
     Route::post('/portal/link-family', [BuyerPortalController::class, 'linkFamily'])
         ->middleware('throttle:parent-verify')
         ->name('buyer.family.link');
@@ -201,7 +202,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/tickets/{ticket}/assign-vvip-seat', [AdminController::class, 'assignVvipSeat'])->name('tickets.assign-vvip-seat');
             Route::post('/upgrade-rules/{rule}', [AdminController::class, 'updateUpgradeRule'])->name('upgrade-rules.update');
             Route::post('/hubs', [AdminController::class, 'storeHub'])->name('hubs.store');
+            Route::post('/hubs/{hub}/update', [AdminController::class, 'updateHub'])->name('hubs.update');
             Route::post('/hubs/{hub}/toggle', [AdminController::class, 'toggleHub'])->name('hubs.toggle');
+            Route::post('/hubs/{hub}/delete', [AdminController::class, 'destroyHub'])->name('hubs.delete');
             Route::post('/tenants', [AdminController::class, 'storeTenant'])->name('tenants.store');
             Route::post('/tenants/{tenant}/update', [AdminController::class, 'updateTenant'])->name('tenants.update');
             Route::post('/tenants/{tenant}/toggle-open', [AdminController::class, 'toggleTenantOpen'])->name('tenants.toggle-open');

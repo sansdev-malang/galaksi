@@ -15,6 +15,7 @@ interface Props {
     zoomEyebrow?: string;
     zoomTitle?: string;
     zoomHint?: string;
+    caption?: string;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -28,6 +29,7 @@ const props = withDefaults(defineProps<Props>(), {
     zoomEyebrow: 'Mode Scan Gate',
     zoomTitle: '',
     zoomHint: 'Naikkan kecerahan layar HP Anda agar pemindaian di gerbang masuk berjalan cepat.',
+    caption: '',
 });
 
 const dataUrl = ref<string>('');
@@ -87,7 +89,7 @@ defineExpose({
             @click="openZoom"
             :title="zoomable ? 'Klik untuk perbesar QR agar mudah discan' : undefined"
             :class="[
-                'group relative inline-flex items-center justify-center rounded-2xl bg-white transition',
+                'group relative inline-flex flex-col items-center justify-center rounded-2xl bg-white transition',
                 fitCover
                     ? 'p-1 shadow-[0_6px_18px_rgba(16,42,35,0.06)] ring-1 ring-[#E2E8E5]'
                     : 'p-2.5 shadow-[0_8px_24px_rgba(16,42,35,0.08)] ring-1 ring-[#E6EAE7]',
@@ -95,6 +97,12 @@ defineExpose({
             ]"
         >
             <img :src="dataUrl" :alt="value" :style="{ width: `${size}px`, height: 'auto' }" class="block rounded-xl" />
+            <span
+                v-if="caption"
+                class="mt-1 select-all pb-0.5 font-mono text-xs font-extrabold tracking-[0.18em] text-[#14201E]"
+            >
+                {{ caption }}
+            </span>
             <span
                 v-if="zoomable"
                 class="shadow-xs pointer-events-none absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-white/95 text-[#005E50] opacity-90 ring-1 ring-black/[0.06] transition lg:opacity-0 lg:group-hover:opacity-100"

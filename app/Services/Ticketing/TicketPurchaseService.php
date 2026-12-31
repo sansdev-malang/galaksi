@@ -245,6 +245,15 @@ class TicketPurchaseService
         return false;
     }
 
+    private function resolveOrderUnitPrice(TicketTier $tier, bool $isParentBuyer): int
+    {
+        if ($isParentBuyer && (int) $tier->kk_upgrade_price > 0) {
+            return (int) $tier->kk_upgrade_price;
+        }
+
+        return (int) ($tier->public_price > 0 ? $tier->public_price : $tier->price);
+    }
+
     /**
      * Hold selected tickets in Buyer's cart for 5 minutes (before QRIS payment is created).
      *
@@ -254,7 +263,8 @@ class TicketPurchaseService
     {
         $this->releaseExpiredTicketHolds($event->id);
 
-        $event->assertTicketPurchaseOpenFor($this->isParentBuyer($event, $buyer), 'tiers');
+        $isParentBuyer = $this->isParentBuyer($event, $buyer);
+        $event->assertTicketPurchaseOpenFor($isParentBuyer, 'tiers');
 
         $cleanQuantities = collect($quantitiesByTierId)
             ->map(fn ($q) => max(0, (int) $q))
@@ -265,7 +275,7 @@ class TicketPurchaseService
             throw ValidationException::withMessages(['tiers' => 'Pilih 1 sampai 5 tiket per keranjang.']);
         }
 
-        return DB::transaction(function () use ($event, $cleanQuantities, $buyer, $holderData, $totalQty) {
+        return DB::transaction(function () use ($event, $cleanQuantities, $buyer, $holderData, $totalQty, $isParentBuyer) {
             $tiers = TicketTier::where('event_id', $event->id)
                 ->whereIn('id', $cleanQuantities->keys())
                 ->where('is_active', true)
@@ -287,7 +297,7 @@ class TicketPurchaseService
                 if ($tier->availableQuota() < $qty) {
                     throw ValidationException::withMessages(['tiers' => "Sisa kuota {$tier->name} tinggal {$tier->availableQuota()} kursi."]);
                 }
-                $unitPrice = (int) ($tier->public_price > 0 ? $tier->public_price : $tier->price);
+                $unitPrice = $this->resolveOrderUnitPrice($tier, $isParentBuyer);
                 $totalAmount += $unitPrice * $qty;
                 $defaultHubId = $defaultHubId ?: $tier->default_hub_id;
             }
@@ -321,7 +331,7 @@ class TicketPurchaseService
                 /** @var TicketTier $tier */
                 $tier = $tiers->get($tierId);
                 $tier->increment('reserved_count', $qty);
-                $unitPrice = (int) ($tier->public_price > 0 ? $tier->public_price : $tier->price);
+                $unitPrice = $this->resolveOrderUnitPrice($tier, $isParentBuyer);
                 $tierSeats = $seatHoldMap[$tier->code] ?? [];
 
                 for ($i = 0; $i < $qty; $i++) {
@@ -501,7 +511,8 @@ class TicketPurchaseService
     {
         $this->releaseExpiredTicketHolds($event->id);
 
-        $event->assertTicketPurchaseOpenFor($this->isParentBuyer($event, $existingBuyer), 'tiers');
+        $isParentBuyer = $this->isParentBuyer($event, $existingBuyer);
+        $event->assertTicketPurchaseOpenFor($isParentBuyer, 'tiers');
 
         $cleanQuantities = collect($quantitiesByTierId)
             ->map(fn ($q) => max(0, (int) $q))
@@ -512,7 +523,7 @@ class TicketPurchaseService
             throw ValidationException::withMessages(['tiers' => 'Pilih 1 sampai 5 tiket per transaksi publik.']);
         }
 
-        return DB::transaction(function () use ($event, $cleanQuantities, $buyerData, $totalQty, $existingBuyer) {
+        return DB::transaction(function () use ($event, $cleanQuantities, $buyerData, $totalQty, $existingBuyer, $isParentBuyer) {
             $tiers = TicketTier::where('event_id', $event->id)
                 ->whereIn('id', $cleanQuantities->keys())
                 ->where('is_active', true)
@@ -534,7 +545,7 @@ class TicketPurchaseService
                 if ($tier->availableQuota() < $qty) {
                     throw ValidationException::withMessages(['tiers' => "Sisa kuota {$tier->name} tinggal {$tier->availableQuota()} kursi."]);
                 }
-                $unitPrice = (int) ($tier->public_price > 0 ? $tier->public_price : $tier->price);
+                $unitPrice = $this->resolveOrderUnitPrice($tier, $isParentBuyer);
                 $totalAmount += $unitPrice * $qty;
                 $defaultHubId = $defaultHubId ?: $tier->default_hub_id;
             }
@@ -604,7 +615,7 @@ class TicketPurchaseService
                 /** @var TicketTier $tier */
                 $tier = $tiers->get($tierId);
                 $tier->increment('reserved_count', $qty);
-                $unitPrice = (int) ($tier->public_price > 0 ? $tier->public_price : $tier->price);
+                $unitPrice = $this->resolveOrderUnitPrice($tier, $isParentBuyer);
                 $tierSeats = $seatHoldMap[$tier->code] ?? [];
 
                 for ($i = 0; $i < $qty; $i++) {
@@ -652,7 +663,7 @@ class TicketPurchaseService
             ]);
 
             PaymentFulfillmentService::initializeGatewayCharge($gateway, $payment, [
-                'description' => "Tiket Umum ({$totalQty} tiket) - GALAKSI",
+                'description' => $isParentBuyer ? "Tiket Wali Murid ({$totalQty} tiket) - GALAKSI" : "Tiket Umum ({$totalQty} tiket) - GALAKSI",
                 'customer_name' => $holderName,
                 'customer_phone' => $phone ?: $buyer->phone,
             ]);
@@ -993,7 +1004,7 @@ class TicketPurchaseService
                     $q->orWhereHas('buyer', fn ($bq) => $bq->whereRaw('LOWER(email) = ?', [$lower]));
                 }
             })
-            ->with(['currentTier:id,code,name,wristband_color,wristband_label,open_gate_label', 'order:id,paid_at,created_at', 'bazarVoucher:id,ticket_id,code,amount,status'])
+            ->with(['currentTier:id,code,name,wristband_color,wristband_label,open_gate_label,gate_label', 'order:id,paid_at,created_at', 'bazarVoucher:id,ticket_id,code,amount,status'])
             ->latest()
             ->limit($limit)
             ->get();

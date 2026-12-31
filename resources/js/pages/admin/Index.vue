@@ -134,6 +134,7 @@ interface Props {
         wristband_label: string | null;
         ticket_type_label: string | null;
         open_gate_label: string | null;
+        gate_label: string | null;
         zone_label: string | null;
         benefits: string[];
         allow_checkin_upgrade: boolean;
@@ -1511,6 +1512,13 @@ const DEFAULT_WRISTBAND_LABELS: Record<string, string> = {
     amber: 'Gelang Gold (Emas)',
 };
 
+const DEFAULT_GATE_LABELS: Record<string, string> = {
+    FESTIVAL: 'Gate Utama Timur',
+    VIP2: 'Gate VIP Selatan',
+    VIP1: 'Gate VIP Selatan',
+    VVIP: 'Lounge VVIP Selatan',
+};
+
 function mapEditableTier(t: Props['tiers'][number]) {
     const color = t.wristband_color || 'emerald';
     return {
@@ -1519,6 +1527,7 @@ function mapEditableTier(t: Props['tiers'][number]) {
         wristband_label: t.wristband_label || DEFAULT_WRISTBAND_LABELS[color] || 'Gelang Peserta',
         ticket_type_label: t.ticket_type_label || (t.code === 'VVIP' ? 'Paket 2 Kursi' : 'Per Kursi'),
         open_gate_label: t.open_gate_label || '',
+        gate_label: t.gate_label || DEFAULT_GATE_LABELS[t.code] || 'Gate Utama Timur',
         zone_label: t.zone_label || '',
         benefits: Array.isArray(t.benefits) && t.benefits.length > 0 ? [...t.benefits] : [''],
     };
@@ -1567,11 +1576,38 @@ function saveRule(r: (typeof ruleEdits)[number]) {
 
 // Hub Form
 const hubForm = useForm({ code: '', name: '', zone_note: '' });
+const editingHubId = ref<number | null>(null);
+const hubEditForm = useForm({ code: '', name: '', zone_note: '' });
 function createHub() {
     hubForm.post('/admin/hubs', {
         preserveScroll: true,
         onSuccess: () => hubForm.reset(),
     });
+}
+function startEditHub(h: Props['hubs'][number]) {
+    editingHubId.value = h.id;
+    hubEditForm.code = h.code;
+    hubEditForm.name = h.name;
+    hubEditForm.zone_note = h.zone_note || '';
+}
+function cancelEditHub() {
+    editingHubId.value = null;
+    hubEditForm.reset();
+    hubEditForm.clearErrors();
+}
+function saveHubEdit(id: number) {
+    hubEditForm.post(`/admin/hubs/${id}/update`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            editingHubId.value = null;
+        },
+    });
+}
+function deleteHub(h: Props['hubs'][number]) {
+    if (!window.confirm(`Hapus titik Hub "${h.name}" (${h.code})? Hub yang sudah memiliki riwayat pesanan tidak dapat dihapus.`)) {
+        return;
+    }
+    router.post(`/admin/hubs/${h.id}/delete`, {}, { preserveScroll: true });
 }
 function toggleHub(id: number) {
     router.post(`/admin/hubs/${id}/toggle`, {}, { preserveScroll: true });
@@ -3179,12 +3215,6 @@ const { roleTheme } = useRoleTheme();
                             <span :class="['text-[10px] font-extrabold uppercase tracking-[0.16em]', roleTheme.heroAccentTextClass]">
                                 {{ roleTheme.badgeLabel }} · GALAKSI {{ props.event.edition_year || 2027 }}
                             </span>
-                            <Link
-                                href="/admin?tab=editions"
-                                class="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold text-white ring-1 ring-white/25"
-                            >
-                                {{ props.event.edition_label || 'Edisi Aktif' }}
-                            </Link>
                         </div>
                         <h1 class="mt-0.5 truncate text-lg font-black tracking-tight">
                             {{ activeSectionLabel }}
@@ -3268,13 +3298,6 @@ const { roleTheme } = useRoleTheme();
                         <span :class="['text-[10px] font-extrabold uppercase tracking-[0.16em]', roleTheme.desktopEyebrowClass]">
                             {{ roleTheme.badgeLabel }} · GALAKSI {{ props.event.edition_year || 2027 }}
                         </span>
-                        <Link
-                            href="/admin?tab=editions"
-                            class="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-extrabold text-primary hover:bg-primary/20"
-                        >
-                            <Calendar class="h-3 w-3" />
-                            <span>{{ props.event.edition_label || `Edisi ${props.event.edition_year || 2027}` }}</span>
-                        </Link>
                     </div>
                     <h1 class="mt-0.5 text-lg font-black tracking-tight text-foreground sm:text-xl">
                         {{ activeSectionLabel }}
@@ -4721,9 +4744,9 @@ const { roleTheme } = useRoleTheme();
                                 </button>
                             </div>
 
-                            <!-- Ketentuan & Fasilitas (Gelang Akses, Open Gate, Jenis Tiket, Zona, dan Poin Benefits) -->
-                            <div class="grid grid-cols-1 gap-3 border-t border-dashed pt-3 sm:grid-cols-2 md:grid-cols-12">
-                                <div class="md:col-span-2">
+                            <!-- Ketentuan & Fasilitas (Gelang Akses, Nama Gate, Open Gate, Jenis Tiket, Zona, dan Poin Benefits) -->
+                            <div class="grid grid-cols-1 gap-3 border-t border-dashed pt-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+                                <div>
                                     <label class="mb-1 block text-[10px] font-bold text-muted-foreground">Warna Gelang</label>
                                     <FloatingSelect
                                         :model-value="t.wristband_color"
@@ -4733,7 +4756,7 @@ const { roleTheme } = useRoleTheme();
                                         :options="WRISTBAND_COLOR_OPTIONS"
                                     />
                                 </div>
-                                <div class="md:col-span-3">
+                                <div>
                                     <label class="text-[10px] font-bold text-muted-foreground">Label Gelang Akses</label>
                                     <input
                                         v-model="t.wristband_label"
@@ -4742,7 +4765,16 @@ const { roleTheme } = useRoleTheme();
                                         class="mt-1 w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-semibold"
                                     />
                                 </div>
-                                <div class="md:col-span-2">
+                                <div>
+                                    <label class="text-[10px] font-bold text-muted-foreground">Nama Gate Masuk</label>
+                                    <input
+                                        v-model="t.gate_label"
+                                        type="text"
+                                        :placeholder="DEFAULT_GATE_LABELS[t.code] || 'Gate Utama Timur'"
+                                        class="mt-1 w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-semibold"
+                                    />
+                                </div>
+                                <div>
                                     <label class="text-[10px] font-bold text-muted-foreground">Jam Open Gate (Opsional)</label>
                                     <input
                                         v-model="t.open_gate_label"
@@ -4751,7 +4783,7 @@ const { roleTheme } = useRoleTheme();
                                         class="mt-1 w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-semibold"
                                     />
                                 </div>
-                                <div class="md:col-span-2">
+                                <div>
                                     <label class="text-[10px] font-bold text-muted-foreground">Jenis Tiket</label>
                                     <input
                                         v-model="t.ticket_type_label"
@@ -4760,7 +4792,7 @@ const { roleTheme } = useRoleTheme();
                                         class="mt-1 w-full rounded-lg border bg-background px-2.5 py-1.5 text-xs font-semibold"
                                     />
                                 </div>
-                                <div class="sm:col-span-2 md:col-span-3">
+                                <div>
                                     <label class="text-[10px] font-bold text-muted-foreground">Zona Kursi / Area</label>
                                     <input
                                         v-model="t.zone_label"
@@ -6165,30 +6197,92 @@ const { roleTheme } = useRoleTheme();
                             </div>
                         </form>
                         <div class="divide-y rounded-xl border px-3.5">
-                            <div v-for="h in hubs" :key="h.id" class="flex items-center justify-between gap-2 py-3 text-xs">
-                                <div class="min-w-0">
-                                    <div class="flex flex-wrap items-center gap-1.5">
-                                        <span class="font-bold text-foreground">{{ h.name }}</span>
-                                        <span class="rounded-md bg-muted px-2 py-0.5 font-mono text-[10px] font-bold text-muted-foreground">
-                                            {{ h.code }}
-                                        </span>
+                            <div v-for="h in hubs" :key="h.id" class="py-3 text-xs">
+                                <form v-if="editingHubId === h.id" @submit.prevent="saveHubEdit(h.id)" class="space-y-2 rounded-xl bg-muted/30 p-2.5">
+                                    <div class="grid grid-cols-1 gap-2 sm:grid-cols-12">
+                                        <input
+                                            v-model="hubEditForm.code"
+                                            type="text"
+                                            required
+                                            placeholder="Kode Hub"
+                                            class="rounded-xl border bg-background px-2.5 py-1.5 font-mono text-xs sm:col-span-4"
+                                        />
+                                        <input
+                                            v-model="hubEditForm.name"
+                                            type="text"
+                                            required
+                                            placeholder="Nama Hub"
+                                            class="rounded-xl border bg-background px-2.5 py-1.5 text-xs font-bold sm:col-span-8"
+                                        />
+                                        <input
+                                            v-model="hubEditForm.zone_note"
+                                            type="text"
+                                            placeholder="Catatan lokasi"
+                                            class="rounded-xl border bg-background px-2.5 py-1.5 text-xs sm:col-span-12"
+                                        />
                                     </div>
-                                    <div class="mt-0.5 truncate text-[11px] text-muted-foreground">
-                                        {{ h.zone_note || 'Lokasi utama area bazar' }}
+                                    <div class="flex items-center justify-end gap-1.5">
+                                        <button
+                                            type="button"
+                                            @click="cancelEditHub"
+                                            class="cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-bold hover:bg-muted"
+                                        >
+                                            Batal
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            :disabled="hubEditForm.processing"
+                                            class="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-primary px-3 py-1 text-[11px] font-black text-primary-foreground"
+                                        >
+                                            <Save class="h-3 w-3" />
+                                            <span>Simpan</span>
+                                        </button>
+                                    </div>
+                                </form>
+
+                                <div v-else class="flex items-center justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <span class="font-bold text-foreground">{{ h.name }}</span>
+                                            <span class="rounded-md bg-muted px-2 py-0.5 font-mono text-[10px] font-bold text-muted-foreground">
+                                                {{ h.code }}
+                                            </span>
+                                        </div>
+                                        <div class="mt-0.5 truncate text-[11px] text-muted-foreground">
+                                            {{ h.zone_note || 'Lokasi utama area bazar' }}
+                                        </div>
+                                    </div>
+                                    <div class="flex shrink-0 items-center gap-1.5">
+                                        <button
+                                            type="button"
+                                            @click="toggleHub(h.id)"
+                                            :class="[
+                                                'cursor-pointer rounded-full px-3 py-1 text-[10px] font-extrabold transition',
+                                                h.is_active
+                                                    ? 'bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300'
+                                                    : 'bg-muted text-muted-foreground hover:text-foreground',
+                                            ]"
+                                        >
+                                            {{ h.is_active ? 'Aktif' : 'Nonaktif' }}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            @click="startEditHub(h)"
+                                            title="Edit Hub"
+                                            class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                                        >
+                                            <Pencil class="h-3.5 w-3.5" />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            @click="deleteHub(h)"
+                                            title="Hapus Hub"
+                                            class="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border text-rose-600 transition hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                                        >
+                                            <Trash2 class="h-3.5 w-3.5" />
+                                        </button>
                                     </div>
                                 </div>
-                                <button
-                                    type="button"
-                                    @click="toggleHub(h.id)"
-                                    :class="[
-                                        'shrink-0 cursor-pointer rounded-full px-3 py-1 text-[10px] font-extrabold transition',
-                                        h.is_active
-                                            ? 'bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300'
-                                            : 'bg-muted text-muted-foreground hover:text-foreground',
-                                    ]"
-                                >
-                                    {{ h.is_active ? 'Aktif' : 'Nonaktif' }}
-                                </button>
                             </div>
                             <div v-if="hubs.length === 0" class="py-6 text-center text-xs text-muted-foreground">Belum ada titik Hub terdaftar.</div>
                         </div>

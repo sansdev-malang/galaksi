@@ -22,6 +22,8 @@ export interface CheckInTicketItem {
         level?: number;
         wristband_color: string | null;
         wristband_label?: string | null;
+        open_gate_label?: string | null;
+        gate_label?: string | null;
     };
     paid_upgrades?: Array<{
         id: number;
@@ -38,6 +40,7 @@ interface Props {
     initialShowGuide?: boolean;
     eventName?: string;
     venueName?: string;
+    openGateLabel?: string;
     isParentFamily?: boolean;
 }
 
@@ -46,6 +49,7 @@ const props = withDefaults(defineProps<Props>(), {
     initialShowGuide: false,
     eventName: 'GALAKSI 2027',
     venueName: 'Graha Cakrawala UM',
+    openGateLabel: 'Open Gate 07.30 WIB',
     isParentFamily: false,
 });
 
@@ -81,10 +85,18 @@ const nextPendingIndex = computed(() => {
     return -1;
 });
 
-function gateLabelForTier(code: string): string {
-    if (code === 'VVIP') return 'Lounge VVIP Selatan · 07.30 WIB';
-    if (code === 'VIP1' || code === 'VIP2') return 'Gate VIP Selatan · 07.30 WIB';
-    return 'Gate Utama Timur · 07.30 WIB';
+function gateLabelForTicket(ticket: CheckInTicketItem): string {
+    const customGate = (ticket.current_tier.gate_label || '').trim();
+    const gateName =
+        customGate ||
+        (ticket.current_tier.code === 'VVIP'
+            ? 'Lounge VVIP Selatan'
+            : ticket.current_tier.code === 'VIP1' || ticket.current_tier.code === 'VIP2'
+              ? 'Gate VIP Selatan'
+              : 'Gate Utama Timur');
+    const rawOpen = (ticket.current_tier.open_gate_label || '').trim() || (props.openGateLabel || '').trim() || 'Open Gate 07.30 WIB';
+    const openTime = rawOpen.replace(/^Open Gate\s*/i, '').trim() || '07.30 WIB';
+    return `${gateName} · ${openTime}`;
 }
 
 function pickInitialIndex() {
@@ -235,8 +247,8 @@ onBeforeUnmount(() => {
                             @click="activeMode = activeMode === 'qr' ? 'guide' : 'qr'"
                             class="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full bg-[#F3F5F4] px-3 text-[11px] font-bold text-[#3F514E] transition hover:bg-[#E7ECEA]"
                         >
-                            <QrCode v-if="activeMode === 'guide'" class="h-3.5 w-3.5 text-[#007B69]" />
-                            <HelpCircle v-else class="h-3.5 w-3.5 text-[#007B69]" />
+                            <QrCode v-if="activeMode === 'guide'" class="h-3.5 w-3.5 text-[#F47B25]" />
+                            <HelpCircle v-else class="h-3.5 w-3.5 text-[#F47B25]" />
                             <span>{{ activeMode === 'guide' ? 'Lihat QR' : 'Panduan' }}</span>
                         </button>
                         <button
@@ -267,7 +279,7 @@ onBeforeUnmount(() => {
                             :class="[
                                 'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold transition',
                                 idx === currentIndex
-                                    ? 'bg-[#064E3B] text-[#F2C24E]'
+                                    ? 'bg-[#F47B25] text-white shadow-xs'
                                     : !needsGateAction(t)
                                       ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
                                       : 'bg-[#F3F5F4] text-[#546460] hover:bg-[#E7ECEA]',
@@ -280,10 +292,8 @@ onBeforeUnmount(() => {
 
                     <!-- Essential Info Only -->
                     <div>
-                        <div class="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#007B69]">
+                        <div class="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#D96B27]">
                             <span>{{ activeTicket.current_tier.name }}</span>
-                            <span>·</span>
-                            <span class="font-mono">{{ activeTicket.ticket_code }}</span>
                             <template v-if="activeTicket.seat_code">
                                 <span>·</span>
                                 <span>Kursi {{ activeTicket.seat_code }}</span>
@@ -292,13 +302,19 @@ onBeforeUnmount(() => {
                         <h3 class="mt-1 truncate text-base font-extrabold text-[#14201E]">{{ activeTicket.holder_name }}</h3>
                         <p class="mt-0.5 text-[11px] font-medium text-[#60706D]">
                             {{ wristbandLabel(activeTicket.current_tier.wristband_color, activeTicket.current_tier.wristband_label) }} ·
-                            {{ gateLabelForTier(activeTicket.current_tier.code) }}
+                            {{ gateLabelForTicket(activeTicket) }}
                         </p>
                     </div>
 
                     <!-- Large Scannable QR (No extra download button / clutter) -->
                     <div class="mt-4 flex justify-center">
-                        <QrCodeCanvas :key="activeTicket.qr_token" :value="activeTicket.qr_token" :size="216" :zoomable="false" />
+                        <QrCodeCanvas
+                            :key="activeTicket.qr_token"
+                            :value="activeTicket.qr_token"
+                            :size="216"
+                            :zoomable="false"
+                            :caption="activeTicket.ticket_code"
+                        />
                     </div>
 
                     <!-- Clear 1-Line Status -->
@@ -336,8 +352,8 @@ onBeforeUnmount(() => {
                             :class="[
                                 'inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-1 rounded-full px-4 text-xs font-extrabold transition',
                                 nextPendingIndex >= 0
-                                    ? 'bg-[#064E3B] text-[#F2C24E] hover:brightness-110'
-                                    : 'bg-[#EBF6F3] text-[#005E50] hover:bg-[#D9EFE8]',
+                                    ? 'bg-[#F47B25] text-white shadow-[0_6px_16px_rgba(244,123,37,0.24)] hover:bg-[#E06A18]'
+                                    : 'bg-[#FFF5EC] text-[#9A4D10] ring-1 ring-[#F47B25]/25 hover:bg-[#FCEAD6]',
                             ]"
                         >
                             <span>
@@ -357,7 +373,7 @@ onBeforeUnmount(() => {
                     <ol class="space-y-3.5 text-left">
                         <li class="flex items-start gap-3">
                             <span
-                                class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EBF6F3] text-xs font-extrabold text-[#006858]"
+                                class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#FFF3E8] text-xs font-extrabold text-[#D96B27]"
                             >
                                 1
                             </span>
@@ -383,7 +399,7 @@ onBeforeUnmount(() => {
                         </li>
                         <li class="flex items-start gap-3 border-t border-slate-100 pt-3.5">
                             <span
-                                class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#E8F3FC] text-xs font-extrabold text-[#155E95]"
+                                class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#F5EFE0] text-xs font-extrabold text-[#785312]"
                             >
                                 3
                             </span>
@@ -399,7 +415,7 @@ onBeforeUnmount(() => {
                     <button
                         type="button"
                         @click="activeMode = 'qr'"
-                        class="mt-5 flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#064E3B] text-xs font-extrabold text-[#F2C24E] transition hover:brightness-110"
+                        class="mt-5 flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#F47B25] text-xs font-extrabold text-white shadow-[0_8px_20px_rgba(244,123,37,0.26)] transition hover:bg-[#E06A18]"
                     >
                         <QrCode class="h-4 w-4" />
                         <span>Buka QR Gate Sekarang →</span>

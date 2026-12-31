@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import NavFooter from '@/components/NavFooter.vue';
 import NavMain from '@/components/NavMain.vue';
 import NavUser from '@/components/NavUser.vue';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
@@ -13,7 +12,6 @@ import {
     Calendar,
     Camera,
     Coins,
-    ExternalLink,
     Eye,
     Home,
     LayoutDashboard,
@@ -29,7 +27,6 @@ import {
     Ticket,
     UserCog,
     Users,
-    UtensilsCrossed,
     Volume2,
 } from 'lucide-vue-next';
 import { computed } from 'vue';
@@ -123,13 +120,6 @@ const operatorOnlyItems = computed<NavItem[]>(() => {
 
     return items;
 });
-
-const footerNavItems: NavItem[] = [
-    { title: 'Beranda', href: '/', icon: ExternalLink },
-    { title: 'e-Ticket', href: '/e-ticket', icon: Ticket },
-    { title: 'Bazar F&B', href: '/bazar', icon: UtensilsCrossed },
-    { title: 'Liputan', href: '/liputan', icon: Camera },
-];
 </script>
 
 <template>
@@ -156,7 +146,6 @@ const footerNavItems: NavItem[] = [
         </SidebarContent>
 
         <SidebarFooter class="gap-2 pt-2">
-            <NavFooter :items="footerNavItems" />
             <NavUser />
         </SidebarFooter>
     </Sidebar>

@@ -72,6 +72,8 @@ interface Props {
     initialTier?: string;
     initialQuery?: string;
     isParentLoggedIn?: boolean;
+    canLinkFamily?: boolean;
+    buyerAccountType?: string | null;
     myTickets?: StaticDigitalTicket[];
     searchedTickets?: StaticDigitalTicket[];
     activeCartCount?: number;
@@ -117,6 +119,8 @@ const props = withDefaults(defineProps<Props>(), {
     initialTier: '',
     initialQuery: '',
     isParentLoggedIn: false,
+    canLinkFamily: true,
+    buyerAccountType: null,
     myTickets: () => [],
     searchedTickets: () => [],
     activeCartCount: 0,
@@ -306,6 +310,54 @@ const { isTicketPriceMasked, formatTicketPrice, maskTicketBenefit } = useTicketP
 const isParentAuth = computed(() => Boolean(props.isParentLoggedIn || page.props.auth?.parentFamily));
 const parentRemainingQuota = computed(() => Math.max(0, Number(page.props.auth?.parentFamily?.remaining_quota ?? 0)));
 const isGeneralBuyerSession = computed(() => isVisitorLoggedIn.value && !isParentAuth.value);
+const showWaliMuridUi = computed(() => Boolean(props.canLinkFamily) && !isParentAuth.value);
+
+function effectiveUnitPrice(tier: StaticTier): number {
+    if (isParentAuth.value && (tier.parentPrice ?? 0) > 0) {
+        return tier.parentPrice!;
+    }
+    return tier.price;
+}
+
+function hasParentSpecialPrice(tier: StaticTier): boolean {
+    return isParentAuth.value && (tier.parentPrice ?? 0) > 0 && (tier.parentPrice ?? 0) < tier.price;
+}
+
+function formatSubtitleForViewer(code: StaticTier['code'], rawSubtitle: string): string {
+    if (!isGeneralBuyerSession.value || code !== 'FESTIVAL') {
+        return rawSubtitle;
+    }
+    const parts = rawSubtitle
+        .split(/\s*[·•]\s*/)
+        .map((p) => p.trim())
+        .filter((p) => p !== '' && !/wali\s*murid|per\s*kk|\bkk\b|gratis/i.test(p));
+    return parts.length > 0 ? parts.join(' · ') : 'Zona Festival · Terbuka untuk umum';
+}
+
+function formatBenefitsForViewer(rawBenefits: string[]): string[] {
+    if (!isGeneralBuyerSession.value) {
+        return rawBenefits;
+    }
+    return rawBenefits
+        .map((item) => {
+            const text = item.trim();
+            if (/upgrade\s*kk/i.test(text) && /umum/i.test(text)) {
+                const umumSegment = text
+                    .split(/[•·|]/)
+                    .map((seg) => seg.trim())
+                    .find((seg) => /umum/i.test(seg));
+                if (umumSegment) {
+                    const priceOnly = umumSegment.replace(/^umum\s*/i, '').trim();
+                    return priceOnly ? `Tarif Umum ${priceOnly}` : 'Tiket Terbuka untuk Umum';
+                }
+            }
+            if (/wali\s*murid|per\s*kk|upgrade\s*kk|\bkk\b/i.test(text)) {
+                return '';
+            }
+            return text;
+        })
+        .filter((item) => item !== '');
+}
 const waliMuridHref = computed(() => {
     const token = page.props.auth?.buyer?.portal_token;
     if (isParentAuth.value && token) return `/my/${token}`;
@@ -314,7 +366,17 @@ const waliMuridHref = computed(() => {
     return '/masuk';
 });
 const vvipHref = computed(() => (isParentAuth.value ? '/parent/vvip' : waliMuridHref.value));
-const visibleTiers = computed(() => (isGeneralBuyerSession.value ? purchasableTiers.value.filter((t) => t.code !== 'VVIP') : purchasableTiers.value));
+const visibleTiers = computed(() => {
+    const base = isGeneralBuyerSession.value ? purchasableTiers.value.filter((t) => t.code !== 'VVIP') : purchasableTiers.value;
+    if (!isGeneralBuyerSession.value) {
+        return base;
+    }
+    return base.map((tier) => ({
+        ...tier,
+        subtitle: formatSubtitleForViewer(tier.code, tier.subtitle),
+        benefits: formatBenefitsForViewer(tier.benefits),
+    }));
+});
 const selectedTier = computed(() => visibleTiers.value.find((t) => t.code === selectedTierCode.value) ?? visibleTiers.value[0]);
 
 const buyerName = ref(page.props.auth?.buyer?.name || page.props.auth?.parentFamily?.parent_name || page.props.auth?.user?.name || '');
@@ -521,7 +583,7 @@ const selectedLineItems = computed(() =>
         .map((tier) => ({
             tier,
             qty: tierQuantities.value[tier.code] || 0,
-            subtotal: tier.price * (tierQuantities.value[tier.code] || 0),
+            subtotal: effectiveUnitPrice(tier) * (tierQuantities.value[tier.code] || 0),
         }))
         .filter((item) => item.qty > 0),
 );
@@ -744,32 +806,6 @@ function submitModalForgotPassword() {
         preserveScroll: true,
         onSuccess: () => {
             modalForgotSentMessage.value = 'Tautan atur ulang kata sandi telah dikirim jika email atau nomor WhatsApp terdaftar.';
-        },
-    });
-}
-
-function saveToCart() {
-    formError.value = '';
-    if (!isVisitorLoggedIn.value) {
-        openGuestAuthModal();
-        return;
-    }
-    if (totalTicketQty.value < 1) {
-        formError.value = 'Pilih minimal 1 tiket (maksimal gabungan 5 tiket).';
-        return;
-    }
-    if (!validateSeatSelectionOrSetError()) {
-        return;
-    }
-    publicCheckoutForm.quantities = checkoutQuantitiesPayload.value;
-    publicCheckoutForm.seat_codes = [...selectedSeatCodes.value];
-    publicCheckoutForm.name = buyerName.value.trim();
-    publicCheckoutForm.phone = buyerPhone.value.trim();
-    publicCheckoutForm.email = buyerEmail.value.trim();
-    publicCheckoutForm.post('/tickets/public/cart', {
-        onError: (errs) => {
-            formError.value = Object.values(errs)[0] || 'Gagal menyimpan tiket ke keranjang.';
-            void refreshVipSeatMap();
         },
     });
 }
@@ -1122,8 +1158,13 @@ void handleMobileCheckoutClick;
                     <span class="h-3.5 w-px bg-white/25" aria-hidden="true" />
                     <span class="tabular-nums">
                         <strong class="font-bold">{{
-                            selectedTier.code === 'VVIP' ? formatTicketPrice(selectedTier.minPrice ?? 1000000) : formatTicketPrice(selectedTier.price)
+                            selectedTier.code === 'VVIP'
+                                ? formatTicketPrice(selectedTier.minPrice ?? 1000000)
+                                : formatTicketPrice(effectiveUnitPrice(selectedTier))
                         }}</strong>
+                        <span v-if="!isTicketPriceMasked && hasParentSpecialPrice(selectedTier)" class="ml-1.5 text-[11px] text-white/60 line-through">
+                            {{ formatTicketPrice(selectedTier.price) }}
+                        </span>
                         <span class="ml-1 text-white/80">{{ selectedTier.code === 'VVIP' ? 'min. 2 kursi' : '/ tiket' }}</span>
                     </span>
                 </div>
@@ -1276,7 +1317,7 @@ void handleMobileCheckoutClick;
                             <div class="space-y-1">
                                 <div class="font-extrabold">Jadwal Pembelian {{ ticketPurchaseStatus.audience_label }}</div>
                                 <p class="leading-relaxed">{{ ticketPurchaseStatus.message }}</p>
-                                <p v-if="!isParentAuth && scheduleOverview?.parent?.is_open" class="font-bold text-[#005E50]">
+                                <p v-if="showWaliMuridUi && scheduleOverview?.parent?.is_open" class="font-bold text-[#005E50]">
                                     Pembelian untuk Wali Murid SAANS sudah dibuka — silakan tautkan data Wali Murid di bawah.
                                 </p>
                                 <button
@@ -1450,7 +1491,7 @@ void handleMobileCheckoutClick;
 
                     <!-- Subtle Wali Murid Invite -->
                     <Link
-                        v-if="!isParentAuth && selectedTier.code !== 'VVIP'"
+                        v-if="showWaliMuridUi && selectedTier.code !== 'VVIP'"
                         :href="waliMuridHref"
                         class="mt-5 flex items-center justify-between gap-3 rounded-[20px] bg-[#FFF6EC] px-4 py-3.5 transition active:scale-[0.985]"
                     >
@@ -1531,15 +1572,31 @@ void handleMobileCheckoutClick;
                                     <div v-if="tier.code === 'VVIP'" class="text-sm font-extrabold tabular-nums text-[#9A6E14] sm:text-base">
                                         Min. {{ formatTicketPrice(tier.minPrice ?? 1000000) }}
                                     </div>
-                                    <div v-else :class="['text-sm font-extrabold tabular-nums sm:text-base', tierAccent(tier.wristbandColor).text]">
-                                        {{ formatTicketPrice(tier.price) }}
+                                    <div v-else :class="['flex items-baseline gap-1.5 sm:justify-end', tierAccent(tier.wristbandColor).text]">
+                                        <span
+                                            v-if="!isTicketPriceMasked && hasParentSpecialPrice(tier)"
+                                            class="text-[11px] font-semibold tabular-nums text-[#7D8A87] line-through"
+                                        >
+                                            {{ formatTicketPrice(tier.price) }}
+                                        </span>
+                                        <span class="text-sm font-extrabold tabular-nums sm:text-base">
+                                            {{ formatTicketPrice(effectiveUnitPrice(tier)) }}
+                                        </span>
                                     </div>
                                     <div class="text-[10.5px] text-[#7D8A87]">
-                                        {{
-                                            tier.code === 'FESTIVAL'
-                                                ? `${tier.ticketTypeLabel} · 2 Gratis Wali Murid`
-                                                : tier.ticketTypeLabel.toLowerCase()
-                                        }}
+                                        <template v-if="tier.code === 'FESTIVAL' && !isGeneralBuyerSession">
+                                            {{
+                                                isParentAuth && parentRemainingQuota > 0
+                                                    ? `${tier.ticketTypeLabel} · Sisa ${parentRemainingQuota} gratis KK`
+                                                    : `${tier.ticketTypeLabel} · 2 Gratis Wali Murid`
+                                            }}
+                                        </template>
+                                        <template v-else-if="hasParentSpecialPrice(tier)">
+                                            Tarif Wali Murid · {{ tier.ticketTypeLabel.toLowerCase() }}
+                                        </template>
+                                        <template v-else>
+                                            {{ tier.ticketTypeLabel.toLowerCase() }}
+                                        </template>
                                     </div>
                                 </div>
 
@@ -1582,7 +1639,7 @@ void handleMobileCheckoutClick;
 
                     <!-- Wali Murid Subtle Info Strip -->
                     <div
-                        v-if="!isParentAuth"
+                        v-if="showWaliMuridUi"
                         class="mt-3.5 flex flex-col justify-between gap-3 rounded-2xl bg-[#FAF8F1] px-4 py-3 ring-1 ring-[#EAE3CE] sm:flex-row sm:items-center sm:px-5"
                     >
                         <div class="flex items-start gap-2.5">
@@ -1715,7 +1772,7 @@ void handleMobileCheckoutClick;
                                 </div>
 
                                 <div
-                                    v-if="!isParentAuth && scheduleOverview?.parent?.is_open"
+                                    v-if="showWaliMuridUi && scheduleOverview?.parent?.is_open"
                                     class="rounded-2xl bg-[#EBF6F3] p-3.5 text-xs ring-1 ring-[#007B69]/20"
                                 >
                                     <div class="font-extrabold text-[#005E50]">Pembelian Wali Murid SAANS Sudah Dibuka</div>
@@ -1941,20 +1998,6 @@ void handleMobileCheckoutClick;
                                               ? 'Pilih Kursi Terlebih Dahulu'
                                               : `Lanjut ${paymentActionLabel}`
                                     }}</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    @click="saveToCart"
-                                    :disabled="
-                                        !eventMeta.ticketSalesOpen ||
-                                        isSubmittingOrder ||
-                                        totalTicketQty < 1 ||
-                                        (needsSeatSelection && !allRequiredSeatsPicked)
-                                    "
-                                    class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#FAF6EC] px-4 py-2 text-[11px] font-extrabold text-[#9A6E14] ring-1 ring-[#EAE0C8] transition hover:bg-[#F5ECD5] disabled:cursor-not-allowed disabled:opacity-50"
-                                >
-                                    <ShoppingBag class="h-3.5 w-3.5" />
-                                    <span>Simpan ke Keranjang (5 Menit)</span>
                                 </button>
                             </div>
                         </div>
@@ -2331,7 +2374,7 @@ void handleMobileCheckoutClick;
                             <div class="space-y-1">
                                 <div class="font-extrabold">Jadwal Pembelian {{ ticketPurchaseStatus.audience_label }}</div>
                                 <p class="leading-relaxed">{{ ticketPurchaseStatus.message }}</p>
-                                <p v-if="!isParentAuth && scheduleOverview?.parent?.is_open" class="font-bold text-[#005E50]">
+                                <p v-if="showWaliMuridUi && scheduleOverview?.parent?.is_open" class="font-bold text-[#005E50]">
                                     Akses pembelian Wali Murid SAANS sudah dibuka —
                                     <Link :href="waliMuridHref" class="underline">Masuk / Tautkan Data Wali Murid</Link>.
                                 </p>
@@ -2366,20 +2409,6 @@ void handleMobileCheckoutClick;
                                       ? 'Pilih Kursi Terlebih Dahulu'
                                       : `${paymentActionLabel} ${formatTicketPrice(payableAmount)}`
                             }}</span>
-                        </button>
-                        <button
-                            type="button"
-                            @click="saveToCart"
-                            :disabled="
-                                !eventMeta.ticketSalesOpen ||
-                                isSubmittingOrder ||
-                                totalTicketQty < 1 ||
-                                (needsSeatSelection && !allRequiredSeatsPicked)
-                            "
-                            class="flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[#EAE0C8] bg-[#FAF6EC] text-xs font-extrabold text-[#9A6E14] transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                            <ShoppingBag class="h-3.5 w-3.5" />
-                            <span>Simpan ke Keranjang (5 Menit)</span>
                         </button>
                     </div>
                 </form>

@@ -452,7 +452,7 @@ function submitHold() {
                     <div>
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#546460]">Penempatan Kursi VVIP</span>
-                            <span class="rounded-full bg-[#E6F4EF] px-2.5 py-0.5 text-[11px] font-extrabold text-[#064E3B] ring-1 ring-[#B7E0D1]">
+                            <span class="rounded-full bg-[#FCF2DC] px-2.5 py-0.5 text-[11px] font-extrabold text-[#9A6E14] ring-1 ring-[#EAD8A6]">
                                 2 Tiket VVIP
                             </span>
                         </div>
@@ -489,7 +489,7 @@ function submitHold() {
                         </div>
 
                         <div
-                            class="mt-3 flex h-11 items-center overflow-hidden rounded-xl border border-[#DCE3E0] bg-white transition focus-within:border-[#007B69] focus-within:ring-2 focus-within:ring-[#007B69]/15"
+                            class="mt-3 flex h-11 items-center overflow-hidden rounded-xl border border-[#DCE3E0] bg-white transition focus-within:border-[#F47B25] focus-within:ring-2 focus-within:ring-[#F47B25]/15"
                         >
                             <span
                                 class="flex h-full select-none items-center border-r border-[#E7ECEA] bg-[#F3F6F4] px-3.5 text-xs font-extrabold text-[#546460]"
@@ -632,7 +632,7 @@ function submitHold() {
                         </span>
                     </div>
                     <div
-                        class="mt-2 flex h-11 items-center overflow-hidden rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] transition focus-within:border-[#007B69] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#007B69]/15"
+                        class="mt-2 flex h-11 items-center overflow-hidden rounded-xl border border-[#DCE3E0] bg-[#FAFBF9] transition focus-within:border-[#F47B25] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#F47B25]/15"
                     >
                         <span
                             class="flex h-full select-none items-center border-r border-[#DCE3E0] bg-[#F2F5F4] px-3.5 text-xs font-extrabold text-[#546460]"

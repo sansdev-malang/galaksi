@@ -355,14 +355,14 @@ function seatButtonClass(seat: VipSeatNode): string {
     const focused = isTierFocused(seat.tier_code);
 
     if (isSelected && !props.readonly) {
-        return 'border-[#064E3B] bg-gradient-to-b from-[#007B69] to-[#005E50] text-white shadow-[0_3px_0_#064E3B] ring-2 ring-[#F2C24E] cursor-pointer -translate-y-0.5';
+        return 'border-[#9A4D10] bg-gradient-to-b from-[#F47B25] to-[#D96B27] text-white shadow-[0_3px_0_#9A4D10] ring-2 ring-[#FDE68A] cursor-pointer -translate-y-0.5';
     }
 
     if (seat.status !== 'AVAILABLE') {
         if (seat.tier_code === 'VVIP' && seat.status === 'HELD') {
             return focused
-                ? 'border-[#E8C27A] bg-gradient-to-b from-[#FEF8E2] to-[#FBE7B2] text-[#92400E] shadow-[0_2px_0_#D8AE5E] cursor-not-allowed opacity-90'
-                : 'border-[#E8C27A]/50 bg-[#FEF8E2]/50 text-[#92400E]/45 opacity-45 cursor-not-allowed';
+                ? 'border-[#D6C5A3] bg-gradient-to-b from-[#F5EFE2] to-[#E9DFC8] text-[#8A7552] shadow-[0_2px_0_#C7B898] cursor-not-allowed opacity-90'
+                : 'border-[#D6C5A3]/50 bg-[#F5EFE2]/50 text-[#8A7552]/45 opacity-45 cursor-not-allowed';
         }
         return focused
             ? 'border-[#D4DCD9] bg-gradient-to-b from-[#ECEFED] to-[#DCE2DF] text-[#95A19D] shadow-[0_2px_0_#BFC9C5] opacity-75 cursor-not-allowed'
@@ -371,9 +371,9 @@ function seatButtonClass(seat: VipSeatNode): string {
 
     if (seat.tier_code === 'VVIP') {
         if (props.focusTier === 'VIP1' || props.focusTier === 'VIP2') {
-            return 'border-[#94CFC0]/35 bg-[#F6FBF9]/45 text-[#005E50]/35 opacity-45 cursor-not-allowed';
+            return 'border-[#E2BA64]/35 bg-[#FFFDF7]/45 text-[#8B5A12]/35 opacity-45 cursor-not-allowed';
         }
-        return 'border-[#94CFC0] bg-gradient-to-b from-white via-[#F6FBF9] to-[#E3F3ED] text-[#005E50] shadow-[0_3px_0_#9AC7BA,0_4px_10px_rgba(6,78,59,0.08)] cursor-default hover:border-[#007B69]';
+        return 'border-[#E2BA64] bg-gradient-to-b from-white via-[#FFFDF7] to-[#FCF0CF] text-[#8B5A12] shadow-[0_3px_0_#D4A64A,0_4px_10px_rgba(154,110,20,0.10)] cursor-default hover:border-[#D4A024]';
     }
 
     if (!focused) {
@@ -435,7 +435,7 @@ const rowBadgeStickyClass = computed(() => {
                     <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#9A6E14]">Graha Cakrawala UM</span>
                     <span
                         v-if="focusTier === 'VVIP'"
-                        class="rounded-full bg-[#E3F3ED] px-2.5 py-0.5 text-[10px] font-extrabold text-[#005E50] ring-1 ring-[#94CFC0]"
+                        class="rounded-full bg-[#FCF2DC] px-2.5 py-0.5 text-[10px] font-extrabold text-[#9A6E14] ring-1 ring-[#EAD8A6]"
                     >
                         VVIP · Diatur Panitia
                     </span>
@@ -444,7 +444,7 @@ const rowBadgeStickyClass = computed(() => {
                         :class="[
                             'rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold tabular-nums',
                             vip1Selected.length === vip1TargetCount
-                                ? 'bg-[#EBF6F3] text-[#064E3B] ring-1 ring-[#007B69]/35'
+                                ? 'bg-[#FFF3E8] text-[#D96B27] ring-1 ring-[#F47B25]/40'
                                 : 'bg-[#FEE2E2] text-[#991B1B] ring-1 ring-[#B91C1C]/30',
                         ]"
                     >
@@ -455,7 +455,7 @@ const rowBadgeStickyClass = computed(() => {
                         :class="[
                             'rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold tabular-nums',
                             vip2Selected.length === vip2TargetCount
-                                ? 'bg-[#EBF6F3] text-[#064E3B] ring-1 ring-[#007B69]/35'
+                                ? 'bg-[#FFF3E8] text-[#D96B27] ring-1 ring-[#F47B25]/40'
                                 : 'bg-[#E0F2FE] text-[#075985] ring-1 ring-[#155E95]/30',
                         ]"
                     >
@@ -474,7 +474,7 @@ const rowBadgeStickyClass = computed(() => {
                 <p class="mt-0.5 text-[11.5px] leading-relaxed text-[#546460]">
                     <template v-if="focusTier === 'VVIP'">
                         Zona
-                        <strong class="text-[#005E50]"
+                        <strong class="text-[#9A6E14]"
                             >VVIP ({{ vvipAvailableCount }}/{{ vvipTotalCount }} tersedia · Baris {{ vvipFirstRowLabel }}–{{
                                 vvipLastRowLabel
                             }})</strong
@@ -522,7 +522,7 @@ const rowBadgeStickyClass = computed(() => {
                     class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[10.5px] font-bold text-[#3F514E] lg:justify-end"
                 >
                     <span class="inline-flex items-center gap-1">
-                        <span class="h-3.5 w-3.5 shrink-0 rounded-t-md border border-[#94CFC0] bg-[#E3F3ED] shadow-[0_2px_0_#9AC7BA]" />
+                        <span class="h-3.5 w-3.5 shrink-0 rounded-t-md border border-[#E2BA64] bg-[#FCF0CF] shadow-[0_2px_0_#D4A64A]" />
                         <span>VVIP Tersedia</span>
                     </span>
                     <span class="inline-flex items-center gap-1">
@@ -534,7 +534,7 @@ const rowBadgeStickyClass = computed(() => {
                         <span>Belakang VIP 2</span>
                     </span>
                     <span v-if="!readonly && focusTier !== 'VVIP'" class="inline-flex items-center gap-1">
-                        <span class="h-3.5 w-3.5 shrink-0 rounded-t-md border border-[#064E3B] bg-[#007B69] ring-1 ring-[#F2C24E]" />
+                        <span class="h-3.5 w-3.5 shrink-0 rounded-t-md border border-[#9A4D10] bg-[#F47B25] ring-1 ring-[#FDE68A]" />
                         <span>Dipilih</span>
                     </span>
                     <span class="inline-flex items-center gap-1">
@@ -574,7 +574,7 @@ const rowBadgeStickyClass = computed(() => {
                             @click="mobileZoneOverride = 'ALL'"
                             :class="[
                                 'cursor-pointer rounded-full px-2.5 py-1 transition',
-                                activeMobileZone === 'ALL' ? 'shadow-2xs bg-white text-[#005E50]' : 'text-[#5C6B68]',
+                                activeMobileZone === 'ALL' ? 'shadow-2xs bg-white text-[#D96B27]' : 'text-[#5C6B68]',
                             ]"
                         >
                             Semua Zona
@@ -620,7 +620,7 @@ const rowBadgeStickyClass = computed(() => {
                         @click="emit('refresh')"
                         :disabled="loadingRefresh"
                         title="Segarkan ketersediaan kursi terbaru"
-                        class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#DCE3E0] bg-[#FAFBF9] px-3 py-1.5 text-[11px] font-bold text-[#2E3C39] transition hover:bg-[#EBF6F3] disabled:opacity-50"
+                        class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#DCE3E0] bg-[#FAFBF9] px-3 py-1.5 text-[11px] font-bold text-[#2E3C39] transition hover:border-[#F47B25]/35 hover:bg-[#FFF7EF] hover:text-[#D96B27] disabled:opacity-50"
                     >
                         <RefreshCw :class="['h-3 w-3', loadingRefresh ? 'animate-spin' : '']" />
                         <span>Segarkan</span>
@@ -632,15 +632,15 @@ const rowBadgeStickyClass = computed(() => {
         <!-- Selected Seats Chips -->
         <div
             v-if="!readonly && !embeddedFullscreen && selectedSeatCodes.length > 0"
-            class="flex flex-wrap items-center gap-1.5 rounded-2xl bg-[#EBF6F3] px-3.5 py-2.5 text-[11px] ring-1 ring-[#007B69]/20"
+            class="flex flex-wrap items-center gap-1.5 rounded-2xl bg-[#FFF7EF] px-3.5 py-2.5 text-[11px] ring-1 ring-[#F47B25]/25"
         >
-            <span class="font-extrabold text-[#005E50]">Kursi Dipilih:</span>
+            <span class="font-extrabold text-[#9A4D10]">Kursi Dipilih:</span>
             <button
                 v-for="code in selectedSeatCodes"
                 :key="code"
                 type="button"
                 @click="removeSeatCode(code)"
-                class="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white px-2.5 py-0.5 font-mono text-[10.5px] font-extrabold text-[#064E3B] ring-1 ring-[#007B69]/30 transition hover:bg-[#FDF4F4] hover:text-[#991B1B]"
+                class="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white px-2.5 py-0.5 font-mono text-[10.5px] font-extrabold text-[#D96B27] ring-1 ring-[#F47B25]/35 transition hover:bg-[#FDF4F4] hover:text-[#991B1B]"
             >
                 <span>{{ code }}</span>
                 <X class="h-3 w-3" />
@@ -663,23 +663,23 @@ const rowBadgeStickyClass = computed(() => {
             :class="[
                 'relative overflow-hidden',
                 embeddedFullscreen
-                    ? 'rounded-2xl border border-[#064E3B]/15 bg-gradient-to-b from-[#072B22] via-[#0C3F32] to-[#F3F6F4] p-2.5'
-                    : 'rounded-3xl border border-[#064E3B]/15 bg-gradient-to-b from-[#072B22] via-[#0C3F32] to-[#F3F6F4] p-3.5 shadow-[0_24px_60px_rgba(6,78,59,0.14)] sm:p-5',
+                    ? 'rounded-2xl border border-[#D4A024]/25 bg-gradient-to-b from-[#2A1910] via-[#4A2B19] to-[#FAF6EE] p-2.5'
+                    : 'rounded-3xl border border-[#D4A024]/25 bg-gradient-to-b from-[#2A1910] via-[#4A2B19] to-[#FAF6EE] p-3.5 shadow-[0_24px_60px_rgba(42,25,16,0.14)] sm:p-5',
             ]"
         >
             <!-- Ambient Stage Spotlight Glow -->
             <div
-                class="pointer-events-none absolute inset-x-0 top-0 h-40 bg-[radial-gradient(ellipse_at_top,rgba(242,194,78,0.28),transparent_72%)]"
+                class="pointer-events-none absolute inset-x-0 top-0 h-40 bg-[radial-gradient(ellipse_at_top,rgba(242,194,78,0.32),transparent_72%)]"
             />
             <div
-                class="pointer-events-none absolute left-1/2 top-10 h-28 w-[85%] -translate-x-1/2 bg-[radial-gradient(ellipse_at_top,rgba(0,180,145,0.20),transparent_75%)]"
+                class="pointer-events-none absolute left-1/2 top-10 h-28 w-[85%] -translate-x-1/2 bg-[radial-gradient(ellipse_at_top,rgba(244,123,37,0.22),transparent_75%)]"
             />
 
             <!-- 3D Theater Stage -->
             <div v-if="showStageHeader" :class="['relative mx-auto [perspective:900px]', embeddedFullscreen ? 'max-w-lg' : 'max-w-3xl']">
                 <div
                     :class="[
-                        'mx-auto rounded-2xl border border-[#F2C24E]/35 bg-gradient-to-b from-[#064E3B] via-[#033A2C] to-[#02241B] text-center shadow-[0_14px_30px_rgba(0,0,0,0.45)] [transform:rotateX(24deg)]',
+                        'mx-auto rounded-2xl border border-[#F2C24E]/45 bg-gradient-to-b from-[#3B2315] via-[#26160C] to-[#160B05] text-center shadow-[0_14px_30px_rgba(0,0,0,0.45)] [transform:rotateX(24deg)]',
                         embeddedFullscreen ? 'px-3 py-2' : 'px-4 py-2.5 sm:px-8 sm:py-3.5',
                     ]"
                 >
@@ -700,7 +700,7 @@ const rowBadgeStickyClass = computed(() => {
                     </div>
                 </div>
                 <div class="mx-auto h-2 w-[86%] rounded-b-xl bg-gradient-to-r from-transparent via-[#D4A024]/70 to-transparent blur-[1px]" />
-                <p v-if="!embeddedFullscreen" class="mt-2 text-center text-[11px] font-semibold text-emerald-100/90">
+                <p v-if="!embeddedFullscreen" class="mt-2 text-center text-[11px] font-semibold text-amber-100/90">
                     Segitiga Terbalik VVIP ({{ vvipTotalCount }} Kursi · Baris {{ vvipFirstRowLabel }}–{{ vvipLastRowLabel }}) · Sayap VIP 1 &amp;
                     Belakang VIP 2
                 </p>
@@ -709,7 +709,7 @@ const rowBadgeStickyClass = computed(() => {
             <!-- White Rounded Auditorium Seating Deck -->
             <div
                 :class="[
-                    'relative rounded-3xl bg-white/95 shadow-[0_20px_50px_rgba(6,78,59,0.12)] ring-1 ring-black/[0.06]',
+                    'relative rounded-3xl bg-white/95 shadow-[0_20px_50px_rgba(42,25,16,0.10)] ring-1 ring-black/[0.06]',
                     embeddedFullscreen ? 'mt-2.5 p-2.5' : 'mt-4 p-3.5 sm:p-5',
                 ]"
             >
@@ -720,7 +720,7 @@ const rowBadgeStickyClass = computed(() => {
                         <span
                             :class="[
                                 'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide',
-                                isTierFocused('VVIP') ? 'bg-[#E3F3ED] text-[#005E50] ring-1 ring-[#94CFC0]/60' : 'bg-[#F2F5F4] text-[#546460]/75',
+                                isTierFocused('VVIP') ? 'bg-[#FCF2DC] text-[#9A6E14] ring-1 ring-[#EAD8A6]' : 'bg-[#F2F5F4] text-[#546460]/75',
                             ]"
                         >
                             VVIP ({{ vvipTotalCount }}) · Baris {{ vvipFirstRowLabel }}–{{ vvipLastRowLabel }}
@@ -731,7 +731,7 @@ const rowBadgeStickyClass = computed(() => {
                         <span
                             :class="[
                                 'inline-flex w-full items-center justify-center gap-1.5 rounded-full px-3 py-1 text-[10.5px] font-extrabold tracking-wide',
-                                isTierFocused('VVIP') ? 'bg-[#E3F3ED] text-[#005E50] ring-1 ring-[#94CFC0]/60' : 'bg-[#F2F5F4] text-[#546460]',
+                                isTierFocused('VVIP') ? 'bg-[#FCF2DC] text-[#9A6E14] ring-1 ring-[#EAD8A6]' : 'bg-[#F2F5F4] text-[#546460]',
                             ]"
                         >
                             <Armchair class="h-3.5 w-3.5 shrink-0" />
@@ -761,7 +761,7 @@ const rowBadgeStickyClass = computed(() => {
                     <span
                         :class="[
                             'mx-auto flex items-center gap-1.5 rounded-full px-3 py-1 text-[10.5px] font-extrabold uppercase tracking-wider transition-opacity',
-                            isTierFocused('VVIP') ? 'bg-[#E3F3ED] text-[#005E50] ring-1 ring-[#94CFC0]/60' : 'bg-[#F2F5F4] text-[#546460]/70',
+                            isTierFocused('VVIP') ? 'bg-[#FCF2DC] text-[#9A6E14] ring-1 ring-[#EAD8A6]' : 'bg-[#F2F5F4] text-[#546460]/70',
                         ]"
                     >
                         <Armchair v-if="viewSide !== 'ALL'" class="h-3.5 w-3.5" />
@@ -790,9 +790,9 @@ const rowBadgeStickyClass = computed(() => {
                 <!-- Wing Orientation Guide -->
                 <div class="mb-2 flex items-center justify-between px-1 text-[10px] font-semibold text-[#60706D]">
                     <span>{{ viewSide === 'RIGHT' ? '← Tengah / Lorong Utama' : '← Sisi Kiri Luar' }}</span>
-                    <span v-if="canScrollLeft || canScrollRight" class="font-bold text-[var(--galaksi-soft-text)]">Geser menyamping →</span>
-                    <span v-else-if="viewSide === 'LEFT'" class="font-bold text-[#005E50]">Sisi Kiri Panggung</span>
-                    <span v-else-if="viewSide === 'RIGHT'" class="font-bold text-[#005E50]">Sisi Kanan Panggung</span>
+                    <span v-if="canScrollLeft || canScrollRight" class="font-bold text-[#D96B27]">Geser menyamping →</span>
+                    <span v-else-if="viewSide === 'LEFT'" class="font-bold text-[#D96B27]">Sisi Kiri Panggung</span>
+                    <span v-else-if="viewSide === 'RIGHT'" class="font-bold text-[#D96B27]">Sisi Kanan Panggung</span>
                     <span>{{ viewSide === 'LEFT' ? 'Tengah / Lorong Utama →' : 'Sisi Kanan Luar →' }}</span>
                 </div>
 
@@ -865,7 +865,7 @@ const rowBadgeStickyClass = computed(() => {
                                             :style="!isMobileViewport ? { flex: `${getVvipSideSeats(row, 'LEFT').length} 1 0%` } : undefined"
                                             :class="[
                                                 'flex items-center justify-end rounded-l-lg px-1.5 py-0.5 transition-colors',
-                                                isTierFocused('VVIP') ? 'border border-r-0 border-[#007B69]/20 bg-[#F6FBF9]' : 'bg-[#F6FBF9]/40',
+                                                isTierFocused('VVIP') ? 'border border-r-0 border-[#E8C27A]/70 bg-[#FFFBF0]' : 'bg-[#FFFBF0]/45',
                                                 isMobileWingZoom ? 'gap-1.5' : 'gap-[3px] sm:gap-[2.5px]',
                                             ]"
                                         >
@@ -900,7 +900,7 @@ const rowBadgeStickyClass = computed(() => {
                                             :style="!isMobileViewport ? { flex: `${getVvipSideSeats(row, 'RIGHT').length} 1 0%` } : undefined"
                                             :class="[
                                                 'flex items-center justify-start rounded-r-lg px-1.5 py-0.5 transition-colors',
-                                                isTierFocused('VVIP') ? 'border border-l-0 border-[#007B69]/20 bg-[#F6FBF9]' : 'bg-[#F6FBF9]/40',
+                                                isTierFocused('VVIP') ? 'border border-l-0 border-[#E8C27A]/70 bg-[#FFFBF0]' : 'bg-[#FFFBF0]/45',
                                                 isMobileWingZoom ? 'gap-1.5' : 'gap-[3px] sm:gap-[2.5px]',
                                             ]"
                                         >
@@ -1047,11 +1047,11 @@ const rowBadgeStickyClass = computed(() => {
                     v-if="embeddedFullscreen"
                     class="mt-2 flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1 text-[10px] font-semibold text-[#546460]"
                 >
-                    <span class="inline-flex items-center gap-1"> <span class="h-3 w-3 rounded border border-[#94CFC0] bg-[#E3F3ED]" /> VVIP </span>
+                    <span class="inline-flex items-center gap-1"> <span class="h-3 w-3 rounded border border-[#E2BA64] bg-[#FCF0CF]" /> VVIP </span>
                     <span class="inline-flex items-center gap-1"> <span class="h-3 w-3 rounded border border-[#E6A3A3] bg-[#FEE2E2]" /> VIP 1 </span>
                     <span class="inline-flex items-center gap-1"> <span class="h-3 w-3 rounded border border-[#9CC3E4] bg-[#E0F2FE]" /> VIP 2 </span>
                     <span v-if="!readonly && focusTier !== 'VVIP'" class="inline-flex items-center gap-1">
-                        <span class="h-3 w-3 rounded border border-[#064E3B] bg-[#007B69] ring-1 ring-[#F2C24E]" /> Dipilih
+                        <span class="h-3 w-3 rounded border border-[#9A4D10] bg-[#F47B25] ring-1 ring-[#FDE68A]" /> Dipilih
                     </span>
                     <span class="inline-flex items-center gap-1"> <span class="h-3 w-3 rounded border border-[#D4DCD9] bg-[#DCE2DF]" /> Terisi </span>
                 </div>

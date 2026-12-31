@@ -7,6 +7,7 @@ use App\Models\BazarVoucher;
 use App\Models\Buyer;
 use App\Models\Event;
 use App\Models\Family;
+use App\Models\FoodOrder;
 use App\Models\Hub;
 use App\Models\MenuItem;
 use App\Models\Tenant;
@@ -388,10 +389,35 @@ class BazarController extends Controller
             ? route('buyer.portal', $activeBuyer->portal_token)
             : route('tickets.center');
 
+        $recentOrders = $activeBuyer
+            ? FoodOrder::where('event_id', $event->id)
+                ->where('buyer_id', $activeBuyer->id)
+                ->with(['hub:id,name', 'tenant:id,name', 'items'])
+                ->latest()
+                ->limit(10)
+                ->get()
+                ->map(fn (FoodOrder $o) => [
+                    'id' => $o->order_number,
+                    'status_label' => $o->status->label(),
+                    'tenant_name' => $o->tenant?->name ?? 'Booth Bazar',
+                    'createdAt' => $o->created_at?->timezone('Asia/Jakarta')->format('d M, H:i') ?? '-',
+                    'hubName' => $o->hub?->name ?? 'Hub Bazar Utama',
+                    'total' => (int) $o->subtotal_amount,
+                    'items' => $o->items->map(fn ($i) => [
+                        'name' => $i->item_name_snapshot,
+                        'qty' => (int) $i->qty,
+                        'price' => (int) $i->unit_price_snapshot,
+                    ])->values()->all(),
+                ])
+                ->values()
+                ->all()
+            : [];
+
         return Inertia::render('bazar/Index', array_merge($this->loadCatalogProps($event), [
             'cms' => $siteSettings->getCmsContent(),
             'activeBuyer' => $activeBuyer,
             'vouchers' => $vouchers,
+            'recentOrders' => $recentOrders,
             'bazarEligibility' => $bazarEligibility,
             'portalHref' => $portalHref,
         ]));

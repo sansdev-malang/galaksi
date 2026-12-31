@@ -92,6 +92,7 @@ interface TicketItem {
         wristband_color: string | null;
         wristband_label?: string | null;
         open_gate_label?: string | null;
+        gate_label?: string | null;
         benefits: string[];
         allow_checkin_upgrade: boolean;
     };
@@ -401,10 +402,17 @@ function cancelCartOrder(orderId: number) {
     );
 }
 
-function gateLabelForTier(code: string): string {
-    if (code === 'VVIP') return 'Lounge VVIP Selatan';
-    if (code === 'VIP1' || code === 'VIP2') return 'Gate VIP Selatan';
+function gateLabelForTier(tier: { code: string; gate_label?: string | null }): string {
+    const custom = (tier.gate_label || '').trim();
+    if (custom) return custom;
+    if (tier.code === 'VVIP') return 'Lounge VVIP Selatan';
+    if (tier.code === 'VIP1' || tier.code === 'VIP2') return 'Gate VIP Selatan';
     return 'Gate Utama Timur';
+}
+
+function openGateTimeForTier(tier: { open_gate_label?: string | null }): string {
+    const raw = (tier.open_gate_label || '').trim() || (props.event?.open_gate_label || '').trim() || 'Open Gate 07.30 WIB';
+    return raw.replace(/^Open Gate\s*/i, '').trim() || '07.30 WIB';
 }
 
 const countdownSummary = computed(() => {
@@ -1153,12 +1161,6 @@ const { isTicketPriceMasked, formatTicketPrice } = useTicketPriceDisplay();
                                                 Pesan tiket Festival, VIP 2, atau VIP 1 dengan mudah. QR check-in akan tampil otomatis di sini setelah
                                                 pembayaran terkonfirmasi.
                                             </p>
-                                            <div class="mt-3 flex flex-wrap items-center gap-2 text-xs font-bold text-[#5F6B7A]">
-                                                <span class="rounded-full bg-white/90 px-3 py-1.5 ring-1 ring-black/[0.06]">Check-in QR Instan</span>
-                                                <span class="rounded-full bg-white/90 px-3 py-1.5 ring-1 ring-black/[0.06]"
-                                                    >QRIS &amp; Virtual Account</span
-                                                >
-                                            </div>
                                         </div>
                                     </div>
 
@@ -1430,8 +1432,7 @@ const { isTicketPriceMasked, formatTicketPrice } = useTicketPriceDisplay();
                                         <div>
                                             <div class="text-[10px] font-semibold text-[#7D8A87]">Gate &amp; Open Gate</div>
                                             <div class="mt-0.5 font-bold text-[#14201E]">
-                                                {{ gateLabelForTier(t.current_tier.code) }} ·
-                                                {{ t.current_tier.open_gate_label || event?.open_gate_label || '07.30 WIB' }}
+                                                {{ gateLabelForTier(t.current_tier) }} · Open Gate {{ openGateTimeForTier(t.current_tier) }}
                                             </div>
                                         </div>
                                         <div>
@@ -1498,16 +1499,13 @@ const { isTicketPriceMasked, formatTicketPrice } = useTicketPriceDisplay();
                                     <div class="flex flex-wrap items-center gap-1.5">
                                         <span class="text-sm font-extrabold text-[#14201E]">Pesanan Bazar F&amp;B</span>
                                         <span
-                                            v-if="!bazarEligibility.can_order"
+                                            v-if="
+                                                !bazarEligibility.can_order &&
+                                                (bazarEligibility.reason === 'sales_closed' || bazarEligibility.reason === 'not_checked_in')
+                                            "
                                             class="rounded-full bg-[#FAF6EC] px-2.5 py-0.5 text-[10.5px] font-bold text-[#9A6E14] ring-1 ring-[#EAE0C8]"
                                         >
-                                            {{
-                                                bazarEligibility.reason === 'sales_closed'
-                                                    ? 'Ditutup'
-                                                    : bazarEligibility.reason === 'not_checked_in'
-                                                      ? 'Menunggu Check-in'
-                                                      : 'Khusus Peserta Check-in'
-                                            }}
+                                            {{ bazarEligibility.reason === 'sales_closed' ? 'Ditutup' : 'Menunggu Check-in' }}
                                         </span>
                                     </div>
                                     <p class="mt-0.5 text-xs leading-relaxed text-[#546460]">
@@ -2233,6 +2231,7 @@ const { isTicketPriceMasked, formatTicketPrice } = useTicketPriceDisplay();
             :initial-show-guide="checkinInitialShowGuide"
             :event-name="event?.name || 'GALAKSI 2027'"
             :venue-name="event?.venue_name || 'Graha Cakrawala, Universitas Negeri Malang'"
+            :open-gate-label="event?.open_gate_label || 'Open Gate 07.30 WIB'"
             :is-parent-family="Boolean(linkedFamily)"
             @close="showCheckinModal = false"
         />

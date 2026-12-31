@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import FloatingInput from '@/components/FloatingInput.vue';
 import InputError from '@/components/InputError.vue';
+import RegisterFormContent, { type RegisterAccountFormData } from '@/components/RegisterFormContent.vue';
 import PublicLayout from '@/layouts/PublicLayout.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import {
@@ -14,12 +15,10 @@ import {
     Lock,
     Mail,
     MapPin,
-    Phone,
     ScanLine,
     Send,
     ShieldCheck,
     Store,
-    User,
 } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
 
@@ -75,12 +74,13 @@ const form = useForm({
     intended_role: '',
 });
 
-const registerForm = useForm({
+const registerForm = useForm<RegisterAccountFormData>({
     name: '',
     phone: '',
     email: '',
     password: '',
     password_confirmation: '',
+    account_type: 'general',
 });
 
 const forgotForm = useForm({
@@ -598,7 +598,7 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
             @click.self="showRegisterModal = false"
         >
             <div
-                class="galaksi-sheet-enter flex h-auto max-h-[92dvh] w-full max-w-xl flex-col overflow-y-auto overscroll-contain rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 text-[#1E242B] shadow-2xl lg:max-h-[90dvh] lg:max-w-[460px] lg:rounded-3xl lg:p-8"
+                class="galaksi-sheet-enter flex h-auto max-h-[92dvh] w-full max-w-xl flex-col overflow-y-auto overscroll-contain rounded-t-[32px] bg-white px-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-5 text-[#1E242B] shadow-2xl lg:max-h-[90dvh] lg:max-w-[540px] lg:rounded-3xl lg:p-8"
             >
                 <div class="flex items-center justify-between gap-3">
                     <button
@@ -647,142 +647,22 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                         Buat akun
                     </h2>
                     <p :class="['text-[14px] leading-relaxed text-[#6B7280]', isTyping ? 'hidden lg:mt-1.5 lg:block' : 'mt-1.5']">
-                        Sepertinya ini pertama kalinya kamu di sini!<br />
-                        Buat akun baru untuk melanjutkan
+                        Pilih jenis akun untuk melanjutkan ke portal GALAKSI
                     </p>
                 </div>
 
-                <Link
-                    v-if="showInfoBooth"
-                    href="/info-booth#form-daftar-tenant"
-                    :class="[
-                        'items-center justify-between gap-2 rounded-2xl bg-[#FFF7EF] px-3.5 py-2.5 text-[12px] ring-1 ring-[#F47B25]/20 transition hover:bg-[#FFEFE0]',
-                        isTyping ? 'hidden lg:mt-4 lg:flex' : 'mt-4 flex',
-                    ]"
-                >
-                    <div class="flex min-w-0 items-center gap-2 text-[#4B5563]">
-                        <Store class="h-3.5 w-3.5 shrink-0 text-[#D96B27]" />
-                        <span class="truncate">Mendaftar sebagai <strong>Tenant Booth Bazar</strong>?</span>
-                    </div>
-                    <span class="inline-flex shrink-0 items-center gap-0.5 font-bold text-[#D96B27]">
-                        Daftar Booth
-                        <ChevronRight class="h-3.5 w-3.5" />
-                    </span>
-                </Link>
-
-                <form
-                    @submit.prevent="submitRegister"
-                    @focusin="isTyping = true"
-                    autocomplete="off"
-                    :class="['galaksi-auth-orange flex flex-col', isTyping ? 'mt-3.5 gap-4 lg:mt-5 lg:gap-5' : 'mt-5 gap-5']"
-                >
-                    <div :class="isTyping ? 'space-y-3 lg:space-y-3.5' : 'space-y-3.5'">
-                        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                            <div>
-                                <FloatingInput
-                                    id="modal-reg-name"
-                                    v-model="registerForm.name"
-                                    label="Nama Lengkap"
-                                    type="text"
-                                    required
-                                    autocomplete="off"
-                                    prevent-autofill
-                                    :icon="User"
-                                    :has-error="Boolean(registerForm.errors.name)"
-                                />
-                                <InputError class="mt-1 px-1" :message="registerForm.errors.name" />
-                            </div>
-
-                            <div>
-                                <FloatingInput
-                                    id="modal-reg-phone"
-                                    v-model="registerForm.phone"
-                                    label="Nomor WhatsApp"
-                                    type="tel"
-                                    required
-                                    autocomplete="off"
-                                    prevent-autofill
-                                    inputmode="tel"
-                                    :icon="Phone"
-                                    :has-error="Boolean(registerForm.errors.phone)"
-                                />
-                                <InputError class="mt-1 px-1" :message="registerForm.errors.phone" />
-                            </div>
-                        </div>
-
-                        <div>
-                            <FloatingInput
-                                id="modal-reg-email"
-                                v-model="registerForm.email"
-                                label="Alamat Email"
-                                type="email"
-                                required
-                                autocomplete="off"
-                                prevent-autofill
-                                inputmode="email"
-                                :icon="Mail"
-                                :has-error="Boolean(registerForm.errors.email)"
-                            />
-                            <InputError class="mt-1 px-1" :message="registerForm.errors.email" />
-                        </div>
-
-                        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                            <div>
-                                <FloatingInput
-                                    id="modal-reg-password"
-                                    v-model="registerForm.password"
-                                    label="Kata Sandi"
-                                    type="password"
-                                    required
-                                    autocomplete="off"
-                                    prevent-autofill
-                                    :icon="Lock"
-                                    :has-error="Boolean(registerForm.errors.password)"
-                                />
-                                <InputError class="mt-1 px-1" :message="registerForm.errors.password" />
-                            </div>
-
-                            <div>
-                                <FloatingInput
-                                    id="modal-reg-password-confirmation"
-                                    v-model="registerForm.password_confirmation"
-                                    label="Konfirmasi Sandi"
-                                    type="password"
-                                    required
-                                    autocomplete="off"
-                                    prevent-autofill
-                                    :icon="Lock"
-                                    :has-error="Boolean(registerForm.errors.password_confirmation)"
-                                />
-                                <InputError class="mt-1 px-1" :message="registerForm.errors.password_confirmation" />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="space-y-3 pt-2">
-                        <button
-                            type="submit"
-                            :disabled="registerForm.processing"
-                            class="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#F47B25] px-6 text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(244,123,37,0.26)] transition hover:bg-[#E06A18] active:scale-[0.985] disabled:opacity-50"
-                        >
-                            <LoaderCircle v-if="registerForm.processing" class="h-4 w-4 animate-spin" />
-                            <span>{{ registerForm.processing ? 'Membuat Akun...' : 'Daftar' }}</span>
-                        </button>
-                        <p class="text-center text-[13px] font-medium text-[#5F6B7A]">
-                            Sudah punya akun?
-                            <button
-                                type="button"
-                                @click="
-                                    showRegisterModal = false;
-                                    showEmailForm = true;
-                                "
-                                class="cursor-pointer font-bold text-[#D96B27] hover:underline"
-                            >
-                                Masuk
-                            </button>
-                        </p>
-                    </div>
-                </form>
+                <RegisterFormContent
+                    :form="registerForm"
+                    :show-info-booth="showInfoBooth"
+                    :is-typing="isTyping"
+                    id-prefix="modal-reg"
+                    @submit="submitRegister"
+                    @typing="isTyping = true"
+                    @switch-to-login="
+                        showRegisterModal = false;
+                        showEmailForm = true;
+                    "
+                />
             </div>
         </div>
     </Teleport>

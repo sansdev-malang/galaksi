@@ -127,37 +127,18 @@ class BuyerPortalController extends Controller
             }
         }
 
-        $matchingFamilies = ($user && ! $linkedFamily && $event)
-            ? $parentService->findMatchingFamiliesForUser($user, $event->id)
-                ->map(function (Family $fam) use ($parentService) {
-                    $kk = (string) $fam->kk_number;
-                    $maskedKk = strlen($kk) > 8
-                        ? substr($kk, 0, 4).str_repeat('•', max(4, strlen($kk) - 8)).substr($kk, -4)
-                        : $kk;
-                    $children = is_array($fam->children) ? $fam->children : [];
-                    $units = collect($children)->pluck('unit')->filter()->unique()->values()->all();
-
-                    return [
-                        'id' => $fam->id,
-                        'parent_name' => $fam->parent_name,
-                        'masked_kk' => $maskedKk,
-                        'children_count' => count($children),
-                        'units' => $units,
-                        'has_birth_dates' => $parentService->familyHasChildBirthDates($fam),
-                        'remaining_quota' => $fam->remainingQuota(),
-                    ];
-                })
-                ->all()
+        $canLinkFamily = (bool) ($user && ! $linkedFamily && $user->buyer_account_type !== 'general');
+        $matchingFamilies = ($canLinkFamily && $event)
+            ? $this->formatMatchingFamilies($user, $event->id, $parentService)
             : [];
 
         $justRegisteredPrompt = (bool) ($request->session()->pull('show_family_welcome_prompt') || $request->boolean('welcome'));
-        $explicitLinkRequest = (bool) ($user && ! $linkedFamily && $request->boolean('link_family'));
+        $explicitLinkRequest = (bool) ($canLinkFamily && $request->boolean('link_family'));
         $needsAccountChoice = (bool) ($user?->hasRole(UserRole::BUYER)
-            && ! $linkedFamily
-            && $user->buyer_account_type !== 'general'
+            && $canLinkFamily
             && ! $request->session()->get('family_prompt_dismissed', false));
         $showParentPrompt = (bool) ($user?->hasRole(UserRole::BUYER)
-            && ! $linkedFamily
+            && $canLinkFamily
             && ($explicitLinkRequest || $justRegisteredPrompt || $needsAccountChoice));
 
         $tickets = Ticket::where(function ($q) use ($buyer, $linkedFamily) {
@@ -210,6 +191,7 @@ class BuyerPortalController extends Controller
                         'wristband_color' => $ticket->currentTier->wristband_color,
                         'wristband_label' => $ticket->currentTier->wristband_label,
                         'open_gate_label' => $ticket->currentTier->open_gate_label,
+                        'gate_label' => $ticket->currentTier->gate_label,
                         'benefits' => $ticket->currentTier->benefits ?? [],
                         'allow_checkin_upgrade' => $ticket->currentTier->allow_checkin_upgrade,
                     ],
@@ -445,7 +427,7 @@ class BuyerPortalController extends Controller
                 'children' => array_values($linkedFamily->children ?? []),
                 'is_parent_session' => $request->session()->get('parent_family_id') === $linkedFamily->id,
             ] : null,
-            'canLinkFamily' => (bool) ($user && ! $linkedFamily),
+            'canLinkFamily' => $canLinkFamily,
             'matchingFamilies' => $matchingFamilies,
             'showParentPrompt' => $showParentPrompt,
             'autoOpenFamilyModal' => $explicitLinkRequest,
@@ -599,6 +581,41 @@ class BuyerPortalController extends Controller
             ->with('success', "Terima kasih! Pesanan {$foodOrder->order_number} selesai.");
     }
 
+    public function showVerifyFamily(
+        Request $request,
+        TicketPurchaseService $purchaseService,
+        ParentTicketingService $parentService,
+    ): Response|RedirectResponse {
+        $user = $request->user();
+        abort_unless($user !== null, 403);
+
+        if (! $user->hasRole(UserRole::BUYER)) {
+            return redirect()->route('dashboard');
+        }
+
+        $event = Event::where('is_active', true)->first();
+        $buyer = $purchaseService->resolveVisitorBuyer($request) ?? $parentService->resolveBuyerForUser($user);
+        $request->session()->put('buyer_portal_id', $buyer->id);
+
+        if ($linkedFamily = $user->linkedFamilyForEvent($event?->id)) {
+            $request->session()->put('parent_family_id', $linkedFamily->id);
+
+            return redirect()->route('buyer.portal', $buyer->portal_token);
+        }
+
+        $matchingFamilies = $event
+            ? $this->formatMatchingFamilies($user, $event->id, $parentService)
+            : [];
+
+        return Inertia::render('auth/VerifyFamily', [
+            'userName' => $user->name,
+            'userPhone' => $user->phone,
+            'eventName' => $event?->name ?? 'GALAKSI 2027',
+            'portalUrl' => route('buyer.portal', $buyer->portal_token),
+            'matchingFamilies' => $matchingFamilies,
+        ]);
+    }
+
     public function linkFamily(Request $request, ParentTicketingService $parentService): RedirectResponse
     {
         $user = $request->user();
@@ -610,6 +627,7 @@ class BuyerPortalController extends Controller
             'birth_date' => 'nullable|string|max:30',
             'access_code' => 'nullable|string|max:40',
             'relationship_label' => 'nullable|string|max:40',
+            'redirect_to_portal' => 'nullable|boolean',
         ]);
 
         $family = $parentService->verifyAndLinkFamily($user, null, $validated);
@@ -620,10 +638,11 @@ class BuyerPortalController extends Controller
         $family->refresh();
         $remaining = max(0, (int) $family->remainingQuota());
         $autoClaimed = 0;
+        $actingBuyer = $parentService->resolveBuyerForUser($user);
+        $request->session()->put('buyer_portal_id', $actingBuyer->id);
 
         if ($remaining > 0) {
             try {
-                $actingBuyer = $parentService->resolveBuyerForUser($user);
                 $parentService->redeemSlots(
                     $family,
                     array_fill(0, $remaining, 'FESTIVAL'),
@@ -650,20 +669,62 @@ class BuyerPortalController extends Controller
             $message = "Berhasil terhubung sebagai Wali Murid ({$family->parent_name}, {$childCount} anak terdaftar). Sisa hak tiket gratis KK: {$family->remainingQuota()} tiket.";
         }
 
+        if ($request->boolean('redirect_to_portal')) {
+            return redirect()->route('buyer.portal', $actingBuyer->portal_token)->with('success', $message);
+        }
+
         return back()->with('success', $message);
     }
 
-    public function dismissFamilyPrompt(Request $request): RedirectResponse
-    {
+    public function dismissFamilyPrompt(
+        Request $request,
+        TicketPurchaseService $purchaseService,
+        ParentTicketingService $parentService,
+    ): RedirectResponse {
         $choice = $request->input('choice');
-        if ($choice === 'general' && ($user = $request->user())) {
+        $user = $request->user();
+        if ($choice === 'general' && $user) {
             $user->update(['buyer_account_type' => 'general']);
         }
 
         $request->session()->put('family_prompt_dismissed', true);
         $request->session()->forget('show_family_welcome_prompt');
 
+        if ($request->boolean('redirect_to_portal') && $user) {
+            $buyer = $purchaseService->resolveVisitorBuyer($request) ?? $parentService->resolveBuyerForUser($user);
+            $request->session()->put('buyer_portal_id', $buyer->id);
+
+            return redirect()->route('buyer.portal', $buyer->portal_token);
+        }
+
         return back();
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function formatMatchingFamilies($user, int $eventId, ParentTicketingService $parentService): array
+    {
+        return $parentService->findMatchingFamiliesForUser($user, $eventId)
+            ->map(function (Family $fam) use ($parentService) {
+                $kk = (string) $fam->kk_number;
+                $maskedKk = strlen($kk) > 8
+                    ? substr($kk, 0, 4).str_repeat('•', max(4, strlen($kk) - 8)).substr($kk, -4)
+                    : $kk;
+                $children = is_array($fam->children) ? $fam->children : [];
+                $units = collect($children)->pluck('unit')->filter()->unique()->values()->all();
+
+                return [
+                    'id' => $fam->id,
+                    'parent_name' => $fam->parent_name,
+                    'masked_kk' => $maskedKk,
+                    'children_count' => count($children),
+                    'units' => $units,
+                    'has_birth_dates' => $parentService->familyHasChildBirthDates($fam),
+                    'remaining_quota' => $fam->remainingQuota(),
+                ];
+            })
+            ->all();
     }
 
     public function unlinkFamily(Request $request): RedirectResponse

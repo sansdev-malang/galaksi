@@ -54,6 +54,16 @@ interface DbTenant {
     }>;
 }
 
+interface OrderHistoryItem {
+    id: string;
+    status_label?: string;
+    tenant_name?: string;
+    createdAt: string;
+    hubName: string;
+    total: number;
+    items: Array<{ name: string; qty: number; price: number }>;
+}
+
 interface Props {
     event?: {
         id: number;
@@ -66,6 +76,7 @@ interface Props {
     tenants?: DbTenant[];
     activeBuyer?: { id: number; name: string; phone: string; portal_token: string } | null;
     vouchers?: Array<{ id: number; code: string; amount: number; ticket_code: string | null; seat_code: string | null }>;
+    recentOrders?: OrderHistoryItem[];
     bazarEligibility?: {
         can_order: boolean;
         require_checkin: boolean;
@@ -97,6 +108,7 @@ const props = withDefaults(defineProps<Props>(), {
         reason: 'open',
         message: '',
     }),
+    recentOrders: () => [],
     portalHref: '/',
 });
 
@@ -340,16 +352,24 @@ const isVisitorLoggedIn = computed(() =>
     Boolean(page.props.auth?.user || page.props.auth?.parentFamily || page.props.auth?.buyer || props.activeBuyer),
 );
 const bazarCanOrder = computed(() => Boolean(props.bazarEligibility?.can_order ?? eventMeta.value.fbSalesOpen));
+const bazarLockTitle = computed(() => {
+    const reason = props.bazarEligibility?.reason;
+    if (reason === 'sales_closed') return 'Pemesanan Ditutup';
+    if (reason === 'guest') return 'Masuk untuk Memesan';
+    if (reason === 'no_ticket') return 'Belum Memiliki e-Ticket';
+    if (reason === 'not_checked_in') return 'Menunggu Check-in Acara';
+    return 'Pemesanan Terkunci';
+});
 const bazarLockCta = computed(() => {
     const reason = props.bazarEligibility?.reason;
     if (reason === 'guest') {
-        return { href: '/masuk', label: 'Masuk Akun GALAKSI →' };
+        return { href: '/masuk', label: 'Masuk Akun →' };
     }
     if (reason === 'no_ticket') {
-        return { href: '/e-ticket', label: 'Beli / Klaim e-Ticket →' };
+        return { href: '/e-ticket', label: 'Pesan e-Ticket →' };
     }
     if (reason === 'not_checked_in') {
-        return { href: props.portalHref || '/e-ticket', label: 'Buka QR Check-in →' };
+        return { href: props.portalHref || '/e-ticket', label: 'Buka QR e-Ticket →' };
     }
     return null;
 });
@@ -401,18 +421,10 @@ function clearBazarDraft() {
 }
 
 const WISHLIST_STORAGE_KEY = 'galaksi_bazar_wishlist_v1';
-const ORDER_HISTORY_STORAGE_KEY = 'galaksi_bazar_recent_orders_v1';
-
-interface LocalOrderHistoryItem {
-    id: string;
-    createdAt: string;
-    hubName: string;
-    total: number;
-    items: Array<{ name: string; qty: number; price: number }>;
-}
+const LEGACY_ORDER_HISTORY_STORAGE_KEY = 'galaksi_bazar_recent_orders_v1';
 
 const wishlistIds = ref<number[]>([]);
-const recentOrders = ref<LocalOrderHistoryItem[]>([]);
+const recentOrders = computed(() => props.recentOrders ?? []);
 const showWishlistModal = ref(false);
 const showOrderHistoryModal = ref(false);
 
@@ -440,42 +452,14 @@ function toggleWishlist(menuId: number) {
     }
 }
 
-function recordLocalOrderHistory() {
-    if (typeof window === 'undefined' || cartLines.value.length === 0) return;
-    const entry: LocalOrderHistoryItem = {
-        id: `ORD-${Date.now().toString(36).toUpperCase()}`,
-        createdAt: new Date().toLocaleString('id-ID', {
-            day: '2-digit',
-            month: 'short',
-            hour: '2-digit',
-            minute: '2-digit',
-        }),
-        hubName: mainHub.value.name,
-        total: cartPayableTotal.value,
-        items: cartLines.value.map((l) => ({ name: l.name, qty: l.qty, price: l.price })),
-    };
-    recentOrders.value = [entry, ...recentOrders.value].slice(0, 10);
-    try {
-        window.localStorage.setItem(ORDER_HISTORY_STORAGE_KEY, JSON.stringify(recentOrders.value));
-    } catch {
-        // Ignore storage quota errors
-    }
-}
-
 onMounted(() => {
     try {
+        window.localStorage.removeItem(LEGACY_ORDER_HISTORY_STORAGE_KEY);
         const rawWishlist = window.localStorage.getItem(WISHLIST_STORAGE_KEY);
         if (rawWishlist) {
             const parsedWishlist = JSON.parse(rawWishlist);
             if (Array.isArray(parsedWishlist)) {
                 wishlistIds.value = parsedWishlist.map((id) => Number(id)).filter((id) => Number.isFinite(id) && id > 0);
-            }
-        }
-        const rawHistory = window.localStorage.getItem(ORDER_HISTORY_STORAGE_KEY);
-        if (rawHistory) {
-            const parsedHistory = JSON.parse(rawHistory);
-            if (Array.isArray(parsedHistory)) {
-                recentOrders.value = parsedHistory;
             }
         }
     } catch {
@@ -578,7 +562,7 @@ function submitOrder() {
         return;
     }
     if (!bazarCanOrder.value) {
-        checkoutError.value = props.bazarEligibility?.message || 'Pemesanan Bazar F&B khusus peserta yang sudah melakukan check-in di gerbang acara.';
+        checkoutError.value = props.bazarEligibility?.message || 'Lakukan check-in e-Ticket terlebih dahulu untuk mulai memesan bazar.';
         return;
     }
     if (cartLines.value.length === 0) {
@@ -599,7 +583,6 @@ function submitOrder() {
     checkoutForm.items = cartLines.value.map((l) => ({ menu_item_id: l.id, qty: l.qty }));
     checkoutForm.post('/bazar/checkout', {
         onSuccess: () => {
-            recordLocalOrderHistory();
             clearBazarDraft();
         },
         onError: (errs) => {
@@ -696,29 +679,30 @@ function submitOrder() {
             <div class="h-[calc(116px+env(safe-area-inset-top))]" aria-hidden="true" />
         </div>
 
-        <!-- Desktop Header Bar (>= 1024px) -->
-        <div class="hidden flex-row items-center justify-between gap-6 border-b border-slate-200/80 pb-6 lg:flex">
-            <div class="flex items-center gap-3">
-                <Link
-                    :href="isVisitorLoggedIn && portalHref ? portalHref : '/'"
-                    aria-label="Kembali ke Beranda"
-                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-[#1E242B] shadow-[0_3px_12px_rgba(15,23,42,0.06)] ring-1 ring-black/[0.06] transition hover:bg-slate-50 active:scale-95"
+        <!-- Category Tabs + Desktop Utility Bar (Wishlist, Riwayat Pesanan & Search aligned right) -->
+        <div class="mt-4 lg:mt-0 lg:flex lg:items-center lg:justify-between lg:gap-4 lg:border-b lg:border-slate-200/80 lg:pb-5">
+            <div class="no-scrollbar flex gap-2 overflow-x-auto px-4 pb-1 lg:px-0 lg:pb-0">
+                <button
+                    v-for="cat in categories"
+                    :key="cat"
+                    type="button"
+                    @click="selectedCategory = cat"
+                    :class="[
+                        'h-9 shrink-0 cursor-pointer rounded-full px-4 text-[12.5px] font-semibold transition active:scale-95',
+                        selectedCategory === cat
+                            ? 'bg-[#1E242B] text-white shadow-[0_4px_12px_rgba(30,36,43,0.16)]'
+                            : 'bg-white text-[#5F6B7A] ring-1 ring-black/[0.06] hover:bg-slate-50',
+                    ]"
                 >
-                    <ArrowLeft class="h-5 w-5 stroke-[2.2]" />
-                </Link>
-                <span
-                    class="inline-flex items-center gap-1.5 rounded-full bg-[#FFF5EC] px-4 py-2 text-xs font-bold text-[#9A4E16] ring-1 ring-[#D96B27]/15"
-                >
-                    <MapPin class="h-3.5 w-3.5 shrink-0 text-[#D96B27]" />
-                    {{ eventMeta.hubName }} · {{ eventMeta.hubNote }}
-                </span>
+                    {{ cat }}
+                </button>
             </div>
 
-            <div class="flex flex-1 items-center justify-end gap-3">
+            <div class="hidden shrink-0 items-center justify-end gap-2.5 lg:flex">
                 <button
                     type="button"
                     @click="showWishlistModal = true"
-                    class="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full bg-white px-4 text-xs font-bold text-[#1E242B] shadow-[0_3px_12px_rgba(15,23,42,0.05)] ring-1 ring-black/[0.06] transition hover:bg-slate-50 active:scale-95"
+                    class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-white px-4 text-xs font-bold text-[#1E242B] shadow-[0_3px_12px_rgba(15,23,42,0.05)] ring-1 ring-black/[0.06] transition hover:bg-slate-50 active:scale-95"
                 >
                     <Heart :class="['h-4 w-4', wishlistIds.length > 0 ? 'fill-rose-500 text-rose-500' : 'text-[#475569]']" />
                     <span>Wishlist</span>
@@ -733,7 +717,7 @@ function submitOrder() {
                 <button
                     type="button"
                     @click="showOrderHistoryModal = true"
-                    class="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full bg-white px-4 text-xs font-bold text-[#1E242B] shadow-[0_3px_12px_rgba(15,23,42,0.05)] ring-1 ring-black/[0.06] transition hover:bg-slate-50 active:scale-95"
+                    class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-white px-4 text-xs font-bold text-[#1E242B] shadow-[0_3px_12px_rgba(15,23,42,0.05)] ring-1 ring-black/[0.06] transition hover:bg-slate-50 active:scale-95"
                 >
                     <ReceiptText class="h-4 w-4 text-[#D96B27]" />
                     <span>Riwayat Pesanan</span>
@@ -746,47 +730,29 @@ function submitOrder() {
                 </button>
 
                 <!-- Search Booth / Menu -->
-                <div class="w-full max-w-xs">
+                <div class="w-64 xl:w-72">
                     <div
-                        class="flex h-11 items-center gap-2.5 rounded-full border border-black/[0.06] bg-white px-4 shadow-[0_4px_16px_rgba(15,23,42,0.04)] transition focus-within:border-[#D96B27]/50 focus-within:ring-2 focus-within:ring-[#FFEFE4]"
+                        class="flex h-10 items-center gap-2.5 rounded-full border border-black/[0.06] bg-white px-3.5 shadow-[0_4px_16px_rgba(15,23,42,0.04)] transition focus-within:border-[#D96B27]/50 focus-within:ring-2 focus-within:ring-[#FFEFE4]"
                     >
                         <Search class="h-4 w-4 shrink-0 text-[#86919E]" />
                         <input
                             v-model="searchQuery"
                             type="text"
                             placeholder="Cari nama booth atau menu..."
-                            class="h-full w-full border-0 bg-transparent p-0 text-[13.5px] font-medium text-[#1E242B] placeholder-[#86919E] outline-none focus:ring-0"
+                            class="h-full w-full border-0 bg-transparent p-0 text-[13px] font-medium text-[#1E242B] placeholder-[#86919E] outline-none focus:ring-0"
                         />
                         <button
                             v-if="searchQuery"
                             type="button"
                             @click="searchQuery = ''"
                             aria-label="Reset pencarian"
-                            class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200"
+                            class="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200"
                         >
                             <X class="h-3.5 w-3.5" />
                         </button>
                     </div>
                 </div>
             </div>
-        </div>
-
-        <!-- Category Filter Pills (matches ETicket tier pills) -->
-        <div class="no-scrollbar mt-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mt-6 lg:px-0">
-            <button
-                v-for="cat in categories"
-                :key="cat"
-                type="button"
-                @click="selectedCategory = cat"
-                :class="[
-                    'h-9 shrink-0 cursor-pointer rounded-full px-4 text-[12.5px] font-semibold transition active:scale-95',
-                    selectedCategory === cat
-                        ? 'bg-[#1E242B] text-white shadow-[0_4px_12px_rgba(30,36,43,0.16)]'
-                        : 'bg-white text-[#5F6B7A] ring-1 ring-black/[0.06] hover:bg-slate-50',
-                ]"
-            >
-                {{ cat }}
-            </button>
         </div>
 
         <!-- Main Content Split: Tenant Directory & Order Summary -->
@@ -996,7 +962,7 @@ function submitOrder() {
                             <Lock class="h-5 w-5" />
                         </span>
                         <p class="mt-3 text-[13.5px] font-bold text-[#1E242B]">
-                            {{ bazarEligibility.reason === 'sales_closed' ? 'Pemesanan Ditutup' : 'Pemesanan Terkunci Sebelum Check-in' }}
+                            {{ bazarLockTitle }}
                         </p>
                         <p class="mt-1 text-[12px] leading-relaxed text-[#64748B]">
                             {{ bazarEligibility.message }}
@@ -1421,8 +1387,8 @@ function submitOrder() {
                 <div class="mt-3 flex-1 overflow-y-auto">
                     <div v-if="recentOrders.length === 0" class="py-8 text-center">
                         <ReceiptText class="mx-auto h-9 w-9 text-slate-300" />
-                        <div class="mt-2.5 text-sm font-bold text-[#1E242B]">Belum ada riwayat di perangkat ini</div>
-                        <p class="mt-1 text-xs text-[#64748B]">Pesanan yang baru dibuat akan muncul di sini, atau cek status live di portal Anda.</p>
+                        <div class="mt-2.5 text-sm font-bold text-[#1E242B]">Belum ada riwayat pesanan</div>
+                        <p class="mt-1 text-xs text-[#64748B]">Pesanan bazar yang Anda buat akan tampil otomatis di sini.</p>
                     </div>
 
                     <div v-else class="space-y-3 py-1">
@@ -1431,7 +1397,15 @@ function submitOrder() {
                                 <span class="font-mono text-xs font-bold text-[#1E242B]">{{ order.id }}</span>
                                 <span class="text-[11px] font-medium text-[#64748B]">{{ order.createdAt }}</span>
                             </div>
-                            <div class="mt-1 text-[11.5px] font-semibold text-[#D96B27]">{{ order.hubName }}</div>
+                            <div class="mt-1 flex items-center justify-between gap-2 text-[11.5px]">
+                                <span class="font-semibold text-[#D96B27]">{{ order.tenant_name || order.hubName }}</span>
+                                <span
+                                    v-if="order.status_label"
+                                    class="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[#475569] ring-1 ring-slate-200"
+                                >
+                                    {{ order.status_label }}
+                                </span>
+                            </div>
                             <ul class="mt-2 space-y-1 border-t border-slate-200/70 pt-2 text-xs text-[#475569]">
                                 <li v-for="(it, idx) in order.items" :key="`${order.id}-${idx}`" class="flex justify-between gap-2">
                                     <span class="truncate">{{ it.qty }}x {{ it.name }}</span>
@@ -1448,7 +1422,7 @@ function submitOrder() {
                     </div>
                 </div>
 
-                <div class="mt-4 border-t border-slate-100 pt-3.5">
+                <div v-if="recentOrders.length > 0" class="mt-4 border-t border-slate-100 pt-3.5">
                     <Link
                         :href="isVisitorLoggedIn && portalHref ? portalHref : '/masuk'"
                         class="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#1E242B] px-5 text-[13.5px] font-bold text-white transition active:scale-[0.985]"

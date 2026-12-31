@@ -366,6 +366,7 @@ const isBuyerPortalPage = computed(
 const isAuthModalRoute = computed(
     () =>
         activePath.value === '/register' ||
+        activePath.value === '/verifikasi-wali' ||
         activePath.value === '/login' ||
         activePath.value === '/forgot-password' ||
         activePath.value.startsWith('/reset-password'),
@@ -413,6 +414,7 @@ const isAuthFocusedPage = computed(
     () =>
         isLoginPage.value ||
         activePath.value === '/register' ||
+        activePath.value === '/verifikasi-wali' ||
         activePath.value === '/forgot-password' ||
         activePath.value.startsWith('/reset-password'),
 );
@@ -601,7 +603,7 @@ const navItems = computed(() => {
                 href: '/parent/vvip',
                 visible: authSession.value.isParent && pages.parent_portal,
             },
-            { label: 'Beli Tiket', href: '/e-ticket', visible: pages.eticket },
+            { label: 'e-Ticket', href: '/e-ticket', visible: pages.eticket },
             { label: 'Bazar F&B', href: '/bazar', visible: pages.bazar },
         ].filter((item) => item.visible);
     }
@@ -773,7 +775,14 @@ const mobileHeaderMeta = computed<{ showBack: boolean; title: string; subtitle: 
             showBack: true,
             backHref: '/masuk',
             title: 'Daftar Akun',
-            subtitle: 'Buat Akun Pengunjung',
+            subtitle: 'Pilih Pengunjung Umum atau Wali Murid',
+        };
+    }
+    if (p === '/verifikasi-wali') {
+        return {
+            showBack: false,
+            title: 'Verifikasi Siswa SAANS',
+            subtitle: 'Langkah 2 dari 2 · Wali Murid',
         };
     }
     if (p === '/forgot-password') {

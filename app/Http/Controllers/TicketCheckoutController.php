@@ -62,6 +62,7 @@ class TicketCheckoutController extends Controller
                     'wristband_label' => $t->wristband_label,
                     'ticket_type_label' => $t->ticket_type_label,
                     'open_gate_label' => $t->open_gate_label,
+                    'gate_label' => $t->gate_label,
                     'zone_label' => $t->zone_label,
                     'benefits' => $t->benefits ?? [],
                 ])
@@ -75,11 +76,13 @@ class TicketCheckoutController extends Controller
                 ->get(['id', 'seat_code', 'status'])
             : collect();
 
+        $user = $request->user();
         $visitorBuyer = $purchaseService->resolveVisitorBuyer($request);
         $parentFamilyId = $request->session()->get('parent_family_id');
-        $linkedFamily = $request->user()?->linkedFamilyForEvent($event?->id)
+        $linkedFamily = $user?->linkedFamilyForEvent($event?->id)
             ?? ($parentFamilyId ? Family::whereKey($parentFamilyId)->where('is_active', true)->first() : null);
         $isParentSession = $linkedFamily !== null;
+        $canLinkFamily = (bool) (! $linkedFamily && (! $user || $user->buyer_account_type !== 'general'));
         $ticketPurchaseStatus = $event
             ? $event->ticketPurchaseStatusFor($isParentSession)
             : [
@@ -116,7 +119,7 @@ class TicketCheckoutController extends Controller
             })
                 ->where('status', '!=', TicketStatus::CANCELLED->value)
                 ->where(fn ($oq) => $oq->whereDoesntHave('order')->orWhereHas('order', fn ($q) => $q->where('status', '!=', 'in_cart')))
-                ->with(['currentTier:id,code,name,wristband_color,wristband_label,open_gate_label', 'order:id,paid_at,created_at', 'bazarVoucher:id,ticket_id,code,amount,status'])
+                ->with(['currentTier:id,code,name,wristband_color,wristband_label,open_gate_label,gate_label', 'order:id,paid_at,created_at', 'bazarVoucher:id,ticket_id,code,amount,status'])
                 ->latest()
                 ->get()
                 ->map(fn (Ticket $t) => $this->formatDigitalTicket($t, false, $siteSettings->getCmsContent()['open_gate_label'] ?? null));
@@ -130,7 +133,7 @@ class TicketCheckoutController extends Controller
         }
 
         $searchQuery = trim((string) $request->query('q', ''));
-        $redactPublicSearch = ($visitorBuyer === null && $linkedFamily === null && ! ($request->user()?->isAdmin() ?? false));
+        $redactPublicSearch = ($visitorBuyer === null && $linkedFamily === null && ! ($user?->isAdmin() ?? false));
         $globalOpenGate = $siteSettings->getCmsContent()['open_gate_label'] ?? null;
         $searchedTickets = $searchQuery !== ''
             ? $purchaseService->searchPublicTickets($searchQuery, 10)->map(fn (Ticket $t) => $this->formatDigitalTicket($t, $redactPublicSearch, $globalOpenGate))
@@ -145,7 +148,9 @@ class TicketCheckoutController extends Controller
             'initialTab' => $request->query('tab') === 'my' ? 'my' : 'order',
             'initialTier' => strtoupper((string) $request->query('tier', '')),
             'initialQuery' => (string) $request->query('q', ''),
-            'isParentLoggedIn' => $request->session()->has('parent_family_id'),
+            'isParentLoggedIn' => $isParentSession,
+            'canLinkFamily' => $canLinkFamily,
+            'buyerAccountType' => $user?->buyer_account_type,
             'myTickets' => $myTickets,
             'searchedTickets' => $searchedTickets,
             'activeCartCount' => $activeCartCount,
@@ -217,9 +222,7 @@ class TicketCheckoutController extends Controller
         }
 
         $openGateTime = $t->currentTier?->resolvedOpenGateTime($globalOpenGate) ?? '07.30 WIB';
-        $gatePrefix = $t->currentTier?->code === 'VVIP'
-            ? 'Lounge VVIP Selatan'
-            : (($t->currentTier?->code === 'VIP1' || $t->currentTier?->code === 'VIP2') ? 'Gate VIP Selatan' : 'Gate Utama Timur');
+        $gatePrefix = $t->currentTier?->resolvedGateLabel() ?? 'Gate Utama Timur';
 
         return [
             'id' => $t->id,

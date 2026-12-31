@@ -238,6 +238,7 @@ class AdminController extends Controller
                     'wristband_label' => $t->wristband_label,
                     'ticket_type_label' => $t->ticket_type_label,
                     'open_gate_label' => $t->open_gate_label,
+                    'gate_label' => $t->gate_label,
                     'zone_label' => $t->zone_label,
                     'benefits' => $t->benefits ?? [],
                     'allow_checkin_upgrade' => $t->allow_checkin_upgrade,
@@ -1274,6 +1275,7 @@ class AdminController extends Controller
                         'wristband_label' => $oldTier->wristband_label,
                         'ticket_type_label' => $oldTier->ticket_type_label,
                         'open_gate_label' => $oldTier->open_gate_label,
+                        'gate_label' => $oldTier->gate_label,
                         'zone_label' => $oldTier->zone_label,
                         'benefits' => $oldTier->benefits,
                         'allow_checkin_upgrade' => $oldTier->allow_checkin_upgrade,
@@ -1501,6 +1503,7 @@ class AdminController extends Controller
             'wristband_label' => 'nullable|string|max:80',
             'ticket_type_label' => 'nullable|string|max:80',
             'open_gate_label' => 'nullable|string|max:80',
+            'gate_label' => 'nullable|string|max:120',
             'zone_label' => 'nullable|string|max:150',
             'benefits' => 'nullable|array|max:12',
             'benefits.*' => 'nullable|string|max:180',
@@ -1520,6 +1523,9 @@ class AdminController extends Controller
         }
         if (array_key_exists('open_gate_label', $validated)) {
             $validated['open_gate_label'] = trim((string) ($validated['open_gate_label'] ?? '')) ?: null;
+        }
+        if (array_key_exists('gate_label', $validated)) {
+            $validated['gate_label'] = trim((string) ($validated['gate_label'] ?? '')) ?: null;
         }
         if (array_key_exists('zone_label', $validated)) {
             $validated['zone_label'] = trim((string) ($validated['zone_label'] ?? '')) ?: null;
@@ -1589,11 +1595,47 @@ class AdminController extends Controller
         return back()->with('success', 'Titik Hub baru ditambahkan.');
     }
 
+    public function updateHub(Request $request, Hub $hub): RedirectResponse
+    {
+        $validated = $request->validate([
+            'code' => 'required|string|max:30',
+            'name' => 'required|string|max:120',
+            'zone_note' => 'nullable|string|max:255',
+        ]);
+
+        $hub->update([
+            'code' => strtoupper(trim($validated['code'])),
+            'name' => trim($validated['name']),
+            'zone_note' => trim((string) ($validated['zone_note'] ?? '')) ?: null,
+        ]);
+
+        return back()->with('success', "Titik Hub {$hub->name} diperbarui.");
+    }
+
     public function toggleHub(Hub $hub): RedirectResponse
     {
         $hub->update(['is_active' => ! $hub->is_active]);
 
         return back()->with('success', "Status {$hub->name} diperbarui.");
+    }
+
+    public function destroyHub(Hub $hub): RedirectResponse
+    {
+        $hasOrders = FoodOrder::where('hub_id', $hub->id)->exists()
+            || FoodPaymentBatch::where('hub_id', $hub->id)->exists();
+
+        if ($hasOrders) {
+            return back()->with('error', "Titik Hub {$hub->name} tidak bisa dihapus karena sudah memiliki riwayat pesanan bazar. Nonaktifkan saja bila tidak digunakan.");
+        }
+
+        $name = $hub->name;
+        DB::transaction(function () use ($hub) {
+            \App\Models\Buyer::where('default_hub_id', $hub->id)->update(['default_hub_id' => null]);
+            TicketTier::where('default_hub_id', $hub->id)->update(['default_hub_id' => null]);
+            $hub->delete();
+        });
+
+        return back()->with('success', "Titik Hub {$name} dihapus.");
     }
 
     public function storeTenant(Request $request): RedirectResponse

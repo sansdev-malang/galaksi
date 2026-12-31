@@ -208,7 +208,7 @@ class FoodCheckoutService
                 'has_ticket' => false,
                 'has_checked_in' => false,
                 'reason' => 'guest',
-                'message' => 'Masuk ke akun Anda dan selesaikan check-in e-Ticket di gerbang acara untuk memesan menu Bazar F&B.',
+                'message' => 'Masuk ke akun GALAKSI dan selesaikan check-in e-Ticket untuk mulai memesan.',
             ];
         }
 
@@ -256,7 +256,7 @@ class FoodCheckoutService
                 'has_ticket' => true,
                 'has_checked_in' => false,
                 'reason' => 'not_checked_in',
-                'message' => 'Pemesanan Bazar F&B dibuka setelah e-Ticket Anda berstatus Check-in di gerbang masuk acara.',
+                'message' => 'Scan QR e-Ticket Anda saat check-in acara untuk membuka pemesanan bazar.',
             ];
         }
 
@@ -267,7 +267,7 @@ class FoodCheckoutService
             'has_ticket' => false,
             'has_checked_in' => false,
             'reason' => 'no_ticket',
-            'message' => 'Khusus peserta yang sudah check-in. Pesan atau klaim e-Ticket terlebih dahulu lalu lakukan check-in di lokasi acara.',
+            'message' => 'Pesan e-Ticket dan lakukan check-in untuk mulai memesan bazar.',
         ];
     }
 

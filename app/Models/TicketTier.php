@@ -70,4 +70,18 @@ class TicketTier extends Model
 
         return preg_replace('/^Open Gate\s*/i', '', $raw) ?: '07.30 WIB';
     }
+
+    public function resolvedGateLabel(): string
+    {
+        $custom = trim((string) ($this->gate_label ?? ''));
+        if ($custom !== '') {
+            return $custom;
+        }
+
+        return match ($this->code) {
+            'VVIP' => 'Lounge VVIP Selatan',
+            'VIP1', 'VIP2' => 'Gate VIP Selatan',
+            default => 'Gate Utama Timur',
+        };
+    }
 }

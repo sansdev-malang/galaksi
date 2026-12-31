@@ -43,6 +43,7 @@ class RegisteredUserController extends Controller
             'phone' => 'required|string|min:9|max:30',
             'email' => 'required|string|lowercase|email|max:255|unique:'.User::class,
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
+            'account_type' => 'nullable|string|in:general,parent',
         ], [
             'phone.required' => 'Nomor WhatsApp wajib diisi.',
             'phone.min' => 'Nomor WhatsApp minimal 9 digit angka.',
@@ -62,6 +63,7 @@ class RegisteredUserController extends Controller
             ]);
         }
 
+        $accountType = $request->input('account_type');
         $email = strtolower(trim($request->email));
         $user = User::create([
             'name' => trim($request->name),
@@ -69,6 +71,7 @@ class RegisteredUserController extends Controller
             'email' => $email,
             'password' => Hash::make($request->password),
             'role' => UserRole::BUYER,
+            'buyer_account_type' => $accountType === 'general' ? 'general' : null,
             'is_active' => true,
         ]);
 
@@ -93,7 +96,9 @@ class RegisteredUserController extends Controller
 
         Auth::login($user);
         $request->session()->put('buyer_portal_id', $buyer->id);
-        $request->session()->flash('show_family_welcome_prompt', true);
+        if ($accountType !== 'general') {
+            $request->session()->flash('show_family_welcome_prompt', true);
+        }
 
         $pendingCart = $request->input('pending_cart');
         if (is_array($pendingCart) && ! empty($pendingCart['quantities']) && is_array($pendingCart['quantities'])) {
@@ -116,6 +121,12 @@ class RegisteredUserController extends Controller
                         ->with('error', $e->getMessage() ?: 'Tidak dapat menahan tiket di keranjang.');
                 }
             }
+        }
+
+        if ($accountType === 'parent') {
+            $request->session()->forget('show_family_welcome_prompt');
+
+            return redirect()->route('buyer.family.verify');
         }
 
         return redirect()->intended(route('dashboard', absolute: false));
