@@ -18,7 +18,19 @@
 
     $initialThemeColor = request()->is('/', 'bazar', 'informasi', 'informasi/*', 'info-booth', 'my/*', 'profil', 'parent/*')
         ? '#FBF0CE'
-        : (request()->is('e-ticket', 'tickets/public') ? '#F4EFE9' : '#ffffff');
+        : (request()->is('e-ticket', 'tickets/public')
+            ? '#F4EFE9'
+            : (request()->is('gate', 'gate/*')
+                ? '#E6F4FE'
+                : (request()->is('hub', 'hub/*')
+                    ? '#F2ECFE'
+                    : (request()->is('tenant', 'tenant/*')
+                        ? '#FDECEF'
+                        : (request()->is('runner', 'runner/*')
+                            ? '#FFF1E6'
+                            : (request()->is('admin', 'admin/*', 'dashboard', 'dashboard/*')
+                                ? '#E9F6F2'
+                                : '#ffffff'))))));
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -26,10 +38,17 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
         <meta name="theme-color" content="{{ $initialThemeColor }}">
+        <script>
+            (function () {
+                try {
+                    document.documentElement.style.backgroundColor = @json($initialThemeColor);
+                } catch (e) {}
+            })();
+        </script>
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-status-bar-style" content="default">
         <meta name="mobile-web-app-capable" content="yes">
-        <link rel="manifest" href="/manifest.webmanifest">
+        <link rel="manifest" href="/manifest.webmanifest?v=2">
         <link rel="preload" as="image" href="/images/logo-galaksi.webp" type="image/webp" fetchpriority="high">
         <link rel="preload" as="image" href="/images/logo-galaksi.png" type="image/png" fetchpriority="high">
         <link rel="preload" as="image" href="/images/splash-kids.png" type="image/png" fetchpriority="high">

@@ -11,6 +11,7 @@ import {
     BellRing,
     Camera,
     CheckCircle2,
+    Clock,
     Flame,
     Inbox,
     MapPin,
@@ -18,7 +19,9 @@ import {
     Pencil,
     Plus,
     Power,
+    Search,
     Store,
+    Trash2,
     Truck,
     UtensilsCrossed,
     X,
@@ -64,6 +67,36 @@ interface MenuItemRow {
     is_available: boolean;
 }
 
+interface SalesHistoryRow {
+    id: number;
+    order_number: string;
+    pickup_pin: string;
+    status: string;
+    status_label: string;
+    subtotal_amount: number;
+    commission_amount: number;
+    tenant_net_amount: number;
+    buyer_name: string | null;
+    hub_name: string | null;
+    runner_name: string | null;
+    rejection_reason: string | null;
+    paid_at: string | null;
+    completed_at: string | null;
+    items: Array<{
+        id: number;
+        name: string;
+        qty: number;
+        unit_price: number;
+        line_total: number;
+    }>;
+}
+
+interface MenuSaleRow {
+    menu_name: string;
+    qty_sold: number;
+    gross_sales: number;
+}
+
 interface Props {
     tenant: {
         id: number;
@@ -79,20 +112,28 @@ interface Props {
     stats?: {
         incoming_count: number;
         preparing_count: number;
+        completed_count?: number;
         paid_orders_count: number;
         gross_revenue: number;
         commission_total: number;
         net_revenue: number;
     };
     orders: TenantOrder[];
+    salesHistory?: SalesHistoryRow[];
+    menuSales?: MenuSaleRow[];
     menuItems: MenuItemRow[];
     allTenants: Array<{ id: number; name: string; booth_number: string | null }>;
 }
 
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), {
+    salesHistory: () => [],
+    menuSales: () => [],
+});
 
-const page = usePage<{ vapidPublicKey?: string | null }>();
-const activeTab = ref<'incoming' | 'preparing' | 'dispatch' | 'menu'>('incoming');
+const page = usePage<{ vapidPublicKey?: string | null; errors?: Record<string, string> }>();
+const activeTab = ref<'incoming' | 'preparing' | 'dispatch' | 'history' | 'menu'>('incoming');
+const historyFilter = ref<'all' | 'active' | 'completed' | 'cancelled'>('all');
+const historySearch = ref('');
 const notifEnabled = ref(typeof Notification !== 'undefined' && Notification.permission === 'granted');
 const pushSynced = ref(false);
 const rejectingOrder = ref<TenantOrder | null>(null);
@@ -123,14 +164,14 @@ useEcho(`tenant.${props.tenant.id}`, '.food-order.updated', (payload: { status?:
             `Kirim ke ${payload.hub_name || 'Hub'} — segera konfirmasi di layar Tenant.`,
         );
     }
-    router.reload({ only: ['orders'] });
+    router.reload({ only: ['orders', 'salesHistory', 'menuSales', 'stats'] });
 });
 
 let pollTimer: number | null = null;
 onMounted(() => {
     pollTimer = window.setInterval(() => {
         if (wsStatus.value === 'connected') return;
-        router.reload({ only: ['orders'] });
+        router.reload({ only: ['orders', 'salesHistory', 'menuSales', 'stats'] });
     }, 10000);
 });
 onBeforeUnmount(() => {
@@ -140,8 +181,24 @@ onBeforeUnmount(() => {
 const incomingOrders = computed(() => props.orders.filter((o) => o.status === 'waiting_tenant'));
 const preparingOrders = computed(() => props.orders.filter((o) => o.status === 'preparing'));
 const dispatchOrders = computed(() =>
-    props.orders.filter((o) => ['ready_for_pickup', 'claimed_by_runner', 'on_delivery', 'arrived_at_hub', 'completed'].includes(o.status)),
+    props.orders.filter((o) => ['ready_for_pickup', 'claimed_by_runner', 'on_delivery', 'arrived_at_hub'].includes(o.status)),
 );
+
+const filteredSalesHistory = computed(() => {
+    const q = historySearch.value.trim().toLowerCase();
+    return props.salesHistory.filter((row) => {
+        if (historyFilter.value === 'completed' && row.status !== 'completed') return false;
+        if (historyFilter.value === 'cancelled' && !['rejected_by_tenant', 'cancelled'].includes(row.status)) return false;
+        if (historyFilter.value === 'active' && ['completed', 'rejected_by_tenant', 'cancelled'].includes(row.status)) return false;
+        if (!q) return true;
+        const itemText = row.items.map((i) => i.name).join(' ').toLowerCase();
+        return (
+            row.order_number.toLowerCase().includes(q) ||
+            (row.buyer_name || '').toLowerCase().includes(q) ||
+            itemText.includes(q)
+        );
+    });
+});
 
 function toggleBoothOpen() {
     router.post('/tenant/toggle-open', { tenant_id: props.tenant.id }, { preserveScroll: true });
@@ -270,6 +327,23 @@ function submitEditMenu() {
     });
 }
 
+const deletingMenu = ref<MenuItemRow | null>(null);
+const isDeletingMenu = ref(false);
+
+function confirmDeleteMenu() {
+    if (!deletingMenu.value || isDeletingMenu.value) return;
+    isDeletingMenu.value = true;
+    router.delete(`/tenant/menu-items/${deletingMenu.value.id}`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            deletingMenu.value = null;
+        },
+        onFinish: () => {
+            isDeletingMenu.value = false;
+        },
+    });
+}
+
 const showProfileModal = ref(false);
 const profileForm = useForm({
     tenant_id: props.tenant.id,
@@ -339,71 +413,65 @@ const portalTheme = ROLE_THEMES.tenant;
     <Head :title="`Kasir Tenant - ${tenant.name}`" />
 
     <AppLayout :breadcrumbs="[{ title: 'Portal Tenant F&B', href: '/tenant' }]">
-        <div class="w-full space-y-4 p-3.5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:p-5 lg:space-y-5 lg:p-6">
-            <!-- Mobile Android Tenant Kasir Status Hero (< lg) -->
-            <div :class="['rounded-3xl bg-gradient-to-br p-4 text-white shadow-md lg:hidden', portalTheme.heroGradient]">
-                <div class="flex items-start justify-between gap-2.5">
-                    <div class="flex min-w-0 items-center gap-2.5">
-                        <img
-                            v-if="tenant.logo_path"
-                            :src="tenant.logo_path"
-                            :alt="tenant.name"
-                            class="h-11 w-11 shrink-0 rounded-2xl object-cover ring-2 ring-white/25"
-                        />
-                        <div class="min-w-0">
-                            <div class="flex flex-wrap items-center gap-1.5">
-                                <span
-                                    :class="[
-                                        'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide',
-                                        portalTheme.heroBadgeClass,
-                                    ]"
-                                >
-                                    <Store class="h-3 w-3 shrink-0" />
-                                    <span class="truncate">{{ tenant.booth_number || 'Booth F&B' }}</span>
-                                </span>
-                                <span
-                                    :class="[
-                                        'inline-flex items-center gap-1 rounded-full bg-black/20 px-2 py-0.5 text-[10px] font-bold',
-                                        portalTheme.heroSecondaryTextClass,
-                                    ]"
-                                >
-                                    <span :class="['h-1.5 w-1.5 rounded-full', wsStatus === 'connected' ? 'bg-emerald-400' : 'bg-amber-300']" />
-                                    <span>{{ wsStatus === 'connected' ? 'Live' : 'Auto' }}</span>
-                                </span>
-                            </div>
-                            <h1 class="mt-1 truncate text-lg font-black tracking-tight">{{ tenant.name }}</h1>
-                        </div>
-                    </div>
+        <div class="min-h-full w-full bg-[#F8F9FB] pb-[calc(6rem+env(safe-area-inset-bottom))] dark:bg-background lg:bg-transparent lg:p-6 lg:pb-6">
+            <!-- Mobile Visitor-style Pastel Hero (< lg, flush with header) -->
+            <div :class="['px-4 pb-5 pt-3.5 lg:hidden', portalTheme.heroPastelBgClass]">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="inline-flex max-w-[140px] shrink-0 items-center gap-1 rounded-full bg-[#BE123C] px-3 py-1 text-[10px] font-black uppercase tracking-wider text-white">
+                        <Store class="h-3 w-3 shrink-0" />
+                        <span class="truncate">{{ tenant.booth_number || 'BOOTH F&B' }}</span>
+                    </span>
 
                     <div class="flex shrink-0 items-center gap-1.5">
                         <button
                             type="button"
                             @click="openProfileModal"
                             aria-label="Profil & Logo Usaha"
-                            class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-2xl bg-white/15 text-white transition active:scale-90"
+                            class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white text-[#1E242B] shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06] transition active:scale-90 dark:bg-card dark:text-foreground dark:ring-border"
                         >
-                            <Camera class="h-4 w-4" />
+                            <Camera class="h-3.5 w-3.5" />
                         </button>
                         <button
                             type="button"
                             @click="enableNotif"
                             :aria-label="notifEnabled ? 'Tes suara notifikasi' : 'Aktifkan alarm & push'"
-                            class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-2xl bg-white/15 text-white transition active:scale-90"
+                            class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white text-[#1E242B] shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06] transition active:scale-90 dark:bg-card dark:text-foreground dark:ring-border"
                         >
-                            <BellRing v-if="pushSynced || notifEnabled" :class="['h-4 w-4', portalTheme.heroAccentTextClass]" />
-                            <Bell v-else class="h-4 w-4" />
+                            <BellRing v-if="pushSynced || notifEnabled" class="h-3.5 w-3.5 text-[#BE123C]" />
+                            <Bell v-else class="h-3.5 w-3.5" />
                         </button>
                         <button
                             type="button"
                             @click="toggleBoothOpen"
                             :class="[
-                                'inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-2xl px-3 text-[11px] font-black text-white shadow-sm ring-1 ring-white/25 transition active:scale-95',
-                                tenant.is_open ? 'bg-emerald-500' : 'bg-slate-800/80',
+                                'shadow-xs inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-3 text-[11px] font-black text-white transition active:scale-95',
+                                tenant.is_open ? 'bg-emerald-600' : 'bg-[#1E242B]',
                             ]"
                         >
-                            <Power class="h-3.5 w-3.5" />
+                            <Power class="h-3 w-3" />
                             <span>{{ tenant.is_open ? 'BUKA' : 'TUTUP' }}</span>
                         </button>
+                    </div>
+                </div>
+
+                <div class="mt-3 flex items-center gap-2.5">
+                    <img
+                        v-if="tenant.logo_path"
+                        :src="tenant.logo_path"
+                        :alt="tenant.name"
+                        class="h-10 w-10 shrink-0 rounded-full object-cover ring-1 ring-black/[0.08]"
+                    />
+                    <div class="min-w-0">
+                        <h1 class="truncate text-[22px] font-black leading-tight tracking-tight text-[#1E242B] dark:text-foreground">
+                            {{ tenant.name }}
+                        </h1>
+                        <p class="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-[#5A626A] dark:text-muted-foreground">
+                            <span>Kasir Tenant Bazar F&amp;B</span>
+                            <span>·</span>
+                            <span :class="['font-bold', wsStatus === 'connected' ? 'text-[#BE123C]' : 'text-amber-700']">
+                                {{ wsStatus === 'connected' ? 'Live' : 'Auto' }}
+                            </span>
+                        </p>
                     </div>
                 </div>
 
@@ -412,31 +480,37 @@ const portalTheme = ROLE_THEMES.tenant;
                     <FloatingSelect
                         :model-value="tenant.id"
                         compact
-                        theme="hero"
+                        theme="admin"
                         :icon="Store"
                         :options="allTenants.map((t) => ({ value: t.id, label: `${t.name} (${t.booth_number})` }))"
                         @change="(val) => router.get('/tenant', { tenant_id: val }, { preserveState: false })"
                     />
                 </div>
 
-                <!-- Compact 3-Metric Revenue Strip -->
-                <div v-if="stats" class="mt-3.5 grid grid-cols-3 gap-2 rounded-2xl bg-black/20 p-2.5 text-center">
-                    <div>
-                        <div :class="['text-[10px] font-semibold', portalTheme.heroSubtextClass]">Terbayar</div>
-                        <div class="mt-0.5 text-sm font-black tabular-nums">{{ stats.paid_orders_count }}</div>
+                <!-- 3-Column Summary Metric Strip (Same pattern as Visitor Portal) -->
+                <div v-if="stats" class="mt-4 grid grid-cols-3 gap-2.5">
+                    <div class="rounded-2xl bg-white px-2.5 py-2.5 text-center shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06] dark:bg-card dark:ring-border">
+                        <div class="text-[11px] font-semibold text-[#5A626A] dark:text-muted-foreground">Terbayar</div>
+                        <div class="mt-0.5 text-base font-black tabular-nums text-[#1E242B] dark:text-foreground">
+                            {{ stats.paid_orders_count }}
+                        </div>
                     </div>
-                    <div class="border-x border-white/10 px-1">
-                        <div :class="['text-[10px] font-semibold', portalTheme.heroSubtextClass]">Omzet</div>
-                        <div class="mt-0.5 truncate text-xs font-black tabular-nums">{{ formatRupiah(stats.gross_revenue) }}</div>
+                    <div class="rounded-2xl bg-white px-2.5 py-2.5 text-center shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06] dark:bg-card dark:ring-border">
+                        <div class="text-[11px] font-semibold text-[#5A626A] dark:text-muted-foreground">Omzet</div>
+                        <div class="mt-0.5 truncate text-[13px] font-black tabular-nums text-[#1E242B] dark:text-foreground">
+                            {{ formatRupiah(stats.gross_revenue) }}
+                        </div>
                     </div>
-                    <div>
-                        <div :class="['text-[10px] font-semibold', portalTheme.heroSubtextClass]">Hak Bersih</div>
-                        <div :class="['mt-0.5 truncate text-xs font-black tabular-nums', portalTheme.heroAccentTextClass]">
+                    <div class="rounded-2xl bg-white px-2.5 py-2.5 text-center shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06] dark:bg-card dark:ring-border">
+                        <div class="text-[11px] font-semibold text-[#5A626A] dark:text-muted-foreground">Hak Bersih</div>
+                        <div class="mt-0.5 truncate text-[13px] font-black tabular-nums text-[#BE123C]">
                             {{ formatRupiah(stats.net_revenue) }}
                         </div>
                     </div>
                 </div>
             </div>
+
+            <div class="space-y-4 px-4 pt-4 sm:px-5 lg:space-y-5 lg:p-0">
 
             <!-- Desktop Header Card (>= lg) -->
             <div
@@ -554,7 +628,7 @@ const portalTheme = ROLE_THEMES.tenant;
             </div>
 
             <!-- Desktop Tabs (>= lg) -->
-            <div class="hidden grid-cols-2 gap-2 rounded-2xl border bg-muted/40 p-1.5 sm:grid-cols-4 lg:grid">
+            <div class="hidden grid-cols-2 gap-2 rounded-2xl border bg-muted/40 p-1.5 sm:grid-cols-5 lg:grid">
                 <button
                     type="button"
                     @click="activeTab = 'incoming'"
@@ -591,6 +665,17 @@ const portalTheme = ROLE_THEMES.tenant;
                 >
                     <span>Siap / Diantar</span>
                     <span class="rounded-full bg-muted px-2 py-0.5 text-[10px]">{{ dispatchOrders.length }}</span>
+                </button>
+                <button
+                    type="button"
+                    @click="activeTab = 'history'"
+                    :class="[
+                        'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-extrabold transition',
+                        activeTab === 'history' ? 'shadow-xs bg-background text-foreground' : 'text-muted-foreground',
+                    ]"
+                >
+                    <span>Riwayat Penjualan</span>
+                    <span class="rounded-full bg-muted px-2 py-0.5 text-[10px]">{{ salesHistory.length }}</span>
                 </button>
                 <button
                     type="button"
@@ -767,8 +852,131 @@ const portalTheme = ROLE_THEMES.tenant;
                 </div>
             </div>
 
+            <!-- Sales History Tab -->
+            <div v-else-if="activeTab === 'history'" class="space-y-4">
+                <!-- Rekap Penjualan Per Menu -->
+                <div v-if="menuSales.length > 0" class="shadow-2xs rounded-3xl border border-slate-200/80 bg-card p-4 dark:border-border lg:rounded-2xl">
+                    <div class="mb-3 flex items-center justify-between">
+                        <h2 class="text-xs font-black uppercase tracking-wider text-muted-foreground">Ringkasan Penjualan per Menu</h2>
+                        <span class="text-[11px] font-bold text-muted-foreground">{{ menuSales.length }} menu terjual</span>
+                    </div>
+                    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                        <div
+                            v-for="ms in menuSales"
+                            :key="ms.menu_name"
+                            class="flex items-center justify-between gap-2 rounded-2xl border bg-background px-3.5 py-2.5 text-xs"
+                        >
+                            <div class="min-w-0">
+                                <div class="truncate font-extrabold text-foreground">{{ ms.menu_name }}</div>
+                                <div class="text-[11px] font-semibold text-muted-foreground">{{ ms.qty_sold }} porsi terjual</div>
+                            </div>
+                            <span class="shrink-0 font-mono text-xs font-black tabular-nums text-[#BE123C]">
+                                {{ formatRupiah(ms.gross_sales) }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filter & Search -->
+                <div class="shadow-2xs flex flex-col gap-2.5 rounded-3xl border border-slate-200/80 bg-card p-4 dark:border-border sm:flex-row sm:items-center sm:justify-between lg:rounded-2xl">
+                    <div class="flex flex-wrap gap-1.5">
+                        <button
+                            v-for="opt in [
+                                { key: 'all', label: 'Semua' },
+                                { key: 'active', label: 'Berjalan' },
+                                { key: 'completed', label: 'Selesai' },
+                                { key: 'cancelled', label: 'Ditolak / Batal' },
+                            ]"
+                            :key="opt.key"
+                            type="button"
+                            @click="historyFilter = opt.key as typeof historyFilter"
+                            :class="[
+                                'cursor-pointer rounded-full px-3 py-1.5 text-[11px] font-extrabold transition',
+                                historyFilter === opt.key ? 'bg-[#BE123C] text-white' : 'bg-muted text-muted-foreground hover:text-foreground',
+                            ]"
+                        >
+                            {{ opt.label }}
+                        </button>
+                    </div>
+                    <div class="relative w-full sm:w-64">
+                        <Search class="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                        <input
+                            v-model="historySearch"
+                            type="text"
+                            placeholder="Cari no. order, pembeli, atau menu..."
+                            class="h-9 w-full rounded-full border bg-background pl-8 pr-3 text-xs font-semibold outline-none focus:border-primary lg:rounded-xl"
+                        />
+                    </div>
+                </div>
+
+                <div
+                    v-if="filteredSalesHistory.length === 0"
+                    class="rounded-3xl border border-dashed bg-card/50 p-10 text-center text-xs text-muted-foreground lg:rounded-2xl"
+                >
+                    <Clock class="mx-auto mb-2 h-7 w-7 opacity-35" />
+                    Belum ada riwayat transaksi sesuai filter.
+                </div>
+
+                <div v-else class="space-y-3">
+                    <div
+                        v-for="h in filteredSalesHistory"
+                        :key="`hist-${h.id}`"
+                        class="shadow-2xs rounded-3xl border border-slate-200/80 bg-card p-4 dark:border-border lg:rounded-2xl"
+                    >
+                        <div class="flex flex-wrap items-start justify-between gap-2 border-b pb-2.5">
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="font-mono text-xs font-black text-foreground">{{ h.order_number }}</span>
+                                    <span
+                                        :class="[
+                                            'rounded-full px-2.5 py-0.5 text-[10px] font-bold',
+                                            h.status === 'completed'
+                                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                                : ['rejected_by_tenant', 'cancelled'].includes(h.status)
+                                                  ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                                                  : 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+                                        ]"
+                                    >
+                                        {{ h.status_label }}
+                                    </span>
+                                </div>
+                                <div class="mt-0.5 text-[11px] font-medium text-muted-foreground">
+                                    {{ h.buyer_name || 'Pembeli' }} · {{ h.paid_at || '-' }}
+                                    <span v-if="h.hub_name"> · {{ h.hub_name }}</span>
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-sm font-black tabular-nums text-foreground">{{ formatRupiah(h.subtotal_amount) }}</div>
+                                <div class="text-[11px] font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                                    Bersih {{ formatRupiah(h.tenant_net_amount) }}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-2.5 space-y-1 text-xs">
+                            <div v-for="item in h.items" :key="item.id" class="flex items-center justify-between gap-2">
+                                <span class="font-semibold text-foreground">{{ item.qty }}× {{ item.name }}</span>
+                                <span class="font-mono text-[11px] text-muted-foreground">{{ formatRupiah(item.line_total) }}</span>
+                            </div>
+                        </div>
+                        <div
+                            v-if="h.rejection_reason"
+                            class="mt-2 rounded-xl bg-rose-50 px-3 py-1.5 text-[11px] font-semibold text-rose-700 dark:bg-rose-950/30 dark:text-rose-300"
+                        >
+                            Alasan: {{ h.rejection_reason }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Menu Management Tab -->
             <div v-else class="space-y-4">
+                <div
+                    v-if="page.props.errors?.menu"
+                    class="rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300"
+                >
+                    {{ page.props.errors.menu }}
+                </div>
                 <form
                     v-if="tenant.is_active"
                     @submit.prevent="createMenuItem"
@@ -918,6 +1126,15 @@ const portalTheme = ROLE_THEMES.tenant;
                                 <Pencil class="h-3.5 w-3.5" />
                             </button>
                             <button
+                                v-if="tenant.is_active"
+                                type="button"
+                                @click="deletingMenu = m"
+                                class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-2xl border border-rose-200 text-xs font-bold text-rose-600 hover:bg-rose-50 active:scale-95 dark:border-rose-900/40 dark:hover:bg-rose-950/30 lg:h-auto lg:w-auto lg:rounded-xl lg:px-2.5 lg:py-1.5"
+                                title="Hapus Menu"
+                            >
+                                <Trash2 class="h-3.5 w-3.5" />
+                            </button>
+                            <button
                                 type="button"
                                 @click="toggleMenu(m.id)"
                                 :class="[
@@ -932,6 +1149,7 @@ const portalTheme = ROLE_THEMES.tenant;
                         </div>
                     </div>
                 </div>
+            </div>
             </div>
         </div>
 
@@ -1217,106 +1435,156 @@ const portalTheme = ROLE_THEMES.tenant;
             </div>
         </Teleport>
 
-        <!-- Android-style Bottom Navigation Bar (< lg) -->
-        <nav
-            aria-label="Navigasi Kasir Tenant Android"
-            class="safe-pb-nav fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-white/95 backdrop-blur-lg dark:border-border dark:bg-card/95 lg:hidden"
-        >
-            <div class="mx-auto grid max-w-md grid-cols-4 items-center px-2 pt-1.5">
-                <button
-                    type="button"
-                    @click="activeTab = 'incoming'"
-                    :class="[
-                        'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                        activeTab === 'incoming' ? portalTheme.bottomNavActiveTextClass : 'text-muted-foreground',
-                    ]"
+        <!-- Delete Menu Confirmation Modal -->
+        <Teleport to="body">
+            <div
+                v-if="deletingMenu"
+                class="backdrop-blur-xs fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 sm:items-center sm:p-4"
+                @click.self="deletingMenu = null"
+            >
+                <div
+                    class="galaksi-sheet-enter w-full max-w-sm rounded-t-3xl border-t border-slate-200 bg-card p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl dark:border-border sm:rounded-3xl sm:border sm:p-6"
                 >
-                    <span
-                        :class="[
-                            'relative flex h-7 w-12 items-center justify-center rounded-full transition',
-                            activeTab === 'incoming' ? portalTheme.bottomNavActivePillClass : '',
-                        ]"
-                    >
-                        <Inbox class="h-4 w-4" />
-                        <span
-                            v-if="incomingOrders.length > 0"
-                            class="py-0.2 absolute -right-0.5 -top-0.5 rounded-full bg-rose-500 px-1.5 text-[9px] font-black leading-tight text-white"
+                    <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/25 sm:hidden" />
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-black text-foreground">Hapus Menu?</h3>
+                            <p class="mt-1 text-xs leading-relaxed text-muted-foreground">
+                                Menu <strong class="text-foreground">{{ deletingMenu.name }}</strong> akan dihapus dari katalog Bazar F&amp;B. Riwayat
+                                transaksi lama tetap aman.
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            @click="deletingMenu = null"
+                            class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-muted text-muted-foreground"
                         >
-                            {{ incomingOrders.length }}
-                        </span>
-                    </span>
-                    <span>Masuk</span>
-                </button>
-
-                <button
-                    type="button"
-                    @click="activeTab = 'preparing'"
-                    :class="[
-                        'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                        activeTab === 'preparing' ? portalTheme.bottomNavActiveTextClass : 'text-muted-foreground',
-                    ]"
-                >
-                    <span
-                        :class="[
-                            'relative flex h-7 w-12 items-center justify-center rounded-full transition',
-                            activeTab === 'preparing' ? portalTheme.bottomNavActivePillClass : '',
-                        ]"
-                    >
-                        <Flame class="h-4 w-4" />
-                        <span
-                            v-if="preparingOrders.length > 0"
-                            class="py-0.2 absolute -right-0.5 -top-0.5 rounded-full bg-amber-500 px-1.5 text-[9px] font-black leading-tight text-slate-950"
+                            <X class="h-4 w-4" />
+                        </button>
+                    </div>
+                    <div class="mt-4 grid grid-cols-2 gap-2">
+                        <button
+                            type="button"
+                            @click="deletingMenu = null"
+                            class="cursor-pointer rounded-2xl border bg-background py-2.5 text-xs font-bold text-foreground lg:rounded-xl"
                         >
-                            {{ preparingOrders.length }}
-                        </span>
-                    </span>
-                    <span>Dibuat</span>
-                </button>
-
-                <button
-                    type="button"
-                    @click="activeTab = 'dispatch'"
-                    :class="[
-                        'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                        activeTab === 'dispatch' ? portalTheme.bottomNavActiveTextClass : 'text-muted-foreground',
-                    ]"
-                >
-                    <span
-                        :class="[
-                            'relative flex h-7 w-12 items-center justify-center rounded-full transition',
-                            activeTab === 'dispatch' ? portalTheme.bottomNavActivePillClass : '',
-                        ]"
-                    >
-                        <Truck class="h-4 w-4" />
-                        <span
-                            v-if="dispatchOrders.length > 0"
-                            class="py-0.2 absolute -right-0.5 -top-0.5 rounded-full bg-slate-700 px-1.5 text-[9px] font-black leading-tight text-white"
+                            Batal
+                        </button>
+                        <button
+                            type="button"
+                            :disabled="isDeletingMenu"
+                            @click="confirmDeleteMenu"
+                            class="cursor-pointer rounded-2xl bg-destructive py-2.5 text-xs font-black text-white disabled:opacity-50 lg:rounded-xl"
                         >
-                            {{ dispatchOrders.length }}
-                        </span>
-                    </span>
-                    <span>Siap/Antar</span>
-                </button>
-
-                <button
-                    type="button"
-                    @click="activeTab = 'menu'"
-                    :class="[
-                        'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                        activeTab === 'menu' ? portalTheme.bottomNavActiveTextClass : 'text-muted-foreground',
-                    ]"
-                >
-                    <span
-                        :class="[
-                            'flex h-7 w-12 items-center justify-center rounded-full transition',
-                            activeTab === 'menu' ? portalTheme.bottomNavActivePillClass : '',
-                        ]"
-                    >
-                        <UtensilsCrossed class="h-4 w-4" />
-                    </span>
-                    <span>Menu</span>
-                </button>
+                            {{ isDeletingMenu ? 'Menghapus...' : 'Ya, Hapus' }}
+                        </button>
+                    </div>
+                </div>
             </div>
-        </nav>
+        </Teleport>
+
+        <!-- Floating Glass Pill Bottom Navigation Bar (< lg, matching Visitor style) -->
+        <div class="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden">
+            <nav
+                aria-label="Navigasi Kasir Tenant Mobile"
+                class="pointer-events-auto mx-auto max-w-[420px] rounded-full border border-white/60 bg-white/75 p-1.5 shadow-[0_10px_34px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.85)] ring-1 ring-black/[0.05] backdrop-blur-2xl backdrop-saturate-150 dark:border-white/15 dark:bg-card/85"
+            >
+                <div class="grid grid-cols-5 items-center gap-0.5">
+                    <button
+                        type="button"
+                        @click="activeTab = 'incoming'"
+                        :class="[
+                            'relative flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[10px] font-bold transition active:scale-95',
+                            activeTab === 'incoming'
+                                ? portalTheme.publicMobileNavActivePillClass
+                                : 'text-[#4A5158] hover:bg-black/[0.04] dark:text-muted-foreground',
+                        ]"
+                    >
+                        <span class="relative inline-flex">
+                            <Inbox :class="['h-[18px] w-[18px] transition', activeTab === 'incoming' ? portalTheme.publicMobileNavActiveIconClass : '']" />
+                            <span
+                                v-if="incomingOrders.length > 0"
+                                class="absolute -right-2.5 -top-1 rounded-full bg-rose-500 px-1 text-[9px] font-black leading-tight text-white"
+                            >
+                                {{ incomingOrders.length }}
+                            </span>
+                        </span>
+                        <span>Masuk</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        @click="activeTab = 'preparing'"
+                        :class="[
+                            'relative flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[10px] font-bold transition active:scale-95',
+                            activeTab === 'preparing'
+                                ? portalTheme.publicMobileNavActivePillClass
+                                : 'text-[#4A5158] hover:bg-black/[0.04] dark:text-muted-foreground',
+                        ]"
+                    >
+                        <span class="relative inline-flex">
+                            <Flame :class="['h-[18px] w-[18px] transition', activeTab === 'preparing' ? portalTheme.publicMobileNavActiveIconClass : '']" />
+                            <span
+                                v-if="preparingOrders.length > 0"
+                                class="absolute -right-2.5 -top-1 rounded-full bg-amber-500 px-1 text-[9px] font-black leading-tight text-slate-950"
+                            >
+                                {{ preparingOrders.length }}
+                            </span>
+                        </span>
+                        <span>Dibuat</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        @click="activeTab = 'dispatch'"
+                        :class="[
+                            'relative flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[10px] font-bold transition active:scale-95',
+                            activeTab === 'dispatch'
+                                ? portalTheme.publicMobileNavActivePillClass
+                                : 'text-[#4A5158] hover:bg-black/[0.04] dark:text-muted-foreground',
+                        ]"
+                    >
+                        <span class="relative inline-flex">
+                            <Truck :class="['h-[18px] w-[18px] transition', activeTab === 'dispatch' ? portalTheme.publicMobileNavActiveIconClass : '']" />
+                            <span
+                                v-if="dispatchOrders.length > 0"
+                                class="absolute -right-2.5 -top-1 rounded-full bg-slate-700 px-1 text-[9px] font-black leading-tight text-white"
+                            >
+                                {{ dispatchOrders.length }}
+                            </span>
+                        </span>
+                        <span>Kirim</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        @click="activeTab = 'history'"
+                        :class="[
+                            'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[10px] font-bold transition active:scale-95',
+                            activeTab === 'history'
+                                ? portalTheme.publicMobileNavActivePillClass
+                                : 'text-[#4A5158] hover:bg-black/[0.04] dark:text-muted-foreground',
+                        ]"
+                    >
+                        <Clock :class="['h-[18px] w-[18px] transition', activeTab === 'history' ? portalTheme.publicMobileNavActiveIconClass : '']" />
+                        <span>Riwayat</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        @click="activeTab = 'menu'"
+                        :class="[
+                            'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[10px] font-bold transition active:scale-95',
+                            activeTab === 'menu'
+                                ? portalTheme.publicMobileNavActivePillClass
+                                : 'text-[#4A5158] hover:bg-black/[0.04] dark:text-muted-foreground',
+                        ]"
+                    >
+                        <UtensilsCrossed :class="['h-[18px] w-[18px] transition', activeTab === 'menu' ? portalTheme.publicMobileNavActiveIconClass : '']" />
+                        <span>Menu</span>
+                    </button>
+                </div>
+            </nav>
+        </div>
     </AppLayout>
 </template>

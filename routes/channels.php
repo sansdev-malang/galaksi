@@ -30,3 +30,12 @@ Broadcast::channel('runners.event.{eventId}', function ($user, $eventId) {
 Broadcast::channel('admin.event.{eventId}', function ($user, $eventId) {
     return $user->isAdmin();
 });
+
+Broadcast::channel('gate.event.{eventId}', function ($user, $eventId) {
+    return $user->hasRole(
+        UserRole::GATE_OFFICER,
+        UserRole::HUB_OFFICER,
+        UserRole::ADMIN,
+        UserRole::SUPER_ADMIN
+    );
+});

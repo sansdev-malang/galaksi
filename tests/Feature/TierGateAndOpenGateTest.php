@@ -4,14 +4,17 @@ namespace Tests\Feature;
 
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
+use App\Events\GateCheckInUpdated;
 use App\Models\Buyer;
 use App\Models\Event;
 use App\Models\Ticket;
+use App\Models\TicketCheckinLog;
 use App\Models\TicketOrder;
 use App\Models\TicketTier;
 use App\Models\User;
 use Database\Seeders\GalaksiSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event as EventFacade;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -173,5 +176,86 @@ class TierGateAndOpenGateTest extends TestCase
 
         $generalOrder = TicketOrder::latest('id')->firstOrFail();
         $this->assertSame(100000 + 150000 + 25000, (int) $generalOrder->total_amount);
+    }
+
+    public function test_multi_officer_gate_checkin_prevents_duplicates_broadcasts_realtime_and_counts_free_kk_tickets(): void
+    {
+        $this->seed(GalaksiSeeder::class);
+
+        $event = Event::firstOrFail();
+        $festival = TicketTier::where('event_id', $event->id)->where('code', 'FESTIVAL')->firstOrFail();
+        $family = \App\Models\Family::where('event_id', $event->id)->firstOrFail();
+        $buyer = Buyer::firstOrFail();
+
+        $officer1 = User::factory()->create(['role' => UserRole::GATE_OFFICER, 'name' => 'Petugas Gate 1', 'is_active' => true]);
+        $officer2 = User::factory()->create(['role' => UserRole::GATE_OFFICER, 'name' => 'Petugas Gate 2', 'is_active' => true]);
+
+        // Redeem 2 free KK Festival tickets (does not increment tier sold_count, yet must count in gate denominator)
+        $this->post('/parent/login', [
+            'kk_number' => $family->kk_number,
+            'access_code' => $family->access_code,
+        ])->assertRedirect();
+
+        $this->post('/parent/redeem-festival', [
+            'slots' => ['FESTIVAL', 'FESTIVAL'],
+        ])->assertRedirect();
+
+        $freeTicket = Ticket::where('family_id', $family->id)->firstOrFail();
+
+        // Check gate index before check-in -> Festival denominator shows 2 valid tickets (not 0)
+        $this->actingAs($officer1)
+            ->get('/gate')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('gate/Receptionist')
+                ->where('tiers.0.code', 'FESTIVAL')
+                ->where('tiers.0.sold_count', 2)
+                ->where('tiers.0.checked_in_count', 0)
+            );
+
+        EventFacade::fake([GateCheckInUpdated::class]);
+
+        // Officer 1 confirms check-in -> succeeds & broadcasts GateCheckInUpdated
+        $this->actingAs($officer1)
+            ->postJson('/gate/verify', [
+                'ticket_id' => $freeTicket->id,
+                'action' => 'main_checkin',
+                'gate_label' => 'Gate 1',
+            ])
+            ->assertOk()
+            ->assertJson(['ok' => true]);
+
+        EventFacade::assertDispatched(GateCheckInUpdated::class, fn (GateCheckInUpdated $e) => $e->ticketId === $freeTicket->id
+            && $e->action === 'main_checkin'
+            && $e->actorId === $officer1->id
+        );
+
+        // Officer 2 scanning same ticket immediately afterwards is blocked (422) and logged as duplicate_blocked
+        $this->actingAs($officer2)
+            ->postJson('/gate/verify', [
+                'ticket_id' => $freeTicket->id,
+                'action' => 'main_checkin',
+                'gate_label' => 'Gate 2',
+            ])
+            ->assertStatus(422)
+            ->assertJson(['ok' => false]);
+
+        $this->assertDatabaseHas('ticket_checkin_logs', [
+            'ticket_id' => $freeTicket->id,
+            'action' => 'duplicate_blocked',
+            'gate_label' => 'Gate 2',
+            'scanned_by' => $officer2->id,
+        ]);
+
+        // Check gate index after check-in -> 1 / 2 (not 1 / 0) and 1 remaining in queue
+        $this->actingAs($officer2)
+            ->get('/gate')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('gate/Receptionist')
+                ->where('tiers.0.sold_count', 2)
+                ->where('tiers.0.checked_in_count', 1)
+                ->has('readyTickets', 1)
+            );
     }
 }

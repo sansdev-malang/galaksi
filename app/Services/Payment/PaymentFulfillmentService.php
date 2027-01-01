@@ -4,6 +4,7 @@ namespace App\Services\Payment;
 
 use App\Enums\PaymentStatus;
 use App\Enums\TicketStatus;
+use App\Events\GateCheckInUpdated;
 use App\Events\PaymentConfirmed;
 use App\Events\TicketUpgraded;
 use App\Models\BazarVoucher;
@@ -73,9 +74,21 @@ class PaymentFulfillmentService
 
             if ($payable instanceof TicketOrder) {
                 $this->fulfillTicketOrder($payable);
+                $dispatchedEvents[] = new GateCheckInUpdated(
+                    eventId: (int) $payable->event_id,
+                    ticketId: 0,
+                    ticketCode: (string) $payable->order_number,
+                    action: 'ticket_issued',
+                );
             } elseif ($payable instanceof TicketUpgrade) {
                 $ticket = $this->fulfillTicketUpgrade($payable);
                 $dispatchedEvents[] = new TicketUpgraded($ticket, $payable->fresh(['toTier']));
+                $dispatchedEvents[] = new GateCheckInUpdated(
+                    eventId: (int) $ticket->event_id,
+                    ticketId: (int) $ticket->id,
+                    ticketCode: (string) $ticket->ticket_code,
+                    action: 'ticket_upgraded',
+                );
             } elseif ($payable instanceof FoodPaymentBatch) {
                 $paidFoodBatch = $payable;
             } elseif ($payable instanceof PaymentTest) {

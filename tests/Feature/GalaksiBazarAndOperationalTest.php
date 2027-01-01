@@ -406,6 +406,11 @@ class GalaksiBazarAndOperationalTest extends TestCase
         $this->post("/payments/{$payment->payment_code}/simulate-paid");
         $order = FoodOrder::latest('id')->firstOrFail();
 
+        // Deleting a menu that has an active order is blocked
+        $this->actingAs($tenantUser)
+            ->delete("/tenant/menu-items/{$newMenu->id}")
+            ->assertSessionHasErrors('menu');
+
         $this->actingAs($tenantUser)->post("/tenant/orders/{$order->id}/confirm");
         $this->actingAs($tenantUser)->post("/tenant/orders/{$order->id}/ready");
 
@@ -456,6 +461,39 @@ class GalaksiBazarAndOperationalTest extends TestCase
             ->assertRedirect();
 
         $this->assertSame(FoodOrderStatus::COMPLETED, $order->fresh()->status);
+
+        // Tenant portal shows salesHistory & per-menu sales summary, and supports soft-deleting sold menus + hard-deleting unused menus
+        $this->actingAs($tenantUser)
+            ->get('/tenant')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('tenant/Index')
+                ->where('stats.completed_count', 1)
+                ->has('salesHistory', 1)
+                ->where('menuSales.0.menu_name', 'Matcha Latte Signature')
+                ->where('menuSales.0.qty_sold', 1)
+            );
+
+        $this->actingAs($tenantUser)
+            ->delete("/tenant/menu-items/{$newMenu->id}")
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertSoftDeleted('menu_items', ['id' => $newMenu->id]);
+
+        $this->actingAs($tenantUser)
+            ->post('/tenant/menu-items', [
+                'name' => 'Menu Uji Hapus',
+                'price' => 10000,
+            ])
+            ->assertRedirect();
+
+        $unusedMenu = MenuItem::where('name', 'Menu Uji Hapus')->firstOrFail();
+        $this->actingAs($tenantUser)
+            ->delete("/tenant/menu-items/{$unusedMenu->id}")
+            ->assertRedirect();
+
+        $this->assertDatabaseMissing('menu_items', ['id' => $unusedMenu->id]);
     }
 
     public function test_admin_and_tenant_can_manage_profiles_logos_booth_status_and_pending_rejections(): void
@@ -785,6 +823,7 @@ class GalaksiBazarAndOperationalTest extends TestCase
         ]);
         $runner2 = Runner::ensureForUser($event->id, $runnerUser2);
         $this->assertNotNull($runner2);
+        $runner2->update(['availability_status' => 'online']);
 
         $tenant1 = Tenant::where('user_id', $tenantUser1->id)->firstOrFail();
         $tenant2 = Tenant::where('user_id', $tenantUser2->id)->firstOrFail();
@@ -889,5 +928,114 @@ class GalaksiBazarAndOperationalTest extends TestCase
                 ->where('stats.completed_count', 0)
                 ->where('stats.estimated_earnings', 0)
             );
+    }
+
+    public function test_offline_runner_is_blocked_max_active_limit_and_auto_assign_dispatch(): void
+    {
+        $event = Event::where('is_active', true)->firstOrFail();
+        $hub = Hub::where('is_active', true)->firstOrFail();
+        $tenantUser = User::where('email', 'tenant1@galaksi.test')->firstOrFail();
+        $tenant = Tenant::where('user_id', $tenantUser->id)->firstOrFail();
+        $menu = MenuItem::where('tenant_id', $tenant->id)->firstOrFail();
+        $menu->update(['stock_qty' => 50, 'is_available' => true]);
+
+        $buyerUser = User::where('email', 'pengunjung@galaksi.test')->firstOrFail();
+        $this->grantCheckedInTicket($buyerUser->name, $buyerUser->phone, $buyerUser->email);
+
+        $runnerUser1 = User::where('email', 'runner1@galaksi.test')->firstOrFail();
+        $runner1 = Runner::where('user_id', $runnerUser1->id)->firstOrFail();
+        $runner1->update(['availability_status' => 'offline']);
+
+        $runnerUser2 = User::create([
+            'name' => 'Runner Auto Dua',
+            'email' => 'runnerauto2@galaksi.test',
+            'phone' => '081200000099',
+            'password' => 'password',
+            'role' => UserRole::RUNNER,
+            'is_active' => true,
+        ]);
+        $runner2 = Runner::ensureForUser($event->id, $runnerUser2);
+        $runner2->update(['availability_status' => 'offline']);
+
+        // Configure open_pool with max 1 active task
+        $event->update([
+            'fb_runner_dispatch_mode' => 'open_pool',
+            'fb_runner_max_active' => 1,
+        ]);
+
+        // Create two ready orders
+        $createReadyOrder = function () use ($buyerUser, $hub, $menu, $tenantUser): FoodOrder {
+            $this->actingAs($buyerUser)->post('/bazar/checkout', [
+                'hub_id' => $hub->id,
+                'name' => $buyerUser->name,
+                'phone' => $buyerUser->phone,
+                'items' => [['menu_item_id' => $menu->id, 'qty' => 1]],
+            ])->assertRedirect();
+            $pay = Payment::latest('id')->firstOrFail();
+            $this->post("/payments/{$pay->payment_code}/simulate-paid");
+            $ord = FoodOrder::latest('id')->firstOrFail();
+            $this->actingAs($tenantUser)->post("/tenant/orders/{$ord->id}/confirm");
+            $this->actingAs($tenantUser)->post("/tenant/orders/{$ord->id}/ready");
+
+            return $ord->fresh();
+        };
+
+        $orderA = $createReadyOrder();
+        $orderB = $createReadyOrder();
+
+        // 1. Offline runner sees 0 available batches & cannot claim
+        $this->actingAs($runnerUser1)
+            ->get('/runner')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('stats.available_count', 0)
+                ->has('availableBatches', 0)
+            );
+
+        $this->actingAs($runnerUser1)
+            ->post("/runner/batches/{$orderA->batch_id}/claim")
+            ->assertSessionHasErrors('order');
+
+        // 2. Toggle online -> sees 2 batches, claims orderA, blocked from claiming orderB due to max active = 1
+        $this->actingAs($runnerUser1)->post('/runner/toggle-status')->assertRedirect();
+        $this->assertSame('online', $runner1->fresh()->availability_status);
+
+        $this->actingAs($runnerUser1)
+            ->post("/runner/batches/{$orderA->batch_id}/claim")
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($runnerUser1)
+            ->post("/runner/batches/{$orderB->batch_id}/claim")
+            ->assertSessionHasErrors('order');
+
+        // Complete orderA delivery -> runner1 becomes online & max active allows auto-assign when runner2 also online
+        $this->actingAs($runnerUser1)->post("/runner/batches/{$orderA->batch_id}/arrive")->assertRedirect();
+        $this->assertSame('online', $runner1->fresh()->availability_status);
+
+        // 3. Switch event to auto_assign (max_active = 2) via Admin -> pending orderB auto-assigns to online runner1
+        $admin = User::where('role', UserRole::ADMIN)->firstOrFail();
+        $this->actingAs($admin)->post('/admin/event', [
+            'name' => $event->name,
+            'ticket_sales_open' => $event->ticket_sales_open,
+            'fb_sales_open' => true,
+            'fb_require_checkin' => (bool) $event->fb_require_checkin,
+            'fb_commission_percent' => $event->fb_commission_percent,
+            'fb_runner_fee' => $event->fb_runner_fee ?? 2000,
+            'fb_runner_dispatch_mode' => 'auto_assign',
+            'fb_runner_max_active' => 2,
+            'payment_expiry_minutes' => $event->payment_expiry_minutes,
+            'auto_complete_hub_minutes' => $event->auto_complete_hub_minutes,
+        ])->assertRedirect();
+
+        $this->assertSame($runner1->id, $orderB->fresh()->runner_id);
+        $this->assertSame(FoodOrderStatus::CLAIMED_BY_RUNNER, $orderB->fresh()->status);
+
+        // Online runner2 has 0 active & 0 total batches, so next ready orderC is automatically assigned to runner2 (fairness)
+        $this->actingAs($runnerUser2)->post('/runner/toggle-status')->assertRedirect();
+        $orderC = $createReadyOrder();
+
+        $this->assertSame($runner2->id, $orderC->fresh()->runner_id);
+        $this->assertSame(FoodOrderStatus::CLAIMED_BY_RUNNER, $orderC->fresh()->status);
     }
 }

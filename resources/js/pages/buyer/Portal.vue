@@ -775,20 +775,31 @@ const { isTicketPriceMasked, formatTicketPrice } = useTicketPriceDisplay();
 
                 <div class="mt-3 min-w-0">
                     <h1 class="truncate text-[21px] font-bold leading-tight tracking-[-0.015em] text-[#1E242B]">{{ buyer.name }}</h1>
-                    <p class="mt-1 text-[13.5px] font-medium leading-relaxed text-[#5A5344]">
-                        <span>{{ buyer.phone }}</span>
-                        <template v-if="linkedFamily?.children && linkedFamily.children.length > 0">
-                            <span class="mx-1.5 text-[#C8B88A]">·</span>
-                            <span>Ananda: {{ formatChildLine(linkedFamily.children) }}</span>
-                        </template>
-                        <template v-if="linkedFamily && linkedFamily.remaining_quota > 0">
-                            <span class="mx-1.5 text-[#C8B88A]">·</span>
-                            <span class="font-bold text-[#D96B27]">
-                                Kuota gratis {{ linkedFamily.remaining_quota }}/{{ linkedFamily.max_free_tickets }} tiket
-                            </span>
-                        </template>
-                    </p>
+                    <p v-if="buyer.phone" class="mt-0.5 text-xs font-medium text-[#5A5344]">{{ buyer.phone }}</p>
                 </div>
+
+                <div
+                    v-if="linkedFamily?.children && linkedFamily.children.length > 0"
+                    class="mt-2.5 divide-y divide-[#EEDFB4]/60 rounded-2xl bg-white/85 px-3 shadow-[0_2px_8px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.05]"
+                >
+                    <div
+                        v-for="(child, idx) in linkedFamily.children"
+                        :key="`hero-child-${child.nis || idx}-${child.name}`"
+                        class="flex items-center justify-between gap-2.5 py-2 text-xs"
+                    >
+                        <div class="flex min-w-0 items-center gap-2">
+                            <GraduationCap class="h-3.5 w-3.5 shrink-0 text-[#D96B27]" />
+                            <span class="truncate font-bold text-[#1E242B]">{{ formatChildDisplayName(child.name) }}</span>
+                        </div>
+                        <span class="shrink-0 whitespace-nowrap text-[11px] font-semibold text-[#6E634D]">
+                            {{ child.class_name && child.class_name !== '-' ? `${child.unit} · ${child.class_name}` : child.unit }}
+                        </span>
+                    </div>
+                </div>
+
+                <p v-if="linkedFamily && linkedFamily.remaining_quota > 0" class="mt-2 text-xs font-bold text-[#D96B27]">
+                    Kuota gratis tersedia {{ linkedFamily.remaining_quota }}/{{ linkedFamily.max_free_tickets }} tiket
+                </p>
 
                 <div class="mt-3.5 grid grid-cols-3 gap-2">
                     <div class="rounded-2xl bg-white/95 px-2.5 py-2.5 text-center shadow-[0_3px_12px_rgba(15,23,42,0.05)] ring-1 ring-black/[0.05]">
@@ -1188,17 +1199,7 @@ const { isTicketPriceMasked, formatTicketPrice } = useTicketPriceDisplay();
 
                         <!-- Integrated e-Ticket Header -->
                         <div v-if="tickets.length > 0" class="flex items-center justify-between gap-2.5">
-                            <div class="flex min-w-0 items-center gap-2">
-                                <h2 class="text-sm font-extrabold text-[#14201E] sm:text-base">e-Ticket Saya ({{ tickets.length }})</h2>
-                                <span
-                                    :class="[
-                                        'rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold',
-                                        pendingCheckinCount > 0 ? roleTheme.badgeClass : 'bg-emerald-100 text-emerald-700',
-                                    ]"
-                                >
-                                    {{ pendingCheckinCount > 0 ? `${pendingCheckinCount} siap check-in` : 'Semua check-in ✓' }}
-                                </span>
-                            </div>
+                            <h2 class="text-sm font-extrabold text-[#14201E] sm:text-base">e-Ticket Saya ({{ tickets.length }})</h2>
                             <button
                                 type="button"
                                 @click="openCheckinModal(null, true)"
@@ -1258,41 +1259,53 @@ const { isTicketPriceMasked, formatTicketPrice } = useTicketPriceDisplay();
 
                             <div v-else class="divide-y divide-[#F0EFEA]">
                                 <div v-for="t in filteredTickets" :key="t.id" class="px-4 py-3 transition hover:bg-[#FCFBF8] sm:px-5 sm:py-3.5">
-                                    <div class="flex items-center justify-between gap-3 sm:gap-4">
-                                        <!-- Ticket Core Identity (Clean 2-Line Row) -->
-                                        <div class="min-w-0 flex-1 cursor-pointer" @click="toggleTicketExpand(t.id)">
-                                            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                                                <span
-                                                    class="h-2.5 w-2.5 shrink-0 rounded-full"
-                                                    :style="{ backgroundColor: wristbandDotColor(t.current_tier.wristband_color) }"
-                                                />
-                                                <span class="text-[13.5px] font-extrabold text-[#14201E]">
-                                                    {{ t.current_tier.name }}
-                                                </span>
-                                                <span
-                                                    v-if="ticketSeatLabel(t)"
-                                                    class="rounded-md bg-[#F4F3EC] px-1.5 py-0.5 text-[10px] font-bold text-[#3F514E]"
-                                                >
-                                                    {{ ticketSeatLabel(t) }}
-                                                </span>
-                                                <span
-                                                    v-if="isTicketReadyForScan(t)"
-                                                    class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700 ring-1 ring-emerald-200/70"
-                                                >
-                                                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                                    Siap Scan
-                                                </span>
-                                                <span
-                                                    v-else
-                                                    class="inline-flex items-center gap-1 rounded-full bg-[#F3F5F4] px-2 py-0.5 text-[10px] font-bold text-[#546460]"
-                                                >
-                                                    <CheckCircle2 class="h-3 w-3 text-emerald-600" />
-                                                    Check-in
-                                                </span>
-                                            </div>
+                                    <!-- Row 1: Ticket Title + Seat + Accordion Chevron aligned on the right -->
+                                    <div class="flex items-center justify-between gap-2">
+                                        <button
+                                            type="button"
+                                            @click="toggleTicketExpand(t.id)"
+                                            class="flex min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-1.5 text-left sm:gap-2"
+                                        >
+                                            <span
+                                                class="h-2.5 w-2.5 shrink-0 rounded-full"
+                                                :style="{ backgroundColor: wristbandDotColor(t.current_tier.wristband_color) }"
+                                            />
+                                            <span class="text-[13.5px] font-extrabold text-[#14201E]">
+                                                {{ t.current_tier.name }}
+                                            </span>
+                                            <span
+                                                v-if="ticketSeatLabel(t)"
+                                                class="rounded-md bg-[#F4F3EC] px-1.5 py-0.5 text-[10px] font-bold text-[#3F514E]"
+                                            >
+                                                {{ ticketSeatLabel(t) }}
+                                            </span>
+                                            <span
+                                                v-if="!isTicketReadyForScan(t)"
+                                                class="inline-flex items-center gap-1 rounded-full bg-[#F3F5F4] px-2 py-0.5 text-[10px] font-bold text-[#546460]"
+                                            >
+                                                <CheckCircle2 class="h-3 w-3 text-emerald-600" />
+                                                Check-in
+                                            </span>
+                                        </button>
 
-                                            <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-[#546460]">
-                                                <span class="max-w-full truncate font-semibold text-[#2E3C39]">{{ t.holder_name }}</span>
+                                        <button
+                                            type="button"
+                                            @click="toggleTicketExpand(t.id)"
+                                            class="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#7D8A87] transition hover:bg-[#F3F2EC] hover:text-[#14201E]"
+                                            :title="isTicketExpanded(t.id) ? 'Tutup detail' : 'Lihat detail tiket'"
+                                            :aria-expanded="isTicketExpanded(t.id)"
+                                        >
+                                            <ChevronDown
+                                                :class="['h-4 w-4 transition-transform duration-200', isTicketExpanded(t.id) ? 'rotate-180' : '']"
+                                            />
+                                        </button>
+                                    </div>
+
+                                    <!-- Row 2: Holder Name & Ticket Code aligned with QR + Download actions -->
+                                    <div class="mt-1.5 flex items-center justify-between gap-2.5 sm:gap-4">
+                                        <div class="min-w-0 flex-1 cursor-pointer" @click="toggleTicketExpand(t.id)">
+                                            <div class="truncate text-[12px] font-semibold text-[#2E3C39]">{{ t.holder_name }}</div>
+                                            <div class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#546460]">
                                                 <button
                                                     type="button"
                                                     @click.stop="copyPortalTicketCode(t.id, t.ticket_code)"
@@ -1323,7 +1336,7 @@ const { isTicketPriceMasked, formatTicketPrice } = useTicketPriceDisplay();
                                             </div>
                                         </div>
 
-                                        <!-- Compact Single-Line Actions -->
+                                        <!-- Actions aligned with Holder Name + Code -->
                                         <div class="flex shrink-0 items-center gap-1.5">
                                             <button
                                                 v-if="t.qr_token"
@@ -1372,18 +1385,6 @@ const { isTicketPriceMasked, formatTicketPrice } = useTicketPriceDisplay();
                                             >
                                                 <ArrowUpCircle class="h-3.5 w-3.5" />
                                                 <span>Upgrade</span>
-                                            </button>
-
-                                            <button
-                                                type="button"
-                                                @click="toggleTicketExpand(t.id)"
-                                                class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#7D8A87] transition hover:bg-[#F3F2EC] hover:text-[#14201E]"
-                                                :title="isTicketExpanded(t.id) ? 'Tutup detail' : 'Lihat detail tiket'"
-                                                :aria-expanded="isTicketExpanded(t.id)"
-                                            >
-                                                <ChevronDown
-                                                    :class="['h-4 w-4 transition-transform duration-200', isTicketExpanded(t.id) ? 'rotate-180' : '']"
-                                                />
                                             </button>
                                         </div>
                                     </div>
@@ -1499,13 +1500,10 @@ const { isTicketPriceMasked, formatTicketPrice } = useTicketPriceDisplay();
                                     <div class="flex flex-wrap items-center gap-1.5">
                                         <span class="text-sm font-extrabold text-[#14201E]">Pesanan Bazar F&amp;B</span>
                                         <span
-                                            v-if="
-                                                !bazarEligibility.can_order &&
-                                                (bazarEligibility.reason === 'sales_closed' || bazarEligibility.reason === 'not_checked_in')
-                                            "
+                                            v-if="!bazarEligibility.can_order && bazarEligibility.reason === 'sales_closed'"
                                             class="rounded-full bg-[#FAF6EC] px-2.5 py-0.5 text-[10.5px] font-bold text-[#9A6E14] ring-1 ring-[#EAE0C8]"
                                         >
-                                            {{ bazarEligibility.reason === 'sales_closed' ? 'Ditutup' : 'Menunggu Check-in' }}
+                                            Ditutup
                                         </span>
                                     </div>
                                     <p class="mt-0.5 text-xs leading-relaxed text-[#546460]">

@@ -483,7 +483,15 @@ class TicketCheckoutController extends Controller
         } elseif ($payable instanceof FoodPaymentBatch) {
             $payable->load(['buyer', 'hub', 'foodOrders.tenant', 'voucher']);
             $portalToken = $payable->buyer?->portal_token;
-            $summaryTitle = 'Order Bazar F&B GALAKSI';
+            $tenantNames = $payable->foodOrders
+                ->map(fn ($o) => $o->tenant?->name)
+                ->filter()
+                ->unique()
+                ->values();
+            $boothCount = $payable->foodOrders->count();
+            $summaryTitle = $tenantNames->count() === 1
+                ? "Pesanan Bazar · {$tenantNames->first()}"
+                : ($boothCount > 1 ? "Pesanan Bazar · {$boothCount} Tenant" : 'Pesanan Kuliner Bazar');
             $summaryLines = array_filter([
                 'No. Batch' => $payable->batch_number,
                 'Pemesan' => $payable->buyer?->name,

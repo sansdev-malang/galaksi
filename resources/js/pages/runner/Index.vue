@@ -83,7 +83,13 @@ interface RunnerOption {
 }
 
 interface Props {
-    event: { id: number; name: string; fb_runner_fee?: number };
+    event: {
+        id: number;
+        name: string;
+        fb_runner_fee?: number;
+        fb_runner_dispatch_mode?: 'open_pool' | 'auto_assign';
+        fb_runner_max_active?: number;
+    };
     runner: {
         id: number;
         code: string;
@@ -113,10 +119,15 @@ const props = withDefaults(defineProps<Props>(), {
     historyBatches: () => [],
 });
 
-const page = usePage<{ vapidPublicKey?: string | null }>();
+const page = usePage<{ vapidPublicKey?: string | null; errors?: Record<string, string> }>();
 const activeTab = ref<'available' | 'active' | 'history'>(
     props.myActiveBatches.length > 0 || props.myActiveOrders.length > 0 ? 'active' : 'available',
 );
+const isRunnerOffline = computed(() => !props.runner || props.runner.availability_status === 'offline');
+const dispatchMode = computed(() => props.event.fb_runner_dispatch_mode || 'open_pool');
+const maxActiveLimit = computed(() => Math.max(1, Number(props.event.fb_runner_max_active ?? 2)));
+const activeTaskCount = computed(() => props.myActiveBatches.length);
+const isAtActiveLimit = computed(() => activeTaskCount.value >= maxActiveLimit.value);
 const searchQuery = ref('');
 const notifEnabled = ref(typeof Notification !== 'undefined' && Notification.permission === 'granted');
 const pushSynced = ref(false);
@@ -327,34 +338,14 @@ const portalTheme = ROLE_THEMES.runner;
     <Head :title="`Portal Runner - ${event.name}`" />
 
     <AppLayout :breadcrumbs="[{ title: 'Portal Runner / Kurir', href: '/runner' }]">
-        <div class="w-full space-y-4 p-3.5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:p-5 lg:space-y-5 lg:p-6">
-            <!-- Mobile Android Courier Hero Card (< lg) -->
-            <div :class="['rounded-3xl bg-gradient-to-br p-4 text-white shadow-md lg:hidden', portalTheme.heroGradient]">
-                <div class="flex items-start justify-between gap-2.5">
-                    <div class="min-w-0">
-                        <div class="flex flex-wrap items-center gap-1.5">
-                            <span
-                                :class="[
-                                    'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide',
-                                    portalTheme.heroBadgeClass,
-                                ]"
-                            >
-                                <Bike class="h-3 w-3 shrink-0" />
-                                <span>{{ runner?.code || 'RUNNER' }}</span>
-                            </span>
-                            <span
-                                :class="[
-                                    'inline-flex items-center gap-1 rounded-full bg-black/20 px-2 py-0.5 text-[10px] font-bold',
-                                    portalTheme.heroSecondaryTextClass,
-                                ]"
-                            >
-                                <span :class="['h-1.5 w-1.5 rounded-full', wsStatus === 'connected' ? 'bg-emerald-400' : 'bg-amber-300']" />
-                                <span>{{ wsStatus === 'connected' ? 'Live' : 'Auto' }}</span>
-                            </span>
-                        </div>
-                        <h1 class="mt-1.5 truncate text-lg font-black tracking-tight">{{ runner?.name || 'Runner Event' }}</h1>
-                        <p :class="['truncate text-[11px]', portalTheme.heroSubtextClass]">{{ runner?.zone_note || 'Area Event GALAKSI' }}</p>
-                    </div>
+        <div class="min-h-full w-full bg-[#F8F9FB] pb-[calc(6rem+env(safe-area-inset-bottom))] dark:bg-background lg:bg-transparent lg:p-6 lg:pb-6">
+            <!-- Mobile Visitor-style Pastel Hero (< lg, flush with header) -->
+            <div :class="['px-4 pb-5 pt-3.5 lg:hidden', portalTheme.heroPastelBgClass]">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#EA580C] px-3 py-1 text-[10px] font-black uppercase tracking-wider text-white">
+                        <Bike class="h-3 w-3 shrink-0" />
+                        <span>{{ runner?.code || 'RUNNER' }}</span>
+                    </span>
 
                     <div class="flex shrink-0 items-center gap-1.5">
                         <button
@@ -362,32 +353,45 @@ const portalTheme = ROLE_THEMES.runner;
                             @click="reloadPortalData"
                             :disabled="isRefreshing"
                             aria-label="Muat ulang daftar pengantaran"
-                            class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-2xl bg-white/15 text-white transition active:scale-90 disabled:opacity-50"
+                            class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white text-[#1E242B] shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06] transition active:scale-90 disabled:opacity-50 dark:bg-card dark:text-foreground dark:ring-border"
                         >
-                            <RefreshCw :class="['h-4 w-4', isRefreshing ? 'animate-spin' : '']" />
+                            <RefreshCw :class="['h-3.5 w-3.5', isRefreshing ? 'animate-spin' : '']" />
                         </button>
                         <button
                             type="button"
                             @click="enableNotif"
                             :aria-label="notifEnabled ? 'Tes bunyi notifikasi' : 'Aktifkan notifikasi'"
-                            class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-2xl bg-white/15 text-white transition active:scale-90"
+                            class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white text-[#1E242B] shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06] transition active:scale-90 dark:bg-card dark:text-foreground dark:ring-border"
                         >
-                            <BellRing v-if="pushSynced || notifEnabled" :class="['h-4 w-4', portalTheme.heroAccentTextClass]" />
-                            <Bell v-else class="h-4 w-4" />
+                            <BellRing v-if="pushSynced || notifEnabled" class="h-3.5 w-3.5 text-[#EA580C]" />
+                            <Bell v-else class="h-3.5 w-3.5" />
                         </button>
                         <button
                             v-if="runner"
                             type="button"
                             @click="toggleOnline"
                             :class="[
-                                'inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-2xl px-3 text-[11px] font-black shadow-sm transition active:scale-95',
+                                'shadow-xs inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-3 text-[11px] font-black transition active:scale-95',
                                 statusMeta.pillClass,
                             ]"
                         >
-                            <Power class="h-3.5 w-3.5" />
+                            <Power class="h-3 w-3" />
                             <span>{{ statusMeta.label }}</span>
                         </button>
                     </div>
+                </div>
+
+                <div class="mt-3">
+                    <h1 class="truncate text-[22px] font-black leading-tight tracking-tight text-[#1E242B] dark:text-foreground">
+                        {{ runner?.name || 'Runner Event' }}
+                    </h1>
+                    <p class="mt-0.5 flex items-center gap-1.5 truncate text-xs font-medium text-[#5A626A] dark:text-muted-foreground">
+                        <span>{{ runner?.zone_note || 'Area Event GALAKSI' }}</span>
+                        <span>·</span>
+                        <span :class="['font-bold', wsStatus === 'connected' ? 'text-[#EA580C]' : 'text-amber-700']">
+                            {{ wsStatus === 'connected' ? 'Live' : 'Auto' }}
+                        </span>
+                    </p>
                 </div>
 
                 <!-- Admin Runner Switcher on Mobile -->
@@ -395,7 +399,7 @@ const portalTheme = ROLE_THEMES.runner;
                     <FloatingSelect
                         :model-value="runner?.id"
                         compact
-                        theme="hero"
+                        theme="admin"
                         :icon="Bike"
                         :options="
                             allRunners.map((r) => ({
@@ -408,35 +412,49 @@ const portalTheme = ROLE_THEMES.runner;
                     />
                 </div>
 
-                <!-- Compact Courier KPI Strip -->
-                <div v-if="stats" class="mt-3.5 space-y-2">
-                    <div class="grid grid-cols-3 gap-2 rounded-2xl bg-black/20 p-2.5 text-center">
-                        <div>
-                            <div :class="['text-[10px] font-semibold', portalTheme.heroSubtextClass]">Siap Ambil</div>
-                            <div :class="['mt-0.5 text-sm font-black tabular-nums', portalTheme.heroAccentTextClass]">
-                                {{ stats.available_count }}
+                <!-- 3-Column Summary Metric Strip + Fee Strip (Same pattern as Visitor Portal) -->
+                <div v-if="stats" class="mt-4 space-y-2.5">
+                    <div class="grid grid-cols-3 gap-2.5">
+                        <button
+                            type="button"
+                            @click="activeTab = 'available'"
+                            class="cursor-pointer rounded-2xl bg-white px-2.5 py-2.5 text-center shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06] transition active:scale-[0.98] dark:bg-card dark:ring-border"
+                        >
+                            <div class="text-[11px] font-semibold text-[#5A626A] dark:text-muted-foreground">Siap Ambil</div>
+                            <div class="mt-0.5 text-base font-black tabular-nums text-[#EA580C]">{{ stats.available_count }}</div>
+                        </button>
+                        <button
+                            type="button"
+                            @click="activeTab = 'active'"
+                            class="cursor-pointer rounded-2xl bg-white px-2.5 py-2.5 text-center shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06] transition active:scale-[0.98] dark:bg-card dark:ring-border"
+                        >
+                            <div class="text-[11px] font-semibold text-[#5A626A] dark:text-muted-foreground">Tugas Aktif</div>
+                            <div class="mt-0.5 text-base font-black tabular-nums text-[#1E242B] dark:text-foreground">
+                                {{ stats.active_count }}
                             </div>
-                        </div>
-                        <div class="border-x border-white/10 px-1">
-                            <div :class="['text-[10px] font-semibold', portalTheme.heroSubtextClass]">Tugas Aktif</div>
-                            <div class="mt-0.5 text-sm font-black tabular-nums">{{ stats.active_count }}</div>
-                        </div>
-                        <div>
-                            <div :class="['text-[10px] font-semibold', portalTheme.heroSubtextClass]">Selesai</div>
-                            <div class="mt-0.5 text-sm font-black tabular-nums text-emerald-300">{{ stats.completed_count }}</div>
-                        </div>
+                        </button>
+                        <button
+                            type="button"
+                            @click="activeTab = 'history'"
+                            class="cursor-pointer rounded-2xl bg-white px-2.5 py-2.5 text-center shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06] transition active:scale-[0.98] dark:bg-card dark:ring-border"
+                        >
+                            <div class="text-[11px] font-semibold text-[#5A626A] dark:text-muted-foreground">Selesai</div>
+                            <div class="mt-0.5 text-base font-black tabular-nums text-emerald-700 dark:text-emerald-400">
+                                {{ stats.completed_count }}
+                            </div>
+                        </button>
                     </div>
 
-                    <div class="flex items-center justify-between rounded-2xl bg-white/10 px-3.5 py-2 text-xs">
-                        <span :class="['font-semibold', portalTheme.heroSubtextClass]">
+                    <div class="flex items-center justify-between rounded-2xl bg-white px-3.5 py-2 text-xs shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06] dark:bg-card dark:ring-border">
+                        <span class="font-semibold text-[#5A626A] dark:text-muted-foreground">
                             Jasa Runner <span v-if="event.fb_runner_fee">({{ formatRupiah(event.fb_runner_fee) }}/tx)</span>
                         </span>
-                        <span :class="['font-black tabular-nums', portalTheme.heroAccentTextClass]">{{
-                            formatRupiah(stats.estimated_earnings)
-                        }}</span>
+                        <span class="font-black tabular-nums text-[#EA580C]">{{ formatRupiah(stats.estimated_earnings) }}</span>
                     </div>
                 </div>
             </div>
+
+            <div class="space-y-4 px-4 pt-4 sm:px-5 lg:space-y-5 lg:p-0">
 
             <!-- Desktop Driver Header (>= lg) -->
             <div
@@ -512,14 +530,49 @@ const portalTheme = ROLE_THEMES.runner;
                 </div>
             </div>
 
+            <!-- Runner Dispatch Rule / Error Banner -->
+            <div
+                v-if="page.props.errors?.order"
+                class="flex items-center gap-2 rounded-3xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300 lg:rounded-2xl"
+            >
+                <AlertTriangle class="h-4 w-4 shrink-0" />
+                <span>{{ page.props.errors.order }}</span>
+            </div>
+
+            <div
+                v-if="runner"
+                class="flex flex-wrap items-center justify-between gap-2 rounded-3xl border border-slate-200/80 bg-card px-4 py-2.5 text-[11px] dark:border-border lg:rounded-2xl"
+            >
+                <div class="flex flex-wrap items-center gap-1.5 font-semibold text-muted-foreground">
+                    <span class="rounded-full bg-orange-500/15 px-2.5 py-0.5 font-extrabold text-[#C2410C] dark:text-orange-300">
+                        {{ dispatchMode === 'auto_assign' ? 'Pembagian Otomatis' : 'Ambil Mandiri' }}
+                    </span>
+                    <span>
+                        {{
+                            dispatchMode === 'auto_assign'
+                                ? 'Tugas baru dibagi merata oleh sistem ke runner ONLINE.'
+                                : 'Runner ONLINE dapat mengambil order siap antar.'
+                        }}
+                    </span>
+                </div>
+                <span
+                    :class="[
+                        'rounded-full px-2.5 py-0.5 font-extrabold tabular-nums',
+                        isAtActiveLimit ? 'bg-amber-500/20 text-amber-800 dark:text-amber-200' : 'bg-muted text-foreground',
+                    ]"
+                >
+                    Tugas Aktif: {{ activeTaskCount }} / {{ maxActiveLimit }}
+                </span>
+            </div>
+
             <!-- Offline Reminder Banner -->
             <div
-                v-if="runner && runner.availability_status === 'offline'"
+                v-if="isRunnerOffline"
                 class="flex flex-wrap items-center justify-between gap-2 rounded-3xl border border-amber-400/50 bg-amber-50 px-4 py-3 text-xs text-amber-950 dark:bg-amber-950/30 dark:text-amber-200 lg:rounded-2xl"
             >
                 <div class="flex items-center gap-2 font-semibold">
                     <AlertTriangle class="h-4 w-4 shrink-0 text-amber-600" />
-                    <span>Status Anda masih OFFLINE. Aktifkan ONLINE untuk menerima notifikasi order baru.</span>
+                    <span>Status Anda OFFLINE. Daftar order siap ambil disembunyikan sampai Anda ONLINE.</span>
                 </div>
                 <button
                     type="button"
@@ -618,11 +671,25 @@ const portalTheme = ROLE_THEMES.runner;
             <!-- Available Transactions (Per Batch, 1 Runner holds whole transaction) -->
             <div v-if="activeTab === 'available'" class="space-y-3.5 lg:space-y-4">
                 <div
-                    v-if="filteredAvailableBatches.length === 0"
+                    v-if="isRunnerOffline"
+                    class="rounded-3xl border border-dashed border-amber-400/60 bg-amber-50/60 p-10 text-center text-xs text-amber-900 dark:bg-amber-950/20 dark:text-amber-200 lg:rounded-2xl"
+                >
+                    <Power class="mx-auto mb-2 h-7 w-7 opacity-60" />
+                    <div class="font-extrabold">Anda sedang OFFLINE</div>
+                    <p class="mt-1 text-muted-foreground">Aktifkan status ONLINE terlebih dahulu untuk melihat dan mengambil pengantaran.</p>
+                </div>
+                <div
+                    v-else-if="filteredAvailableBatches.length === 0"
                     class="rounded-3xl border border-dashed bg-card/50 p-10 text-center text-xs text-muted-foreground lg:rounded-2xl"
                 >
                     <Truck class="mx-auto mb-2 h-7 w-7 opacity-35" />
-                    {{ searchQuery ? 'Tidak ada transaksi siap ambil yang cocok.' : 'Belum ada pesanan siap kirim dari tenant saat ini.' }}
+                    {{
+                        searchQuery
+                            ? 'Tidak ada transaksi siap ambil yang cocok.'
+                            : dispatchMode === 'auto_assign'
+                              ? 'Mode Pembagian Otomatis aktif — tugas baru akan langsung masuk ke tab Tugas Saya.'
+                              : 'Belum ada pesanan siap kirim dari tenant saat ini.'
+                    }}
                 </div>
                 <div
                     v-for="b in filteredAvailableBatches"
@@ -707,18 +774,20 @@ const portalTheme = ROLE_THEMES.runner;
 
                     <button
                         type="button"
-                        :disabled="isBusy"
+                        :disabled="isBusy || isRunnerOffline || isAtActiveLimit"
                         @click="claimBatch(b.batch_id)"
-                        class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-amber-500 px-4 py-3.5 text-xs font-black text-slate-950 shadow-sm transition hover:bg-amber-400 active:scale-[0.99] disabled:opacity-50 sm:text-sm lg:rounded-xl lg:py-3"
+                        class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-amber-500 px-4 py-3.5 text-xs font-black text-slate-950 shadow-sm transition hover:bg-amber-400 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm lg:rounded-xl lg:py-3"
                     >
                         <Bike class="h-4 w-4" />
                         <span>
                             {{
-                                processingBatchId === b.batch_id
-                                    ? 'Mengambil Transaksi...'
-                                    : b.total_booths_count > 1
-                                      ? `Ambil Transaksi Ini (${b.total_booths_count} Booth)`
-                                      : 'Ambil Pengantaran Ini'
+                                isAtActiveLimit
+                                    ? `Batas Tugas Aktif Tercapai (${activeTaskCount}/${maxActiveLimit})`
+                                    : processingBatchId === b.batch_id
+                                      ? 'Mengambil Transaksi...'
+                                      : b.total_booths_count > 1
+                                        ? `Ambil Transaksi Ini (${b.total_booths_count} Booth)`
+                                        : 'Ambil Pengantaran Ini'
                             }}
                         </span>
                     </button>
@@ -938,89 +1007,83 @@ const portalTheme = ROLE_THEMES.runner;
                     </span>
                 </div>
             </div>
+            </div>
         </div>
 
-        <!-- Android-style Bottom Navigation Bar (< lg) -->
-        <nav
-            aria-label="Navigasi Runner Android"
-            class="safe-pb-nav fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-white/95 backdrop-blur-lg dark:border-border dark:bg-card/95 lg:hidden"
-        >
-            <div class="mx-auto grid max-w-md grid-cols-3 items-center px-3 pt-1.5">
-                <button
-                    type="button"
-                    @click="activeTab = 'available'"
-                    :class="[
-                        'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                        activeTab === 'available' ? portalTheme.bottomNavActiveTextClass : 'text-muted-foreground',
-                    ]"
-                >
-                    <span
+        <!-- Floating Glass Pill Bottom Navigation Bar (< lg, matching Visitor style) -->
+        <div class="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden">
+            <nav
+                aria-label="Navigasi Runner Mobile"
+                class="pointer-events-auto mx-auto max-w-[396px] rounded-full border border-white/60 bg-white/75 p-1.5 shadow-[0_10px_34px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.85)] ring-1 ring-black/[0.05] backdrop-blur-2xl backdrop-saturate-150 dark:border-white/15 dark:bg-card/85"
+            >
+                <div class="grid grid-cols-3 items-center gap-1">
+                    <button
+                        type="button"
+                        @click="activeTab = 'available'"
                         :class="[
-                            'relative flex h-7 w-14 items-center justify-center rounded-full transition',
-                            activeTab === 'available' ? portalTheme.bottomNavActivePillClass : '',
+                            'relative flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-2.5 text-[11px] font-bold transition active:scale-95',
+                            activeTab === 'available'
+                                ? portalTheme.publicMobileNavActivePillClass
+                                : 'text-[#4A5158] hover:bg-black/[0.04] dark:text-muted-foreground',
                         ]"
                     >
-                        <Store class="h-4 w-4" />
-                        <span
-                            v-if="availableBatches.length > 0"
-                            class="py-0.2 absolute -top-0.5 right-0.5 rounded-full bg-amber-500 px-1.5 text-[9px] font-black leading-tight text-slate-950"
-                        >
-                            {{ availableBatches.length }}
+                        <span class="relative inline-flex">
+                            <Store :class="['h-[18px] w-[18px] transition', activeTab === 'available' ? portalTheme.publicMobileNavActiveIconClass : '']" />
+                            <span
+                                v-if="availableBatches.length > 0"
+                                class="absolute -right-2.5 -top-1 rounded-full bg-amber-500 px-1 text-[9px] font-black leading-tight text-slate-950"
+                            >
+                                {{ availableBatches.length }}
+                            </span>
                         </span>
-                    </span>
-                    <span>Siap Ambil</span>
-                </button>
+                        <span>Siap Ambil</span>
+                    </button>
 
-                <button
-                    type="button"
-                    @click="activeTab = 'active'"
-                    :class="[
-                        'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                        activeTab === 'active' ? portalTheme.bottomNavActiveTextClass : 'text-muted-foreground',
-                    ]"
-                >
-                    <span
+                    <button
+                        type="button"
+                        @click="activeTab = 'active'"
                         :class="[
-                            'relative flex h-7 w-14 items-center justify-center rounded-full transition',
-                            activeTab === 'active' ? portalTheme.bottomNavActivePillClass : '',
+                            'relative flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-2.5 text-[11px] font-bold transition active:scale-95',
+                            activeTab === 'active'
+                                ? portalTheme.publicMobileNavActivePillClass
+                                : 'text-[#4A5158] hover:bg-black/[0.04] dark:text-muted-foreground',
                         ]"
                     >
-                        <Bike class="h-4 w-4" />
-                        <span
-                            v-if="myActiveBatches.length > 0"
-                            class="py-0.2 absolute -top-0.5 right-0.5 rounded-full bg-emerald-600 px-1.5 text-[9px] font-black leading-tight text-white"
-                        >
-                            {{ myActiveBatches.length }}
+                        <span class="relative inline-flex">
+                            <Bike :class="['h-[18px] w-[18px] transition', activeTab === 'active' ? portalTheme.publicMobileNavActiveIconClass : '']" />
+                            <span
+                                v-if="myActiveBatches.length > 0"
+                                class="absolute -right-2.5 -top-1 rounded-full bg-[#EA580C] px-1 text-[9px] font-black leading-tight text-white"
+                            >
+                                {{ myActiveBatches.length }}
+                            </span>
                         </span>
-                    </span>
-                    <span>Tugas Saya</span>
-                </button>
+                        <span>Tugas Saya</span>
+                    </button>
 
-                <button
-                    type="button"
-                    @click="activeTab = 'history'"
-                    :class="[
-                        'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                        activeTab === 'history' ? portalTheme.bottomNavActiveTextClass : 'text-muted-foreground',
-                    ]"
-                >
-                    <span
+                    <button
+                        type="button"
+                        @click="activeTab = 'history'"
                         :class="[
-                            'relative flex h-7 w-14 items-center justify-center rounded-full transition',
-                            activeTab === 'history' ? portalTheme.bottomNavActivePillClass : '',
+                            'relative flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-2.5 text-[11px] font-bold transition active:scale-95',
+                            activeTab === 'history'
+                                ? portalTheme.publicMobileNavActivePillClass
+                                : 'text-[#4A5158] hover:bg-black/[0.04] dark:text-muted-foreground',
                         ]"
                     >
-                        <Clock class="h-4 w-4" />
-                        <span
-                            v-if="historyBatches.length > 0"
-                            class="py-0.2 absolute -top-0.5 right-0.5 rounded-full bg-slate-700 px-1.5 text-[9px] font-black leading-tight text-white"
-                        >
-                            {{ historyBatches.length }}
+                        <span class="relative inline-flex">
+                            <Clock :class="['h-[18px] w-[18px] transition', activeTab === 'history' ? portalTheme.publicMobileNavActiveIconClass : '']" />
+                            <span
+                                v-if="historyBatches.length > 0"
+                                class="absolute -right-2.5 -top-1 rounded-full bg-slate-700 px-1 text-[9px] font-black leading-tight text-white"
+                            >
+                                {{ historyBatches.length }}
+                            </span>
                         </span>
-                    </span>
-                    <span>Riwayat</span>
-                </button>
-            </div>
-        </nav>
+                        <span>Riwayat</span>
+                    </button>
+                </div>
+            </nav>
+        </div>
     </AppLayout>
 </template>

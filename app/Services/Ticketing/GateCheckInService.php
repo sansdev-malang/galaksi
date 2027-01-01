@@ -3,6 +3,7 @@
 namespace App\Services\Ticketing;
 
 use App\Enums\TicketStatus;
+use App\Events\GateCheckInUpdated;
 use App\Models\Ticket;
 use App\Models\TicketCheckinLog;
 use App\Models\TicketUpgrade;
@@ -124,7 +125,7 @@ class GateCheckInService
 
     public function confirm(Ticket $ticket, User $officer, string $action, string $gateLabel = 'Meja Resepsionis Utama'): array
     {
-        return DB::transaction(function () use ($ticket, $officer, $action, $gateLabel) {
+        $result = DB::transaction(function () use ($ticket, $officer, $action, $gateLabel) {
             /** @var Ticket $locked */
             $locked = Ticket::whereKey($ticket->id)->with('currentTier')->lockForUpdate()->firstOrFail();
 
@@ -209,5 +210,22 @@ class GateCheckInService
 
             return ['ok' => true, 'message' => "Akses zona {$locked->currentTier->name} terverifikasi.", 'ticket' => $this->inspectTicket($locked, 'zone_usher')];
         });
+
+        if ($result['ok']) {
+            try {
+                broadcast(new GateCheckInUpdated(
+                    eventId: (int) $ticket->event_id,
+                    ticketId: (int) $ticket->id,
+                    ticketCode: (string) $ticket->ticket_code,
+                    action: $action,
+                    actorId: (int) $officer->id,
+                    actorName: $officer->name,
+                ));
+            } catch (\Throwable) {
+                // Keep gate check-in working even if Reverb socket server is offline locally.
+            }
+        }
+
+        return $result;
     }
 }

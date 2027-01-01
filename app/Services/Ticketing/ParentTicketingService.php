@@ -4,6 +4,7 @@ namespace App\Services\Ticketing;
 
 use App\Enums\PaymentStatus;
 use App\Enums\TicketStatus;
+use App\Events\GateCheckInUpdated;
 use App\Models\Buyer;
 use App\Models\Event;
 use App\Models\Family;
@@ -280,6 +281,18 @@ class ParentTicketingService
 
             if ($isFree) {
                 $lockedFamily->increment('claimed_count', count($slotCodes));
+                DB::afterCommit(function () use ($event, $order) {
+                    try {
+                        broadcast(new GateCheckInUpdated(
+                            eventId: (int) $event->id,
+                            ticketId: 0,
+                            ticketCode: (string) $order->order_number,
+                            action: 'ticket_issued',
+                        ));
+                    } catch (\Throwable) {
+                        // Safe when socket server is stopped
+                    }
+                });
 
                 return [
                     'free' => true,

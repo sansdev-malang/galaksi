@@ -215,12 +215,7 @@ function cancelPendingPayment() {
                 </span>
             </Link>
 
-            <div
-                class="inline-flex items-center gap-1.5 rounded-full bg-slate-100/90 px-2.5 py-1 text-[10px] font-bold text-[#243532] lg:bg-white/80 lg:px-3 lg:py-1.5 lg:text-[11px]"
-            >
-                <span :class="['h-2 w-2 rounded-full', wsStatus === 'connected' ? 'bg-[#007B69]' : 'bg-[#D4A024]']" />
-                <span>{{ wsStatus === 'connected' ? 'Live' : 'Sync' }}</span>
-            </div>
+            <div class="h-9 w-9 shrink-0 lg:w-20" aria-hidden="true" />
         </header>
 
         <main class="relative z-10 mx-auto max-w-xl px-4 pb-16 pt-4 lg:max-w-lg lg:pt-2">

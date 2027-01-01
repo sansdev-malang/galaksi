@@ -287,6 +287,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/menu-items', [TenantPortalController::class, 'storeMenuItem'])->name('menu.store');
             Route::post('/menu-items/{menuItem}/update', [TenantPortalController::class, 'updateMenuItem'])->name('menu.update');
             Route::post('/menu-items/{menuItem}/toggle', [TenantPortalController::class, 'toggleMenuAvailability'])->name('menu.toggle');
+            Route::delete('/menu-items/{menuItem}', [TenantPortalController::class, 'destroyMenuItem'])->name('menu.destroy');
         });
 
     Route::middleware(['role:super_admin,admin,runner'])

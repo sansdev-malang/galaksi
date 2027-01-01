@@ -5,6 +5,7 @@ namespace App\Services\Fnb;
 use App\Enums\FoodOrderStatus;
 use App\Models\BazarVoucher;
 use App\Models\Buyer;
+use App\Models\Event;
 use App\Models\FoodOrder;
 use App\Models\FoodOrderLog;
 use App\Models\FoodPaymentBatch;
@@ -147,15 +148,7 @@ class FoodOrderWorkflowService
             ]);
 
             if ($locked->runner_id) {
-                $stillBusy = FoodOrder::where('runner_id', $locked->runner_id)
-                    ->whereIn('status', [FoodOrderStatus::CLAIMED_BY_RUNNER, FoodOrderStatus::ON_DELIVERY])
-                    ->exists();
-                if (! $stillBusy) {
-                    Runner::whereKey($locked->runner_id)->update([
-                        'availability_status' => 'online',
-                        'last_seen_at' => now(),
-                    ]);
-                }
+                $this->refreshRunnerAvailabilityIfNotOffline((int) $locked->runner_id);
             }
 
             $this->logTransition($locked, FoodOrderStatus::WAITING_TENANT->value, FoodOrderStatus::REJECTED_BY_TENANT->value, 'tenant', $tenant->user_id, "Ditolak tenant: {$reason}");
@@ -190,6 +183,15 @@ class FoodOrderWorkflowService
                 $assignedRunner = Runner::whereKey($runnerId)->lockForUpdate()->first();
             }
 
+            $autoAssigned = false;
+            if (! $assignedRunner) {
+                $event = Event::find($locked->event_id);
+                if ($event && ($event->fb_runner_dispatch_mode ?? 'open_pool') === 'auto_assign') {
+                    $assignedRunner = $this->pickRunnerForAutoAssign($event, $locked->batch_id);
+                    $autoAssigned = $assignedRunner !== null;
+                }
+            }
+
             if ($assignedRunner) {
                 $now = now();
                 $locked->update([
@@ -198,6 +200,20 @@ class FoodOrderWorkflowService
                     'ready_at' => $now,
                     'claimed_at' => $locked->claimed_at ?: $now,
                 ]);
+
+                if ($locked->batch_id && $autoAssigned) {
+                    FoodOrder::where('batch_id', $locked->batch_id)
+                        ->whereKeyNot($locked->id)
+                        ->whereNull('runner_id')
+                        ->whereIn('status', [
+                            FoodOrderStatus::WAITING_TENANT->value,
+                            FoodOrderStatus::PREPARING->value,
+                            FoodOrderStatus::READY_FOR_PICKUP->value,
+                        ])
+                        ->update([
+                            'runner_id' => $assignedRunner->id,
+                        ]);
+                }
 
                 $assignedRunner->update([
                     'availability_status' => 'busy',
@@ -208,9 +224,11 @@ class FoodOrderWorkflowService
                     $locked,
                     FoodOrderStatus::PREPARING->value,
                     FoodOrderStatus::CLAIMED_BY_RUNNER->value,
-                    'tenant',
-                    $tenant->user_id,
-                    "Pesanan siap & langsung diteruskan ke runner {$assignedRunner->code} (1 transaksi)"
+                    $autoAssigned ? 'system' : 'tenant',
+                    $autoAssigned ? null : $tenant->user_id,
+                    $autoAssigned
+                        ? "Otomatis ditugaskan sistem ke runner {$assignedRunner->code}"
+                        : "Pesanan siap & langsung diteruskan ke runner {$assignedRunner->code} (1 transaksi)"
                 );
 
                 return $locked->fresh();
@@ -245,6 +263,8 @@ class FoodOrderWorkflowService
         }
 
         $updated = DB::transaction(function () use ($order, $runner) {
+            $lockedRunner = Runner::whereKey($runner->id)->lockForUpdate()->firstOrFail();
+
             $locked = FoodOrder::whereKey($order->id)
                 ->where('status', FoodOrderStatus::READY_FOR_PICKUP)
                 ->whereNull('runner_id')
@@ -255,18 +275,20 @@ class FoodOrderWorkflowService
                 throw ValidationException::withMessages(['order' => 'Maaf, pesanan ini sudah diambil runner lain.']);
             }
 
+            $this->assertRunnerCanTakeBatch($lockedRunner, $locked->event_id, $locked->batch_id);
+
             $locked->update([
-                'runner_id' => $runner->id,
+                'runner_id' => $lockedRunner->id,
                 'status' => FoodOrderStatus::CLAIMED_BY_RUNNER,
                 'claimed_at' => now(),
             ]);
 
-            $runner->update([
+            $lockedRunner->update([
                 'availability_status' => 'busy',
                 'last_seen_at' => now(),
             ]);
 
-            $this->logTransition($locked, FoodOrderStatus::READY_FOR_PICKUP->value, FoodOrderStatus::CLAIMED_BY_RUNNER->value, 'runner', $runner->user_id, "Diambil oleh runner {$runner->code}");
+            $this->logTransition($locked, FoodOrderStatus::READY_FOR_PICKUP->value, FoodOrderStatus::CLAIMED_BY_RUNNER->value, 'runner', $lockedRunner->user_id, "Diambil oleh runner {$lockedRunner->code}");
 
             return $locked->fresh();
         });
@@ -285,6 +307,8 @@ class FoodOrderWorkflowService
     public function runnerClaimBatch(FoodPaymentBatch $batch, Runner $runner): Collection
     {
         $updatedOrders = DB::transaction(function () use ($batch, $runner) {
+            $lockedRunner = Runner::whereKey($runner->id)->lockForUpdate()->firstOrFail();
+
             // Lock parent batch row first so simultaneous runner claims serialize cleanly.
             $lockedBatch = FoodPaymentBatch::whereKey($batch->id)->lockForUpdate()->firstOrFail();
 
@@ -293,12 +317,14 @@ class FoodOrderWorkflowService
                 ->lockForUpdate()
                 ->get();
 
-            $takenByOther = $orders->contains(fn (FoodOrder $o) => $o->runner_id !== null && (int) $o->runner_id !== $runner->id);
+            $takenByOther = $orders->contains(fn (FoodOrder $o) => $o->runner_id !== null && (int) $o->runner_id !== $lockedRunner->id);
             $readyOrders = $orders->where('status', FoodOrderStatus::READY_FOR_PICKUP);
 
             if ($takenByOther || $readyOrders->isEmpty()) {
                 throw ValidationException::withMessages(['order' => 'Maaf, transaksi pesanan ini sudah diambil runner lain.']);
             }
+
+            $this->assertRunnerCanTakeBatch($lockedRunner, $lockedBatch->event_id, $lockedBatch->id);
 
             $now = now();
             $changed = collect();
@@ -315,7 +341,7 @@ class FoodOrderWorkflowService
 
                 if ($order->status === FoodOrderStatus::READY_FOR_PICKUP) {
                     $order->update([
-                        'runner_id' => $runner->id,
+                        'runner_id' => $lockedRunner->id,
                         'status' => FoodOrderStatus::CLAIMED_BY_RUNNER,
                         'claimed_at' => $now,
                     ]);
@@ -324,19 +350,19 @@ class FoodOrderWorkflowService
                         FoodOrderStatus::READY_FOR_PICKUP->value,
                         FoodOrderStatus::CLAIMED_BY_RUNNER->value,
                         'runner',
-                        $runner->user_id,
-                        "Transaksi diambil oleh runner {$runner->code}"
+                        $lockedRunner->user_id,
+                        "Transaksi diambil oleh runner {$lockedRunner->code}"
                     );
                     $changed->push($order->fresh());
                 } elseif (in_array($order->status, [FoodOrderStatus::WAITING_TENANT, FoodOrderStatus::PREPARING], true)) {
-                    if ((int) $order->runner_id !== $runner->id) {
-                        $order->update(['runner_id' => $runner->id]);
+                    if ((int) $order->runner_id !== $lockedRunner->id) {
+                        $order->update(['runner_id' => $lockedRunner->id]);
                         $changed->push($order->fresh());
                     }
                 }
             }
 
-            $runner->update([
+            $lockedRunner->update([
                 'availability_status' => 'busy',
                 'last_seen_at' => $now,
             ]);
@@ -438,16 +464,7 @@ class FoodOrderWorkflowService
                 $changed->push($order->fresh());
             }
 
-            $stillBusy = FoodOrder::where('runner_id', $runner->id)
-                ->whereIn('status', [FoodOrderStatus::CLAIMED_BY_RUNNER, FoodOrderStatus::ON_DELIVERY])
-                ->exists();
-
-            if (! $stillBusy) {
-                $runner->update([
-                    'availability_status' => 'online',
-                    'last_seen_at' => $now,
-                ]);
-            }
+            $this->refreshRunnerAvailabilityIfNotOffline($runner->id);
 
             return $changed;
         });
@@ -455,6 +472,8 @@ class FoodOrderWorkflowService
         foreach ($updatedOrders as $updated) {
             $this->notifier->notifyBuyerArrivedAtHub($updated);
         }
+
+        $this->dispatchPendingReadyBatches($batch->event_id);
 
         return $updatedOrders;
     }
@@ -505,16 +524,7 @@ class FoodOrderWorkflowService
                 'auto_complete_at' => now()->addMinutes($autoMinutes),
             ]);
 
-            $stillBusy = FoodOrder::where('runner_id', $runner->id)
-                ->whereIn('status', [FoodOrderStatus::CLAIMED_BY_RUNNER, FoodOrderStatus::ON_DELIVERY])
-                ->exists();
-
-            if (! $stillBusy) {
-                $runner->update([
-                    'availability_status' => 'online',
-                    'last_seen_at' => now(),
-                ]);
-            }
+            $this->refreshRunnerAvailabilityIfNotOffline($runner->id);
 
             $this->logTransition($locked, $fromStatus, FoodOrderStatus::ARRIVED_AT_HUB->value, 'runner', $runner->user_id, 'Runner tiba di Hub dan menyelesaikan pengantaran');
 
@@ -522,6 +532,7 @@ class FoodOrderWorkflowService
         });
 
         $this->notifier->notifyBuyerArrivedAtHub($updated);
+        $this->dispatchPendingReadyBatches($updated->event_id);
 
         return $updated;
     }
@@ -614,6 +625,199 @@ class FoodOrderWorkflowService
         }
 
         return $count;
+    }
+
+    public function dispatchPendingReadyBatches(int $eventId): int
+    {
+        $event = Event::find($eventId);
+        if (! $event || ($event->fb_runner_dispatch_mode ?? 'open_pool') !== 'auto_assign') {
+            return 0;
+        }
+
+        $unassignedReadyBatchIds = FoodOrder::where('event_id', $eventId)
+            ->where('status', FoodOrderStatus::READY_FOR_PICKUP)
+            ->whereNull('runner_id')
+            ->whereNotNull('batch_id')
+            ->orderBy('ready_at')
+            ->orderBy('id')
+            ->pluck('batch_id')
+            ->unique()
+            ->values();
+
+        $assignedCount = 0;
+        foreach ($unassignedReadyBatchIds as $batchId) {
+            $notifiedOrders = collect();
+            $assignedRunner = null;
+
+            DB::transaction(function () use ($event, $batchId, &$notifiedOrders, &$assignedRunner) {
+                $lockedBatch = FoodPaymentBatch::whereKey($batchId)->lockForUpdate()->first();
+                if (! $lockedBatch) {
+                    return;
+                }
+
+                $orders = FoodOrder::where('batch_id', $lockedBatch->id)->orderBy('id')->lockForUpdate()->get();
+                $alreadyAssigned = $orders->contains(fn (FoodOrder $o) => $o->runner_id !== null);
+                $readyOrders = $orders->where('status', FoodOrderStatus::READY_FOR_PICKUP);
+
+                if ($alreadyAssigned || $readyOrders->isEmpty()) {
+                    return;
+                }
+
+                $candidate = $this->pickRunnerForAutoAssign($event, $lockedBatch->id);
+                if (! $candidate) {
+                    return;
+                }
+
+                $now = now();
+                $assignedRunner = $candidate;
+
+                foreach ($orders as $order) {
+                    if (in_array($order->status, [
+                        FoodOrderStatus::CANCELLED,
+                        FoodOrderStatus::REJECTED_BY_TENANT,
+                        FoodOrderStatus::ARRIVED_AT_HUB,
+                        FoodOrderStatus::COMPLETED,
+                    ], true)) {
+                        continue;
+                    }
+
+                    if ($order->status === FoodOrderStatus::READY_FOR_PICKUP) {
+                        $order->update([
+                            'runner_id' => $candidate->id,
+                            'status' => FoodOrderStatus::CLAIMED_BY_RUNNER,
+                            'claimed_at' => $now,
+                        ]);
+                        $this->logTransition(
+                            $order,
+                            FoodOrderStatus::READY_FOR_PICKUP->value,
+                            FoodOrderStatus::CLAIMED_BY_RUNNER->value,
+                            'system',
+                            null,
+                            "Otomatis ditugaskan sistem ke runner {$candidate->code}"
+                        );
+                        $notifiedOrders->push($order->fresh());
+                    } elseif (in_array($order->status, [FoodOrderStatus::WAITING_TENANT, FoodOrderStatus::PREPARING], true)) {
+                        $order->update(['runner_id' => $candidate->id]);
+                    }
+                }
+
+                $candidate->update([
+                    'availability_status' => 'busy',
+                    'last_seen_at' => $now,
+                ]);
+            });
+
+            if ($assignedRunner && $notifiedOrders->isNotEmpty()) {
+                $assignedCount++;
+                foreach ($notifiedOrders as $updatedOrder) {
+                    $this->notifier->notifyAssignedRunnerReady($updatedOrder, $assignedRunner);
+                }
+            }
+        }
+
+        return $assignedCount;
+    }
+
+    public function activeBatchCountForRunner(int $runnerId, ?int $excludeBatchId = null): int
+    {
+        return (int) FoodOrder::where('runner_id', $runnerId)
+            ->whereIn('status', [
+                FoodOrderStatus::WAITING_TENANT->value,
+                FoodOrderStatus::PREPARING->value,
+                FoodOrderStatus::READY_FOR_PICKUP->value,
+                FoodOrderStatus::CLAIMED_BY_RUNNER->value,
+                FoodOrderStatus::ON_DELIVERY->value,
+            ])
+            ->when($excludeBatchId !== null, fn ($q) => $q->where('batch_id', '!=', $excludeBatchId))
+            ->distinct()
+            ->count('batch_id');
+    }
+
+    private function assertRunnerCanTakeBatch(Runner $runner, int $eventId, ?int $batchId = null): void
+    {
+        if ($runner->availability_status === 'offline') {
+            throw ValidationException::withMessages([
+                'order' => 'Status Anda masih OFFLINE. Aktifkan ONLINE terlebih dahulu untuk mengambil pengantaran.',
+            ]);
+        }
+
+        $maxActive = (int) (Event::whereKey($eventId)->value('fb_runner_max_active') ?? 2);
+        if ($maxActive > 0) {
+            $activeCount = $this->activeBatchCountForRunner($runner->id, $batchId);
+            if ($activeCount >= $maxActive) {
+                throw ValidationException::withMessages([
+                    'order' => "Batas maksimal {$maxActive} tugas aktif tercapai. Selesaikan pengantaran terlebih dahulu.",
+                ]);
+            }
+        }
+    }
+
+    private function pickRunnerForAutoAssign(Event $event, ?int $batchId = null): ?Runner
+    {
+        $maxActive = (int) ($event->fb_runner_max_active ?? 2);
+
+        $candidates = Runner::where('event_id', $event->id)
+            ->whereIn('availability_status', ['online', 'busy'])
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        if ($candidates->isEmpty()) {
+            return null;
+        }
+
+        $scored = $candidates
+            ->map(function (Runner $runner) use ($batchId, $maxActive) {
+                $activeBatches = $this->activeBatchCountForRunner($runner->id, $batchId);
+                if ($maxActive > 0 && $activeBatches >= $maxActive) {
+                    return null;
+                }
+
+                $totalAssignedBatches = (int) FoodOrder::where('runner_id', $runner->id)
+                    ->where('status', '!=', FoodOrderStatus::CANCELLED->value)
+                    ->distinct()
+                    ->count('batch_id');
+
+                return [
+                    'runner' => $runner,
+                    'active_batches' => $activeBatches,
+                    'total_batches' => $totalAssignedBatches,
+                ];
+            })
+            ->filter()
+            ->sort(function (array $a, array $b) {
+                if ($a['active_batches'] !== $b['active_batches']) {
+                    return $a['active_batches'] <=> $b['active_batches'];
+                }
+                if ($a['total_batches'] !== $b['total_batches']) {
+                    return $a['total_batches'] <=> $b['total_batches'];
+                }
+
+                return $a['runner']->id <=> $b['runner']->id;
+            })
+            ->values();
+
+        return $scored->first()['runner'] ?? null;
+    }
+
+    private function refreshRunnerAvailabilityIfNotOffline(int $runnerId): void
+    {
+        $runner = Runner::whereKey($runnerId)->lockForUpdate()->first();
+        if (! $runner || $runner->availability_status === 'offline') {
+            return;
+        }
+
+        $stillBusy = FoodOrder::where('runner_id', $runner->id)
+            ->whereIn('status', [
+                FoodOrderStatus::CLAIMED_BY_RUNNER->value,
+                FoodOrderStatus::ON_DELIVERY->value,
+            ])
+            ->exists();
+
+        $runner->update([
+            'availability_status' => $stillBusy ? 'busy' : 'online',
+            'last_seen_at' => now(),
+        ]);
     }
 
     private function logTransition(FoodOrder $order, ?string $from, string $to, string $actorType, ?int $actorId, string $note): void

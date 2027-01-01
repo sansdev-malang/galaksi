@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import FloatingSelect from '@/components/FloatingSelect.vue';
 import { ROLE_THEMES } from '@/composables/useRoleTheme';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { formatRupiah, tierLightThemeClasses, wristbandLabel } from '@/lib/galaksiFormat';
-import { Head, router } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
+import { useConnectionStatus, useEcho } from '@laravel/echo-vue';
 import axios from 'axios';
 import { Html5Qrcode } from 'html5-qrcode';
 import {
@@ -12,7 +12,6 @@ import {
     Camera,
     CameraOff,
     CheckCircle2,
-    ChevronRight,
     Clock,
     Crown,
     MapPin,
@@ -21,13 +20,12 @@ import {
     ScanLine,
     Search,
     ShieldAlert,
-    SlidersHorizontal,
     Ticket,
     UserCheck,
     Users,
     X,
 } from 'lucide-vue-next';
-import { computed, onBeforeUnmount, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 interface TierStat {
     id: number;
@@ -113,12 +111,12 @@ const props = withDefaults(defineProps<Props>(), {
     readyTickets: () => [],
 });
 
-const deskMode = ref<'main_desk' | 'zone_usher'>('main_desk');
-const requiredMinLevel = ref<number>(3);
+const page = usePage<{ auth?: { user?: { id?: number } | null } }>();
+const currentUserId = computed(() => page.props.auth?.user?.id ?? null);
+const wsStatus = useConnectionStatus();
+
 const gateLabel = ref('Meja Resepsionis Utama');
-const mobileTab = ref<'scan' | 'queue' | 'stats' | 'logs'>('scan');
-const showMobilePosEditor = ref(false);
-const queueSearch = ref('');
+const mobileTab = ref<'scan' | 'stats' | 'logs'>('scan');
 const searchQuery = ref('');
 const searchInputRef = ref<HTMLInputElement | null>(null);
 
@@ -194,6 +192,7 @@ function playTone(kind: 'ok' | 'vip' | 'error') {
 }
 
 function refreshData() {
+    if (isRefreshing.value) return;
     isRefreshing.value = true;
     router.reload({
         only: ['tiers', 'readyTickets', 'recentLogs'],
@@ -202,6 +201,46 @@ function refreshData() {
         },
     });
 }
+
+function reloadGateRealtime() {
+    if (isConfirming.value || isRefreshing.value) return;
+    router.reload({ only: ['tiers', 'readyTickets', 'recentLogs'] });
+}
+
+useEcho(
+    `gate.event.${props.event.id}`,
+    '.gate.updated',
+    (payload: { ticket_id?: number; ticket_code?: string; action?: string; actor_id?: number | null; actor_name?: string | null }) => {
+        reloadGateRealtime();
+
+        if (
+            inspectedTicket.value &&
+            payload?.ticket_id &&
+            inspectedTicket.value.id === payload.ticket_id &&
+            (!payload.actor_id || payload.actor_id !== currentUserId.value)
+        ) {
+            const code = inspectedTicket.value.ticket_code;
+            void performLookup(code);
+            if (payload.action === 'main_checkin' || payload.action === 'upgrade_exchange') {
+                pushFeedbackToast(
+                    false,
+                    `Tiket ${code} baru diproses oleh ${payload.actor_name || 'petugas lain'}.`,
+                );
+            }
+        }
+    },
+);
+
+let gatePollTimer: number | null = null;
+onMounted(() => {
+    if (typeof window === 'undefined') return;
+    gatePollTimer = window.setInterval(() => {
+        if (wsStatus.value === 'connected' || document.hidden || isSearching.value || isConfirming.value || isRefreshing.value) {
+            return;
+        }
+        router.reload({ only: ['tiers', 'readyTickets', 'recentLogs'] });
+    }, 5000);
+});
 
 function resetInspector() {
     inspectedTicket.value = null;
@@ -220,8 +259,7 @@ async function performLookup(rawQuery?: string) {
     try {
         const { data } = await axios.post('/gate/lookup', {
             query: q,
-            mode: deskMode.value,
-            required_min_level: deskMode.value === 'zone_usher' ? requiredMinLevel.value : null,
+            mode: 'main_desk',
         });
 
         if (data.match_type === 'exact' && data.ticket) {
@@ -333,6 +371,9 @@ async function stopCamera() {
 
 onBeforeUnmount(() => {
     stopCamera();
+    if (gatePollTimer !== null && typeof window !== 'undefined') {
+        window.clearInterval(gatePollTimer);
+    }
     if (feedbackTimer !== null && typeof window !== 'undefined') {
         window.clearTimeout(feedbackTimer);
     }
@@ -341,18 +382,6 @@ onBeforeUnmount(() => {
 const totalSold = computed(() => props.tiers.reduce((acc, t) => acc + t.sold_count, 0));
 const totalCheckedIn = computed(() => props.tiers.reduce((acc, t) => acc + t.checked_in_count, 0));
 const totalAttendancePercent = computed(() => (totalSold.value > 0 ? Math.min(100, Math.round((totalCheckedIn.value / totalSold.value) * 100)) : 0));
-
-const filteredReadyTickets = computed(() => {
-    const q = queueSearch.value.trim().toLowerCase();
-    if (!q) return props.readyTickets;
-    return props.readyTickets.filter(
-        (rt) =>
-            rt.ticket_code.toLowerCase().includes(q) ||
-            rt.holder_name.toLowerCase().includes(q) ||
-            (rt.holder_phone || '').toLowerCase().includes(q) ||
-            (rt.seat_code || '').toLowerCase().includes(q),
-    );
-});
 
 function tierDotClass(color?: string | null): string {
     switch (color) {
@@ -402,119 +431,61 @@ const portalTheme = ROLE_THEMES.gate_officer;
     <Head :title="`Meja Resepsionis & Check-in — ${event.name}`" />
 
     <AppLayout :breadcrumbs="[{ title: 'Meja Resepsionis / Gate', href: '/gate' }]">
-        <div class="flex w-full flex-col gap-4 p-3.5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:p-5 lg:gap-5 lg:p-6">
-            <!-- Mobile Android App Status Hero (< lg, sits below scanner and hides while camera is open) -->
+        <template #header-mobile-actions>
+            <button
+                type="button"
+                @click="refreshData"
+                :disabled="isRefreshing"
+                aria-label="Muat ulang data"
+                title="Muat ulang data"
+                class="shadow-xs flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/90 text-[#1E242B] ring-1 ring-black/[0.06] transition hover:bg-white active:scale-90 disabled:opacity-50 dark:bg-card dark:text-foreground dark:ring-border md:hidden"
+            >
+                <RefreshCw :class="['h-4 w-4', isRefreshing ? 'animate-spin' : '']" />
+            </button>
+        </template>
+        <div class="flex min-h-full w-full flex-col bg-[#F8F9FB] pb-[calc(6rem+env(safe-area-inset-bottom))] dark:bg-background lg:bg-transparent lg:p-6 lg:pb-6">
+            <!-- Mobile Visitor-style Pastel Hero (< lg, flush with header) -->
             <div
                 v-show="!cameraActive && mobileTab === 'scan'"
-                :class="['order-2 rounded-3xl bg-gradient-to-br p-4 text-white shadow-md lg:hidden', portalTheme.heroGradient]"
+                :class="['px-4 pb-5 pt-2.5 lg:hidden', portalTheme.heroPastelBgClass]"
             >
-                <div class="flex items-start justify-between gap-3">
-                    <div class="min-w-0">
-                        <div
-                            :class="[
-                                'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide',
-                                portalTheme.heroBadgeClass,
-                            ]"
-                        >
-                            <MapPin class="h-3 w-3 shrink-0" />
-                            <span class="truncate">{{ gateLabel || 'Meja Utama' }}</span>
+                <div>
+                    <h1 class="text-[22px] font-black leading-tight tracking-tight text-[#1E242B] dark:text-foreground">
+                        Resepsionis &amp; Gate
+                    </h1>
+                    <p class="mt-0.5 text-xs font-medium text-[#5A626A] dark:text-muted-foreground">
+                        Check-in Tiket &amp; Tukar Gelang
+                    </p>
+                </div>
+
+                <!-- 3-Column Summary Metric Strip (Same pattern as Visitor Portal) -->
+                <div class="mt-4 grid grid-cols-3 gap-2.5">
+                    <button
+                        type="button"
+                        @click="mobileTab = 'stats'"
+                        class="cursor-pointer rounded-2xl bg-white px-2.5 py-2.5 text-center shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06] transition active:scale-[0.98] dark:bg-card dark:ring-border"
+                    >
+                        <div class="text-[11px] font-semibold text-[#5A626A] dark:text-muted-foreground">Check-in</div>
+                        <div class="mt-0.5 text-base font-black tabular-nums text-[#1E242B] dark:text-foreground">
+                            {{ totalCheckedIn }}<span class="text-xs font-bold text-[#7B838B]">/{{ totalSold }}</span>
                         </div>
-                        <h1 class="mt-1.5 text-lg font-black tracking-tight">Resepsionis &amp; Gate</h1>
-                        <p :class="['text-[11px]', portalTheme.heroSubtextClass]">
-                            {{
-                                deskMode === 'main_desk' ? 'Mode Meja Utama · Check-in & Tukar Gelang' : `Usher Zona · Min. Level ${requiredMinLevel}`
-                            }}
-                        </p>
+                    </button>
+                    <div class="rounded-2xl bg-white px-2.5 py-2.5 text-center shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06] dark:bg-card dark:ring-border">
+                        <div class="text-[11px] font-semibold text-[#5A626A] dark:text-muted-foreground">Siap Scan</div>
+                        <div class="mt-0.5 text-base font-black tabular-nums text-[#0284C7]">{{ readyTickets.length }}</div>
                     </div>
-                    <div class="flex shrink-0 items-center gap-1.5">
-                        <button
-                            type="button"
-                            @click="showMobilePosEditor = !showMobilePosEditor"
-                            aria-label="Pengaturan Pos"
-                            class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-2xl bg-white/15 text-white transition active:scale-90"
-                        >
-                            <SlidersHorizontal class="h-4 w-4" />
-                        </button>
-                        <button
-                            type="button"
-                            @click="refreshData"
-                            :disabled="isRefreshing"
-                            aria-label="Muat ulang data"
-                            class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-2xl bg-white/15 text-white transition active:scale-90 disabled:opacity-50"
-                        >
-                            <RefreshCw :class="['h-4 w-4', isRefreshing ? 'animate-spin' : '']" />
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Compact Attendance Pill Bar -->
-                <div class="mt-3.5 rounded-2xl bg-black/20 p-3">
-                    <div class="flex items-center justify-between text-xs">
-                        <span :class="['font-semibold', portalTheme.heroSecondaryTextClass]">Kehadiran Check-in</span>
-                        <span class="font-black tabular-nums">
-                            {{ totalCheckedIn }} <span :class="['font-normal', portalTheme.heroSubtextClass]">/ {{ totalSold }}</span>
-                            <span class="ml-1.5 rounded-full bg-[#FDE047] px-2 py-0.5 text-[10px] font-black text-slate-900">
-                                {{ totalAttendancePercent }}%
-                            </span>
-                        </span>
-                    </div>
-                    <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
-                        <div class="h-full rounded-full bg-[#FDE047] transition-all" :style="{ width: `${totalAttendancePercent}%` }" />
-                    </div>
-                </div>
-
-                <!-- Collapsible Android Quick Pos / Mode Settings -->
-                <div v-if="showMobilePosEditor" class="backdrop-blur-xs mt-3 space-y-2.5 rounded-2xl bg-white/10 p-3">
-                    <div class="grid grid-cols-2 gap-1.5 rounded-xl bg-black/20 p-1">
-                        <button
-                            type="button"
-                            @click="
-                                deskMode = 'main_desk';
-                                gateLabel = 'Meja Resepsionis Utama';
-                            "
-                            :class="[
-                                'cursor-pointer rounded-lg py-1.5 text-[11px] font-extrabold transition',
-                                deskMode === 'main_desk' ? 'bg-white text-[#064E3B]' : 'text-white/80',
-                            ]"
-                        >
-                            Meja Utama
-                        </button>
-                        <button
-                            type="button"
-                            @click="
-                                deskMode = 'zone_usher';
-                                gateLabel = 'Pintu Zona VIP';
-                            "
-                            :class="[
-                                'cursor-pointer rounded-lg py-1.5 text-[11px] font-extrabold transition',
-                                deskMode === 'zone_usher' ? 'bg-white text-[#064E3B]' : 'text-white/80',
-                            ]"
-                        >
-                            Usher Zona
-                        </button>
-                    </div>
-                    <FloatingSelect
-                        v-if="deskMode === 'zone_usher'"
-                        v-model="requiredMinLevel"
-                        compact
-                        theme="hero"
-                        :options="[
-                            { value: 2, label: 'Minimal Zona VIP 2 (Level 2+)' },
-                            { value: 3, label: 'Minimal Zona VIP 1 (Level 3+)' },
-                            { value: 4, label: 'Khusus Zona VVIP (Level 4)' },
-                        ]"
-                    />
-                    <div class="flex items-center gap-2 rounded-xl bg-white/95 px-3 py-2 text-slate-900">
-                        <MapPin class="h-3.5 w-3.5 shrink-0 text-[#B57710]" />
-                        <input
-                            v-model="gateLabel"
-                            type="text"
-                            placeholder="Nama Meja / Pintu"
-                            class="w-full bg-transparent text-xs font-bold outline-none"
-                        />
-                    </div>
+                    <button
+                        type="button"
+                        @click="mobileTab = 'stats'"
+                        class="cursor-pointer rounded-2xl bg-white px-2.5 py-2.5 text-center shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06] transition active:scale-[0.98] dark:bg-card dark:ring-border"
+                    >
+                        <div class="text-[11px] font-semibold text-[#5A626A] dark:text-muted-foreground">Kehadiran</div>
+                        <div class="mt-0.5 text-base font-black tabular-nums text-[#0284C7]">{{ totalAttendancePercent }}%</div>
+                    </button>
                 </div>
             </div>
+
+            <div class="flex flex-col gap-4 px-4 pt-4 sm:px-5 lg:gap-5 lg:p-0">
 
             <!-- Desktop Header Bar (>= lg) -->
             <div
@@ -531,6 +502,13 @@ const portalTheme = ROLE_THEMES.gate_officer;
                         <span :class="['rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider', portalTheme.badgeClass]">
                             {{ portalTheme.badgeLabel }}
                         </span>
+                        <span
+                            v-if="wsStatus === 'connected'"
+                            class="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300"
+                        >
+                            <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                            <span>Realtime</span>
+                        </span>
                     </div>
                     <h1 class="mt-0.5 text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
                         Meja Resepsionis &amp; Check-in Pengunjung
@@ -541,6 +519,16 @@ const portalTheme = ROLE_THEMES.gate_officer;
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2.5">
+                    <div class="flex items-center gap-2 rounded-xl border bg-background px-3 py-1.5">
+                        <MapPin class="h-3.5 w-3.5 shrink-0 text-[#0284C7]" />
+                        <span class="text-[11px] font-bold text-muted-foreground">Pos:</span>
+                        <input
+                            v-model="gateLabel"
+                            type="text"
+                            placeholder="Nama Meja / Pintu"
+                            class="w-40 bg-transparent text-xs font-bold text-foreground outline-none"
+                        />
+                    </div>
                     <button
                         type="button"
                         @click="refreshData"
@@ -584,7 +572,7 @@ const portalTheme = ROLE_THEMES.gate_officer;
                 >
                     <div class="flex items-center justify-between">
                         <span class="text-xs font-bold text-muted-foreground">Total Kehadiran</span>
-                        <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+                        <span class="flex h-7 w-7 items-center justify-center rounded-xl bg-[#E6F4FE] text-[#0284C7]">
                             <Users class="h-3.5 w-3.5" />
                         </span>
                     </div>
@@ -592,10 +580,10 @@ const portalTheme = ROLE_THEMES.gate_officer;
                         <div class="text-2xl font-black tabular-nums text-foreground">
                             {{ totalCheckedIn }} <span class="text-sm font-semibold text-muted-foreground">/ {{ totalSold }}</span>
                         </div>
-                        <span class="text-[11px] font-extrabold tabular-nums text-[#007B69]">{{ totalAttendancePercent }}%</span>
+                        <span class="text-[11px] font-extrabold tabular-nums text-[#0284C7]">{{ totalAttendancePercent }}%</span>
                     </div>
                     <div class="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                        <div class="h-full rounded-full bg-[#007B69] transition-all" :style="{ width: `${totalAttendancePercent}%` }" />
+                        <div class="h-full rounded-full bg-[#0284C7] transition-all" :style="{ width: `${totalAttendancePercent}%` }" />
                     </div>
                 </div>
 
@@ -628,75 +616,11 @@ const portalTheme = ROLE_THEMES.gate_officer;
                 </div>
             </div>
 
-            <!-- Desktop Mode Selector Bar (>= lg) -->
-            <div
-                :class="[
-                    'shadow-2xs hidden flex-col justify-between gap-3 rounded-2xl border bg-card p-3.5 lg:flex lg:flex-row lg:items-center',
-                    cameraActive ? 'lg:order-4' : 'lg:order-3',
-                ]"
-            >
-                <div class="grid w-full grid-cols-2 gap-1 rounded-xl bg-muted/80 p-1 sm:inline-flex sm:w-auto">
-                    <button
-                        type="button"
-                        @click="
-                            deskMode = 'main_desk';
-                            gateLabel = 'Meja Resepsionis Utama';
-                        "
-                        :class="[
-                            'cursor-pointer rounded-lg px-2.5 py-2 text-[11px] font-bold transition sm:px-3.5 sm:text-xs',
-                            deskMode === 'main_desk' ? 'shadow-xs bg-card text-foreground' : 'text-muted-foreground hover:text-foreground',
-                        ]"
-                    >
-                        <span class="sm:hidden">Meja Utama</span>
-                        <span class="hidden sm:inline">Meja Resepsionis Utama (Check-in &amp; Tukar Gelang)</span>
-                    </button>
-                    <button
-                        type="button"
-                        @click="
-                            deskMode = 'zone_usher';
-                            gateLabel = 'Pintu Zona VIP';
-                        "
-                        :class="[
-                            'cursor-pointer rounded-lg px-2.5 py-2 text-[11px] font-bold transition sm:px-3.5 sm:text-xs',
-                            deskMode === 'zone_usher' ? 'shadow-xs bg-card text-foreground' : 'text-muted-foreground hover:text-foreground',
-                        ]"
-                    >
-                        <span class="sm:hidden">Usher Zona</span>
-                        <span class="hidden sm:inline">Usher Pintu Zona (VIP / VVIP)</span>
-                    </button>
-                </div>
-
-                <div class="flex flex-wrap items-center gap-2.5">
-                    <div v-if="deskMode === 'zone_usher'" class="w-56">
-                        <FloatingSelect
-                            v-model="requiredMinLevel"
-                            compact
-                            theme="admin"
-                            :options="[
-                                { value: 2, label: 'Minimal Zona VIP 2 (Level 2+)' },
-                                { value: 3, label: 'Minimal Zona VIP 1 (Level 3+)' },
-                                { value: 4, label: 'Khusus Zona VVIP (Level 4)' },
-                            ]"
-                        />
-                    </div>
-                    <div class="flex items-center gap-2 rounded-xl border bg-background px-3 py-1.5">
-                        <MapPin class="h-3.5 w-3.5 shrink-0 text-[#B57710]" />
-                        <span class="text-[11px] font-bold text-muted-foreground">Pos:</span>
-                        <input
-                            v-model="gateLabel"
-                            type="text"
-                            placeholder="Nama Meja / Pintu"
-                            class="w-44 bg-transparent text-xs font-bold text-foreground outline-none"
-                        />
-                    </div>
-                </div>
-            </div>
-
-            <!-- Main Split Workspace (Topmost on mobile scan/queue & moves above KPIs when camera is open on desktop) -->
+            <!-- Main Split Workspace (Topmost on mobile scan & moves above KPIs when camera is open on desktop) -->
             <div
                 :class="[
                     'grid-cols-1 items-start gap-5 lg:grid lg:grid-cols-12',
-                    mobileTab === 'scan' || mobileTab === 'queue' ? 'grid' : 'hidden',
+                    mobileTab === 'scan' ? 'grid' : 'hidden',
                     cameraActive ? 'order-1 lg:order-2' : 'order-1 lg:order-4',
                 ]"
             >
@@ -705,7 +629,7 @@ const portalTheme = ROLE_THEMES.gate_officer;
                     class="shadow-2xs space-y-3.5 rounded-3xl border border-slate-200/80 bg-card p-4 dark:border-border sm:p-5 lg:col-span-5 lg:space-y-4 lg:rounded-2xl"
                 >
                     <!-- Mobile Scan Tab Controls -->
-                    <div :class="['space-y-3.5 lg:space-y-4', mobileTab === 'scan' ? 'block' : 'hidden lg:block']">
+                    <div class="space-y-3.5 lg:space-y-4">
                         <div class="hidden items-center justify-between border-b pb-3 lg:flex">
                             <div class="flex items-center gap-2">
                                 <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-accent text-accent-foreground">
@@ -720,9 +644,9 @@ const portalTheme = ROLE_THEMES.gate_officer;
 
                         <!-- Live Camera Viewport (Always first when active on both mobile & desktop) -->
                         <div v-show="cameraActive" class="space-y-2.5">
-                            <div class="flex items-center justify-between gap-2 rounded-2xl bg-[#064E3B] px-3.5 py-2 text-white lg:hidden">
+                            <div class="flex items-center justify-between gap-2 rounded-2xl bg-[#0369A1] px-3.5 py-2 text-white lg:hidden">
                                 <div class="flex min-w-0 items-center gap-2">
-                                    <span class="h-2 w-2 shrink-0 animate-pulse rounded-full bg-emerald-400" />
+                                    <span class="h-2 w-2 shrink-0 animate-pulse rounded-full bg-sky-300" />
                                     <span class="truncate text-xs font-extrabold">Kamera Aktif · {{ gateLabel }}</span>
                                 </div>
                                 <button
@@ -739,23 +663,23 @@ const portalTheme = ROLE_THEMES.gate_officer;
                             </div>
                         </div>
 
-                        <!-- Mobile Android Camera Trigger Card (< lg, when inactive) -->
+                        <!-- Mobile Camera Trigger Card (< lg, when inactive) -->
                         <div v-if="!cameraActive" class="lg:hidden">
                             <button
                                 type="button"
                                 @click="startCamera"
-                                class="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-dashed border-[#007B69]/40 bg-[#EBF6F3] px-4 py-3.5 text-left transition active:scale-[0.98]"
+                                class="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-dashed border-sky-300 bg-[#E6F4FE] px-4 py-3.5 text-left transition active:scale-[0.98]"
                             >
                                 <div class="flex items-center gap-3">
-                                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#007B69] text-white shadow-sm">
+                                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#0284C7] text-white shadow-sm">
                                         <QrCode class="h-5 w-5" />
                                     </span>
                                     <div>
-                                        <div class="text-sm font-black text-[#064E3B]">Pindai QR e-Ticket</div>
-                                        <div class="text-[11px] font-medium text-[#3F514E]">Ketuk untuk buka kamera belakang HP</div>
+                                        <div class="text-sm font-black text-[#0C4A6E]">Pindai QR e-Ticket</div>
+                                        <div class="text-[11px] font-medium text-[#0369A1]/80">Ketuk untuk buka kamera belakang HP</div>
                                     </div>
                                 </div>
-                                <span class="rounded-full bg-[#007B69] px-3 py-1.5 text-[11px] font-extrabold text-white">Buka</span>
+                                <span class="rounded-full bg-[#0284C7] px-3.5 py-1.5 text-[11px] font-extrabold text-white">Buka</span>
                             </button>
                         </div>
 
@@ -772,7 +696,7 @@ const portalTheme = ROLE_THEMES.gate_officer;
                                     type="text"
                                     autofocus
                                     placeholder="Kode GLK-..., Nama, atau No. WA"
-                                    class="h-10 w-full rounded-2xl border bg-background pl-9 pr-8 text-xs font-semibold outline-none focus:border-primary lg:h-9 lg:rounded-xl"
+                                    class="h-10 w-full rounded-full border bg-[#F8F9FB] pl-9 pr-8 text-xs font-semibold outline-none focus:border-[#0284C7] dark:bg-background lg:h-9 lg:rounded-xl lg:bg-background lg:focus:border-primary"
                                 />
                                 <button
                                     v-if="searchQuery"
@@ -789,7 +713,7 @@ const portalTheme = ROLE_THEMES.gate_officer;
                             <button
                                 type="submit"
                                 :disabled="isSearching"
-                                class="cursor-pointer rounded-2xl bg-primary px-4 text-xs font-extrabold text-primary-foreground transition hover:opacity-90 active:scale-95 disabled:opacity-50 lg:rounded-xl"
+                                class="cursor-pointer rounded-full bg-[#0284C7] px-5 text-xs font-extrabold text-white transition hover:bg-[#0369A1] active:scale-95 disabled:opacity-50 lg:rounded-xl lg:bg-primary lg:px-4 lg:text-primary-foreground"
                             >
                                 {{ isSearching ? '...' : 'Cek' }}
                             </button>
@@ -797,7 +721,7 @@ const portalTheme = ROLE_THEMES.gate_officer;
                     </div>
 
                     <!-- Candidate list when searching by name/WA -->
-                    <div v-if="candidates.length > 0" :class="['space-y-2 border-t pt-3', mobileTab === 'scan' ? 'block' : 'hidden lg:block']">
+                    <div v-if="candidates.length > 0" class="space-y-2 border-t pt-3">
                         <div class="text-[11px] font-bold text-muted-foreground">Hasil Pencarian ({{ candidates.length }} tiket):</div>
                         <div class="max-h-72 space-y-2 overflow-y-auto pr-1">
                             <button
@@ -826,43 +750,23 @@ const portalTheme = ROLE_THEMES.gate_officer;
                     <!-- Ready-to-Check-in Queue -->
                     <div v-else class="space-y-2.5 border-t pt-3 lg:border-t">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
-                                Antrean Siap Check-in ({{ readyTickets.length }})
+                            <span class="whitespace-nowrap text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
+                                Siap Check-in ({{ readyTickets.length }})
                             </span>
-                            <button
-                                v-if="mobileTab === 'scan' && readyTickets.length > 3"
-                                type="button"
-                                @click="mobileTab = 'queue'"
-                                class="inline-flex cursor-pointer items-center gap-0.5 text-[11px] font-extrabold text-[#007B69] lg:hidden"
-                            >
-                                <span>Semua</span>
-                                <ChevronRight class="h-3.5 w-3.5" />
-                            </button>
-                            <span class="hidden text-[10px] font-semibold text-muted-foreground lg:inline">Klik untuk verifikasi cepat</span>
-                        </div>
-
-                        <!-- Search within queue on Android Queue tab -->
-                        <div v-if="mobileTab === 'queue'" class="relative lg:hidden">
-                            <Search class="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-                            <input
-                                v-model="queueSearch"
-                                type="text"
-                                placeholder="Filter nama, kode GLK, atau kursi..."
-                                class="h-9 w-full rounded-2xl border bg-background pl-8 pr-3 text-xs font-semibold outline-none focus:border-primary"
-                            />
+                            <span class="truncate text-right text-[10px] font-semibold text-muted-foreground">Ketuk tiket untuk cek</span>
                         </div>
 
                         <div
-                            v-if="(mobileTab === 'queue' ? filteredReadyTickets : readyTickets).length === 0"
+                            v-if="readyTickets.length === 0"
                             class="rounded-2xl border border-dashed bg-muted/20 px-4 py-6 text-center text-xs text-muted-foreground"
                         >
                             Semua tiket aktif sudah check-in atau belum ada tiket cocok.
                         </div>
 
-                        <!-- Mobile: shows top 4 on 'scan' tab, full list on 'queue' tab; Desktop: full scrollable list -->
+                        <!-- Ready tickets list -->
                         <div v-else class="space-y-2 lg:max-h-72 lg:overflow-y-auto lg:pr-1">
                             <button
-                                v-for="(rt, idx) in mobileTab === 'queue' ? filteredReadyTickets : readyTickets"
+                                v-for="rt in readyTickets"
                                 :key="rt.id"
                                 type="button"
                                 @click="
@@ -870,33 +774,32 @@ const portalTheme = ROLE_THEMES.gate_officer;
                                     performLookup(rt.ticket_code);
                                 "
                                 :class="[
-                                    'w-full cursor-pointer items-center justify-between rounded-2xl border px-3.5 py-2.5 text-left transition active:scale-[0.99] lg:rounded-xl',
+                                    'flex w-full cursor-pointer flex-col gap-1.5 rounded-2xl border px-3.5 py-2.5 text-left transition active:scale-[0.99] lg:rounded-xl',
                                     inspectedTicket?.id === rt.id
-                                        ? 'border-[#B57710] bg-[#FAF6EC]'
+                                        ? 'border-[#0284C7] bg-[#E6F4FE]/55'
                                         : 'bg-background hover:border-primary/40 hover:bg-muted/30',
-                                    mobileTab !== 'queue' && idx >= 4 ? 'hidden lg:flex' : 'flex',
                                 ]"
                             >
-                                <div class="min-w-0">
-                                    <div class="flex items-center gap-2">
-                                        <span class="truncate text-xs font-extrabold text-foreground">{{ rt.holder_name }}</span>
-                                        <span
-                                            v-if="rt.seat_code"
-                                            class="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-800"
-                                        >
-                                            {{ rt.seat_code }}
-                                        </span>
-                                    </div>
-                                    <div class="mt-0.5 font-mono text-[11px] text-muted-foreground">
-                                        {{ rt.ticket_code }} <span v-if="rt.holder_phone">· {{ rt.holder_phone }}</span>
-                                    </div>
+                                <div class="flex w-full items-center justify-between gap-2">
+                                    <span class="min-w-0 truncate text-[13px] font-extrabold text-foreground">{{ rt.holder_name }}</span>
+                                    <span
+                                        class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-2.5 py-0.5 text-[10px] font-bold text-foreground"
+                                    >
+                                        <span :class="['h-2 w-2 rounded-full', tierDotClass(rt.wristband_color)]" />
+                                        <span>{{ rt.tier_name }}</span>
+                                    </span>
                                 </div>
-                                <span
-                                    class="ml-2 inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[10px] font-bold text-foreground"
-                                >
-                                    <span :class="['h-2 w-2 rounded-full', tierDotClass(rt.wristband_color)]" />
-                                    <span>{{ rt.tier_name }}</span>
-                                </span>
+                                <div class="flex w-full items-center justify-between gap-2">
+                                    <span class="min-w-0 truncate font-mono text-[11px] text-muted-foreground">
+                                        {{ rt.ticket_code }}<template v-if="rt.holder_phone"> · {{ rt.holder_phone }}</template>
+                                    </span>
+                                    <span
+                                        v-if="rt.seat_code"
+                                        class="shrink-0 whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-800"
+                                    >
+                                        {{ rt.seat_code }}
+                                    </span>
+                                </div>
                             </button>
                         </div>
                     </div>
@@ -918,7 +821,7 @@ const portalTheme = ROLE_THEMES.gate_officer;
                         </p>
                         <div class="mt-5 grid w-full max-w-md grid-cols-3 gap-2 text-left text-[11px]">
                             <div class="rounded-xl border bg-card p-3">
-                                <div class="font-extrabold text-[#007B69]">1. Scan / Cari</div>
+                                <div class="font-extrabold text-[#0284C7]">1. Scan / Cari</div>
                                 <div class="mt-0.5 text-muted-foreground">QR e-Ticket atau kode GLK</div>
                             </div>
                             <div class="rounded-xl border bg-card p-3">
@@ -1026,7 +929,7 @@ const portalTheme = ROLE_THEMES.gate_officer;
                             type="button"
                             :disabled="isConfirming"
                             @click="confirmVerification"
-                            class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#007B69] px-5 py-3.5 text-sm font-extrabold text-white shadow-md transition hover:bg-[#006153] disabled:opacity-50"
+                            class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#0284C7] px-5 py-3.5 text-sm font-extrabold text-white shadow-md transition hover:bg-[#0369A1] disabled:opacity-50"
                         >
                             <CheckCircle2 class="h-5 w-5" />
                             <span>
@@ -1052,46 +955,54 @@ const portalTheme = ROLE_THEMES.gate_officer;
                     mobileTab === 'logs' ? 'block' : 'hidden lg:block',
                 ]"
             >
-                <div class="mb-3 flex items-center justify-between gap-2">
+                <div class="mb-3.5 flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2">
-                        <Clock class="h-4 w-4 text-[#B57710]" />
-                        <h3 class="text-sm font-extrabold text-foreground">15 Aktivitas Scan Terakhir</h3>
+                        <span class="flex h-7 w-7 items-center justify-center rounded-xl bg-[#E6F4FE] text-[#0284C7]">
+                            <Clock class="h-3.5 w-3.5" />
+                        </span>
+                        <h3 class="text-sm font-extrabold text-foreground">Aktivitas Scan Terakhir</h3>
                     </div>
-                    <span class="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground">
+                    <span class="shrink-0 whitespace-nowrap rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground">
                         {{ recentLogs.length }} catatan
                     </span>
                 </div>
 
-                <!-- Mobile Android Activity Cards (< lg) -->
-                <div class="table-scrollbar max-h-[55vh] space-y-2.5 overflow-y-auto pr-1 lg:hidden">
+                <!-- Mobile Activity Cards (< lg) -->
+                <div class="space-y-2.5 lg:hidden">
                     <div
                         v-for="(log, idx) in recentLogs"
                         :key="`mob-log-${log.id}`"
-                        class="space-y-1.5 rounded-2xl border border-slate-200/80 bg-muted/20 p-3.5 text-xs dark:border-border"
+                        class="rounded-2xl border border-slate-200/80 bg-background p-3.5 text-xs dark:border-border"
                     >
-                        <div class="flex items-start justify-between gap-2">
-                            <div>
-                                <div class="flex items-center gap-1.5 font-bold text-foreground">
-                                    <span class="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">#{{ idx + 1 }}</span>
-                                    <span>{{ log.holder_name || 'Pengunjung' }}</span>
+                        <div class="flex items-start justify-between gap-2.5">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10px] font-bold text-muted-foreground">
+                                        #{{ idx + 1 }}
+                                    </span>
+                                    <span class="truncate text-[13px] font-extrabold text-foreground">
+                                        {{ log.holder_name || 'Pengunjung' }}
+                                    </span>
                                 </div>
-                                <div class="font-mono text-[11px] font-semibold text-primary">{{ log.ticket_code }} · {{ log.scanned_at }}</div>
+                                <div class="mt-1 font-mono text-[11px] font-semibold text-[#0284C7]">
+                                    {{ log.ticket_code }} · {{ log.scanned_at }}
+                                </div>
                             </div>
                             <span
                                 :class="[
-                                    'shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold',
+                                    'shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10px] font-bold',
                                     log.action === 'duplicate_blocked' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700',
                                 ]"
                             >
                                 {{ actionLabel(log.action) }}
                             </span>
                         </div>
-                        <div class="flex items-center justify-between border-t pt-1.5 text-[11px] text-muted-foreground">
-                            <span class="inline-flex items-center gap-1.5 font-semibold text-foreground">
+                        <div class="mt-2.5 flex items-center justify-between gap-3 border-t border-slate-100 pt-2 text-[11px] text-muted-foreground dark:border-border">
+                            <span class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-bold text-foreground">
                                 <span :class="['h-2 w-2 rounded-full', tierDotClass(log.wristband_color)]" />
                                 <span>{{ log.tier }}</span>
                             </span>
-                            <span class="truncate">{{ log.gate_label }} · {{ log.scanned_by }}</span>
+                            <span class="min-w-0 truncate text-right">{{ log.scanned_by || log.gate_label }}</span>
                         </div>
                     </div>
                     <div v-if="recentLogs.length === 0" class="py-8 text-center text-xs text-muted-foreground">
@@ -1146,6 +1057,7 @@ const portalTheme = ROLE_THEMES.gate_officer;
                         </tbody>
                     </table>
                 </div>
+            </div>
             </div>
         </div>
 
@@ -1253,7 +1165,7 @@ const portalTheme = ROLE_THEMES.gate_officer;
                                 type="button"
                                 :disabled="isConfirming"
                                 @click="confirmVerification"
-                                class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#007B69] px-5 py-3.5 text-sm font-black text-white shadow-md transition active:scale-[0.99] disabled:opacity-50"
+                                class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#0284C7] px-5 py-3.5 text-sm font-black text-white shadow-md transition hover:bg-[#0369A1] active:scale-[0.99] disabled:opacity-50"
                             >
                                 <CheckCircle2 class="h-5 w-5" />
                                 <span>
@@ -1272,9 +1184,9 @@ const portalTheme = ROLE_THEMES.gate_officer;
                             <button
                                 type="button"
                                 @click="resetInspector"
-                                class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border bg-background px-4 py-3 text-xs font-extrabold text-foreground active:scale-[0.99]"
+                                class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border bg-background px-4 py-3 text-xs font-extrabold text-foreground active:scale-[0.99]"
                             >
-                                <ScanLine class="h-4 w-4 text-[#007B69]" />
+                                <ScanLine class="h-4 w-4 text-[#0284C7]" />
                                 <span>{{ inspectedTicket.verification.can_confirm ? 'Batal / Scan Lainnya' : 'Scan Tiket Berikutnya' }}</span>
                             </button>
                         </div>
@@ -1290,10 +1202,10 @@ const portalTheme = ROLE_THEMES.gate_officer;
                 role="status"
                 :class="[
                     'fixed inset-x-4 top-16 z-[95] flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs shadow-xl backdrop-blur-md transition sm:inset-x-auto sm:right-5 sm:top-5 sm:w-full sm:max-w-sm',
-                    actionFeedback.ok ? 'border-emerald-300/80 bg-[#EBF6F3]/95 text-[#005E50]' : 'border-rose-300/80 bg-rose-50/95 text-rose-800',
+                    actionFeedback.ok ? 'border-sky-300/80 bg-[#E6F4FE]/95 text-[#0C4A6E]' : 'border-rose-300/80 bg-rose-50/95 text-rose-800',
                 ]"
             >
-                <CheckCircle2 v-if="actionFeedback.ok" class="mt-0.5 h-4 w-4 shrink-0 text-[#007B69]" />
+                <CheckCircle2 v-if="actionFeedback.ok" class="mt-0.5 h-4 w-4 shrink-0 text-[#0284C7]" />
                 <AlertTriangle v-else class="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
                 <div class="min-w-0 flex-1">
                     <div class="font-extrabold leading-snug">{{ actionFeedback.text }}</div>
@@ -1312,94 +1224,56 @@ const portalTheme = ROLE_THEMES.gate_officer;
             </div>
         </Teleport>
 
-        <!-- Android-style Bottom Navigation Bar (< lg) -->
-        <nav
-            aria-label="Navigasi Resepsionis Android"
-            class="safe-pb-nav fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-white/95 backdrop-blur-lg dark:border-border dark:bg-card/95 lg:hidden"
-        >
-            <div class="mx-auto grid max-w-md grid-cols-4 items-center px-2 pt-1.5">
-                <button
-                    type="button"
-                    @click="mobileTab = 'scan'"
-                    :class="[
-                        'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                        mobileTab === 'scan' ? portalTheme.bottomNavActiveTextClass : 'text-muted-foreground',
-                    ]"
-                >
-                    <span
+        <!-- Floating Glass Pill Bottom Navigation Bar (< lg, matching Visitor style) -->
+        <div class="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden">
+            <nav
+                aria-label="Navigasi Resepsionis Mobile"
+                class="pointer-events-auto mx-auto max-w-[396px] rounded-full border border-white/60 bg-white/75 p-1.5 shadow-[0_10px_34px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.85)] ring-1 ring-black/[0.05] backdrop-blur-2xl backdrop-saturate-150 dark:border-white/15 dark:bg-card/85"
+            >
+                <div class="grid grid-cols-3 items-center gap-1">
+                    <button
+                        type="button"
+                        @click="mobileTab = 'scan'"
                         :class="[
-                            'flex h-7 w-12 items-center justify-center rounded-full transition',
-                            mobileTab === 'scan' ? portalTheme.bottomNavActivePillClass : '',
+                            'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-2.5 text-[11px] font-bold transition active:scale-95',
+                            mobileTab === 'scan'
+                                ? portalTheme.publicMobileNavActivePillClass
+                                : 'text-[#4A5158] hover:bg-black/[0.04] dark:text-muted-foreground',
                         ]"
                     >
-                        <ScanLine class="h-4 w-4" />
-                    </span>
-                    <span>Scan QR</span>
-                </button>
+                        <ScanLine :class="['h-[18px] w-[18px] transition', mobileTab === 'scan' ? portalTheme.publicMobileNavActiveIconClass : '']" />
+                        <span>Scan QR</span>
+                    </button>
 
-                <button
-                    type="button"
-                    @click="mobileTab = 'queue'"
-                    :class="[
-                        'relative flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                        mobileTab === 'queue' ? portalTheme.bottomNavActiveTextClass : 'text-muted-foreground',
-                    ]"
-                >
-                    <span
+                    <button
+                        type="button"
+                        @click="mobileTab = 'stats'"
                         :class="[
-                            'relative flex h-7 w-12 items-center justify-center rounded-full transition',
-                            mobileTab === 'queue' ? portalTheme.bottomNavActivePillClass : '',
+                            'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-2.5 text-[11px] font-bold transition active:scale-95',
+                            mobileTab === 'stats'
+                                ? portalTheme.publicMobileNavActivePillClass
+                                : 'text-[#4A5158] hover:bg-black/[0.04] dark:text-muted-foreground',
                         ]"
                     >
-                        <Ticket class="h-4 w-4" />
-                        <span
-                            v-if="readyTickets.length > 0"
-                            class="py-0.2 absolute -right-0.5 -top-0.5 rounded-full bg-[#D4A024] px-1.5 text-[9px] font-black leading-tight text-white"
-                        >
-                            {{ readyTickets.length }}
-                        </span>
-                    </span>
-                    <span>Antrean</span>
-                </button>
+                        <BarChart3 :class="['h-[18px] w-[18px] transition', mobileTab === 'stats' ? portalTheme.publicMobileNavActiveIconClass : '']" />
+                        <span>Kehadiran</span>
+                    </button>
 
-                <button
-                    type="button"
-                    @click="mobileTab = 'stats'"
-                    :class="[
-                        'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                        mobileTab === 'stats' ? portalTheme.bottomNavActiveTextClass : 'text-muted-foreground',
-                    ]"
-                >
-                    <span
+                    <button
+                        type="button"
+                        @click="mobileTab = 'logs'"
                         :class="[
-                            'flex h-7 w-12 items-center justify-center rounded-full transition',
-                            mobileTab === 'stats' ? portalTheme.bottomNavActivePillClass : '',
+                            'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-2.5 text-[11px] font-bold transition active:scale-95',
+                            mobileTab === 'logs'
+                                ? portalTheme.publicMobileNavActivePillClass
+                                : 'text-[#4A5158] hover:bg-black/[0.04] dark:text-muted-foreground',
                         ]"
                     >
-                        <BarChart3 class="h-4 w-4" />
-                    </span>
-                    <span>Kehadiran</span>
-                </button>
-
-                <button
-                    type="button"
-                    @click="mobileTab = 'logs'"
-                    :class="[
-                        'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                        mobileTab === 'logs' ? portalTheme.bottomNavActiveTextClass : 'text-muted-foreground',
-                    ]"
-                >
-                    <span
-                        :class="[
-                            'flex h-7 w-12 items-center justify-center rounded-full transition',
-                            mobileTab === 'logs' ? portalTheme.bottomNavActivePillClass : '',
-                        ]"
-                    >
-                        <Clock class="h-4 w-4" />
-                    </span>
-                    <span>Riwayat</span>
-                </button>
-            </div>
-        </nav>
+                        <Clock :class="['h-[18px] w-[18px] transition', mobileTab === 'logs' ? portalTheme.publicMobileNavActiveIconClass : '']" />
+                        <span>Riwayat</span>
+                    </button>
+                </div>
+            </nav>
+        </div>
     </AppLayout>
 </template>

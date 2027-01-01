@@ -34,6 +34,10 @@ export interface RoleThemeConfig {
     publicHeaderBtnClass: string;
     publicSoftBannerClass: string;
     publicSoftTextClass: string;
+    heroPastelBgClass: string;
+    heroPastelHeaderClass: string;
+    heroPastelBorderClass: string;
+    themeColorHex: string;
     progressHex: string;
 }
 
@@ -69,6 +73,10 @@ export const ROLE_THEMES: Record<RoleThemeKey, RoleThemeConfig> = {
         publicHeaderBtnClass: 'bg-[#312E81] text-white hover:bg-[#1E1B4B]',
         publicSoftBannerClass: 'border-indigo-200 bg-indigo-50/90',
         publicSoftTextClass: 'text-indigo-700',
+        heroPastelBgClass: 'border-b border-[#C7D2FE]/70 bg-[#EEF0FE]',
+        heroPastelHeaderClass: 'border-[#C7D2FE]/70 bg-[#EEF0FE]',
+        heroPastelBorderClass: 'border-[#C7D2FE]',
+        themeColorHex: '#EEF0FE',
         progressHex: '#4338CA',
     },
     admin: {
@@ -102,6 +110,10 @@ export const ROLE_THEMES: Record<RoleThemeKey, RoleThemeConfig> = {
         publicHeaderBtnClass: 'bg-[#007B69] text-white hover:bg-[#006153]',
         publicSoftBannerClass: 'border-[#007B69]/30 bg-[#EBF6F3]',
         publicSoftTextClass: 'text-[#007B69]',
+        heroPastelBgClass: 'border-b border-[#BFE8DC]/70 bg-[#E9F6F2]',
+        heroPastelHeaderClass: 'border-[#BFE8DC]/70 bg-[#E9F6F2]',
+        heroPastelBorderClass: 'border-[#BFE8DC]',
+        themeColorHex: '#E9F6F2',
         progressHex: '#007B69',
     },
     gate_officer: {
@@ -135,6 +147,10 @@ export const ROLE_THEMES: Record<RoleThemeKey, RoleThemeConfig> = {
         publicHeaderBtnClass: 'bg-[#0284C7] text-white hover:bg-[#0369A1]',
         publicSoftBannerClass: 'border-sky-200 bg-sky-50/90',
         publicSoftTextClass: 'text-sky-700',
+        heroPastelBgClass: 'border-b border-[#BAE0FC]/70 bg-[#E6F4FE]',
+        heroPastelHeaderClass: 'border-[#BAE0FC]/70 bg-[#E6F4FE]',
+        heroPastelBorderClass: 'border-[#BAE0FC]',
+        themeColorHex: '#E6F4FE',
         progressHex: '#0284C7',
     },
     hub_officer: {
@@ -168,6 +184,10 @@ export const ROLE_THEMES: Record<RoleThemeKey, RoleThemeConfig> = {
         publicHeaderBtnClass: 'bg-[#7C3AED] text-white hover:bg-[#6D28D9]',
         publicSoftBannerClass: 'border-violet-200 bg-violet-50/90',
         publicSoftTextClass: 'text-violet-700',
+        heroPastelBgClass: 'border-b border-[#DDD6FE]/70 bg-[#F2ECFE]',
+        heroPastelHeaderClass: 'border-[#DDD6FE]/70 bg-[#F2ECFE]',
+        heroPastelBorderClass: 'border-[#DDD6FE]',
+        themeColorHex: '#F2ECFE',
         progressHex: '#7C3AED',
     },
     tenant: {
@@ -201,6 +221,10 @@ export const ROLE_THEMES: Record<RoleThemeKey, RoleThemeConfig> = {
         publicHeaderBtnClass: 'bg-[#BE123C] text-white hover:bg-[#9F1239]',
         publicSoftBannerClass: 'border-rose-200 bg-rose-50/90',
         publicSoftTextClass: 'text-rose-700',
+        heroPastelBgClass: 'border-b border-[#FECDD3]/70 bg-[#FDECEF]',
+        heroPastelHeaderClass: 'border-[#FECDD3]/70 bg-[#FDECEF]',
+        heroPastelBorderClass: 'border-[#FECDD3]',
+        themeColorHex: '#FDECEF',
         progressHex: '#BE123C',
     },
     runner: {
@@ -234,6 +258,10 @@ export const ROLE_THEMES: Record<RoleThemeKey, RoleThemeConfig> = {
         publicHeaderBtnClass: 'bg-[#EA580C] text-white hover:bg-[#C2410C]',
         publicSoftBannerClass: 'border-orange-200 bg-orange-50/90',
         publicSoftTextClass: 'text-orange-700',
+        heroPastelBgClass: 'border-b border-[#FED7AA]/70 bg-[#FFF1E6]',
+        heroPastelHeaderClass: 'border-[#FED7AA]/70 bg-[#FFF1E6]',
+        heroPastelBorderClass: 'border-[#FED7AA]',
+        themeColorHex: '#FFF1E6',
         progressHex: '#EA580C',
     },
     parent: {
@@ -267,6 +295,10 @@ export const ROLE_THEMES: Record<RoleThemeKey, RoleThemeConfig> = {
         publicHeaderBtnClass: 'bg-[#F47B25] text-white hover:bg-[#E06A18]',
         publicSoftBannerClass: 'border-[#F47B25]/25 bg-[#FFF7EF]',
         publicSoftTextClass: 'text-[#D96B27]',
+        heroPastelBgClass: 'border-b border-[#EEDFB4]/70 bg-[#FBF0CE]',
+        heroPastelHeaderClass: 'border-[#EEDFB4]/70 bg-[#FBF0CE]',
+        heroPastelBorderClass: 'border-[#EEDFB4]',
+        themeColorHex: '#FBF0CE',
         progressHex: '#F47B25',
     },
     buyer: {
@@ -300,6 +332,10 @@ export const ROLE_THEMES: Record<RoleThemeKey, RoleThemeConfig> = {
         publicHeaderBtnClass: 'bg-[#F47B25] text-white hover:bg-[#E06A18]',
         publicSoftBannerClass: 'border-[#F47B25]/25 bg-[#FFF7EF]',
         publicSoftTextClass: 'text-[#D96B27]',
+        heroPastelBgClass: 'border-b border-[#EEDFB4]/70 bg-[#FBF0CE]',
+        heroPastelHeaderClass: 'border-[#EEDFB4]/70 bg-[#FBF0CE]',
+        heroPastelBorderClass: 'border-[#EEDFB4]',
+        themeColorHex: '#FBF0CE',
         progressHex: '#F47B25',
     },
     guest: {
@@ -333,6 +369,10 @@ export const ROLE_THEMES: Record<RoleThemeKey, RoleThemeConfig> = {
         publicHeaderBtnClass: 'bg-[#F47B25] text-white hover:bg-[#E06A18]',
         publicSoftBannerClass: 'border-[#F47B25]/25 bg-[#FFF7EF]',
         publicSoftTextClass: 'text-[#D96B27]',
+        heroPastelBgClass: 'border-b border-[#EEDFB4]/70 bg-[#FBF0CE]',
+        heroPastelHeaderClass: 'border-[#EEDFB4]/70 bg-[#FBF0CE]',
+        heroPastelBorderClass: 'border-[#EEDFB4]',
+        themeColorHex: '#FBF0CE',
         progressHex: '#F47B25',
     },
 };
@@ -367,10 +407,49 @@ export function resolveRoleThemeKey(pageProps: Record<string, unknown> | undefin
     return 'guest';
 }
 
+export function syncDocumentThemeColor(color: string): void {
+    if (typeof document === 'undefined' || !document.head) return;
+    const isDark = document.documentElement.classList.contains('dark');
+    const resolved = isDark ? '#0b0e14' : color;
+    const metas = Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'));
+    if (metas.length > 0) {
+        const primary = metas[0];
+        if (primary.getAttribute('content') !== resolved) {
+            primary.setAttribute('content', resolved);
+        }
+        metas.slice(1).forEach((node) => node.remove());
+    } else {
+        const meta = document.createElement('meta');
+        meta.name = 'theme-color';
+        meta.content = resolved;
+        document.head.appendChild(meta);
+    }
+    document.documentElement.style.backgroundColor = resolved;
+}
+
+export function resolveBackofficeRouteTheme(roleKey: RoleThemeKey, pathname: string): RoleThemeConfig {
+    if (pathname.startsWith('/gate')) return ROLE_THEMES.gate_officer;
+    if (pathname.startsWith('/hub')) return ROLE_THEMES.hub_officer;
+    if (pathname.startsWith('/tenant')) return ROLE_THEMES.tenant;
+    if (pathname.startsWith('/runner')) return ROLE_THEMES.runner;
+    return ROLE_THEMES[roleKey];
+}
+
 export function applyRoleThemeToDocument(pageProps: Record<string, unknown> | undefined): RoleThemeKey {
     const key = resolveRoleThemeKey(pageProps);
     if (typeof document !== 'undefined') {
         document.documentElement.dataset.roleTheme = key;
+        const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
+        if (
+            pathname.startsWith('/gate') ||
+            pathname.startsWith('/hub') ||
+            pathname.startsWith('/tenant') ||
+            pathname.startsWith('/runner') ||
+            pathname.startsWith('/admin') ||
+            pathname.startsWith('/dashboard')
+        ) {
+            syncDocumentThemeColor(resolveBackofficeRouteTheme(key, pathname).themeColorHex);
+        }
     }
     return key;
 }

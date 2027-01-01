@@ -19,7 +19,6 @@ import {
     CheckCircle2,
     ChevronDown,
     ChevronRight,
-    ClipboardList,
     Download,
     Home,
     LoaderCircle,
@@ -388,11 +387,19 @@ function syncThemeColor() {
             : isTicketDetailPage.value
               ? '#F4EFE9'
               : '#ffffff';
-    document.querySelectorAll('meta[name="theme-color"]').forEach((node) => node.remove());
-    const meta = document.createElement('meta');
-    meta.name = 'theme-color';
-    meta.content = target;
-    document.head.appendChild(meta);
+    const metas = Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'));
+    if (metas.length > 0) {
+        if (metas[0].getAttribute('content') !== target) {
+            metas[0].setAttribute('content', target);
+        }
+        metas.slice(1).forEach((node) => node.remove());
+    } else {
+        const meta = document.createElement('meta');
+        meta.name = 'theme-color';
+        meta.content = target;
+        document.head.appendChild(meta);
+    }
+    document.documentElement.style.backgroundColor = target;
 }
 
 watch(
@@ -818,11 +825,6 @@ const mobileHeaderMeta = computed<{ showBack: boolean; title: string; subtitle: 
     };
 });
 
-function scrollToPortalOrders() {
-    if (typeof document === 'undefined') return;
-    document.getElementById('pesanan-bazar-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-
 function goMobileBack() {
     const fallbackHref = mobileHeaderMeta.value.backHref || homeHref.value;
     if (typeof window !== 'undefined' && window.history.length > 1) {
@@ -1082,31 +1084,20 @@ onBeforeUnmount(() => {
                     <span v-else-if="notifEnabled" class="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white" />
                 </button>
 
-                <button
-                    v-if="authSession.loggedIn && activePath.startsWith('/my/')"
-                    type="button"
-                    @click="scrollToPortalOrders"
-                    title="List Pesanan"
-                    aria-label="List Pesanan"
-                    :class="[
-                        'shadow-xs flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-transform active:scale-90',
-                        roleTheme.pillBgClass,
-                    ]"
-                >
-                    <ClipboardList :class="['h-[18px] w-[18px]', roleTheme.pillIconClass]" />
-                </button>
-                <button
-                    v-else-if="authSession.loggedIn"
-                    type="button"
-                    @click="showMobileSheet = true"
-                    aria-label="Akun &amp; Menu"
-                    :class="[
-                        'shadow-xs flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-transform active:scale-90',
-                        roleTheme.pillBgClass,
-                    ]"
-                >
-                    <UserRound :class="['h-[18px] w-[18px]', roleTheme.pillIconClass]" />
-                </button>
+                <template v-if="authSession.loggedIn">
+                    <button
+                        v-if="!activePath.startsWith('/my/')"
+                        type="button"
+                        @click="showMobileSheet = true"
+                        aria-label="Akun &amp; Menu"
+                        :class="[
+                            'shadow-xs flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-transform active:scale-90',
+                            roleTheme.pillBgClass,
+                        ]"
+                    >
+                        <UserRound :class="['h-[18px] w-[18px]', roleTheme.pillIconClass]" />
+                    </button>
+                </template>
                 <Link
                     v-else-if="isLoginPage"
                     href="/register"

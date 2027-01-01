@@ -19,14 +19,29 @@ class GateCheckInController extends Controller
     {
         $event = Event::where('is_active', true)->firstOrFail();
 
+        $ticketCounts = Ticket::where('event_id', $event->id)
+            ->whereIn('status', [TicketStatus::ACTIVE->value, TicketStatus::CHECKED_IN->value])
+            ->selectRaw('current_tier_id, status, COUNT(*) as agg')
+            ->groupBy('current_tier_id', 'status')
+            ->get();
+
         $tiers = TicketTier::where('event_id', $event->id)
             ->orderBy('level')
             ->get()
-            ->map(function (TicketTier $tier) use ($event) {
-                $checkedIn = Ticket::where('event_id', $event->id)
-                    ->where('current_tier_id', $tier->id)
-                    ->where('status', TicketStatus::CHECKED_IN)
-                    ->count();
+            ->map(function (TicketTier $tier) use ($ticketCounts) {
+                $checkedIn = 0;
+                $activeCount = 0;
+                foreach ($ticketCounts as $row) {
+                    if ((int) $row->current_tier_id !== (int) $tier->id) {
+                        continue;
+                    }
+                    $statusVal = $row->status instanceof TicketStatus ? $row->status->value : (string) $row->status;
+                    if ($statusVal === TicketStatus::CHECKED_IN->value) {
+                        $checkedIn = (int) $row->agg;
+                    } elseif ($statusVal === TicketStatus::ACTIVE->value) {
+                        $activeCount = (int) $row->agg;
+                    }
+                }
 
                 return [
                     'id' => $tier->id,
@@ -35,12 +50,13 @@ class GateCheckInController extends Controller
                     'level' => $tier->level,
                     'wristband_color' => $tier->wristband_color,
                     'wristband_label' => $tier->resolvedWristbandLabel(),
-                    'sold_count' => $tier->sold_count,
+                    'sold_count' => $checkedIn + $activeCount,
                     'checked_in_count' => $checkedIn,
                 ];
             });
 
-        $recentLogs = TicketCheckinLog::with(['ticket:id,ticket_code,holder_name', 'tierAtScan:id,name,wristband_color,wristband_label', 'scannedBy:id,name'])
+        $recentLogs = TicketCheckinLog::whereHas('ticket', fn ($q) => $q->where('event_id', $event->id))
+            ->with(['ticket:id,ticket_code,holder_name', 'tierAtScan:id,name,wristband_color,wristband_label', 'scannedBy:id,name'])
             ->latest('scanned_at')
             ->limit(15)
             ->get()
@@ -64,7 +80,7 @@ class GateCheckInController extends Controller
             })
             ->with(['currentTier:id,name,code,wristband_color,wristband_label'])
             ->latest('id')
-            ->limit(10)
+            ->limit(30)
             ->get()
             ->map(fn (Ticket $t) => [
                 'id' => $t->id,

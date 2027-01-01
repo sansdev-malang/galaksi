@@ -958,6 +958,8 @@ class AdminController extends Controller
                 'fb_commission_percent' => (float) $event->fb_commission_percent,
                 'qris_fee_percent' => (float) ($event->qris_fee_percent ?? 0.7),
                 'fb_runner_fee' => (int) ($event->fb_runner_fee ?? 0),
+                'fb_runner_dispatch_mode' => $event->fb_runner_dispatch_mode ?: 'open_pool',
+                'fb_runner_max_active' => (int) ($event->fb_runner_max_active ?? 2),
                 'payment_expiry_minutes' => $event->payment_expiry_minutes,
                 'auto_complete_hub_minutes' => $event->auto_complete_hub_minutes,
             ],
@@ -1056,6 +1058,8 @@ class AdminController extends Controller
             'fb_commission_percent' => 'required|numeric|min:0|max:100',
             'qris_fee_percent' => 'nullable|numeric|min:0|max:20',
             'fb_runner_fee' => 'nullable|integer|min:0|max:500000',
+            'fb_runner_dispatch_mode' => 'nullable|string|in:open_pool,auto_assign',
+            'fb_runner_max_active' => 'nullable|integer|min:1|max:20',
             'payment_expiry_minutes' => 'required|integer|min:5|max:120',
             'auto_complete_hub_minutes' => 'required|integer|min:5|max:240',
             'flyer_enabled' => 'nullable|boolean',
@@ -1121,8 +1125,18 @@ class AdminController extends Controller
         if (! array_key_exists('fb_runner_fee', $validated) || $validated['fb_runner_fee'] === null) {
             unset($validated['fb_runner_fee']);
         }
+        if (! array_key_exists('fb_runner_dispatch_mode', $validated) || ! $validated['fb_runner_dispatch_mode']) {
+            unset($validated['fb_runner_dispatch_mode']);
+        }
+        if (! array_key_exists('fb_runner_max_active', $validated) || $validated['fb_runner_max_active'] === null) {
+            unset($validated['fb_runner_max_active']);
+        }
 
         $event->update($validated);
+
+        if (($event->fb_runner_dispatch_mode ?? 'open_pool') === 'auto_assign') {
+            app(\App\Services\Fnb\FoodOrderWorkflowService::class)->dispatchPendingReadyBatches($event->id);
+        }
 
         return back()->with('success', 'Pengaturan Event GALAKSI tersimpan.');
     }

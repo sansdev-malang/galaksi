@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\FoodOrderStatus;
 use App\Models\Event;
 use App\Models\FoodOrder;
+use App\Models\FoodOrderItem;
 use App\Models\MenuItem;
 use App\Models\Tenant;
 use App\Services\Fnb\FoodOrderWorkflowService;
@@ -20,35 +21,65 @@ class TenantPortalController extends Controller
     {
         $tenant = $this->resolveTenant($request);
 
-        $orders = FoodOrder::where('tenant_id', $tenant->id)
+        $allOrders = FoodOrder::where('tenant_id', $tenant->id)
             ->where('status', '!=', FoodOrderStatus::PENDING_PAYMENT->value)
             ->with(['buyer:id,name,phone', 'hub:id,name', 'runner.user:id,name', 'items'])
             ->latest()
-            ->limit(80)
-            ->get()
-            ->map(fn (FoodOrder $o) => [
-                'id' => $o->id,
-                'order_number' => $o->order_number,
-                'pickup_pin' => $o->pickup_pin,
-                'status' => $o->status->value,
-                'status_label' => $o->status->label(),
-                'subtotal_amount' => $o->subtotal_amount,
-                'tenant_net_amount' => $o->tenant_net_amount,
-                'buyer_name' => $o->buyer?->name,
-                'buyer_phone' => $o->buyer?->phone,
-                'buyer_note' => $o->buyer_note,
-                'hub_name' => $o->hub?->name,
-                'runner_name' => $o->runner?->user?->name,
-                'paid_at' => $o->paid_at?->format('H:i'),
-                'confirmed_at' => $o->confirmed_at?->format('H:i'),
-                'ready_at' => $o->ready_at?->format('H:i'),
-                'items' => $o->items->map(fn ($i) => [
-                    'id' => $i->id,
-                    'name' => $i->item_name_snapshot,
-                    'qty' => $i->qty,
-                    'notes' => $i->notes,
-                ]),
-            ]);
+            ->limit(150)
+            ->get();
+
+        $orders = $allOrders->take(80)->map(fn (FoodOrder $o) => [
+            'id' => $o->id,
+            'order_number' => $o->order_number,
+            'pickup_pin' => $o->pickup_pin,
+            'status' => $o->status->value,
+            'status_label' => $o->status->label(),
+            'subtotal_amount' => $o->subtotal_amount,
+            'commission_amount' => $o->commission_amount,
+            'tenant_net_amount' => $o->tenant_net_amount,
+            'buyer_name' => $o->buyer?->name,
+            'buyer_phone' => $o->buyer?->phone,
+            'buyer_note' => $o->buyer_note,
+            'hub_name' => $o->hub?->name,
+            'runner_name' => $o->runner?->user?->name,
+            'rejection_reason' => $o->rejection_reason,
+            'paid_at' => $o->paid_at?->timezone('Asia/Jakarta')->format('H:i'),
+            'confirmed_at' => $o->confirmed_at?->timezone('Asia/Jakarta')->format('H:i'),
+            'ready_at' => $o->ready_at?->timezone('Asia/Jakarta')->format('H:i'),
+            'completed_at' => $o->completed_at?->timezone('Asia/Jakarta')->format('H:i'),
+            'items' => $o->items->map(fn ($i) => [
+                'id' => $i->id,
+                'name' => $i->item_name_snapshot,
+                'qty' => $i->qty,
+                'unit_price' => $i->unit_price,
+                'line_total' => $i->line_total,
+                'notes' => $i->notes,
+            ]),
+        ])->values();
+
+        $salesHistory = $allOrders->map(fn (FoodOrder $o) => [
+            'id' => $o->id,
+            'order_number' => $o->order_number,
+            'pickup_pin' => $o->pickup_pin,
+            'status' => $o->status->value,
+            'status_label' => $o->status->label(),
+            'subtotal_amount' => $o->subtotal_amount,
+            'commission_amount' => $o->commission_amount,
+            'tenant_net_amount' => $o->tenant_net_amount,
+            'buyer_name' => $o->buyer?->name,
+            'hub_name' => $o->hub?->name,
+            'runner_name' => $o->runner?->user?->name,
+            'rejection_reason' => $o->rejection_reason,
+            'paid_at' => $o->paid_at?->timezone('Asia/Jakarta')->format('d M · H:i') ?? $o->created_at?->timezone('Asia/Jakarta')->format('d M · H:i'),
+            'completed_at' => $o->completed_at?->timezone('Asia/Jakarta')->format('H:i'),
+            'items' => $o->items->map(fn ($i) => [
+                'id' => $i->id,
+                'name' => $i->item_name_snapshot,
+                'qty' => $i->qty,
+                'unit_price' => $i->unit_price,
+                'line_total' => $i->line_total,
+            ]),
+        ])->values();
 
         $paidStatuses = [
             FoodOrderStatus::WAITING_TENANT->value,
@@ -60,9 +91,25 @@ class TenantPortalController extends Controller
             FoodOrderStatus::COMPLETED->value,
         ];
 
+        $menuSales = FoodOrderItem::query()
+            ->join('food_orders', 'food_order_items.food_order_id', '=', 'food_orders.id')
+            ->where('food_orders.tenant_id', $tenant->id)
+            ->whereIn('food_orders.status', $paidStatuses)
+            ->groupBy('food_order_items.item_name_snapshot')
+            ->selectRaw('food_order_items.item_name_snapshot as menu_name, SUM(food_order_items.qty) as qty_sold, SUM(food_order_items.line_total) as gross_sales')
+            ->orderByDesc('qty_sold')
+            ->get()
+            ->map(fn ($row) => [
+                'menu_name' => (string) $row->menu_name,
+                'qty_sold' => (int) $row->qty_sold,
+                'gross_sales' => (int) $row->gross_sales,
+            ])
+            ->values();
+
         $stats = [
             'incoming_count' => $orders->where('status', FoodOrderStatus::WAITING_TENANT->value)->count(),
             'preparing_count' => $orders->where('status', FoodOrderStatus::PREPARING->value)->count(),
+            'completed_count' => FoodOrder::where('tenant_id', $tenant->id)->where('status', FoodOrderStatus::COMPLETED->value)->count(),
             'paid_orders_count' => FoodOrder::where('tenant_id', $tenant->id)->whereIn('status', $paidStatuses)->count(),
             'gross_revenue' => (int) FoodOrder::where('tenant_id', $tenant->id)->whereIn('status', $paidStatuses)->sum('subtotal_amount'),
             'commission_total' => (int) FoodOrder::where('tenant_id', $tenant->id)->whereIn('status', $paidStatuses)->sum('commission_amount'),
@@ -102,6 +149,8 @@ class TenantPortalController extends Controller
             ],
             'stats' => $stats,
             'orders' => $orders,
+            'salesHistory' => $salesHistory,
+            'menuSales' => $menuSales,
             'menuItems' => $menuItems,
             'allTenants' => $allTenants,
         ]);
@@ -256,6 +305,40 @@ class TenantPortalController extends Controller
         ]);
 
         return back()->with('success', "Menu \"{$menuItem->name}\" diperbarui.");
+    }
+
+    public function destroyMenuItem(Request $request, MenuItem $menuItem): RedirectResponse
+    {
+        $tenant = $this->resolveTenant($request, $menuItem->tenant_id, true);
+        abort_unless($menuItem->tenant_id === $tenant->id, 403);
+
+        $hasActiveOrders = FoodOrderItem::query()
+            ->where('menu_item_id', $menuItem->id)
+            ->whereHas('order', fn ($q) => $q->whereIn('status', [
+                FoodOrderStatus::PENDING_PAYMENT->value,
+                FoodOrderStatus::WAITING_TENANT->value,
+                FoodOrderStatus::PREPARING->value,
+                FoodOrderStatus::READY_FOR_PICKUP->value,
+                FoodOrderStatus::CLAIMED_BY_RUNNER->value,
+                FoodOrderStatus::ON_DELIVERY->value,
+                FoodOrderStatus::ARRIVED_AT_HUB->value,
+            ]))
+            ->exists();
+
+        if ((int) ($menuItem->reserved_qty ?? 0) > 0 || $hasActiveOrders) {
+            return back()->withErrors([
+                'menu' => "Menu \"{$menuItem->name}\" sedang ada di pesanan aktif/pembayaran berjalan. Selesaikan pesanan atau tandai Habis terlebih dahulu.",
+            ]);
+        }
+
+        $menuName = $menuItem->name;
+        if (FoodOrderItem::where('menu_item_id', $menuItem->id)->exists()) {
+            $menuItem->delete();
+        } else {
+            $menuItem->forceDelete();
+        }
+
+        return back()->with('success', "Menu \"{$menuName}\" berhasil dihapus.");
     }
 
     private function storeTenantLogo(Request $request): ?string

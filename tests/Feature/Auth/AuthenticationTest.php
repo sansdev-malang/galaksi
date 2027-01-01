@@ -245,4 +245,59 @@ class AuthenticationTest extends TestCase
         $this->assertSame('628553038777', PhoneNumber::toInternational('8553038777'));
         $this->assertSame('628553038777', PhoneNumber::toInternational('0855-3038-777'));
     }
+
+    public function test_cross_role_login_after_session_expiry_never_hits_403_and_lands_on_own_portal(): void
+    {
+        $this->seed(GalaksiSeeder::class);
+
+        $buyerUser = User::where('email', 'pengunjung@galaksi.test')->firstOrFail();
+        $tenantUser = User::factory()->create(['role' => UserRole::TENANT, 'is_active' => true]);
+        $runnerUser = User::factory()->create(['role' => UserRole::RUNNER, 'is_active' => true]);
+        $adminUser = User::where('role', UserRole::ADMIN)->firstOrFail();
+        $superAdminUser = User::where('role', UserRole::SUPER_ADMIN)->firstOrFail();
+
+        // 1. Admin session expires on /admin -> auth stores url.intended = /admin -> Buyer logs in -> goes to buyer dashboard (never 403)
+        $this->get('/admin')->assertRedirect('/login');
+        $this->post('/login', [
+            'email' => $buyerUser->email,
+            'password' => 'password',
+        ])->assertRedirect(route('dashboard', absolute: false));
+
+        $this->get('/dashboard')->assertRedirectContains('/my/');
+        $this->post('/logout');
+
+        // 2. SuperAdmin session expires on /admin?tab=integrations -> regular Admin logs in -> lands on /dashboard, NOT 403 integrations
+        $this->get('/admin?tab=integrations')->assertRedirect('/login');
+        $this->post('/login', [
+            'email' => $adminUser->email,
+            'password' => 'password',
+        ])->assertRedirect(route('dashboard', absolute: false));
+        $this->get('/dashboard')->assertOk();
+        $this->post('/logout');
+
+        // 3. Tenant session expires on /tenant -> Runner logs in -> goes to /runner
+        $this->get('/tenant')->assertRedirect('/login');
+        $this->post('/login', [
+            'email' => $runnerUser->email,
+            'password' => 'password',
+        ])->assertRedirect(route('runner.index', absolute: false));
+        $this->post('/logout');
+
+        // 4. Switching directly from active /masuk login form while another account is logged in switches cleanly
+        $this->actingAs($tenantUser)
+            ->post('/login', [
+                'email' => $superAdminUser->email,
+                'password' => 'password',
+            ])
+            ->assertRedirect(route('dashboard', absolute: false));
+        $this->assertAuthenticatedAs($superAdminUser);
+        $this->post('/logout');
+
+        // 5. Same-role session expiry (/admin/online-users -> SuperAdmin logs back in) preserves intended URL
+        $this->get('/admin/online-users')->assertRedirect('/login');
+        $this->post('/login', [
+            'email' => $superAdminUser->email,
+            'password' => 'password',
+        ])->assertRedirect(url('/admin/online-users'));
+    }
 }

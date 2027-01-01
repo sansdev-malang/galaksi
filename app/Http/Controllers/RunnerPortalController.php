@@ -21,12 +21,16 @@ class RunnerPortalController extends Controller
         $runner = $this->resolveRunner($request);
         $event = Event::where('is_active', true)->firstOrFail();
 
-        $readyCandidateOrders = FoodOrder::where('event_id', $event->id)
-            ->where('status', FoodOrderStatus::READY_FOR_PICKUP)
-            ->whereNull('runner_id')
-            ->with(['batch:id,batch_number,runner_fee_amount', 'tenant:id,name,booth_number', 'hub:id,name,zone_note', 'buyer:id,name,phone', 'items'])
-            ->orderBy('ready_at')
-            ->get();
+        $isOffline = ! $runner || $runner->availability_status === 'offline';
+
+        $readyCandidateOrders = $isOffline
+            ? collect()
+            : FoodOrder::where('event_id', $event->id)
+                ->where('status', FoodOrderStatus::READY_FOR_PICKUP)
+                ->whereNull('runner_id')
+                ->with(['batch:id,batch_number,runner_fee_amount', 'tenant:id,name,booth_number', 'hub:id,name,zone_note', 'buyer:id,name,phone', 'items'])
+                ->orderBy('ready_at')
+                ->get();
 
         $availableBatchIds = $readyCandidateOrders->pluck('batch_id')->filter()->unique()->values();
         $availableBatchOrdersByBatch = $availableBatchIds->isNotEmpty()
@@ -138,6 +142,8 @@ class RunnerPortalController extends Controller
                 'id' => $event->id,
                 'name' => $event->name,
                 'fb_runner_fee' => (int) ($event->fb_runner_fee ?? 0),
+                'fb_runner_dispatch_mode' => $event->fb_runner_dispatch_mode ?: 'open_pool',
+                'fb_runner_max_active' => (int) ($event->fb_runner_max_active ?? 2),
             ],
             'runner' => $runner ? [
                 'id' => $runner->id,
@@ -162,7 +168,7 @@ class RunnerPortalController extends Controller
         ]);
     }
 
-    public function toggleStatus(Request $request): RedirectResponse
+    public function toggleStatus(Request $request, FoodOrderWorkflowService $workflow): RedirectResponse
     {
         $runner = $this->resolveRunner($request, $request->integer('runner_id') ?: null, requireRecord: true);
         $next = $runner->availability_status === 'offline' ? 'online' : 'offline';
@@ -170,6 +176,10 @@ class RunnerPortalController extends Controller
             'availability_status' => $next,
             'last_seen_at' => now(),
         ]);
+
+        if ($next === 'online') {
+            $workflow->dispatchPendingReadyBatches($runner->event_id);
+        }
 
         return back()->with('success', $next === 'online' ? 'Status Runner: ONLINE (Siap Terima Order).' : 'Status Runner: OFFLINE.');
     }

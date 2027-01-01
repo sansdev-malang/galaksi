@@ -99,6 +99,8 @@ interface Props {
         fb_commission_percent: number;
         qris_fee_percent: number;
         fb_runner_fee: number;
+        fb_runner_dispatch_mode?: 'open_pool' | 'auto_assign';
+        fb_runner_max_active?: number;
         payment_expiry_minutes: number;
         auto_complete_hub_minutes: number;
     };
@@ -1375,6 +1377,8 @@ const eventForm = useForm({
     fb_commission_percent: props.event.fb_commission_percent,
     qris_fee_percent: props.event.qris_fee_percent ?? 0.7,
     fb_runner_fee: props.event.fb_runner_fee ?? 2000,
+    fb_runner_dispatch_mode: props.event.fb_runner_dispatch_mode || 'open_pool',
+    fb_runner_max_active: props.event.fb_runner_max_active ?? 2,
     payment_expiry_minutes: props.event.payment_expiry_minutes,
     auto_complete_hub_minutes: props.event.auto_complete_hub_minutes,
     flyer_enabled: props.cms.ticket_schedule_flyer?.enabled ?? true,
@@ -6149,6 +6153,55 @@ const { roleTheme } = useRoleTheme();
                                 class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-black tabular-nums"
                             />
                             <p class="mt-1 text-[10px] text-muted-foreground">Status otomatis selesai jika lupa dikonfirmasi pembeli.</p>
+                        </div>
+                        <div class="rounded-xl border bg-muted/20 p-3.5 sm:col-span-2">
+                            <label class="mb-1 block text-xs font-black">Mode Pembagian Order ke Runner</label>
+                            <div class="grid grid-cols-2 gap-1.5 rounded-xl bg-muted/60 p-1">
+                                <button
+                                    type="button"
+                                    @click="eventForm.fb_runner_dispatch_mode = 'open_pool'"
+                                    :class="[
+                                        'cursor-pointer rounded-lg px-2.5 py-2 text-[11px] font-extrabold transition',
+                                        eventForm.fb_runner_dispatch_mode === 'open_pool'
+                                            ? 'shadow-xs bg-background text-foreground'
+                                            : 'text-muted-foreground hover:text-foreground',
+                                    ]"
+                                >
+                                    Ambil Mandiri (Open Pool)
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="eventForm.fb_runner_dispatch_mode = 'auto_assign'"
+                                    :class="[
+                                        'cursor-pointer rounded-lg px-2.5 py-2 text-[11px] font-extrabold transition',
+                                        eventForm.fb_runner_dispatch_mode === 'auto_assign'
+                                            ? 'shadow-xs bg-background text-foreground'
+                                            : 'text-muted-foreground hover:text-foreground',
+                                    ]"
+                                >
+                                    Pembagian Otomatis Sistem
+                                </button>
+                            </div>
+                            <p class="mt-1 text-[10px] text-muted-foreground">
+                                {{
+                                    eventForm.fb_runner_dispatch_mode === 'auto_assign'
+                                        ? 'Sistem otomatis membagi merata ke runner ONLINE dengan tugas aktif paling sedikit.'
+                                        : 'Semua runner ONLINE melihat daftar Siap Ambil & rebutan klaim transaksi.'
+                                }}
+                            </p>
+                        </div>
+                        <div class="rounded-xl border bg-muted/20 p-3.5 sm:col-span-2">
+                            <label class="mb-1 block text-xs font-black">Batas Maksimal Order Aktif per Runner</label>
+                            <input
+                                v-model.number="eventForm.fb_runner_max_active"
+                                type="number"
+                                min="1"
+                                max="20"
+                                class="w-full rounded-xl border bg-background px-3 py-2 text-xs font-black tabular-nums"
+                            />
+                            <p class="mt-1 text-[10px] text-muted-foreground">
+                                Runner tidak bisa mengambil / ditugaskan order baru sebelum mengantar tugas aktif yang mencapai batas ini.
+                            </p>
                         </div>
                     </div>
                 </form>

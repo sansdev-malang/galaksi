@@ -33,6 +33,8 @@ class Event extends Model
             'fb_commission_percent' => 'decimal:2',
             'qris_fee_percent' => 'decimal:2',
             'fb_runner_fee' => 'integer',
+            'fb_runner_dispatch_mode' => 'string',
+            'fb_runner_max_active' => 'integer',
             'is_active' => 'boolean',
         ];
     }

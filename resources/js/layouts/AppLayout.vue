@@ -13,6 +13,9 @@ withDefaults(defineProps<Props>(), {
 
 <template>
     <AppLayout :breadcrumbs="breadcrumbs">
+        <template v-if="$slots['header-mobile-actions']" #header-mobile-actions>
+            <slot name="header-mobile-actions" />
+        </template>
         <slot />
     </AppLayout>
 </template>

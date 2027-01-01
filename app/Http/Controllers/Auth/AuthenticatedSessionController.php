@@ -9,6 +9,7 @@ use App\Models\Event;
 use App\Services\Settings\SiteSettingService;
 use App\Services\Presence\OnlinePresenceService;
 use App\Services\Ticketing\TicketPurchaseService;
+use App\Support\AuthRedirect;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -117,9 +118,10 @@ class AuthenticatedSessionController extends Controller
         }
 
         $request->session()->regenerate();
+        $request->session()->forget(['buyer_portal_id', 'parent_family_id', 'parent_login_direct']);
 
+        $buyer = null;
         if ($user?->hasRole(UserRole::BUYER)) {
-            $request->session()->forget('parent_family_id');
             $linkedFamily = $user->linkedFamilyForEvent();
             if ($linkedFamily) {
                 $request->session()->put('parent_family_id', $linkedFamily->id);
@@ -169,7 +171,7 @@ class AuthenticatedSessionController extends Controller
             };
         }
 
-        return redirect()->intended($target);
+        return AuthRedirect::resolvePostAuthRedirect($request, $user, $target, $buyer);
     }
 
     /**

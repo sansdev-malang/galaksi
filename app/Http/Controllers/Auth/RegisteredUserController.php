@@ -9,6 +9,7 @@ use App\Models\Event;
 use App\Models\Hub;
 use App\Models\User;
 use App\Services\Ticketing\TicketPurchaseService;
+use App\Support\AuthRedirect;
 use App\Support\PhoneNumber;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
@@ -95,6 +96,7 @@ class RegisteredUserController extends Controller
         event(new Registered($user));
 
         Auth::login($user);
+        $request->session()->forget(['parent_family_id', 'parent_login_direct']);
         $request->session()->put('buyer_portal_id', $buyer->id);
         if ($accountType !== 'general') {
             $request->session()->flash('show_family_welcome_prompt', true);
@@ -129,6 +131,6 @@ class RegisteredUserController extends Controller
             return redirect()->route('buyer.family.verify');
         }
 
-        return redirect()->intended(route('dashboard', absolute: false));
+        return AuthRedirect::resolvePostAuthRedirect($request, $user, route('dashboard', absolute: false), $buyer);
     }
 }

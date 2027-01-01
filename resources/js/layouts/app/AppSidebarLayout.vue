@@ -5,7 +5,7 @@ import AppSidebar from '@/components/AppSidebar.vue';
 import AppSidebarHeader from '@/components/AppSidebarHeader.vue';
 import { useFlashToast, type FlashPayload } from '@/composables/useFlashToast';
 import { usePresenceHeartbeat } from '@/composables/usePresenceHeartbeat';
-import { useRoleTheme } from '@/composables/useRoleTheme';
+import { ROLE_THEMES, syncDocumentThemeColor, useRoleTheme } from '@/composables/useRoleTheme';
 import type { BreadcrumbItemType } from '@/types';
 import { Link, usePage } from '@inertiajs/vue3';
 import {
@@ -15,7 +15,6 @@ import {
     Camera,
     CheckCircle2,
     Coins,
-    ExternalLink,
     Eye,
     Home,
     LayoutDashboard,
@@ -33,11 +32,10 @@ import {
     Ticket,
     UserCog,
     Users,
-    UtensilsCrossed,
     X,
     XCircle,
 } from 'lucide-vue-next';
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 interface Props {
     breadcrumbs?: BreadcrumbItemType[];
@@ -98,6 +96,17 @@ const { roleTheme } = useRoleTheme();
 usePresenceHeartbeat(() => Boolean(staffUser.value));
 
 const currentUrl = computed(() => page.url || '');
+const backofficeTheme = computed(() => {
+    if (currentUrl.value.startsWith('/gate')) return ROLE_THEMES.gate_officer;
+    if (currentUrl.value.startsWith('/hub')) return ROLE_THEMES.hub_officer;
+    if (currentUrl.value.startsWith('/tenant')) return ROLE_THEMES.tenant;
+    if (currentUrl.value.startsWith('/runner')) return ROLE_THEMES.runner;
+    return roleTheme.value;
+});
+
+function syncBackofficeThemeColor() {
+    syncDocumentThemeColor(backofficeTheme.value.themeColorHex);
+}
 const isDashboardActive = computed(() => currentUrl.value.startsWith('/dashboard'));
 const isOnlineUsersActive = computed(() => currentUrl.value.startsWith('/admin/online-users'));
 const hasDedicatedMobileNav = computed(
@@ -191,18 +200,7 @@ const activeMobileMenuGroups = computed(() => {
         portalItems.push({ title: 'Portal Runner', desc: 'Antar Pesanan', href: '/runner', icon: Bike, match: 'runner' });
     }
 
-    return [
-        ...(portalItems.length > 0 ? [{ title: 'Portal Petugas', items: portalItems }] : []),
-        {
-            title: 'Halaman Publik',
-            items: [
-                { title: 'Beranda', desc: 'Halaman Utama', href: '/', icon: Home, match: 'home' },
-                { title: 'e-Ticket', desc: 'Cek & Pesan Tiket', href: '/e-ticket', icon: Ticket, match: 'public-ticket' },
-                { title: 'Bazar F&B', desc: 'Katalog Kuliner', href: '/bazar', icon: UtensilsCrossed, match: 'public-bazar' },
-                { title: 'Liputan', desc: 'Galeri & Live', href: '/liputan', icon: Camera, match: 'public-liputan' },
-            ],
-        },
-    ];
+    return portalItems.length > 0 ? [{ title: 'Portal Petugas', items: portalItems }] : [];
 });
 
 function isAdminMenuItemActive(match: string): boolean {
@@ -212,12 +210,20 @@ function isAdminMenuItemActive(match: string): boolean {
     if (match === 'hub') return currentUrl.value.startsWith('/hub');
     if (match === 'tenant') return currentUrl.value.startsWith('/tenant');
     if (match === 'runner') return currentUrl.value.startsWith('/runner');
-    if (match === 'home') return currentUrl.value === '/';
     return currentAdminTab.value === match;
 }
 
+onMounted(() => {
+    syncBackofficeThemeColor();
+});
+
+watch(backofficeTheme, () => {
+    syncBackofficeThemeColor();
+});
+
 watch(currentUrl, () => {
     showAdminMobileMenu.value = false;
+    syncBackofficeThemeColor();
 });
 
 useFlashToast(
@@ -229,8 +235,18 @@ useFlashToast(
 <template>
     <AppShell variant="sidebar">
         <AppSidebar />
-        <AppContent variant="sidebar" :class="isAdmin && !hasDedicatedMobileNav ? 'pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-0' : ''">
-            <AppSidebarHeader :breadcrumbs="breadcrumbs" @open-mobile-menu="showAdminMobileMenu = true" />
+        <AppContent
+            variant="sidebar"
+            :class="[
+                'bg-[#F8F9FB] dark:bg-background md:bg-background',
+                isAdmin && !hasDedicatedMobileNav ? 'pb-[calc(5.75rem+env(safe-area-inset-bottom))] md:pb-0' : '',
+            ]"
+        >
+            <AppSidebarHeader :breadcrumbs="breadcrumbs" @open-mobile-menu="showAdminMobileMenu = true">
+                <template v-if="$slots['header-mobile-actions']" #mobile-actions>
+                    <slot name="header-mobile-actions" />
+                </template>
+            </AppSidebarHeader>
             <slot />
         </AppContent>
     </AppShell>
@@ -270,85 +286,82 @@ useFlashToast(
         </div>
     </Transition>
 
-    <!-- Mobile Bottom Navigation Bar (Admin & Super Admin outside /gate & /tenant) -->
-    <nav
+    <!-- Floating Glass Pill Mobile Bottom Navigation Bar (Admin & Super Admin outside dedicated portals) -->
+    <div
         v-if="isAdmin && !hasDedicatedMobileNav"
-        aria-label="Navigasi Admin Mobile"
-        class="safe-pb-nav fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/80 bg-white/95 backdrop-blur-lg dark:border-border dark:bg-card/95 md:hidden"
+        class="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:hidden"
     >
-        <div class="mx-auto grid max-w-md grid-cols-5 items-center px-1.5 pt-1.5">
-            <Link
-                href="/dashboard"
-                :class="[
-                    'flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                    isDashboardActive ? 'text-primary' : 'text-muted-foreground',
-                ]"
-            >
-                <span :class="['flex h-7 w-11 items-center justify-center rounded-full transition', isDashboardActive ? 'bg-primary/10' : '']">
-                    <Home class="h-4 w-4" />
-                </span>
-                <span>Ringkasan</span>
-            </Link>
-
-            <Link
-                href="/admin"
-                :class="[
-                    'flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                    currentAdminTab === 'overview' ? 'text-primary' : 'text-muted-foreground',
-                ]"
-            >
-                <span
+        <nav
+            aria-label="Navigasi Admin Mobile"
+            class="pointer-events-auto mx-auto max-w-[396px] rounded-full border border-white/60 bg-white/75 p-1.5 shadow-[0_10px_34px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.85)] ring-1 ring-black/[0.05] backdrop-blur-2xl backdrop-saturate-150 dark:border-white/15 dark:bg-card/85"
+        >
+            <div class="grid grid-cols-5 items-center gap-1">
+                <Link
+                    href="/dashboard"
                     :class="[
-                        'flex h-7 w-11 items-center justify-center rounded-full transition',
-                        currentAdminTab === 'overview' ? 'bg-primary/10' : '',
+                        'flex flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[10px] font-bold transition active:scale-95',
+                        isDashboardActive ? roleTheme.publicMobileNavActivePillClass : 'text-[#4A5158] hover:bg-black/[0.04] dark:text-muted-foreground',
                     ]"
                 >
-                    <LayoutDashboard class="h-4 w-4" />
-                </span>
-                <span>Live Order</span>
-            </Link>
+                    <Home :class="['h-4 w-4 transition', isDashboardActive ? roleTheme.publicMobileNavActiveIconClass : '']" />
+                    <span>Ringkas</span>
+                </Link>
 
-            <Link
-                href="/admin?tab=ticket-sales"
-                :class="[
-                    'flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                    isTicketBottomActive ? 'text-primary' : 'text-muted-foreground',
-                ]"
-            >
-                <span :class="['flex h-7 w-11 items-center justify-center rounded-full transition', isTicketBottomActive ? 'bg-primary/10' : '']">
-                    <ReceiptText class="h-4 w-4" />
-                </span>
-                <span>Tiket</span>
-            </Link>
+                <Link
+                    href="/admin"
+                    :class="[
+                        'flex flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[10px] font-bold transition active:scale-95',
+                        currentAdminTab === 'overview'
+                            ? roleTheme.publicMobileNavActivePillClass
+                            : 'text-[#4A5158] hover:bg-black/[0.04] dark:text-muted-foreground',
+                    ]"
+                >
+                    <LayoutDashboard :class="['h-4 w-4 transition', currentAdminTab === 'overview' ? roleTheme.publicMobileNavActiveIconClass : '']" />
+                    <span>Order</span>
+                </Link>
 
-            <Link
-                href="/admin?tab=bazar"
-                :class="[
-                    'flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                    isBazarBottomActive ? 'text-primary' : 'text-muted-foreground',
-                ]"
-            >
-                <span :class="['flex h-7 w-11 items-center justify-center rounded-full transition', isBazarBottomActive ? 'bg-primary/10' : '']">
-                    <Store class="h-4 w-4" />
-                </span>
-                <span>Bazar</span>
-            </Link>
+                <Link
+                    href="/admin?tab=ticket-sales"
+                    :class="[
+                        'flex flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[10px] font-bold transition active:scale-95',
+                        isTicketBottomActive
+                            ? roleTheme.publicMobileNavActivePillClass
+                            : 'text-[#4A5158] hover:bg-black/[0.04] dark:text-muted-foreground',
+                    ]"
+                >
+                    <ReceiptText :class="['h-4 w-4 transition', isTicketBottomActive ? roleTheme.publicMobileNavActiveIconClass : '']" />
+                    <span>Tiket</span>
+                </Link>
 
-            <button
-                type="button"
-                @click="showAdminMobileMenu = true"
-                :class="[
-                    'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-bold transition active:scale-95',
-                    isMoreBottomActive ? 'text-primary' : 'text-muted-foreground',
-                ]"
-            >
-                <span :class="['flex h-7 w-11 items-center justify-center rounded-full transition', isMoreBottomActive ? 'bg-primary/10' : '']">
-                    <LayoutGrid class="h-4 w-4" />
-                </span>
-                <span>Menu</span>
-            </button>
-        </div>
-    </nav>
+                <Link
+                    href="/admin?tab=bazar"
+                    :class="[
+                        'flex flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[10px] font-bold transition active:scale-95',
+                        isBazarBottomActive
+                            ? roleTheme.publicMobileNavActivePillClass
+                            : 'text-[#4A5158] hover:bg-black/[0.04] dark:text-muted-foreground',
+                    ]"
+                >
+                    <Store :class="['h-4 w-4 transition', isBazarBottomActive ? roleTheme.publicMobileNavActiveIconClass : '']" />
+                    <span>Bazar</span>
+                </Link>
+
+                <button
+                    type="button"
+                    @click="showAdminMobileMenu = true"
+                    :class="[
+                        'flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[10px] font-bold transition active:scale-95',
+                        isMoreBottomActive
+                            ? roleTheme.publicMobileNavActivePillClass
+                            : 'text-[#4A5158] hover:bg-black/[0.04] dark:text-muted-foreground',
+                    ]"
+                >
+                    <LayoutGrid :class="['h-4 w-4 transition', isMoreBottomActive ? roleTheme.publicMobileNavActiveIconClass : '']" />
+                    <span>Menu</span>
+                </button>
+            </div>
+        </nav>
+    </div>
 
     <!-- Bottom Sheet Drawer: Semua Menu Panel & Portal Petugas -->
     <Teleport to="body">
@@ -412,7 +425,7 @@ useFlashToast(
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-3 gap-2 border-t pt-3.5">
+                    <div class="grid grid-cols-2 gap-2 border-t pt-3.5">
                         <Link
                             href="/settings/profile"
                             @click="showAdminMobileMenu = false"
@@ -420,14 +433,6 @@ useFlashToast(
                         >
                             <UserCog class="h-3.5 w-3.5 text-primary" />
                             <span>Akun</span>
-                        </Link>
-                        <Link
-                            href="/"
-                            @click="showAdminMobileMenu = false"
-                            class="flex items-center justify-center gap-1.5 rounded-2xl border bg-card py-2.5 text-[11px] font-bold text-foreground active:scale-95"
-                        >
-                            <ExternalLink class="h-3.5 w-3.5 text-amber-600" />
-                            <span>Publik</span>
                         </Link>
                         <Link
                             href="/logout"
