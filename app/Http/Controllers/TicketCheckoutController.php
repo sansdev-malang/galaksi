@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Enums\PaymentStatus;
 use App\Enums\TicketStatus;
-use App\Enums\UserRole;
 use App\Models\Event;
 use App\Models\Family;
 use App\Models\FoodPaymentBatch;
@@ -13,7 +12,6 @@ use App\Models\Ticket;
 use App\Models\TicketOrder;
 use App\Models\TicketTier;
 use App\Models\TicketUpgrade;
-use App\Models\User;
 use App\Models\VipSeat;
 use App\Models\VvipSeat;
 use App\Services\Fnb\FoodCheckoutService;

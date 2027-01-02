@@ -3,21 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Enums\PaymentStatus;
-use App\Models\BazarVoucher;
 use App\Models\Buyer;
 use App\Models\Event;
 use App\Models\Family;
 use App\Models\Hub;
-use App\Models\Ticket;
 use App\Models\TicketOrder;
 use App\Models\TicketTier;
-use App\Models\TicketUpgrade;
 use App\Models\VipSeat;
 use App\Models\VvipSeat;
-use App\Services\Ticketing\ParentTicketingService;
 use App\Services\Presence\OnlinePresenceService;
+use App\Services\Ticketing\ParentTicketingService;
 use App\Services\Ticketing\TicketPurchaseService;
-use App\Services\Ticketing\TicketUpgradeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;

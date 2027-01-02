@@ -97,10 +97,7 @@ defineExpose({
             ]"
         >
             <img :src="dataUrl" :alt="value" :style="{ width: `${size}px`, height: 'auto' }" class="block rounded-xl" />
-            <span
-                v-if="caption"
-                class="mt-1 select-all pb-0.5 font-mono text-xs font-extrabold tracking-[0.18em] text-[#14201E]"
-            >
+            <span v-if="caption" class="mt-1 select-all pb-0.5 font-mono text-xs font-extrabold tracking-[0.18em] text-[#14201E]">
                 {{ caption }}
             </span>
             <span

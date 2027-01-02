@@ -12,6 +12,7 @@ use App\Models\NotificationLog;
 use App\Models\Tenant;
 use App\Models\TicketOrder;
 use App\Models\User;
+use Database\Seeders\GalaksiSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -22,7 +23,7 @@ class GalaksiNotificationFeedTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed(\Database\Seeders\GalaksiSeeder::class);
+        $this->seed(GalaksiSeeder::class);
     }
 
     public function test_unauthenticated_visitor_cannot_fetch_notification_feed(): void

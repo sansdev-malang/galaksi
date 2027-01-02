@@ -11,6 +11,7 @@ use App\Models\TicketOrder;
 use App\Models\TicketTier;
 use App\Models\User;
 use App\Services\Settings\SiteSettingService;
+use Database\Seeders\GalaksiSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -21,7 +22,7 @@ class TicketPriceMaskTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed(\Database\Seeders\GalaksiSeeder::class);
+        $this->seed(GalaksiSeeder::class);
     }
 
     public function test_ticket_price_mask_follows_simulation_mode_and_admin_setting(): void
@@ -139,7 +140,7 @@ class TicketPriceMaskTest extends TestCase
         ]);
 
         $this->withSession(['buyer_portal_id' => $buyer->id])
-            ->get('/payments/' . $payment->payment_code)
+            ->get('/payments/'.$payment->payment_code)
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->where('publicShell.mask_ticket_prices', true)

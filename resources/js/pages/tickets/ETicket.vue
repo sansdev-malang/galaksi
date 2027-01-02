@@ -1162,7 +1162,10 @@ void handleMobileCheckoutClick;
                                 ? formatTicketPrice(selectedTier.minPrice ?? 1000000)
                                 : formatTicketPrice(effectiveUnitPrice(selectedTier))
                         }}</strong>
-                        <span v-if="!isTicketPriceMasked && hasParentSpecialPrice(selectedTier)" class="ml-1.5 text-[11px] text-white/60 line-through">
+                        <span
+                            v-if="!isTicketPriceMasked && hasParentSpecialPrice(selectedTier)"
+                            class="ml-1.5 text-[11px] text-white/60 line-through"
+                        >
                             {{ formatTicketPrice(selectedTier.price) }}
                         </span>
                         <span class="ml-1 text-white/80">{{ selectedTier.code === 'VVIP' ? 'min. 2 kursi' : '/ tiket' }}</span>

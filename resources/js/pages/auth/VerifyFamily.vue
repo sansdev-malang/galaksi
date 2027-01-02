@@ -176,9 +176,7 @@ function skipForNow() {
                             @click="selectHintFamily(hint.id)"
                             :class="[
                                 'cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold transition',
-                                selectedHintFamilyId === hint.id
-                                    ? 'bg-[#F47B25] text-white'
-                                    : 'bg-[#FFF7EF] text-[#9A4E16] ring-1 ring-[#F47B25]/25',
+                                selectedHintFamilyId === hint.id ? 'bg-[#F47B25] text-white' : 'bg-[#FFF7EF] text-[#9A4E16] ring-1 ring-[#F47B25]/25',
                             ]"
                         >
                             {{ hint.parent_name }} ({{ hint.units.join('·') }})
@@ -198,11 +196,7 @@ function skipForNow() {
                             {{ selectedMatchingHint.children_count }} anak · Sisa kuota
                             <strong>{{ selectedMatchingHint.remaining_quota }} tiket</strong>
                         </div>
-                        <button
-                            type="button"
-                            @click="chooseManualEntry"
-                            class="mt-1.5 cursor-pointer text-[11px] font-bold text-[#D96B27] underline"
-                        >
+                        <button type="button" @click="chooseManualEntry" class="mt-1.5 cursor-pointer text-[11px] font-bold text-[#D96B27] underline">
                             Input NIS / No. KK manual →
                         </button>
                     </div>

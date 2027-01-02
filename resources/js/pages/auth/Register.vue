@@ -41,6 +41,10 @@ const submit = () => {
         onFinish: () => form.reset('password', 'password_confirmation'),
     });
 };
+
+function updateRegisterField<K extends keyof RegisterAccountFormData>(field: K, value: RegisterAccountFormData[K]) {
+    form[field] = value;
+}
 </script>
 
 <template>
@@ -111,6 +115,7 @@ const submit = () => {
                     login-href="/masuk"
                     @submit="submit"
                     @typing="isTyping = true"
+                    @update-field="updateRegisterField"
                 />
             </div>
         </main>

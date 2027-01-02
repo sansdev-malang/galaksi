@@ -402,10 +402,7 @@ function syncThemeColor() {
     document.documentElement.style.backgroundColor = target;
 }
 
-watch(
-    [isHomePage, isTicketDetailPage, isBazarPage, isInfoPage, isInfoBoothPage, isSponsorPage, isBuyerPortalPage, isLoginHeroPage],
-    syncThemeColor,
-);
+watch([isHomePage, isTicketDetailPage, isBazarPage, isInfoPage, isInfoBoothPage, isSponsorPage, isBuyerPortalPage, isLoginHeroPage], syncThemeColor);
 onMounted(() => {
     syncThemeColor();
     window.addEventListener('galaksi:splash-dismissed', syncThemeColor);

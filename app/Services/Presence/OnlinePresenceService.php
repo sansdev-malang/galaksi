@@ -39,10 +39,10 @@ class OnlinePresenceService
 
         $rawPath = $isPing
             ? (string) $request->input('path', '')
-            : '/' . ltrim($request->path(), '/');
+            : '/'.ltrim($request->path(), '/');
         $normalizedPath = $this->normalizePath($rawPath);
 
-        $cacheKey = 'presence:tick:' . $actor['actor_key'];
+        $cacheKey = 'presence:tick:'.$actor['actor_key'];
         $cached = Cache::get($cacheKey);
         $cachedPath = is_array($cached) ? ($cached['path'] ?? null) : null;
 
@@ -91,13 +91,13 @@ class OnlinePresenceService
     {
         $keys = [];
         if ($user = $request->user()) {
-            $keys[] = 'user:' . $user->id;
+            $keys[] = 'user:'.$user->id;
         }
         if ($familyId = $request->session()->get('parent_family_id')) {
-            $keys[] = 'family:' . $familyId;
+            $keys[] = 'family:'.$familyId;
         }
         if ($buyerId = $request->session()->get('buyer_portal_id')) {
-            $keys[] = 'buyer:' . $buyerId;
+            $keys[] = 'buyer:'.$buyerId;
         }
 
         if ($keys === []) {
@@ -105,7 +105,7 @@ class OnlinePresenceService
         }
 
         foreach ($keys as $key) {
-            Cache::forget('presence:tick:' . $key);
+            Cache::forget('presence:tick:'.$key);
         }
 
         OnlinePresence::whereIn('actor_key', $keys)->update([
@@ -211,7 +211,7 @@ class OnlinePresenceService
                 $last = $presenceByUserId->get($u->id);
 
                 return [
-                    'actor_key' => 'user:' . $u->id,
+                    'actor_key' => 'user:'.$u->id,
                     'actor_type' => 'user',
                     'user_id' => $u->id,
                     'name' => $u->name,
@@ -283,15 +283,15 @@ class OnlinePresenceService
     {
         $seconds = max(0, $now->diffInSeconds($timestamp));
         if ($seconds < 60) {
-            return $seconds . ' dtk lalu';
+            return $seconds.' dtk lalu';
         }
         $minutes = (int) floor($seconds / 60);
         if ($minutes < 60) {
-            return $minutes . ' mnt lalu';
+            return $minutes.' mnt lalu';
         }
         $hours = (int) floor($minutes / 60);
 
-        return $hours . ' jam lalu';
+        return $hours.' jam lalu';
     }
 
     private function shouldIgnoreRequest(Request $request): bool
@@ -320,7 +320,7 @@ class OnlinePresenceService
             if ($user->role === UserRole::TENANT) {
                 $tenant = $user->activeTenant();
                 if ($tenant) {
-                    $contextLabel = trim($tenant->name . ($tenant->booth_number ? " ({$tenant->booth_number})" : ''));
+                    $contextLabel = trim($tenant->name.($tenant->booth_number ? " ({$tenant->booth_number})" : ''));
                 }
             } elseif ($user->role === UserRole::HUB_OFFICER) {
                 $hubNames = $user->supervisedHubs()->pluck('name')->filter()->implode(', ');
@@ -334,7 +334,7 @@ class OnlinePresenceService
                     $roleLabel = 'Wali Murid SAANS';
                     if ($family && ! empty($family->children)) {
                         $names = collect($family->children)->pluck('name')->filter()->take(2)->implode(', ');
-                        $contextLabel = $names !== '' ? 'Ananda: ' . $names : $family->parent_name;
+                        $contextLabel = $names !== '' ? 'Ananda: '.$names : $family->parent_name;
                     }
                 } else {
                     $roleLabel = 'Pengunjung Umum';
@@ -342,7 +342,7 @@ class OnlinePresenceService
             }
 
             return [
-                'actor_key' => 'user:' . $user->id,
+                'actor_key' => 'user:'.$user->id,
                 'actor_type' => 'user',
                 'user_id' => $user->id,
                 'family_id' => null,
@@ -361,7 +361,7 @@ class OnlinePresenceService
                 $childNames = collect($family->children ?? [])->pluck('name')->filter()->take(2)->implode(', ');
 
                 return [
-                    'actor_key' => 'family:' . $family->id,
+                    'actor_key' => 'family:'.$family->id,
                     'actor_type' => 'family',
                     'user_id' => null,
                     'family_id' => $family->id,
@@ -370,7 +370,7 @@ class OnlinePresenceService
                     'role' => 'parent',
                     'role_label' => 'Wali Murid SAANS',
                     'contact' => $family->phone,
-                    'context_label' => $childNames !== '' ? 'Ananda: ' . $childNames : 'Portal Wali Murid',
+                    'context_label' => $childNames !== '' ? 'Ananda: '.$childNames : 'Portal Wali Murid',
                 ];
             }
         }
@@ -384,7 +384,7 @@ class OnlinePresenceService
 
         if ($buyer) {
             return [
-                'actor_key' => 'buyer:' . $buyer->id,
+                'actor_key' => 'buyer:'.$buyer->id,
                 'actor_type' => 'buyer',
                 'user_id' => null,
                 'family_id' => null,
@@ -393,7 +393,7 @@ class OnlinePresenceService
                 'role' => 'buyer',
                 'role_label' => 'Pengunjung Portal',
                 'contact' => $buyer->phone ?: $buyer->email,
-                'context_label' => 'Portal ' . $buyer->portal_token,
+                'context_label' => 'Portal '.$buyer->portal_token,
             ];
         }
 
@@ -403,7 +403,7 @@ class OnlinePresenceService
     private function normalizePath(string $rawPath): string
     {
         $path = parse_url($rawPath, PHP_URL_PATH) ?: $rawPath;
-        $path = '/' . ltrim(trim($path), '/');
+        $path = '/'.ltrim(trim($path), '/');
 
         return $path === '//' ? '/' : $path;
     }

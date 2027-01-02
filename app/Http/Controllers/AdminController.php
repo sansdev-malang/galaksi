@@ -7,6 +7,7 @@ use App\Enums\PaymentStatus;
 use App\Enums\TicketStatus;
 use App\Enums\UserRole;
 use App\Models\BazarVoucher;
+use App\Models\Buyer;
 use App\Models\Coverage;
 use App\Models\Event;
 use App\Models\Family;
@@ -34,6 +35,7 @@ use App\Models\VvipSeat;
 use App\Services\Admin\DataResetService;
 use App\Services\Families\FamilyImportService;
 use App\Services\Fnb\FoodCheckoutService;
+use App\Services\Fnb\FoodOrderWorkflowService;
 use App\Services\Notification\FonnteWhatsappService;
 use App\Services\Payment\PaymentFulfillmentService;
 use App\Services\Payment\WinpayDriver;
@@ -1135,7 +1137,7 @@ class AdminController extends Controller
         $event->update($validated);
 
         if (($event->fb_runner_dispatch_mode ?? 'open_pool') === 'auto_assign') {
-            app(\App\Services\Fnb\FoodOrderWorkflowService::class)->dispatchPendingReadyBatches($event->id);
+            app(FoodOrderWorkflowService::class)->dispatchPendingReadyBatches($event->id);
         }
 
         return back()->with('success', 'Pengaturan Event GALAKSI tersimpan.');
@@ -1644,7 +1646,7 @@ class AdminController extends Controller
 
         $name = $hub->name;
         DB::transaction(function () use ($hub) {
-            \App\Models\Buyer::where('default_hub_id', $hub->id)->update(['default_hub_id' => null]);
+            Buyer::where('default_hub_id', $hub->id)->update(['default_hub_id' => null]);
             TicketTier::where('default_hub_id', $hub->id)->update(['default_hub_id' => null]);
             $hub->delete();
         });

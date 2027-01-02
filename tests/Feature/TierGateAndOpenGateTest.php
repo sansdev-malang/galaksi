@@ -7,8 +7,8 @@ use App\Enums\UserRole;
 use App\Events\GateCheckInUpdated;
 use App\Models\Buyer;
 use App\Models\Event;
+use App\Models\Family;
 use App\Models\Ticket;
-use App\Models\TicketCheckinLog;
 use App\Models\TicketOrder;
 use App\Models\TicketTier;
 use App\Models\User;
@@ -119,7 +119,7 @@ class TierGateAndOpenGateTest extends TestCase
         $vip1->update(['kk_upgrade_price' => 100000, 'public_price' => 150000]);
         $festival->update(['kk_upgrade_price' => 0, 'public_price' => 25000, 'price' => 25000]);
 
-        $family = \App\Models\Family::where('event_id', $event->id)->firstOrFail();
+        $family = Family::where('event_id', $event->id)->firstOrFail();
         $parentUser = User::factory()->create([
             'role' => UserRole::BUYER,
             'buyer_account_type' => 'parent',
@@ -184,7 +184,7 @@ class TierGateAndOpenGateTest extends TestCase
 
         $event = Event::firstOrFail();
         $festival = TicketTier::where('event_id', $event->id)->where('code', 'FESTIVAL')->firstOrFail();
-        $family = \App\Models\Family::where('event_id', $event->id)->firstOrFail();
+        $family = Family::where('event_id', $event->id)->firstOrFail();
         $buyer = Buyer::firstOrFail();
 
         $officer1 = User::factory()->create(['role' => UserRole::GATE_OFFICER, 'name' => 'Petugas Gate 1', 'is_active' => true]);

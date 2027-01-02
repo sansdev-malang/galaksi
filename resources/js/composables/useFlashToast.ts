@@ -14,10 +14,7 @@ const shownFlashObjects = new WeakSet<object>();
  * flash payload instance/ID, preventing partial reloads (`only: [...]`)
  * or history restorations from replaying stale toast notifications.
  */
-export function useFlashToast(
-    getFlash: () => FlashPayload | undefined | null,
-    onFlash: (tone: 'success' | 'error', text: string) => void,
-) {
+export function useFlashToast(getFlash: () => FlashPayload | undefined | null, onFlash: (tone: 'success' | 'error', text: string) => void) {
     watch(
         getFlash,
         (flash) => {

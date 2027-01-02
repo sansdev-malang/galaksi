@@ -157,13 +157,17 @@ const portalTheme = ROLE_THEMES.hub_officer;
             <!-- Mobile Visitor-style Pastel Hero (< lg, flush with header) -->
             <div :class="['px-4 pb-5 pt-3.5 lg:hidden', portalTheme.heroPastelBgClass]">
                 <div class="flex items-center justify-between gap-2">
-                    <span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#7C3AED] px-3 py-1 text-[10px] font-black uppercase tracking-wider text-white">
+                    <span
+                        class="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#7C3AED] px-3 py-1 text-[10px] font-black uppercase tracking-wider text-white"
+                    >
                         <MapPin class="h-3 w-3 shrink-0" />
                         <span>{{ selectedHub?.code || 'HUB BAZAR' }}</span>
                     </span>
                     <div class="flex items-center gap-1.5">
-                        <span class="inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-2.5 text-[11px] font-bold text-[#1E242B] shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06] dark:bg-card dark:text-foreground dark:ring-border">
-                            <span :class="['h-1.5 w-1.5 rounded-full', wsStatus === 'connected' ? 'bg-[#7C3AED] animate-pulse' : 'bg-amber-500']" />
+                        <span
+                            class="inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-2.5 text-[11px] font-bold text-[#1E242B] shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-1 ring-black/[0.06] dark:bg-card dark:text-foreground dark:ring-border"
+                        >
+                            <span :class="['h-1.5 w-1.5 rounded-full', wsStatus === 'connected' ? 'animate-pulse bg-[#7C3AED]' : 'bg-amber-500']" />
                             <span>{{ wsStatus === 'connected' ? 'Live' : 'Auto' }}</span>
                         </span>
                         <button
@@ -231,304 +235,309 @@ const portalTheme = ROLE_THEMES.hub_officer;
             </div>
 
             <div class="space-y-4 px-4 pt-4 sm:px-5 lg:space-y-5 lg:p-0">
-
-            <!-- Desktop Header Card (>= lg) -->
-            <div
-                :class="[
-                    'shadow-xs hidden flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 lg:flex',
-                    portalTheme.desktopBorderAccentClass,
-                ]"
-            >
-                <div class="flex items-center gap-3">
-                    <div :class="['flex h-11 w-11 items-center justify-center rounded-xl', portalTheme.desktopIconBoxClass]">
-                        <MapPin class="h-5 w-5" />
-                    </div>
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <h1 class="text-base font-black text-foreground">{{ selectedHub?.name || 'Hub Bazar Utama' }}</h1>
-                            <span :class="['rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider', portalTheme.badgeClass]">
-                                {{ portalTheme.badgeLabel }}
-                            </span>
-                        </div>
-                        <div class="text-xs text-muted-foreground">
-                            {{ selectedHub?.zone_note || 'Meja serah-terima pesanan Bazar F&B ke pembeli' }}
-                        </div>
-                    </div>
-                </div>
-
-                <div class="flex flex-wrap items-center gap-2">
-                    <span
-                        :class="[
-                            'inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-[11px] font-bold',
-                            wsStatus === 'connected'
-                                ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700'
-                                : 'border-border bg-muted text-muted-foreground',
-                        ]"
-                    >
-                        <span :class="['h-2 w-2 rounded-full', wsStatus === 'connected' ? 'bg-emerald-500' : 'bg-amber-400']" />
-                        <span>{{ wsStatus === 'connected' ? 'Reverb Live' : 'Auto Sync' }}</span>
-                    </span>
-
-                    <button
-                        type="button"
-                        @click="reloadHubData"
-                        :disabled="isRefreshing"
-                        class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border bg-background px-3 text-xs font-bold text-foreground transition hover:bg-muted disabled:opacity-60"
-                    >
-                        <RefreshCw :class="['h-3.5 w-3.5', isRefreshing ? 'animate-spin' : '']" />
-                        <span>Muat Ulang</span>
-                    </button>
-
-                    <div v-if="hubs.length > 1" class="w-48">
-                        <FloatingSelect
-                            :model-value="selectedHubId"
-                            compact
-                            theme="admin"
-                            :icon="MapPin"
-                            :options="hubs.map((h) => ({ value: h.id, label: h.name }))"
-                            @change="(val) => router.get('/hub', { hub_id: val }, { preserveState: false })"
-                        />
-                    </div>
-                </div>
-            </div>
-
-            <!-- Desktop KPI Strip (>= lg) -->
-            <div class="hidden grid-cols-3 gap-3 lg:grid">
-                <div class="shadow-xs rounded-2xl border bg-card p-4">
-                    <div class="text-[11px] font-semibold text-muted-foreground">Siap Diambil Pembeli di Hub</div>
-                    <div class="mt-1 text-2xl font-black tabular-nums text-emerald-600">{{ readyForPickup.length }}</div>
-                </div>
-                <div class="shadow-xs rounded-2xl border bg-card p-4">
-                    <div class="text-[11px] font-semibold text-muted-foreground">Sedang Diantar Runner ke Hub</div>
-                    <div class="mt-1 text-2xl font-black tabular-nums text-amber-600">{{ incomingFromRunners.length }}</div>
-                </div>
-                <div class="shadow-xs rounded-2xl border bg-card p-4">
-                    <div class="text-[11px] font-semibold text-muted-foreground">Selesai Diserahkan Hari Ini</div>
-                    <div class="mt-1 text-2xl font-black tabular-nums text-foreground">{{ completedOrders.length }}</div>
-                </div>
-            </div>
-
-            <!-- Search & Desktop Tab Bar -->
-            <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                <div class="hidden grid-cols-3 gap-1.5 rounded-2xl border bg-muted/40 p-1.5 lg:inline-grid">
-                    <button
-                        type="button"
-                        @click="activeTab = 'ready'"
-                        :class="[
-                            'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold transition',
-                            activeTab === 'ready' ? 'shadow-xs bg-background text-foreground' : 'text-muted-foreground',
-                        ]"
-                    >
-                        <span>Siap Ambil</span>
-                        <span v-if="readyForPickup.length > 0" class="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] text-white">{{
-                            readyForPickup.length
-                        }}</span>
-                    </button>
-                    <button
-                        type="button"
-                        @click="activeTab = 'incoming'"
-                        :class="[
-                            'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold transition',
-                            activeTab === 'incoming' ? 'shadow-xs bg-background text-foreground' : 'text-muted-foreground',
-                        ]"
-                    >
-                        <span>Dari Tenant</span>
-                        <span v-if="incomingFromRunners.length > 0" class="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] text-slate-950">{{
-                            incomingFromRunners.length
-                        }}</span>
-                    </button>
-                    <button
-                        type="button"
-                        @click="activeTab = 'completed'"
-                        :class="[
-                            'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold transition',
-                            activeTab === 'completed' ? 'shadow-xs bg-background text-foreground' : 'text-muted-foreground',
-                        ]"
-                    >
-                        <span>Selesai</span>
-                    </button>
-                </div>
-
-                <div class="relative w-full lg:w-80">
-                    <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    <input
-                        v-model="searchQuery"
-                        type="text"
-                        placeholder="Cari PIN, No. Order, Tenant, atau Pembeli..."
-                        class="w-full rounded-2xl border bg-card py-2.5 pl-9 pr-9 text-xs font-semibold outline-none focus:border-primary lg:rounded-xl"
-                    />
-                    <button
-                        v-if="searchQuery"
-                        type="button"
-                        @click="searchQuery = ''"
-                        aria-label="Hapus pencarian"
-                        class="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
-                    >
-                        <X class="h-3.5 w-3.5" />
-                    </button>
-                </div>
-            </div>
-
-            <!-- TAB 1: READY FOR PICKUP (ARRIVED_AT_HUB) -->
-            <div v-if="activeTab === 'ready'" class="space-y-3.5">
+                <!-- Desktop Header Card (>= lg) -->
                 <div
-                    v-if="filteredReady.length === 0"
-                    class="rounded-2xl border border-dashed bg-card p-10 text-center text-xs text-muted-foreground"
+                    :class="[
+                        'shadow-xs hidden flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 lg:flex',
+                        portalTheme.desktopBorderAccentClass,
+                    ]"
                 >
-                    Belum ada pesanan yang menunggu diambil di meja Hub saat ini.
+                    <div class="flex items-center gap-3">
+                        <div :class="['flex h-11 w-11 items-center justify-center rounded-xl', portalTheme.desktopIconBoxClass]">
+                            <MapPin class="h-5 w-5" />
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h1 class="text-base font-black text-foreground">{{ selectedHub?.name || 'Hub Bazar Utama' }}</h1>
+                                <span
+                                    :class="['rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider', portalTheme.badgeClass]"
+                                >
+                                    {{ portalTheme.badgeLabel }}
+                                </span>
+                            </div>
+                            <div class="text-xs text-muted-foreground">
+                                {{ selectedHub?.zone_note || 'Meja serah-terima pesanan Bazar F&B ke pembeli' }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span
+                            :class="[
+                                'inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-[11px] font-bold',
+                                wsStatus === 'connected'
+                                    ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700'
+                                    : 'border-border bg-muted text-muted-foreground',
+                            ]"
+                        >
+                            <span :class="['h-2 w-2 rounded-full', wsStatus === 'connected' ? 'bg-emerald-500' : 'bg-amber-400']" />
+                            <span>{{ wsStatus === 'connected' ? 'Reverb Live' : 'Auto Sync' }}</span>
+                        </span>
+
+                        <button
+                            type="button"
+                            @click="reloadHubData"
+                            :disabled="isRefreshing"
+                            class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border bg-background px-3 text-xs font-bold text-foreground transition hover:bg-muted disabled:opacity-60"
+                        >
+                            <RefreshCw :class="['h-3.5 w-3.5', isRefreshing ? 'animate-spin' : '']" />
+                            <span>Muat Ulang</span>
+                        </button>
+
+                        <div v-if="hubs.length > 1" class="w-48">
+                            <FloatingSelect
+                                :model-value="selectedHubId"
+                                compact
+                                theme="admin"
+                                :icon="MapPin"
+                                :options="hubs.map((h) => ({ value: h.id, label: h.name }))"
+                                @change="(val) => router.get('/hub', { hub_id: val }, { preserveState: false })"
+                            />
+                        </div>
+                    </div>
                 </div>
-                <div v-for="o in filteredReady" :key="o.id" class="shadow-xs rounded-2xl border-2 border-emerald-500/40 bg-card p-4 sm:p-5">
-                    <div class="flex flex-wrap items-start justify-between gap-3 border-b pb-3">
-                        <div class="min-w-0 flex-1">
+
+                <!-- Desktop KPI Strip (>= lg) -->
+                <div class="hidden grid-cols-3 gap-3 lg:grid">
+                    <div class="shadow-xs rounded-2xl border bg-card p-4">
+                        <div class="text-[11px] font-semibold text-muted-foreground">Siap Diambil Pembeli di Hub</div>
+                        <div class="mt-1 text-2xl font-black tabular-nums text-emerald-600">{{ readyForPickup.length }}</div>
+                    </div>
+                    <div class="shadow-xs rounded-2xl border bg-card p-4">
+                        <div class="text-[11px] font-semibold text-muted-foreground">Sedang Diantar Runner ke Hub</div>
+                        <div class="mt-1 text-2xl font-black tabular-nums text-amber-600">{{ incomingFromRunners.length }}</div>
+                    </div>
+                    <div class="shadow-xs rounded-2xl border bg-card p-4">
+                        <div class="text-[11px] font-semibold text-muted-foreground">Selesai Diserahkan Hari Ini</div>
+                        <div class="mt-1 text-2xl font-black tabular-nums text-foreground">{{ completedOrders.length }}</div>
+                    </div>
+                </div>
+
+                <!-- Search & Desktop Tab Bar -->
+                <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                    <div class="hidden grid-cols-3 gap-1.5 rounded-2xl border bg-muted/40 p-1.5 lg:inline-grid">
+                        <button
+                            type="button"
+                            @click="activeTab = 'ready'"
+                            :class="[
+                                'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold transition',
+                                activeTab === 'ready' ? 'shadow-xs bg-background text-foreground' : 'text-muted-foreground',
+                            ]"
+                        >
+                            <span>Siap Ambil</span>
+                            <span v-if="readyForPickup.length > 0" class="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] text-white">{{
+                                readyForPickup.length
+                            }}</span>
+                        </button>
+                        <button
+                            type="button"
+                            @click="activeTab = 'incoming'"
+                            :class="[
+                                'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold transition',
+                                activeTab === 'incoming' ? 'shadow-xs bg-background text-foreground' : 'text-muted-foreground',
+                            ]"
+                        >
+                            <span>Dari Tenant</span>
+                            <span v-if="incomingFromRunners.length > 0" class="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] text-slate-950">{{
+                                incomingFromRunners.length
+                            }}</span>
+                        </button>
+                        <button
+                            type="button"
+                            @click="activeTab = 'completed'"
+                            :class="[
+                                'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold transition',
+                                activeTab === 'completed' ? 'shadow-xs bg-background text-foreground' : 'text-muted-foreground',
+                            ]"
+                        >
+                            <span>Selesai</span>
+                        </button>
+                    </div>
+
+                    <div class="relative w-full lg:w-80">
+                        <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        <input
+                            v-model="searchQuery"
+                            type="text"
+                            placeholder="Cari PIN, No. Order, Tenant, atau Pembeli..."
+                            class="w-full rounded-2xl border bg-card py-2.5 pl-9 pr-9 text-xs font-semibold outline-none focus:border-primary lg:rounded-xl"
+                        />
+                        <button
+                            v-if="searchQuery"
+                            type="button"
+                            @click="searchQuery = ''"
+                            aria-label="Hapus pencarian"
+                            class="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+                        >
+                            <X class="h-3.5 w-3.5" />
+                        </button>
+                    </div>
+                </div>
+
+                <!-- TAB 1: READY FOR PICKUP (ARRIVED_AT_HUB) -->
+                <div v-if="activeTab === 'ready'" class="space-y-3.5">
+                    <div
+                        v-if="filteredReady.length === 0"
+                        class="rounded-2xl border border-dashed bg-card p-10 text-center text-xs text-muted-foreground"
+                    >
+                        Belum ada pesanan yang menunggu diambil di meja Hub saat ini.
+                    </div>
+                    <div v-for="o in filteredReady" :key="o.id" class="shadow-xs rounded-2xl border-2 border-emerald-500/40 bg-card p-4 sm:p-5">
+                        <div class="flex flex-wrap items-start justify-between gap-3 border-b pb-3">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="font-mono text-sm font-black text-primary">{{ o.order_number }}</span>
+                                    <span
+                                        v-if="o.batch_number"
+                                        class="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                                    >
+                                        {{ o.batch_number }}
+                                    </span>
+                                    <span class="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                                        Tiba {{ o.arrived_at || '-' }}
+                                    </span>
+                                    <span v-if="o.auto_complete_at" class="text-[10px] font-semibold text-muted-foreground">
+                                        Auto-selesai {{ o.auto_complete_at }}
+                                    </span>
+                                </div>
+                                <div class="mt-1.5 text-xs font-extrabold text-foreground">Pemesan: {{ o.buyer_name || '-' }}</div>
+                                <div class="mt-0.5 text-[11px] font-semibold text-muted-foreground">
+                                    <Store class="mr-1 inline h-3 w-3" />{{ o.tenant_name }} ({{ o.booth_number }})
+                                </div>
+                            </div>
+
+                            <div class="flex shrink-0 items-center gap-2.5">
+                                <div class="rounded-xl bg-amber-500/15 px-3 py-1.5 text-center">
+                                    <div class="text-[9px] font-bold uppercase text-amber-800">PIN Ambil</div>
+                                    <div class="font-mono text-base font-black text-amber-900">{{ o.pickup_pin }}</div>
+                                </div>
+                                <div class="text-right">
+                                    <div class="text-[10px] font-semibold text-muted-foreground">Subtotal</div>
+                                    <div class="text-xs font-black tabular-nums">{{ formatRupiah(o.subtotal_amount) }}</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="my-3 space-y-2 text-xs">
+                            <div class="rounded-xl bg-muted/40 px-3 py-2 font-bold">
+                                {{ o.items.map((i) => `${i.qty}x ${i.name}`).join(', ') }}
+                            </div>
+                            <div
+                                v-if="o.buyer_note"
+                                class="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-900 dark:text-amber-200"
+                            >
+                                Catatan Pembeli: <strong>{{ o.buyer_note }}</strong>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                                <span>
+                                    Runner: <strong class="text-foreground">{{ o.runner_name || '-' }}</strong>
+                                </span>
+                                <div v-if="o.buyer_phone" class="flex items-center gap-1.5">
+                                    <a
+                                        :href="`tel:${o.buyer_phone}`"
+                                        class="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold text-foreground transition hover:bg-muted"
+                                    >
+                                        <Phone class="h-3 w-3 text-primary" />
+                                        <span>Telepon</span>
+                                    </a>
+                                    <a
+                                        :href="whatsappUrl(o.buyer_phone, o.order_number, o.pickup_pin)"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2 py-1 text-[11px] font-bold text-emerald-700 transition hover:bg-emerald-500/20"
+                                    >
+                                        <MessageCircle class="h-3 w-3" />
+                                        <span>WhatsApp</span>
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button
+                            type="button"
+                            @click="openHandoverModal(o)"
+                            class="shadow-xs flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-xs font-black text-white transition hover:bg-emerald-500 active:scale-[0.99] sm:text-sm"
+                        >
+                            <CheckCircle2 class="h-4 w-4" />
+                            <span>Verifikasi PIN &amp; Serahkan ke Pembeli</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- TAB 2: INCOMING FROM RUNNERS -->
+                <div v-else-if="activeTab === 'incoming'" class="space-y-3">
+                    <div
+                        v-if="filteredIncoming.length === 0"
+                        class="rounded-2xl border border-dashed bg-card p-10 text-center text-xs text-muted-foreground"
+                    >
+                        Tidak ada pesanan dalam perjalanan dari tenant ke Hub saat ini.
+                    </div>
+                    <div
+                        v-for="o in filteredIncoming"
+                        :key="o.id"
+                        class="shadow-xs flex flex-col justify-between gap-2.5 rounded-2xl border bg-card p-4 text-xs sm:flex-row sm:items-center"
+                    >
+                        <div class="min-w-0 space-y-1">
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="font-mono text-sm font-black text-primary">{{ o.order_number }}</span>
+                                <span class="font-mono font-black text-primary">{{ o.order_number }}</span>
                                 <span
                                     v-if="o.batch_number"
                                     class="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300"
                                 >
                                     {{ o.batch_number }}
                                 </span>
-                                <span class="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
-                                    Tiba {{ o.arrived_at || '-' }}
+                                <span class="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-700">{{
+                                    o.status_label
+                                }}</span>
+                                <span class="font-mono text-[11px] font-bold text-muted-foreground">PIN: {{ o.pickup_pin }}</span>
+                            </div>
+                            <div class="font-semibold">{{ o.items.map((i) => `${i.qty}x ${i.name}`).join(', ') }}</div>
+                            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-muted-foreground">
+                                <span class="inline-flex items-center gap-1"
+                                    ><Store class="h-3 w-3" /> {{ o.tenant_name }} ({{ o.booth_number }})</span
+                                >
+                                <span
+                                    >• Pembeli: <strong>{{ o.buyer_name }}</strong></span
+                                >
+                                <span v-if="o.runner_name" class="inline-flex items-center gap-1 font-bold text-emerald-700">
+                                    <Truck class="h-3 w-3" /> {{ o.runner_name }}
                                 </span>
-                                <span v-if="o.auto_complete_at" class="text-[10px] font-semibold text-muted-foreground">
-                                    Auto-selesai {{ o.auto_complete_at }}
-                                </span>
                             </div>
-                            <div class="mt-1.5 text-xs font-extrabold text-foreground">Pemesan: {{ o.buyer_name || '-' }}</div>
-                            <div class="mt-0.5 text-[11px] font-semibold text-muted-foreground">
-                                <Store class="mr-1 inline h-3 w-3" />{{ o.tenant_name }} ({{ o.booth_number }})
-                            </div>
-                        </div>
-
-                        <div class="flex shrink-0 items-center gap-2.5">
-                            <div class="rounded-xl bg-amber-500/15 px-3 py-1.5 text-center">
-                                <div class="text-[9px] font-bold uppercase text-amber-800">PIN Ambil</div>
-                                <div class="font-mono text-base font-black text-amber-900">{{ o.pickup_pin }}</div>
-                            </div>
-                            <div class="text-right">
-                                <div class="text-[10px] font-semibold text-muted-foreground">Subtotal</div>
-                                <div class="text-xs font-black tabular-nums">{{ formatRupiah(o.subtotal_amount) }}</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="my-3 space-y-2 text-xs">
-                        <div class="rounded-xl bg-muted/40 px-3 py-2 font-bold">
-                            {{ o.items.map((i) => `${i.qty}x ${i.name}`).join(', ') }}
                         </div>
                         <div
-                            v-if="o.buyer_note"
-                            class="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-900 dark:text-amber-200"
+                            class="inline-flex w-fit shrink-0 items-center gap-1 rounded-xl bg-muted px-3 py-1.5 text-[11px] font-bold text-muted-foreground"
                         >
-                            Catatan Pembeli: <strong>{{ o.buyer_note }}</strong>
-                        </div>
-                        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                            <span>
-                                Runner: <strong class="text-foreground">{{ o.runner_name || '-' }}</strong>
-                            </span>
-                            <div v-if="o.buyer_phone" class="flex items-center gap-1.5">
-                                <a
-                                    :href="`tel:${o.buyer_phone}`"
-                                    class="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold text-foreground transition hover:bg-muted"
-                                >
-                                    <Phone class="h-3 w-3 text-primary" />
-                                    <span>Telepon</span>
-                                </a>
-                                <a
-                                    :href="whatsappUrl(o.buyer_phone, o.order_number, o.pickup_pin)"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    class="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2 py-1 text-[11px] font-bold text-emerald-700 transition hover:bg-emerald-500/20"
-                                >
-                                    <MessageCircle class="h-3 w-3" />
-                                    <span>WhatsApp</span>
-                                </a>
-                            </div>
+                            <Clock class="h-3.5 w-3.5" /> {{ o.runner_name ? 'Menuju Hub' : 'Menunggu Runner' }}
                         </div>
                     </div>
+                </div>
 
-                    <button
-                        type="button"
-                        @click="openHandoverModal(o)"
-                        class="shadow-xs flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-xs font-black text-white transition hover:bg-emerald-500 active:scale-[0.99] sm:text-sm"
+                <!-- TAB 3: COMPLETED HISTORY -->
+                <div v-else class="space-y-3">
+                    <div
+                        v-if="filteredCompleted.length === 0"
+                        class="rounded-2xl border border-dashed bg-card p-10 text-center text-xs text-muted-foreground"
                     >
-                        <CheckCircle2 class="h-4 w-4" />
-                        <span>Verifikasi PIN &amp; Serahkan ke Pembeli</span>
-                    </button>
-                </div>
-            </div>
-
-            <!-- TAB 2: INCOMING FROM RUNNERS -->
-            <div v-else-if="activeTab === 'incoming'" class="space-y-3">
-                <div
-                    v-if="filteredIncoming.length === 0"
-                    class="rounded-2xl border border-dashed bg-card p-10 text-center text-xs text-muted-foreground"
-                >
-                    Tidak ada pesanan dalam perjalanan dari tenant ke Hub saat ini.
-                </div>
-                <div
-                    v-for="o in filteredIncoming"
-                    :key="o.id"
-                    class="shadow-xs flex flex-col justify-between gap-2.5 rounded-2xl border bg-card p-4 text-xs sm:flex-row sm:items-center"
-                >
-                    <div class="min-w-0 space-y-1">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span class="font-mono font-black text-primary">{{ o.order_number }}</span>
-                            <span
-                                v-if="o.batch_number"
-                                class="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-                            >
-                                {{ o.batch_number }}
-                            </span>
-                            <span class="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-700">{{ o.status_label }}</span>
-                            <span class="font-mono text-[11px] font-bold text-muted-foreground">PIN: {{ o.pickup_pin }}</span>
-                        </div>
-                        <div class="font-semibold">{{ o.items.map((i) => `${i.qty}x ${i.name}`).join(', ') }}</div>
-                        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-muted-foreground">
-                            <span class="inline-flex items-center gap-1"><Store class="h-3 w-3" /> {{ o.tenant_name }} ({{ o.booth_number }})</span>
-                            <span
-                                >• Pembeli: <strong>{{ o.buyer_name }}</strong></span
-                            >
-                            <span v-if="o.runner_name" class="inline-flex items-center gap-1 font-bold text-emerald-700">
-                                <Truck class="h-3 w-3" /> {{ o.runner_name }}
-                            </span>
-                        </div>
+                        Belum ada riwayat serah terima pesanan di Hub.
                     </div>
                     <div
-                        class="inline-flex w-fit shrink-0 items-center gap-1 rounded-xl bg-muted px-3 py-1.5 text-[11px] font-bold text-muted-foreground"
+                        v-for="o in filteredCompleted"
+                        :key="o.id"
+                        class="flex flex-col justify-between gap-2 rounded-2xl border bg-card p-4 text-xs sm:flex-row sm:items-center"
                     >
-                        <Clock class="h-3.5 w-3.5" /> {{ o.runner_name ? 'Menuju Hub' : 'Menunggu Runner' }}
-                    </div>
-                </div>
-            </div>
-
-            <!-- TAB 3: COMPLETED HISTORY -->
-            <div v-else class="space-y-3">
-                <div
-                    v-if="filteredCompleted.length === 0"
-                    class="rounded-2xl border border-dashed bg-card p-10 text-center text-xs text-muted-foreground"
-                >
-                    Belum ada riwayat serah terima pesanan di Hub.
-                </div>
-                <div
-                    v-for="o in filteredCompleted"
-                    :key="o.id"
-                    class="flex flex-col justify-between gap-2 rounded-2xl border bg-card p-4 text-xs sm:flex-row sm:items-center"
-                >
-                    <div class="min-w-0">
-                        <div class="font-mono font-black">{{ o.order_number }} · {{ o.buyer_name }}</div>
-                        <div class="mt-0.5 text-muted-foreground">
-                            {{ o.tenant_name }} ({{ o.items.map((i) => `${i.qty}x ${i.name}`).join(', ') }}) · Selesai {{ o.completed_at || '-' }}
+                        <div class="min-w-0">
+                            <div class="font-mono font-black">{{ o.order_number }} · {{ o.buyer_name }}</div>
+                            <div class="mt-0.5 text-muted-foreground">
+                                {{ o.tenant_name }} ({{ o.items.map((i) => `${i.qty}x ${i.name}`).join(', ') }}) · Selesai {{ o.completed_at || '-' }}
+                            </div>
                         </div>
+                        <span
+                            class="inline-flex w-fit shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[10px] font-bold text-emerald-700"
+                        >
+                            <PackageCheck class="h-3.5 w-3.5" /> Selesai Diambil
+                        </span>
                     </div>
-                    <span
-                        class="inline-flex w-fit shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[10px] font-bold text-emerald-700"
-                    >
-                        <PackageCheck class="h-3.5 w-3.5" /> Selesai Diambil
-                    </span>
                 </div>
-            </div>
             </div>
         </div>
 

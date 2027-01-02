@@ -10,6 +10,7 @@ use App\Models\Hub;
 use App\Models\OnlinePresence;
 use App\Models\User;
 use App\Services\Presence\OnlinePresenceService;
+use Database\Seeders\GalaksiSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
@@ -21,7 +22,7 @@ class AdminOnlineUsersTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed(\Database\Seeders\GalaksiSeeder::class);
+        $this->seed(GalaksiSeeder::class);
     }
 
     public function test_non_admin_cannot_access_online_users_monitoring(): void
@@ -69,7 +70,7 @@ class AdminOnlineUsersTest extends TestCase
         $this->flushSession();
 
         // 3. Magic-link buyer opens /my/{token}
-        $this->get('/my/' . $buyer->portal_token)->assertOk();
+        $this->get('/my/'.$buyer->portal_token)->assertOk();
         $this->flushSession();
 
         // 4. Superadmin views /admin/online-users and fetches live feed
@@ -81,9 +82,9 @@ class AdminOnlineUsersTest extends TestCase
             ->json();
 
         $actorKeys = collect($feed['active_sessions'])->pluck('actor_key')->all();
-        $this->assertContains('user:' . $gate->id, $actorKeys);
-        $this->assertContains('family:' . $family->id, $actorKeys);
-        $this->assertContains('buyer:' . $buyer->id, $actorKeys);
+        $this->assertContains('user:'.$gate->id, $actorKeys);
+        $this->assertContains('family:'.$family->id, $actorKeys);
+        $this->assertContains('buyer:'.$buyer->id, $actorKeys);
         $this->assertGreaterThanOrEqual(4, $feed['summary']['total_online']);
 
         // 5. Heartbeat ping updates last_seen_at while keeping path from payload
@@ -92,14 +93,14 @@ class AdminOnlineUsersTest extends TestCase
             ->post('/presence/ping', ['path' => '/gate'])
             ->assertNoContent();
 
-        $gatePresence = OnlinePresence::where('actor_key', 'user:' . $gate->id)->firstOrFail();
+        $gatePresence = OnlinePresence::where('actor_key', 'user:'.$gate->id)->firstOrFail();
         $this->assertSame('/gate', $gatePresence->current_path);
         $this->assertSame('Meja Gate Check-in', $gatePresence->page_label);
 
         // 6. Idle vs Offline thresholds
         $gatePresence->update(['last_seen_at' => now()->subMinutes(3)]);
         $idleSnapshot = app(OnlinePresenceService::class)->snapshot();
-        $idleGate = collect($idleSnapshot['active_sessions'])->firstWhere('actor_key', 'user:' . $gate->id);
+        $idleGate = collect($idleSnapshot['active_sessions'])->firstWhere('actor_key', 'user:'.$gate->id);
         $this->assertNotNull($idleGate);
         $this->assertSame('idle', $idleGate['status']);
 
@@ -107,7 +108,7 @@ class AdminOnlineUsersTest extends TestCase
         $this->actingAs($gate)->post('/logout')->assertRedirect('/');
 
         $afterLogout = app(OnlinePresenceService::class)->snapshot();
-        $this->assertNull(collect($afterLogout['active_sessions'])->firstWhere('actor_key', 'user:' . $gate->id));
-        $this->assertNotNull(collect($afterLogout['recent_offline'])->firstWhere('actor_key', 'user:' . $gate->id));
+        $this->assertNull(collect($afterLogout['active_sessions'])->firstWhere('actor_key', 'user:'.$gate->id));
+        $this->assertNotNull(collect($afterLogout['recent_offline'])->firstWhere('actor_key', 'user:'.$gate->id));
     }
 }

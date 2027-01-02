@@ -300,7 +300,9 @@ useFlashToast(
                     href="/dashboard"
                     :class="[
                         'flex flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[10px] font-bold transition active:scale-95',
-                        isDashboardActive ? roleTheme.publicMobileNavActivePillClass : 'text-[#4A5158] hover:bg-black/[0.04] dark:text-muted-foreground',
+                        isDashboardActive
+                            ? roleTheme.publicMobileNavActivePillClass
+                            : 'text-[#4A5158] hover:bg-black/[0.04] dark:text-muted-foreground',
                     ]"
                 >
                     <Home :class="['h-4 w-4 transition', isDashboardActive ? roleTheme.publicMobileNavActiveIconClass : '']" />
@@ -316,7 +318,9 @@ useFlashToast(
                             : 'text-[#4A5158] hover:bg-black/[0.04] dark:text-muted-foreground',
                     ]"
                 >
-                    <LayoutDashboard :class="['h-4 w-4 transition', currentAdminTab === 'overview' ? roleTheme.publicMobileNavActiveIconClass : '']" />
+                    <LayoutDashboard
+                        :class="['h-4 w-4 transition', currentAdminTab === 'overview' ? roleTheme.publicMobileNavActiveIconClass : '']"
+                    />
                     <span>Order</span>
                 </Link>
 

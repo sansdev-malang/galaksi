@@ -188,6 +188,10 @@ function submitRegister() {
     });
 }
 
+function updateRegisterField<K extends keyof RegisterAccountFormData>(field: K, value: RegisterAccountFormData[K]) {
+    registerForm[field] = value;
+}
+
 function submitForgotPassword() {
     forgotSentMessage.value = '';
     forgotForm.post(route('password.email'), {
@@ -658,6 +662,7 @@ const activeModalPasswordHint = computed(() => roleDemoHint.value || props.demoP
                     id-prefix="modal-reg"
                     @submit="submitRegister"
                     @typing="isTyping = true"
+                    @update-field="updateRegisterField"
                     @switch-to-login="
                         showRegisterModal = false;
                         showEmailForm = true;

@@ -279,7 +279,7 @@ onBeforeUnmount(() => {
                             :class="[
                                 'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold transition',
                                 idx === currentIndex
-                                    ? 'bg-[#F47B25] text-white shadow-xs'
+                                    ? 'shadow-xs bg-[#F47B25] text-white'
                                     : !needsGateAction(t)
                                       ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
                                       : 'bg-[#F3F5F4] text-[#546460] hover:bg-[#E7ECEA]',

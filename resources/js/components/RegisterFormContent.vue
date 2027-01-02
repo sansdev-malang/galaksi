@@ -33,6 +33,7 @@ const emit = defineEmits<{
     submit: [];
     typing: [];
     switchToLogin: [];
+    updateField: [field: keyof RegisterAccountFormData, value: RegisterAccountFormData[keyof RegisterAccountFormData]];
 }>();
 
 const isFormComplete = computed(() => {
@@ -116,7 +117,7 @@ function validateAndSubmit() {
                     type="button"
                     role="radio"
                     :aria-checked="form.account_type === 'general'"
-                    @click="form.account_type = 'general'"
+                    @click="emit('updateField', 'account_type', 'general')"
                     :class="[
                         'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition',
                         form.account_type === 'general'
@@ -131,7 +132,7 @@ function validateAndSubmit() {
                     type="button"
                     role="radio"
                     :aria-checked="form.account_type === 'parent'"
-                    @click="form.account_type = 'parent'"
+                    @click="emit('updateField', 'account_type', 'parent')"
                     :class="[
                         'flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition',
                         form.account_type === 'parent'
@@ -144,10 +145,7 @@ function validateAndSubmit() {
                 </button>
             </div>
 
-            <p
-                v-if="form.account_type === 'parent'"
-                class="mt-2 flex items-center gap-1.5 px-1 text-[11.5px] text-[#B45309]"
-            >
+            <p v-if="form.account_type === 'parent'" class="mt-2 flex items-center gap-1.5 px-1 text-[11.5px] text-[#B45309]">
                 <GraduationCap class="h-3.5 w-3.5 shrink-0 text-[#D96B27]" />
                 <span class="truncate">Verifikasi <strong>NIS/KK &amp; tgl lahir</strong> → gratis 2 tiket festival.</span>
             </p>
@@ -162,7 +160,7 @@ function validateAndSubmit() {
                 <div>
                     <FloatingInput
                         :id="`${idPrefix}-name`"
-                        v-model="form.name"
+                        :model-value="form.name"
                         label="Nama Lengkap"
                         type="text"
                         required
@@ -170,6 +168,7 @@ function validateAndSubmit() {
                         prevent-autofill
                         :icon="User"
                         :has-error="Boolean(form.errors.name)"
+                        @update:model-value="emit('updateField', 'name', $event)"
                     />
                     <InputError class="mt-1 px-1" :message="form.errors.name" />
                 </div>
@@ -177,7 +176,7 @@ function validateAndSubmit() {
                 <div>
                     <FloatingInput
                         :id="`${idPrefix}-phone`"
-                        v-model="form.phone"
+                        :model-value="form.phone"
                         label="Nomor WhatsApp"
                         type="tel"
                         required
@@ -186,6 +185,7 @@ function validateAndSubmit() {
                         inputmode="tel"
                         :icon="Phone"
                         :has-error="Boolean(form.errors.phone)"
+                        @update:model-value="emit('updateField', 'phone', $event)"
                     />
                     <InputError class="mt-1 px-1" :message="form.errors.phone" />
                 </div>
@@ -194,7 +194,7 @@ function validateAndSubmit() {
             <div>
                 <FloatingInput
                     :id="`${idPrefix}-email`"
-                    v-model="form.email"
+                    :model-value="form.email"
                     label="Alamat Email"
                     type="email"
                     required
@@ -203,6 +203,7 @@ function validateAndSubmit() {
                     inputmode="email"
                     :icon="Mail"
                     :has-error="Boolean(form.errors.email)"
+                    @update:model-value="emit('updateField', 'email', $event)"
                 />
                 <InputError class="mt-1 px-1" :message="form.errors.email" />
             </div>
@@ -211,7 +212,7 @@ function validateAndSubmit() {
                 <div>
                     <FloatingInput
                         :id="`${idPrefix}-password`"
-                        v-model="form.password"
+                        :model-value="form.password"
                         label="Kata Sandi"
                         type="password"
                         required
@@ -219,6 +220,7 @@ function validateAndSubmit() {
                         prevent-autofill
                         :icon="Lock"
                         :has-error="Boolean(form.errors.password)"
+                        @update:model-value="emit('updateField', 'password', $event)"
                     />
                     <InputError class="mt-1 px-1" :message="form.errors.password" />
                 </div>
@@ -226,7 +228,7 @@ function validateAndSubmit() {
                 <div>
                     <FloatingInput
                         :id="`${idPrefix}-password-confirmation`"
-                        v-model="form.password_confirmation"
+                        :model-value="form.password_confirmation"
                         label="Konfirmasi Sandi"
                         type="password"
                         required
@@ -234,6 +236,7 @@ function validateAndSubmit() {
                         prevent-autofill
                         :icon="Lock"
                         :has-error="Boolean(form.errors.password_confirmation)"
+                        @update:model-value="emit('updateField', 'password_confirmation', $event)"
                     />
                     <InputError class="mt-1 px-1" :message="form.errors.password_confirmation" />
                 </div>
@@ -248,13 +251,7 @@ function validateAndSubmit() {
             >
                 <LoaderCircle v-if="form.processing" class="h-4 w-4 animate-spin" />
                 <span>
-                    {{
-                        form.processing
-                            ? 'Menyimpan Akun...'
-                            : form.account_type === 'parent'
-                              ? 'Lanjut Verifikasi Siswa'
-                              : 'Buat Akun Pengunjung'
-                    }}
+                    {{ form.processing ? 'Menyimpan Akun...' : form.account_type === 'parent' ? 'Lanjut Verifikasi Siswa' : 'Buat Akun Pengunjung' }}
                 </span>
                 <ArrowRight v-if="!form.processing && form.account_type === 'parent'" class="h-4 w-4" />
             </button>
